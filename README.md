@@ -92,7 +92,7 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
     rechneten schon gregorianisch, evangelische bis 1700 julianisch. Dieselben
     Angaben versteht jedes Datumsfeld der Karte; das Wort des Kirchenbuchs
     bleibt dabei stehen (`INT 17 MAR 1765 (Laetare 1765)`).
-  - *Lexikon*: rund 170 alte Berufe (Anspänner, Kossät, Büdner, Häusler …),
+  - *Lexikon*: rund 160 Einträge – 90 alte Berufe (Anspänner, Kossät, Büdner, Häusler …),
     lateinische Wörter der Kirchenbücher (copulati, levantes, 9bris …), alte
     Wörter und Maße. Unter dem Beruf einer Person, die vor 1900 geboren ist,
     steht die Erklärung von selbst.
