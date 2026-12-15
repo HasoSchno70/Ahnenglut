@@ -348,6 +348,58 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("nach der Notiz: neu gesetzt " + STR$(druckNr > probeDruckNr) + ", Notiz drin " + STR$(INSTR(berichtText$(druckBericht), "Streuselkuchen") >= 0))
             mitteZeigen("baum")
             pz("zurueck: Druckseite sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(druckSeite, "visible")))
+        CASE 26
+            ' Paten und weitere Ereignisse in der Karte; wo jemand Pate war
+            personWaehlen(werHeisst$("Thomas Brenner"), "liste")
+            pz("Thomas: " + probeEreignisse$())
+            personWaehlen(werHeisst$("Heinz Kühn"), "liste")
+            pz("Heinz: " + probeEreignisse$())
+            karteTun("teilnahme:0")
+            pz("ein Klick darauf: " + vollerName$(gewaehlte()))
+            personWaehlen(werHeisst$("Walter Brenner"), "liste")
+            pz("Walter: " + probeEreignisse$())
+        CASE 27
+            ' Lena bekommt Paten: einen aus dem Stammbaum, eine nur mit Namen
+            personWaehlen(werHeisst$("Lena Brenner"), "liste")
+            karteTun("paten")
+            pz("Paten: " + GTK_GET_TEXT$(ereignisTitelL) + " | Feld offen " + STR$(GTK_GET_PROPERTY_BOOL(ereignisFeld, "visible")) + " | Art zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dEreignisArt, "visible")) + " | Rolle " + ROLLEN[GTK_GET_SELECTED(dRolle)])
+            GTK_SET_TEXT(eBeteiligt, "heinz")
+            pz("Vorschlag: " + STR$(LEN(vorschlagIds)) + " " + vollerName$(personVon(b, vorschlagIds[0])))
+            karteTun("beteiligtmit:" + vorschlagIds[0])
+            GTK_SET_SELECTED(dRolle, ARRAY_INDEXOF(ROLLEN, "Patin"))
+            GTK_SET_TEXT(eBeteiligt, "Ursula Lindner")
+            karteTun("beteiligtdazu")
+            pz("dabei: " + beteiligteText$(b, bearbeitet))
+            GTK_SNAPSHOT(ereignisPlatz, datenOrdner + "/paten.png")
+            karteTun("ereigniszu")
+            pz("Lena: " + probeEreignisse$())
+            pz("in der Datei: " + STR$(INSTR(REPLACE$(gedcomText$(b, "", ""), CR, ""), "2 ASSO @I13@" + LF + "3 RELA Pate" + LF + "2 _ASSO Ursula Lindner" + LF + "3 RELA Patin") >= 0))
+        CASE 28
+            ' ein Wohnort; ein leeres neues Ereignis verschwindet wieder; Loeschen
+            karteTun("ereignisneu")
+            GTK_SET_SELECTED(dEreignisArt, 2)
+            GTK_SET_TEXT(eEreignisDatum, "ab 2015")
+            GTK_SET_TEXT(eEreignisOrt, "Erfurt")
+            GTK_SET_TEXT(eEreignisText, "Domplatz 3")
+            pz("neu: " + GTK_GET_TEXT$(ereignisTitelL) + " | " + GTK_GET_TEXT$(lEreignisText) + " | " + GTK_GET_TEXT$(lEreignisDatum))
+            karteTun("ereigniszu")
+            pz("Lena: " + probeEreignisse$())
+            DIM vorherZahl AS INTEGER = LEN(personVon(b, wahlId).ereignisse)
+            karteTun("ereignisneu")
+            karteTun("ereigniszu")
+            pz("leer geschlossen: " + STR$(LEN(personVon(b, wahlId).ereignisse) = vorherZahl))
+            karteTun("ereignis:1")
+            karteTun("ereignisweg")
+            pz("geloescht: " + probeEreignisse$() + " | " + GTK_GET_TEXT$(statusLinks))
+            karteTun("zeugen:" + eigeneFamilien(b, personVon(b, wahlId))[0].id)
+            pz("Trauzeugen: " + GTK_GET_TEXT$(ereignisTitelL) + " | Rolle " + ROLLEN[GTK_GET_SELECTED(dRolle)] + " | Löschen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(kEreignisWeg, "visible")))
+            ' eine Frau als Trauzeuge gewaehlt: sie wird Trauzeugin
+            GTK_SET_TEXT(eBeteiligt, "sabine")
+            karteTun("beteiligtmit:" + vorschlagIds[0])
+            pz("dazu: " + bearbeitet.beteiligte[0].rolle + " " + beteiligterName$(b, bearbeitet.beteiligte[0]))
+            karteTun("beteiligtweg:0")
+            pz("wieder weg: " + STR$(LEN(bearbeitet.beteiligte)))
+            karteTun("ereigniszu")
         CASE ELSE
             pz("ende")
             beenden()
@@ -355,6 +407,21 @@ FUNCTION probeWeiter() AS BOOLEAN
     END SELECT
     GTK_TIMEOUT(250, probeWeiter)
     RETURN FALSE
+END FUNCTION
+
+' Was die Karte unter "Weitere Ereignisse" zeigt
+FUNCTION probeEreignisse$() AS STRING
+    DIM teile AS ARRAY OF STRING
+    DIM z AS STRING
+    FOR EACH z IN gezeigtText
+        ARRAY_PUSH(teile, z)
+    NEXT
+    DIM n AS Teilnahme
+    FOR EACH n IN gezeigtTeil
+        ARRAY_PUSH(teile, teilnahmeText$(b, n))
+    NEXT
+    IF LEN(teile) = 0 THEN RETURN "(keine)"
+    RETURN JOIN$(teile, " / ")
 END FUNCTION
 
 SUB querKlicken(an AS BOOLEAN)

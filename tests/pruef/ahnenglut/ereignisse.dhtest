@@ -1,0 +1,236 @@
+' Weitere Ereignisse, Paten und Zeugen (kern/ereignisse.dh): lesen und
+' schreiben in GEDCOM, was die Karte zeigt, wo jemand Pate war.
+
+=== paten und zeugen in gedcom
+IMPORT "ag.dh"
+DIM text AS STRING = "0 HEAD" + LF + "1 CHAR UTF-8" + LF
+text = text + "0 @I1@ INDI" + LF + "1 NAME Paul /Alt/" + LF + "1 SEX M" + LF
+text = text + "1 CHR" + LF + "2 DATE 3 MAR 1765" + LF
+text = text + "2 ASSO @I2@" + LF + "3 RELA Pate" + LF + "3 NOTE sein Onkel" + LF
+text = text + "2 _ASSO Anna Maria Kühn, Witwe" + LF + "3 RELA Patin" + LF
+text = text + "2 ASSO ohne Verweis" + LF
+text = text + "1 ASSO @I2@" + LF + "2 RELA Vormund" + LF
+text = text + "1 EVEN" + LF + "2 TYPE Militärdienst" + LF + "2 DATE FROM 1785 TO 1790" + LF + "2 NOTE Grenadier" + LF
+text = text + "1 RELI evangelisch" + LF
+text = text + "0 @I2@ INDI" + LF + "1 NAME Georg /Alt/" + LF + "1 SEX M" + LF + "0 TRLR" + LF
+DIM b AS Stammbaum = gedcomLesen(text)
+DIM p AS Person = personVon(b, "I1")
+DIM taufe AS Ereignis = ereignisVon(p.ereignisse, "CHR")
+DIM t AS Beteiligter
+FOR EACH t IN taufe.beteiligte
+    PRINT "["; t.person; "] ["; t.name; "] "; t.rolle; " fremd "; LEN(t.fremd)
+NEXT
+PRINT "fremd an der Taufe: "; LEN(taufe.fremd); ", an der Person: "; LEN(p.fremd)
+PRINT beteiligteText$(b, taufe)
+' wieder geschrieben: dieselben Zeilen
+DIM aus AS ARRAY OF STRING = SPLIT$(REPLACE$(gedcomText$(b, "15 DEC 2026", ""), CR, ""), LF)
+DIM i AS INTEGER
+FOR i = 0 TO LEN(aus) - 1
+    IF aus[i] = "0 @I1@ INDI" THEN
+        DIM j AS INTEGER
+        FOR j = i TO i + 21
+            PRINT aus[j]
+        NEXT
+    END IF
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+[I2] [] Pate fremd 1
+[] [Anna Maria Kühn, Witwe] Patin fremd 0
+fremd an der Taufe: 1, an der Person: 1
+Paten: Georg Alt, Anna Maria Kühn, Witwe
+0 @I1@ INDI
+1 NAME Paul /Alt/
+2 GIVN Paul
+2 SURN Alt
+1 SEX M
+1 CHR
+2 DATE 3 MAR 1765
+2 ASSO @I2@
+3 RELA Pate
+3 NOTE sein Onkel
+2 _ASSO Anna Maria Kühn, Witwe
+3 RELA Patin
+2 ASSO ohne Verweis
+1 EVEN
+2 TYPE Militärdienst
+2 DATE FROM 1785 TO 1790
+2 NOTE Grenadier
+1 RELI evangelisch
+1 ASSO @I2@
+2 RELA Vormund
+0 @I2@ INDI
+1 NAME Georg /Alt/
+
+=== was die karte zeigt
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM p AS Person
+FOR EACH p IN b.personen
+    DIM e AS Ereignis
+    FOR EACH e IN weitereEreignisse(p)
+        PRINT vollerName$(p); ": "; kartenZeile$(b, e)
+    NEXT
+NEXT
+DIM f AS Familie
+FOR EACH f IN b.familien
+    FOR EACH e IN weitereFamilienEreignisse(f)
+        PRINT f.id; ": "; kartenZeile$(b, e)
+    NEXT
+NEXT
+' wo Heinz Kühn und Otto Schulz dabei waren
+DIM n AS Teilnahme
+FOR EACH n IN beteiligtBei(b, wer(b, "Heinz Kühn").id)
+    PRINT teilnahmeText$(b, n)
+NEXT
+FOR EACH n IN beteiligtBei(b, wer(b, "Otto Schulz").id)
+    PRINT teilnahmeText$(b, n)
+NEXT
+' ein zweiter Beruf steht bei den weiteren, der erste hat sein Feld
+DIM fw AS Person = wer(b, "Friedrich Wilhelm Brenner")
+DIM zweiter AS Ereignis = NEW Ereignis("OCCU")
+zweiter.wert = "Soldat"
+ARRAY_PUSH(fw.ereignisse, zweiter)
+FOR EACH e IN weitereEreignisse(fw)
+    PRINT "Friedrich Wilhelm: "; kartenZeile$(b, e)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Thomas Brenner: ≈ Taufe · 23.02.1958, Gotha, St. Margarethen · Paten: Heinz Kühn, Margarete Fischer
+Friedrich Wilhelm Brenner: Militärdienst · von 1916 bis 1918, Infanterie, an der Westfront
+Johann Georg Brenner: ≈ Taufe · 14.05.1865, Gotha, St. Margarethen · Paten: Johann Christoph Sauer, Bäckermeister, Maria Dorothea Hartung
+Johann Georg Brenner: Konfirmation · 1879, Gotha, St. Margarethen
+Karl Brenner: Auswanderung · 1906, Bremen, Nach Amerika ausgewandert.
+F4: ⚭ Heirat · 1954, Gotha · Trauzeugen: Otto Schulz, Gerhard Lange
+Pate bei der Taufe von Thomas Brenner (1958)
+Trauzeuge bei der Heirat von Walter Brenner und Erika Schulz (1954)
+Friedrich Wilhelm: Militärdienst · von 1916 bis 1918, Infanterie, an der Westfront
+Friedrich Wilhelm: Beruf · Soldat
+
+=== arten und beschreibung
+IMPORT "ag.dh"
+DIM liste AS ARRAY OF Ereignis
+' Religion: die Beschreibung ist der Wert; dann Konfirmation: sie wird Notiz
+DIM e AS Ereignis = ereignisNeu(liste, ARRAY_INDEXOF(artNamen(), "Religion"))
+PRINT "neu leer: "; ereignisLeer(e)
+beschreibungSetzen(e, "evangelisch-lutherisch")
+zeigen(e)
+artWechseln(e, 0)
+zeigen(e)
+' frei benannt: die Beschreibung ist der Name
+artWechseln(e, ART_SONSTIGES)
+zeigen(e)
+' Militaerdienst: feste Art, Beschreibung als Notiz
+artWechseln(e, ARRAY_INDEXOF(artNamen(), "Militärdienst"))
+zeigen(e)
+beschreibungSetzen(e, "")
+PRINT "Militärdienst ohne Angaben leer: "; ereignisLeer(e)
+DIM s AS Ereignis = ereignisNeu(liste, ART_SONSTIGES)
+PRINT "Sonstiges leer: "; ereignisLeer(s); ", Titel "; ereignisTitel$(s)
+' die Rollen
+DIM a AS STRING
+FOR EACH a IN ["CHR", "MARR", "DEAT", "RESI"]
+    PRINT a; ": "; rolleFuer$(a, "M"); " / "; rolleFuer$(a, "F")
+NEXT
+FOR EACH a IN ["Pate", "Patin", "Trauzeuge", "Zeugin", "Pfarrer"]
+    PRINT a; " -> "; rolleNachGeschlecht$(a, "F"); ", "; rolleNachGeschlecht$(a, "M"); ", "; rolleNachGeschlecht$(a, "U")
+NEXT
+
+SUB zeigen(e AS Ereignis)
+    PRINT e.art; " ["; e.typ; "] wert ["; e.wert; "] notiz ["; e.notiz; "] -> "; ereignisTitel$(e); ": "; beschreibung$(e)
+END SUB
+
+FUNCTION artNamen() AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(EREIGNIS_ARTEN) - 1
+        ARRAY_PUSH(aus, artAnzeige$(i))
+    NEXT
+    RETURN aus
+END FUNCTION
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+neu leer: TRUE
+RELI [] wert [evangelisch-lutherisch] notiz [] -> Religion: evangelisch-lutherisch
+CONF [] wert [] notiz [evangelisch-lutherisch] -> Konfirmation: evangelisch-lutherisch
+EVEN [evangelisch-lutherisch] wert [] notiz [] -> evangelisch-lutherisch: evangelisch-lutherisch
+EVEN [Militärdienst] wert [] notiz [evangelisch-lutherisch] -> Militärdienst: evangelisch-lutherisch
+Militärdienst ohne Angaben leer: TRUE
+Sonstiges leer: TRUE, Titel Ereignis
+CHR: Pate / Patin
+MARR: Trauzeuge / Trauzeugin
+DEAT: Anzeigender / Anzeigender
+RESI: Zeuge / Zeugin
+Pate -> Patin, Pate, Pate
+Patin -> Patin, Pate, Patin
+Trauzeuge -> Trauzeugin, Trauzeuge, Trauzeuge
+Zeugin -> Zeugin, Zeuge, Zeugin
+Pfarrer -> Pfarrer, Pfarrer, Pfarrer
+
+=== beteiligte dazu und weg
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM lena AS Person = wer(b, "Lena Brenner")
+ereignisSetzen(lena.ereignisse, "CHR", "datum", "12 AUG 1988")
+DIM taufe AS Ereignis = ereignisVon(lena.ereignisse, "CHR")
+DIM heinz AS Person = wer(b, "Heinz Kühn")
+beteiligtenDazu(taufe, heinz.id, "", "Pate")
+beteiligtenDazu(taufe, heinz.id, "", "Pate")
+beteiligtenDazu(taufe, "", "Ursula  Lindner", "Patin")
+beteiligtenDazu(taufe, "", "ursula lindner", "Patin")
+PRINT LEN(taufe.beteiligte); " | "; beteiligteText$(b, taufe)
+' das Datum weg: die Taufe bleibt, sie hat Paten
+ereignisSetzen(lena.ereignisse, "CHR", "datum", "")
+PRINT "Taufe noch da: "; ereignisVon(lena.ereignisse, "CHR") <> NIL
+' Heinz geloescht: sein Name bleibt bei der Taufe stehen
+personLoeschen(b, heinz)
+PRINT beteiligteText$(b, taufe); " | verknuepft: "; taufe.beteiligte[0].person = ""
+DIM otto AS Person = wer(b, "Otto Schulz")
+personLoeschen(b, otto)
+PRINT beteiligteText$(b, ereignisVon(familieVon(b, wer(b, "Walter Brenner").eigeneFam[0]).ereignisse, "MARR"))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+2 | Paten: Heinz Kühn, Ursula Lindner
+Taufe noch da: TRUE
+Paten: Heinz Kühn, Ursula Lindner | verknuepft: TRUE
+Trauzeugen: Otto Schulz, Gerhard Lange
+
+=== im personenblatt
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM z AS STRING
+FOR EACH z IN SPLIT$(berichtText$(berichtBauen(b, NEW BerichtWahl("person", wer(b, "Thomas Brenner").id))), LF)
+    IF INSTR(z, "Taufe") >= 0 OR INSTR(z, "Paten") >= 0 THEN PRINT z
+NEXT
+FOR EACH z IN SPLIT$(berichtText$(berichtBauen(b, NEW BerichtWahl("person", wer(b, "Walter Brenner").id))), LF)
+    IF INSTR(z, "Heirat") >= 0 OR INSTR(z, "Trauzeugen") >= 0 THEN PRINT z
+NEXT
+DIM r AS Bericht = berichtBauen(b, NEW BerichtWahl("person", wer(b, "Heinz Kühn").id))
+DIM teile AS ARRAY OF STRING = SPLIT$(berichtText$(r), LF)
+DIM i AS INTEGER
+FOR i = 0 TO LEN(teile) - 1
+    IF teile[i] = "== Pate und Zeuge" THEN PRINT teile[i]; LF; teile[i + 1]
+NEXT
+FOR EACH z IN SPLIT$(berichtText$(berichtBauen(b, NEW BerichtWahl("person", wer(b, "Friedrich Wilhelm Brenner").id))), LF)
+    IF INSTR(z, "Militär") >= 0 THEN PRINT z
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Taufe | 23.02.1958, Gotha, St. Margarethen
+ | Paten: Heinz Kühn, Margarete Fischer
+Heirat | 1925, Gotha
+Heirat | 1954, Gotha
+ | Trauzeugen: Otto Schulz, Gerhard Lange
+== Pate und Zeuge
+ | Pate bei der Taufe von Thomas Brenner (1958)
+Militärdienst | von 1916 bis 1918, Infanterie, an der Westfront

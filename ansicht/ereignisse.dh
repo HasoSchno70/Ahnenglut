@@ -1,0 +1,496 @@
+' Ahnenglut -- weitere Ereignisse in der Karte, Paten und Zeugen
+'
+' Unter den Lebensdaten: Konfirmation, Wohnorte, Auswanderung, Militaerdienst
+' ..., dazu Taufe und Heirat, wenn Paten oder Trauzeugen eingetragen sind,
+' und wo die Person selbst Pate oder Zeuge war. Ein Klick oeffnet das
+' Ereignis zum Bearbeiten; Aenderungen gelten sofort, "Fertig" schliesst.
+
+DIM gezeigtE AS ARRAY OF Ereignis         ' Zeile -> Ereignis
+DIM gezeigtBei AS ARRAY OF STRING         ' Zeile -> "p:I3" oder "f:F4"
+DIM gezeigtText AS ARRAY OF STRING        ' Zeile -> was dasteht
+DIM gezeigtTeil AS ARRAY OF Teilnahme     ' wo die Person Pate oder Zeuge war
+DIM bearbeitet AS Ereignis = NIL
+DIM bearbeitetBei AS STRING = ""
+DIM bearbeitetNeu AS BOOLEAN = FALSE
+DIM vorschlagIds AS ARRAY OF STRING
+CONST VORSCHLAEGE = 5
+
+DIM ereignisZeilen AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(ereignisPlatz, ereignisZeilen)
+DIM ereignisInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(ereignisZeilen, ereignisInnen)
+
+' --- Das Feld zum Bearbeiten -------------------------------------------------------
+DIM ereignisFeld AS GTKWIDGET = GTK_BOX(TRUE, 6)
+GTK_ADD_CLASS(ereignisFeld, "wahl")
+GTK_SET_PROPERTY(ereignisFeld, "no-show-all", TRUE)
+GTK_ADD(ereignisPlatz, ereignisFeld)
+DIM ereignisTitelL AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(ereignisTitelL, "wahltitel")
+GTK_SET_PROPERTY(ereignisTitelL, "xalign", 0.0)
+GTK_SET_PROPERTY(ereignisTitelL, "wrap", TRUE)
+GTK_ADD(ereignisFeld, ereignisTitelL)
+DIM ereignisGitter AS GTKWIDGET = GTK_GRID(6)
+GTK_ADD(ereignisFeld, ereignisGitter)
+DIM artNamen AS ARRAY OF STRING
+DIM artNr AS INTEGER
+FOR artNr = 0 TO LEN(EREIGNIS_ARTEN) - 1
+    ARRAY_PUSH(artNamen, artAnzeige$(artNr))
+NEXT
+DIM dEreignisArt AS GTKWIDGET = GTK_DROPDOWN(artNamen)
+DIM lEreignisArt AS GTKWIDGET = feldZeile(ereignisGitter, 0, "Art", dEreignisArt)
+DIM eEreignisDatum AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eEreignisDatum, "placeholder-text", "Datum, z. B. 1880, um 1880, von 1916 bis 1918")
+feldZeile(ereignisGitter, 1, "Datum", eEreignisDatum)
+DIM lEreignisDatum AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(lEreignisDatum, "leise")
+GTK_SET_PROPERTY(lEreignisDatum, "xalign", 0.0)
+GTK_SET_PROPERTY(lEreignisDatum, "no-show-all", TRUE)
+GTK_ATTACH(ereignisGitter, lEreignisDatum, 1, 2)
+DIM eEreignisOrt AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eEreignisOrt, "placeholder-text", "Ort")
+feldZeile(ereignisGitter, 3, "Ort", eEreignisOrt)
+DIM eEreignisText AS GTKWIDGET = GTK_ENTRY("")
+DIM lEreignisText AS GTKWIDGET = feldZeile(ereignisGitter, 4, "Beschreibung", eEreignisText)
+
+GTK_ADD(ereignisFeld, unterTitel("Paten, Zeugen und andere Beteiligte"))
+DIM beteiligteHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(ereignisFeld, beteiligteHalter)
+DIM beteiligteInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(beteiligteHalter, beteiligteInnen)
+DIM beteiligtZeile AS GTKWIDGET = GTK_BOX(FALSE, 4)
+DIM dRolle AS GTKWIDGET = GTK_DROPDOWN(ROLLEN)
+GTK_ADD(beteiligtZeile, dRolle)
+DIM eBeteiligt AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eBeteiligt, "placeholder-text", "Name wie im Kirchenbuch – oder im Stammbaum suchen")
+GTK_ADD(beteiligtZeile, eBeteiligt, expand: TRUE)
+DIM kBeteiligtDazu AS GTKWIDGET = auftragKnopf("Dazu", "", "beteiligtdazu", "Mit diesem Namen dazunehmen (Eingabe)", "")
+GTK_ADD(beteiligtZeile, kBeteiligtDazu)
+GTK_ADD(ereignisFeld, beteiligtZeile)
+DIM beteiligtVorschlag AS GTKWIDGET = GTK_LISTBOX()
+GTK_SET_PROPERTY(beteiligtVorschlag, "no-show-all", TRUE)
+GTK_ADD(ereignisFeld, beteiligtVorschlag)
+
+DIM ereignisFuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
+DIM kEreignisWeg AS GTKWIDGET = auftragKnopf("Löschen", "user-trash-symbolic", "ereignisweg", "Dieses Ereignis löschen", "gefahr")
+GTK_ADD(ereignisFuss, kEreignisWeg)
+GTK_ADD(ereignisFuss, GTK_BOX(FALSE, 0), expand: TRUE)
+GTK_ADD(ereignisFuss, auftragKnopf("Fertig", "", "ereigniszu", "Zurück zur Liste (Esc)", "suggested-action"))
+GTK_ADD(ereignisFeld, ereignisFuss)
+
+' --- Die Liste -----------------------------------------------------------------------
+
+SUB ereignisseAufbauen(p AS Person)
+    GTK_FREE(ereignisInnen)
+    ereignisInnen = GTK_BOX(TRUE, 2)
+    GTK_ADD(ereignisZeilen, ereignisInnen)
+    gezeigtE = []
+    gezeigtBei = []
+    gezeigtText = []
+    DIM e AS Ereignis
+    FOR EACH e IN weitereEreignisse(p)
+        ereignisZeileDazu(kartenZeile$(b, e), e, "p:" + p.id)
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        DIM q AS Person = partnerIn(b, f, p)
+        FOR EACH e IN weitereFamilienEreignisse(f)
+            DIM z AS STRING = kartenZeile$(b, e)
+            IF q <> NIL THEN z = REPLACE$(z, ereignisTitel$(e) + IIF(ereignisAngaben$(e) <> "" OR beteiligteText$(b, e) <> "", " · ", ""), ereignisTitel$(e) + " mit " + vollerName$(q) + IIF(ereignisAngaben$(e) <> "" OR beteiligteText$(b, e) <> "", " · ", ""))
+            ereignisZeileDazu(z, e, "f:" + f.id)
+        NEXT
+    NEXT
+    gezeigtTeil = beteiligtBei(b, p.id)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(gezeigtTeil) - 1
+        DIM k AS GTKWIDGET = auftragKnopf(teilnahmeText$(b, gezeigtTeil[i]), "", "teilnahme:" + STR$(i), "Die Person zeigen, deren Ereignis es war", "verwandter")
+        GTK_SET_PROPERTY(k, "xalign", 0.0)
+        GTK_ADD(ereignisInnen, k)
+    NEXT
+    IF LEN(gezeigtE) = 0 AND LEN(gezeigtTeil) = 0 THEN
+        DIM l AS GTKWIDGET = GTK_LABEL("Noch keine – Konfirmation, Wohnorte, Auswanderung, Militärdienst …")
+        GTK_ADD_CLASS(l, "leise")
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "wrap", TRUE)
+        GTK_ADD(ereignisInnen, l)
+    END IF
+    GTK_ADD(ereignisInnen, neuKnopf("Ereignis eintragen", "ereignisneu", "Konfirmation, Wohnort, Auswanderung, Militärdienst …"))
+    ' Paten und Trauzeugen, solange noch keine eingetragen sind
+    DIM knoepfe AS GTKWIDGET = GTK_BOX(FALSE, 2)
+    DIM mehr AS BOOLEAN = FALSE
+    IF ereignisVon(p.ereignisse, "CHR") = NIL OR LEN(ereignisVon(p.ereignisse, "CHR").beteiligte) = 0 THEN
+        GTK_ADD(knoepfe, neuKnopf("Paten", "paten", "Die Paten bei der Taufe"), expand: TRUE)
+        mehr = TRUE
+    END IF
+    DIM fs AS ARRAY OF Familie = eigeneFamilien(b, p)
+    FOR EACH f IN fs
+        DIM heirat AS Ereignis = ereignisVon(f.ereignisse, "MARR")
+        IF heirat <> NIL AND LEN(heirat.beteiligte) > 0 THEN CONTINUE
+        DIM qq AS Person = partnerIn(b, f, p)
+        DIM mit AS STRING = IIF(qq = NIL, "", vollerName$(qq))
+        GTK_ADD(knoepfe, neuKnopf(IIF(LEN(fs) > 1 AND mit <> "", "Trauzeugen (" + mit + ")", "Trauzeugen"), "zeugen:" + f.id, "Die Trauzeugen bei der Heirat" + IIF(mit = "", "", " mit " + mit)), expand: TRUE)
+        mehr = TRUE
+    NEXT
+    IF mehr THEN GTK_ADD(ereignisInnen, knoepfe)
+    GTK_SHOW(ereignisInnen)
+END SUB
+
+SUB ereignisZeileDazu(text AS STRING, e AS Ereignis, bei AS STRING)
+    DIM k AS GTKWIDGET = auftragKnopf(text, "", "ereignis:" + STR$(LEN(gezeigtE)), "Bearbeiten: Datum, Ort, Paten und Zeugen", "beleg")
+    GTK_SET_PROPERTY(k, "xalign", 0.0)
+    GTK_ADD(ereignisInnen, k)
+    ARRAY_PUSH(gezeigtE, e)
+    ARRAY_PUSH(gezeigtBei, bei)
+    ARRAY_PUSH(gezeigtText, text)
+END SUB
+
+' --- Bearbeiten -----------------------------------------------------------------------
+
+' Wem das bearbeitete Ereignis gehoert: seine Liste
+FUNCTION bearbeitetListe() AS ARRAY OF Ereignis
+    DIM leer AS ARRAY OF Ereignis
+    IF LEFT$(bearbeitetBei, 2) = "p:" THEN
+        DIM p AS Person = personVon(b, MID$(bearbeitetBei, 2))
+        IF p <> NIL THEN RETURN p.ereignisse
+    ELSE
+        DIM f AS Familie = familieVon(b, MID$(bearbeitetBei, 2))
+        IF f <> NIL THEN RETURN f.ereignisse
+    END IF
+    RETURN leer
+END FUNCTION
+
+SUB ereignisOeffnen(e AS Ereignis, bei AS STRING, neu AS BOOLEAN)
+    ereignisFeldSchliessen()
+    bearbeitet = e
+    bearbeitetBei = bei
+    bearbeitetNeu = neu
+    DIM wessen AS STRING = ""
+    IF LEFT$(bei, 2) = "f:" THEN
+        DIM f AS Familie = familieVon(b, MID$(bei, 2))
+        DIM namen AS ARRAY OF STRING
+        DIM id AS STRING
+        FOR EACH id IN [f.mann, f.frau]
+            IF personVon(b, id) <> NIL THEN ARRAY_PUSH(namen, vollerName$(personVon(b, id)))
+        NEXT
+        wessen = JOIN$(namen, " und ")
+    ELSE
+        wessen = vollerName$(personVon(b, MID$(bei, 2)))
+    END IF
+    DIM welche AS INTEGER = artIndex(e)
+    GTK_SET_TEXT(ereignisTitelL, IIF(neu AND welche >= 0, "Neues Ereignis von " + wessen, ereignisTitel$(e) + " – " + wessen))
+    setzend = TRUE
+    IF welche >= 0 THEN GTK_SET_SELECTED(dEreignisArt, welche)
+    GTK_SET_TEXT(eEreignisDatum, datumAnzeige$(e.datum))
+    GTK_SET_TEXT(eEreignisOrt, e.ort)
+    GTK_SET_TEXT(eEreignisText, REPLACE$(beschreibung$(e), LF, " "))
+    GTK_SET_TEXT(eBeteiligt, "")
+    GTK_SET_SELECTED(dRolle, MAX(0, ARRAY_INDEXOF(ROLLEN, rolleFuer$(e.art, ""))))
+    setzend = FALSE
+    beschreibungsFeldSetzen()
+    ereignisDatumHinweis()
+    beteiligteAufbauen()
+    vorschlaegeFuellen()
+    GTK_SET_PROPERTY(ereignisZeilen, "visible", FALSE)
+    GTK_SET_PROPERTY(ereignisFeld, "no-show-all", FALSE)
+    GTK_SHOW(ereignisFeld)
+    ' Taufe und Heirat haben ihre Art fest und ihre Felder oben in der Karte
+    GTK_SET_PROPERTY(dEreignisArt, "visible", welche >= 0)
+    GTK_SET_PROPERTY(lEreignisArt, "visible", welche >= 0)
+    GTK_SET_PROPERTY(kEreignisWeg, "visible", welche >= 0)
+    ereignisDatumHinweis()
+    GTK_SET_PROPERTY(beteiligtVorschlag, "visible", LEN(vorschlagIds) > 0)
+    GTK_SET_PROPERTY(IIF(welche >= 0 AND neu, eEreignisDatum, eBeteiligt), "has-focus", TRUE)
+END SUB
+
+' Was ins Feld "Beschreibung" gehoert, je nach Art
+SUB beschreibungsFeldSetzen()
+    IF bearbeitet = NIL THEN RETURN
+    DIM name AS STRING = "Beschreibung"
+    DIM hinweis AS STRING = "Notiz"
+    SELECT CASE bearbeitet.art
+        CASE "RESI"
+            name = "Anschrift"
+            hinweis = "Straße und Hausnummer, Hof, Ortsteil"
+        CASE "EMIG"
+            hinweis = "wohin, mit welchem Schiff"
+        CASE "IMMI"
+            hinweis = "woher"
+        CASE "RELI"
+            name = "Religion"
+            hinweis = "evangelisch, katholisch, reformiert …"
+        CASE "TITL"
+            name = "Titel"
+            hinweis = "Dr., Freiherr, Graf …"
+        CASE "EDUC"
+            name = "Was"
+            hinweis = "Lehre als Bäcker, Studium der Medizin …"
+        CASE "PROP"
+            name = "Was"
+            hinweis = "Hof, Haus, Acker …"
+        CASE "EVEN"
+            IF artIndex(bearbeitet) = ART_SONSTIGES THEN
+                name = "Was"
+                hinweis = "Was geschah? Das wird der Name des Ereignisses"
+            ELSE
+                hinweis = "Truppenteil, Dienstgrad, Einsatzorte"
+            END IF
+    END SELECT
+    GTK_SET_TEXT(lEreignisText, name)
+    GTK_SET_PROPERTY(eEreignisText, "placeholder-text", hinweis)
+END SUB
+
+SUB ereignisDatumHinweis()
+    DIM e AS STRING = TRIM$(GTK_GET_TEXT$(eEreignisDatum))
+    GTK_REMOVE_CLASS(eEreignisDatum, "unklar")
+    GTK_REMOVE_CLASS(lEreignisDatum, "warnung")
+    IF e = "" THEN
+        GTK_SET_PROPERTY(lEreignisDatum, "visible", FALSE)
+        RETURN
+    END IF
+    IF NOT datumVerstanden(e) THEN
+        GTK_ADD_CLASS(eEreignisDatum, "unklar")
+        GTK_ADD_CLASS(lEreignisDatum, "warnung")
+        GTK_SET_TEXT(lEreignisDatum, "nicht verstanden – bleibt als Text stehen")
+        GTK_SET_PROPERTY(lEreignisDatum, "visible", TRUE)
+        RETURN
+    END IF
+    DIM anzeige AS STRING = datumAnzeige$(datumAusEingabe$(e))
+    GTK_SET_TEXT(lEreignisDatum, "verstanden: " + anzeige)
+    GTK_SET_PROPERTY(lEreignisDatum, "visible", anzeige <> e)
+END SUB
+
+' Das Feld zu; ein neues Ereignis, in dem nichts steht, faellt wieder weg
+SUB ereignisFeldSchliessen()
+    IF bearbeitet <> NIL AND bearbeitetNeu AND ereignisLeer(bearbeitet) THEN
+        DIM liste AS ARRAY OF Ereignis = bearbeitetListe()
+        DIM i AS INTEGER = ARRAY_INDEXOF(liste, bearbeitet)
+        IF i >= 0 THEN ARRAY_REMOVE_AT(liste, i)
+    END IF
+    bearbeitet = NIL
+    bearbeitetBei = ""
+    GTK_SET_PROPERTY(ereignisFeld, "visible", FALSE)
+    GTK_SET_PROPERTY(ereignisZeilen, "visible", TRUE)
+END SUB
+
+' Je Beteiligten eine Zeile: "Pate · Heinz Kühn (1930 – 1998)", daneben "–"
+SUB beteiligteAufbauen()
+    GTK_FREE(beteiligteInnen)
+    beteiligteInnen = GTK_BOX(TRUE, 2)
+    GTK_ADD(beteiligteHalter, beteiligteInnen)
+    IF bearbeitet = NIL THEN RETURN
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bearbeitet.beteiligte) - 1
+        DIM t AS Beteiligter = bearbeitet.beteiligte[i]
+        DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
+        DIM text AS STRING = IIF(t.rolle = "", "", t.rolle + " · ") + beteiligterName$(b, t)
+        DIM q AS Person = personVon(b, t.person)
+        IF q <> NIL AND lebensjahre$(q) <> "" THEN text = text + " (" + lebensjahre$(q) + ")"
+        DIM k AS GTKWIDGET = auftragKnopf(text, "", IIF(q = NIL, "", "waehlen:" + t.person), IIF(q = NIL, "Steht nicht im Stammbaum", "Die Person zeigen"), IIF(q = NIL, "beleg", "verwandter"))
+        GTK_SET_PROPERTY(k, "xalign", 0.0)
+        IF q = NIL THEN GTK_SET_PROPERTY(k, "sensitive", FALSE)
+        GTK_ADD(z, k, expand: TRUE)
+        GTK_ADD(z, auftragKnopf("", "list-remove-symbolic", "beteiligtweg:" + STR$(i), "Nicht mehr dabei", "loesen"))
+        GTK_ADD(beteiligteInnen, z)
+    NEXT
+    IF LEN(bearbeitet.beteiligte) = 0 THEN
+        DIM l AS GTKWIDGET = GTK_LABEL("Noch niemand. Tipp einen Namen: steht die Person im Stammbaum, erscheint sie darunter.")
+        GTK_ADD_CLASS(l, "leise")
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "wrap", TRUE)
+        GTK_ADD(beteiligteInnen, l)
+    END IF
+    GTK_SHOW(beteiligteInnen)
+END SUB
+
+' Personen aus dem Stammbaum, die zum getippten Namen passen
+SUB vorschlaegeFuellen()
+    GTK_LISTBOX_CLEAR(beteiligtVorschlag)
+    vorschlagIds = []
+    DIM suche AS STRING = sortierText$(einfach$(GTK_GET_TEXT$(eBeteiligt)))
+    IF LEN(suche) >= 2 AND bearbeitet <> NIL THEN
+        DIM q AS Person
+        FOR EACH q IN b.personen
+            IF LEN(vorschlagIds) >= VORSCHLAEGE THEN EXIT FOR
+            IF LEFT$(bearbeitetBei, 2) = "p:" AND q.id = MID$(bearbeitetBei, 2) THEN CONTINUE
+            IF INSTR(sortierText$(vollerName$(q) + " " + lebensjahre$(q)), suche) < 0 THEN CONTINUE
+            DIM schon AS BOOLEAN = FALSE
+            DIM t AS Beteiligter
+            FOR EACH t IN bearbeitet.beteiligte
+                IF t.person = q.id THEN schon = TRUE
+            NEXT
+            IF schon THEN CONTINUE
+            DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
+            GTK_ADD_CLASS(z, "zeile")
+            GTK_ADD_CLASS(z, "g_" + IIF(q.geschlecht = "M" OR q.geschlecht = "F", q.geschlecht, "U"))
+            DIM l AS GTKWIDGET = GTK_LABEL(vollerName$(q))
+            GTK_SET_PROPERTY(l, "xalign", 0.0)
+            GTK_ADD(z, l, expand: TRUE)
+            DIM j AS GTKWIDGET = GTK_LABEL(lebensjahre$(q))
+            GTK_ADD_CLASS(j, "leise")
+            GTK_ADD(z, j)
+            GTK_ADD(beteiligtVorschlag, z)
+            ARRAY_PUSH(vorschlagIds, q.id)
+        NEXT
+    END IF
+    GTK_SET_PROPERTY(beteiligtVorschlag, "no-show-all", FALSE)
+    GTK_SHOW(beteiligtVorschlag)
+    GTK_SET_PROPERTY(beteiligtVorschlag, "visible", LEN(vorschlagIds) > 0)
+    GTK_SET_PROPERTY(kBeteiligtDazu, "sensitive", einfach$(GTK_GET_TEXT$(eBeteiligt)) <> "")
+END SUB
+
+SUB beteiligtNehmen(personId AS STRING)
+    IF bearbeitet = NIL THEN RETURN
+    DIM rolle AS STRING = ROLLEN[MAX(0, GTK_GET_SELECTED(dRolle))]
+    DIM name AS STRING = einfach$(GTK_GET_TEXT$(eBeteiligt))
+    IF personId <> "" THEN
+        DIM q AS Person = personVon(b, personId)
+        IF q = NIL THEN RETURN
+        rolle = rolleNachGeschlecht$(rolle, q.geschlecht)
+        name = ""
+    ELSEIF name = "" THEN
+        RETURN
+    END IF
+    beteiligtenDazu(bearbeitet, personId, name, rolle)
+    setzend = TRUE
+    GTK_SET_TEXT(eBeteiligt, "")
+    setzend = FALSE
+    aenderung()
+    beteiligteAufbauen()
+    vorschlaegeFuellen()
+    GTK_SET_PROPERTY(eBeteiligt, "has-focus", TRUE)
+END SUB
+
+SUB ereignisTun(auftrag AS STRING)
+    DIM p AS Person = gewaehlte()
+    DIM t AS ARRAY OF STRING = SPLIT$(auftrag, ":")
+    SELECT CASE t[0]
+        CASE "ereignis"
+            DIM i AS INTEGER = INT(VAL(t[1]))
+            IF i >= 0 AND i < LEN(gezeigtE) THEN ereignisOeffnen(gezeigtE[i], gezeigtBei[i], FALSE)
+        CASE "ereignisneu"
+            IF p = NIL THEN RETURN
+            ereignisOeffnen(ereignisNeu(p.ereignisse, 0), "p:" + p.id, TRUE)
+        CASE "paten"
+            IF p = NIL THEN RETURN
+            DIM taufe AS Ereignis = ereignisVon(p.ereignisse, "CHR")
+            DIM neu AS BOOLEAN = taufe = NIL
+            IF neu THEN
+                ereignisSetzen(p.ereignisse, "CHR", "wert", "Y")
+                taufe = ereignisVon(p.ereignisse, "CHR")
+                taufe.wert = ""
+            END IF
+            ereignisOeffnen(taufe, "p:" + p.id, neu)
+        CASE "zeugen"
+            DIM f AS Familie = familieVon(b, t[1])
+            IF f = NIL THEN RETURN
+            DIM heirat AS Ereignis = ereignisVon(f.ereignisse, "MARR")
+            DIM neuH AS BOOLEAN = heirat = NIL
+            IF neuH THEN
+                heirat = NEW Ereignis("MARR")
+                ARRAY_INSERT(f.ereignisse, 0, heirat)
+            END IF
+            ereignisOeffnen(heirat, "f:" + f.id, neuH)
+        CASE "ereigniszu"
+            ereignisFeldSchliessen()
+            personZeigen()
+        CASE "ereignisweg"
+            IF bearbeitet = NIL THEN RETURN
+            DIM liste AS ARRAY OF Ereignis = bearbeitetListe()
+            DIM was AS STRING = ereignisTitel$(bearbeitet)
+            DIM k AS INTEGER = ARRAY_INDEXOF(liste, bearbeitet)
+            IF k >= 0 THEN ARRAY_REMOVE_AT(liste, k)
+            bearbeitet = NIL
+            ereignisFeldSchliessen()
+            aenderung()
+            personZeigen()
+            melden("„" + was + "“ gelöscht")
+        CASE "beteiligtweg"
+            IF bearbeitet = NIL THEN RETURN
+            DIM j AS INTEGER = INT(VAL(t[1]))
+            IF j >= 0 AND j < LEN(bearbeitet.beteiligte) THEN
+                ARRAY_REMOVE_AT(bearbeitet.beteiligte, j)
+                aenderung()
+                beteiligteAufbauen()
+                vorschlaegeFuellen()
+            END IF
+        CASE "beteiligtdazu"
+            beteiligtNehmen("")
+        CASE "beteiligtmit"
+            beteiligtNehmen(t[1])
+        CASE "teilnahme"
+            DIM n AS INTEGER = INT(VAL(t[1]))
+            IF n < 0 OR n >= LEN(gezeigtTeil) THEN RETURN
+            DIM wer AS STRING = gezeigtTeil[n].person
+            IF wer = "" THEN
+                DIM ff AS Familie = familieVon(b, gezeigtTeil[n].familie)
+                wer = IIF(ff.mann <> "", ff.mann, ff.frau)
+            END IF
+            personWaehlen(wer, "karte")
+    END SELECT
+END SUB
+
+' --- Signale ------------------------------------------------------------------------
+
+FUNCTION eArtGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend OR bearbeitet = NIL THEN RETURN FALSE
+    DIM i AS INTEGER = GTK_GET_SELECTED(dEreignisArt)
+    IF i < 0 OR artIndex(bearbeitet) < 0 THEN RETURN FALSE
+    artWechseln(bearbeitet, i)
+    IF bearbeitetNeu THEN GTK_SET_TEXT(ereignisTitelL, "Neues Ereignis: " + ereignisTitel$(bearbeitet))
+    beschreibungsFeldSetzen()
+    setzend = TRUE
+    GTK_SET_TEXT(eEreignisText, REPLACE$(beschreibung$(bearbeitet), LF, " "))
+    GTK_SET_SELECTED(dRolle, MAX(0, ARRAY_INDEXOF(ROLLEN, rolleFuer$(bearbeitet.art, ""))))
+    setzend = FALSE
+    aenderung()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(dEreignisArt, "changed", eArtGeaendert)
+
+FUNCTION eEreignisGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend OR bearbeitet = NIL THEN RETURN FALSE
+    IF w = eEreignisDatum THEN
+        bearbeitet.datum = datumAusEingabe$(GTK_GET_TEXT$(eEreignisDatum))
+        ereignisDatumHinweis()
+    ELSEIF w = eEreignisOrt THEN
+        bearbeitet.ort = einfach$(GTK_GET_TEXT$(eEreignisOrt))
+    ELSE
+        beschreibungSetzen(bearbeitet, GTK_GET_TEXT$(eEreignisText))
+    END IF
+    IF bearbeitet.wert = "Y" AND NOT istMerkmal(bearbeitet.art) THEN bearbeitet.wert = ""
+    feldGeaendert(FALSE)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eEreignisDatum, "changed", eEreignisGeaendert)
+GTK_CONNECT(eEreignisOrt, "changed", eEreignisGeaendert)
+GTK_CONNECT(eEreignisText, "changed", eEreignisGeaendert)
+
+FUNCTION eBeteiligtGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT setzend THEN vorschlaegeFuellen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eBeteiligt, "changed", eBeteiligtGeaendert)
+
+FUNCTION eBeteiligtEingabe(w AS GTKWIDGET) AS BOOLEAN
+    planen("beteiligtdazu")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eBeteiligt, "activate", eBeteiligtEingabe)
+
+FUNCTION vorschlagGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM i AS INTEGER = GTK_GET_SELECTED(beteiligtVorschlag)
+    IF i < 0 OR i >= LEN(vorschlagIds) THEN RETURN FALSE
+    planen("beteiligtmit:" + vorschlagIds[i])
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(beteiligtVorschlag, "row-activated", vorschlagGeklickt)
+
+FUNCTION ereignisTaste(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_EVENT_GET_KEY$() = "Escape" AND bearbeitet <> NIL THEN
+        planen("ereigniszu")
+        RETURN TRUE
+    END IF
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(ereignisFeld, "key-press-event", ereignisTaste)

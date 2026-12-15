@@ -346,11 +346,27 @@ FUNCTION ereignisAus(k AS Knoten) AS Ereignis
             e.notiz = knotenText$(c)
         ELSEIF istBeleg(c) THEN
             ARRAY_PUSH(e.belege, belegAus(c))
+        ELSEIF (c.tag = "ASSO" AND LEFT$(TRIM$(c.wert), 1) = "@" AND RIGHT$(TRIM$(c.wert), 1) = "@") OR (c.tag = "_ASSO" AND TRIM$(c.wert) <> "") THEN
+            ARRAY_PUSH(e.beteiligte, beteiligterAus(c))
         ELSE
             ARRAY_PUSH(e.fremd, c)
         END IF
     NEXT
     RETURN e
+END FUNCTION
+
+' 2 ASSO @I5@ / 3 RELA Pate -- oder 2 _ASSO Johann Müller / 3 RELA Pate
+FUNCTION beteiligterAus(k AS Knoten) AS Beteiligter
+    DIM t AS Beteiligter = IIF(k.tag = "ASSO", NEW Beteiligter(ohneKlammeraffen$(TRIM$(k.wert)), "", ""), NEW Beteiligter("", knotenText$(k), ""))
+    DIM c AS Knoten
+    FOR EACH c IN k.kinder
+        IF c.tag = "RELA" AND t.rolle = "" THEN
+            t.rolle = knotenText$(c)
+        ELSE
+            ARRAY_PUSH(t.fremd, c)
+        END IF
+    NEXT
+    RETURN t
 END FUNCTION
 
 ' Der Nachname aus "Anna /Vogel/" oder "Vogel"
@@ -720,7 +736,7 @@ END SUB
 SUB ereignisSchreiben(aus AS ARRAY OF STRING, e AS Ereignis, ebene AS INTEGER)
     DIM wert AS STRING = gedText$(e.wert)
     ' ein Ereignis ohne Angaben sagt mit Y, dass es geschah
-    IF wert = "" AND e.datum = "" AND e.ort = "" AND ARRAY_INDEXOF(["BIRT", "CHR", "DEAT", "BURI", "CREM", "MARR", "DIV"], e.art) >= 0 AND LEN(e.fremd) = 0 AND LEN(e.belege) = 0 AND e.notiz = "" THEN wert = "Y"
+    IF wert = "" AND e.datum = "" AND e.ort = "" AND ARRAY_INDEXOF(["BIRT", "CHR", "DEAT", "BURI", "CREM", "MARR", "DIV"], e.art) >= 0 AND LEN(e.fremd) = 0 AND LEN(e.belege) = 0 AND LEN(e.beteiligte) = 0 AND e.notiz = "" THEN wert = "Y"
     zeileSchreiben(aus, ebene, "", e.art, wert)
     IF e.typ <> "" THEN zeileSchreiben(aus, ebene + 1, "", "TYPE", gedText$(e.typ))
     IF e.datum <> "" THEN zeileSchreiben(aus, ebene + 1, "", "DATE", e.datum)
@@ -728,6 +744,18 @@ SUB ereignisSchreiben(aus AS ARRAY OF STRING, e AS Ereignis, ebene AS INTEGER)
     IF e.notiz <> "" THEN zeileSchreiben(aus, ebene + 1, "", "NOTE", gedText$(e.notiz))
     belegeSchreiben(aus, e.belege, ebene + 1)
     DIM c AS Knoten
+    DIM t AS Beteiligter
+    FOR EACH t IN e.beteiligte
+        IF t.person <> "" THEN
+            zeileSchreiben(aus, ebene + 1, "", "ASSO", "@" + t.person + "@")
+        ELSE
+            zeileSchreiben(aus, ebene + 1, "", "_ASSO", gedText$(t.name))
+        END IF
+        IF t.rolle <> "" THEN zeileSchreiben(aus, ebene + 2, "", "RELA", gedText$(t.rolle))
+        FOR EACH c IN t.fremd
+            knotenSchreiben(aus, c, ebene + 2)
+        NEXT
+    NEXT
     FOR EACH c IN e.fremd
         knotenSchreiben(aus, c, ebene + 1)
     NEXT

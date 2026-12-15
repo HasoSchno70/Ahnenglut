@@ -77,6 +77,21 @@ CLASS Quelle
     END SUB
 END CLASS
 
+' Wer bei einem Ereignis dabei war: ein Pate bei der Taufe, ein Trauzeuge,
+' wer den Tod anzeigte. Steht die Person im Stammbaum, zeigt person auf sie
+' (GEDCOM: ASSO @I5@), sonst steht nur ihr Name da (_ASSO Johann Müller)
+CLASS Beteiligter
+    DIM person AS STRING            ' "I5", "" = nicht im Stammbaum
+    DIM name AS STRING              ' wenn nicht im Stammbaum: wie im Kirchenbuch
+    DIM rolle AS STRING             ' RELA: "Pate", "Trauzeuge" ...
+    DIM fremd AS ARRAY OF Knoten
+    SUB Init(p AS STRING, n AS STRING, r AS STRING)
+        person = p
+        name = n
+        rolle = r
+    END SUB
+END CLASS
+
 ' Etwas, das einer Person oder Familie geschah
 CLASS Ereignis
     DIM art AS STRING               ' GEDCOM: BIRT, CHR, DEAT, BURI, MARR, OCCU ...
@@ -86,6 +101,7 @@ CLASS Ereignis
     DIM typ AS STRING               ' TYPE, bei EVEN die Art in Worten
     DIM notiz AS STRING
     DIM belege AS ARRAY OF Beleg    ' woher man es weiss
+    DIM beteiligte AS ARRAY OF Beteiligter ' Paten, Trauzeugen ...
     DIM fremd AS ARRAY OF Knoten    ' alles andere darunter (Bilder ...)
     SUB Init(a AS STRING)
         art = a
@@ -183,6 +199,40 @@ FUNCTION ereignisName$(art AS STRING) AS STRING
             RETURN "Volkszählung"
         CASE "TITL"
             RETURN "Titel"
+        CASE "FCOM"
+            RETURN "Erstkommunion"
+        CASE "NATU"
+            RETURN "Einbürgerung"
+        CASE "GRAD"
+            RETURN "Schulabschluss"
+        CASE "WILL"
+            RETURN "Testament"
+        CASE "PROB"
+            RETURN "Nachlass"
+        CASE "ADOP"
+            RETURN "Adoption"
+        CASE "RETI"
+            RETURN "Ruhestand"
+        CASE "PROP"
+            RETURN "Besitz"
+        CASE "NATI"
+            RETURN "Herkunft"
+        CASE "MARC"
+            RETURN "Ehevertrag"
+        CASE "MARS"
+            RETURN "Ehevereinbarung"
+        CASE "MARL"
+            RETURN "Heiratserlaubnis"
+        CASE "ANUL"
+            RETURN "Annullierung"
+        CASE "DIVF"
+            RETURN "Scheidungsantrag"
+        CASE "BLES"
+            RETURN "Segnung"
+        CASE "ORDN"
+            RETURN "Weihe"
+        CASE "CHRA"
+            RETURN "Taufe als Erwachsener"
         CASE "EVEN"
             RETURN "Ereignis"
     END SELECT
@@ -382,7 +432,7 @@ SUB ereignisSetzen(liste AS ARRAY OF Ereignis, art AS STRING, feld AS STRING, we
         CASE "wert"
             e.wert = einfach$(wert)
     END SELECT
-    IF e.datum = "" AND e.ort = "" AND e.wert = "" AND e.notiz = "" AND e.typ = "" AND LEN(e.fremd) = 0 AND LEN(e.belege) = 0 THEN
+    IF e.datum = "" AND e.ort = "" AND e.wert = "" AND e.notiz = "" AND e.typ = "" AND LEN(e.fremd) = 0 AND LEN(e.belege) = 0 AND LEN(e.beteiligte) = 0 THEN
         ARRAY_REMOVE_AT(liste, ARRAY_INDEXOF(liste, e))
     END IF
 END SUB
@@ -738,6 +788,32 @@ SUB personLoeschen(b AS Stammbaum, p AS Person)
     FOR EACH fid IN ARRAY_COPY(p.eigeneFam)
         DIM g AS Familie = familieVon(b, fid)
         IF g <> NIL THEN partnerLoesen(b, p, g)
+    NEXT
+    ' wo sie Pate oder Zeuge war, bleibt ihr Name stehen
+    DIM name AS STRING = vollerName$(p)
+    DIM e AS Ereignis
+    DIM t AS Beteiligter
+    DIM q AS Person
+    FOR EACH q IN b.personen
+        FOR EACH e IN q.ereignisse
+            FOR EACH t IN e.beteiligte
+                IF t.person = p.id THEN
+                    t.person = ""
+                    t.name = name
+                END IF
+            NEXT
+        NEXT
+    NEXT
+    DIM ff AS Familie
+    FOR EACH ff IN b.familien
+        FOR EACH e IN ff.ereignisse
+            FOR EACH t IN e.beteiligte
+                IF t.person = p.id THEN
+                    t.person = ""
+                    t.name = name
+                END IF
+            NEXT
+        NEXT
     NEXT
     ARRAY_REMOVE_AT(b.personen, ARRAY_INDEXOF(b.personen, p))
     nummernNeu(b)

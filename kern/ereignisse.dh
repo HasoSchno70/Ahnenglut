@@ -1,0 +1,329 @@
+' Ahnenglut -- weitere Ereignisse und wer dabei war
+'
+' Neben Geburt, Taufe, Tod und Begraebnis (eigene Felder der Karte) kann eine
+' Person viele Ereignisse haben: Konfirmation, Wohnorte, Auswanderung,
+' Militaerdienst ... Jedes Ereignis kann Beteiligte haben: Paten bei der
+' Taufe, Trauzeugen bei der Heirat, wer einen Tod anzeigte. Ein Beteiligter
+' steht im Stammbaum oder nur mit seinem Namen da.
+'
+' Ohne Oberflaeche; braucht stammbaum und datum.
+
+' Was man in der Karte eintragen kann: Anzeige | GEDCOM | feste Art (TYPE)
+DIM EREIGNIS_ARTEN AS ARRAY OF STRING = ["Konfirmation, Firmung|CONF|", "Erstkommunion|FCOM|", "Wohnort|RESI|", "Auswanderung|EMIG|", "Einwanderung|IMMI|", "Einbürgerung|NATU|", "Militärdienst|EVEN|Militärdienst", "Ausbildung, Studium|EDUC|", "Schulabschluss|GRAD|", "Religion|RELI|", "Titel|TITL|", "Volkszählung|CENS|", "Testament|WILL|", "Nachlass|PROB|", "Adoption|ADOP|", "Ruhestand|RETI|", "Besitz|PROP|", "Sonstiges Ereignis|EVEN|"]
+CONST ART_SONSTIGES = 17
+
+' Merkmale: ihr Wert steht in der Zeile selbst (1 RELI evangelisch)
+DIM MERKMALE AS ARRAY OF STRING = ["OCCU", "RELI", "TITL", "EDUC", "PROP", "NATI", "CAST", "DSCR", "IDNO", "NCHI", "NMR", "SSN", "FACT"]
+
+' Wer dabei sein kann
+DIM ROLLEN AS ARRAY OF STRING = ["Pate", "Patin", "Trauzeuge", "Trauzeugin", "Zeuge", "Zeugin", "Anzeigender", "Pfarrer", "Hebamme", "Beteiligt"]
+
+' Die Ereignisse mit eigenen Feldern in der Karte
+DIM KERN_EREIGNISSE AS ARRAY OF STRING = ["BIRT", "CHR", "BAPM", "DEAT", "BURI"]
+
+' Wo jemand Beteiligter war: bei welchem Ereignis wessen
+CLASS Teilnahme
+    DIM ereignis AS Ereignis
+    DIM person AS STRING            ' wessen Ereignis (oder "")
+    DIM familie AS STRING           ' welcher Familie (oder "")
+    DIM rolle AS STRING
+END CLASS
+
+FUNCTION istMerkmal(art AS STRING) AS BOOLEAN
+    RETURN ARRAY_INDEXOF(MERKMALE, art) >= 0
+END FUNCTION
+
+FUNCTION artTeil$(i AS INTEGER, teil AS INTEGER) AS STRING
+    RETURN SPLIT$(EREIGNIS_ARTEN[i], "|")[teil]
+END FUNCTION
+
+FUNCTION artAnzeige$(i AS INTEGER) AS STRING
+    RETURN artTeil$(i, 0)
+END FUNCTION
+
+' Welche Art aus der Liste es ist; -1 = keine (Geburt, Heirat ...)
+FUNCTION artIndex(e AS Ereignis) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(EREIGNIS_ARTEN) - 1
+        IF artTeil$(i, 1) = e.art AND artTeil$(i, 2) <> "" AND artTeil$(i, 2) = e.typ THEN RETURN i
+    NEXT
+    IF e.art = "EVEN" THEN RETURN ART_SONSTIGES
+    FOR i = 0 TO LEN(EREIGNIS_ARTEN) - 1
+        IF artTeil$(i, 1) = e.art THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' "Militärdienst", "Konfirmation", ein frei benanntes Ereignis
+FUNCTION ereignisTitel$(e AS Ereignis) AS STRING
+    IF (e.art = "EVEN" OR e.art = "FACT") AND e.typ <> "" THEN RETURN e.typ
+    RETURN ereignisName$(e.art)
+END FUNCTION
+
+' Was im Feld "Beschreibung" steht: bei einem Merkmal sein Wert, bei einem
+' frei benannten Ereignis sein Name, sonst die Notiz
+FUNCTION beschreibung$(e AS Ereignis) AS STRING
+    IF istMerkmal(e.art) THEN RETURN e.wert
+    IF e.art = "EVEN" AND artIndex(e) = ART_SONSTIGES THEN RETURN e.typ
+    RETURN e.notiz
+END FUNCTION
+
+SUB beschreibungSetzen(e AS Ereignis, text AS STRING)
+    DIM t AS STRING = TRIM$(text)
+    IF istMerkmal(e.art) THEN
+        e.wert = einfach$(t)
+    ELSEIF e.art = "EVEN" AND artIndex(e) = ART_SONSTIGES THEN
+        e.typ = einfach$(t)
+    ELSE
+        e.notiz = t
+    END IF
+END SUB
+
+' Eine andere Art; die Beschreibung bleibt
+SUB artWechseln(e AS Ereignis, i AS INTEGER)
+    DIM text AS STRING = beschreibung$(e)
+    beschreibungSetzen(e, "")
+    e.art = artTeil$(i, 1)
+    e.typ = artTeil$(i, 2)
+    IF NOT istMerkmal(e.art) AND e.wert = "Y" THEN e.wert = ""
+    beschreibungSetzen(e, text)
+END SUB
+
+' Ein neues Ereignis der Art i, hinten an der Liste
+FUNCTION ereignisNeu(liste AS ARRAY OF Ereignis, i AS INTEGER) AS Ereignis
+    DIM e AS Ereignis = NEW Ereignis(artTeil$(i, 1))
+    e.typ = artTeil$(i, 2)
+    ARRAY_PUSH(liste, e)
+    RETURN e
+END FUNCTION
+
+' Steht nichts darin? (dann darf es beim Schliessen wieder weg)
+FUNCTION ereignisLeer(e AS Ereignis) AS BOOLEAN
+    DIM festeArt AS BOOLEAN = e.art = "EVEN" AND artIndex(e) <> ART_SONSTIGES
+    RETURN e.datum = "" AND e.ort = "" AND (e.wert = "" OR e.wert = "Y") AND e.notiz = "" AND (e.typ = "" OR festeArt) AND LEN(e.belege) = 0 AND LEN(e.beteiligte) = 0 AND LEN(e.fremd) = 0
+END FUNCTION
+
+' --- Beteiligte -----------------------------------------------------------------
+
+FUNCTION beteiligterName$(b AS Stammbaum, t AS Beteiligter) AS STRING
+    IF t.person = "" THEN RETURN t.name
+    DIM p AS Person = personVon(b, t.person)
+    IF p = NIL THEN RETURN "@" + t.person + "@"
+    RETURN vollerName$(p)
+END FUNCTION
+
+' Die passende Rolle: Pate oder Patin bei einer Taufe, Trauzeuge bei einer Heirat
+FUNCTION rolleFuer$(art AS STRING, geschlecht AS STRING) AS STRING
+    DIM frau AS BOOLEAN = geschlecht = "F"
+    SELECT CASE art
+        CASE "CHR", "BAPM", "CHRA", "CONF", "FCOM"
+            RETURN IIF(frau, "Patin", "Pate")
+        CASE "MARR", "ENGA", "MARB", "MARC"
+            RETURN IIF(frau, "Trauzeugin", "Trauzeuge")
+        CASE "DEAT", "BIRT"
+            RETURN "Anzeigender"
+    END SELECT
+    RETURN IIF(frau, "Zeugin", "Zeuge")
+END FUNCTION
+
+' Pate oder Patin, Trauzeuge oder Trauzeugin: nach der Person, die es ist
+FUNCTION rolleNachGeschlecht$(rolle AS STRING, geschlecht AS STRING) AS STRING
+    ' die maennliche Form: Pate, Trauzeuge, Zeuge; die weibliche: Patin, Trauzeugin, Zeugin
+    DIM grund AS STRING = rolle
+    IF rolle = "Patin" OR rolle = "Trauzeugin" OR rolle = "Zeugin" THEN grund = LEFT$(rolle, LEN(rolle) - 2) + "e"
+    IF ARRAY_INDEXOF(["Pate", "Trauzeuge", "Zeuge"], grund) < 0 THEN RETURN rolle
+    IF geschlecht = "F" THEN RETURN LEFT$(grund, LEN(grund) - 1) + "in"
+    IF geschlecht = "M" THEN RETURN grund
+    RETURN rolle
+END FUNCTION
+
+' Die Rolle in der Mehrzahl, als Ueberschrift einer Gruppe
+FUNCTION rollenGruppe$(rolle AS STRING) AS STRING
+    SELECT CASE rolle
+        CASE "Pate", "Patin"
+            RETURN "Paten"
+        CASE "Trauzeuge", "Trauzeugin"
+            RETURN "Trauzeugen"
+        CASE "Zeuge", "Zeugin"
+            RETURN "Zeugen"
+        CASE ""
+            RETURN "Beteiligt"
+    END SELECT
+    RETURN rolle
+END FUNCTION
+
+' "Paten: Johann Müller, Anna Sauer; Zeugen: Karl Kühn"
+FUNCTION beteiligteText$(b AS Stammbaum, e AS Ereignis) AS STRING
+    DIM gruppen AS ARRAY OF STRING
+    DIM namen AS ARRAY OF STRING
+    DIM t AS Beteiligter
+    FOR EACH t IN e.beteiligte
+        DIM g AS STRING = rollenGruppe$(t.rolle)
+        DIM i AS INTEGER = ARRAY_INDEXOF(gruppen, g)
+        IF i < 0 THEN
+            ARRAY_PUSH(gruppen, g)
+            ARRAY_PUSH(namen, beteiligterName$(b, t))
+        ELSE
+            namen[i] = namen[i] + ", " + beteiligterName$(b, t)
+        END IF
+    NEXT
+    DIM aus AS STRING = ""
+    DIM j AS INTEGER
+    FOR j = 0 TO LEN(gruppen) - 1
+        IF aus <> "" THEN aus = aus + "; "
+        aus = aus + gruppen[j] + ": " + namen[j]
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Datum, Ort und Beschreibung in einer Zeile: "1880, Gotha, St. Margarethen"
+FUNCTION ereignisAngaben$(e AS Ereignis) AS STRING
+    DIM teile AS ARRAY OF STRING
+    IF e.datum <> "" THEN ARRAY_PUSH(teile, datumAnzeige$(e.datum))
+    IF e.ort <> "" THEN ARRAY_PUSH(teile, e.ort)
+    DIM d AS STRING = beschreibung$(e)
+    IF d <> "" AND NOT (e.art = "EVEN" AND artIndex(e) = ART_SONSTIGES) THEN ARRAY_PUSH(teile, REPLACE$(d, LF, " "))
+    RETURN JOIN$(teile, ", ")
+END FUNCTION
+
+' Wie es in der Karte steht: "Konfirmation · 1880, Gotha · Paten: ..."
+FUNCTION kartenZeile$(b AS Stammbaum, e AS Ereignis) AS STRING
+    DIM z AS STRING = ereignisTitel$(e)
+    IF ereignisZeichen$(e.art) <> "" THEN z = ereignisZeichen$(e.art) + " " + z
+    DIM a AS STRING = ereignisAngaben$(e)
+    IF a <> "" THEN z = z + " · " + a
+    DIM t AS STRING = beteiligteText$(b, e)
+    IF t <> "" THEN z = z + " · " + t
+    RETURN z
+END FUNCTION
+
+' Was die Karte unter "Weitere Ereignisse" zeigt: alles ausser den eigenen
+' Feldern (Geburt, Taufe, Tod, Begraebnis, der erste Beruf) -- die aber doch,
+' wenn sie Beteiligte haben
+FUNCTION weitereEreignisse(p AS Person) AS ARRAY OF Ereignis
+    DIM aus AS ARRAY OF Ereignis
+    DIM ersterBeruf AS Ereignis = ereignisVon(p.ereignisse, "OCCU")
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        DIM eigenesFeld AS BOOLEAN = e = ersterBeruf OR (ARRAY_INDEXOF(KERN_EREIGNISSE, e.art) >= 0 AND ereignisVon(p.ereignisse, IIF(e.art = "BAPM", "CHR", e.art)) = e)
+        IF NOT eigenesFeld OR LEN(e.beteiligte) > 0 THEN ARRAY_PUSH(aus, e)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Was eine Familie ausser Heirat und Scheidung hat, und die Heirat, wenn sie
+' Trauzeugen hat
+FUNCTION weitereFamilienEreignisse(f AS Familie) AS ARRAY OF Ereignis
+    DIM aus AS ARRAY OF Ereignis
+    DIM e AS Ereignis
+    FOR EACH e IN f.ereignisse
+        DIM eigenesFeld AS BOOLEAN = (e.art = "MARR" OR e.art = "DIV") AND ereignisVon(f.ereignisse, e.art) = e
+        IF NOT eigenesFeld OR LEN(e.beteiligte) > 0 THEN ARRAY_PUSH(aus, e)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Eine Person als Beteiligte dazu; schon dabei = nichts
+FUNCTION beteiligtenDazu(e AS Ereignis, personId AS STRING, name AS STRING, rolle AS STRING) AS Beteiligter
+    DIM t AS Beteiligter
+    FOR EACH t IN e.beteiligte
+        IF personId <> "" AND t.person = personId THEN RETURN t
+        IF personId = "" AND t.person = "" AND sortierText$(t.name) = sortierText$(name) THEN RETURN t
+    NEXT
+    t = NEW Beteiligter(personId, IIF(personId = "", einfach$(name), ""), rolle)
+    ARRAY_PUSH(e.beteiligte, t)
+    RETURN t
+END FUNCTION
+
+' Wo eine Person Pate, Zeuge ... war, nach dem Datum
+FUNCTION beteiligtBei(b AS Stammbaum, id AS STRING) AS ARRAY OF Teilnahme
+    DIM aus AS ARRAY OF Teilnahme
+    DIM p AS Person
+    DIM e AS Ereignis
+    DIM t AS Beteiligter
+    FOR EACH p IN b.personen
+        FOR EACH e IN p.ereignisse
+            FOR EACH t IN e.beteiligte
+                IF t.person = id THEN
+                    DIM n AS Teilnahme = NEW Teilnahme()
+                    n.ereignis = e
+                    n.person = p.id
+                    n.rolle = t.rolle
+                    ARRAY_PUSH(aus, n)
+                END IF
+            NEXT
+        NEXT
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        FOR EACH e IN f.ereignisse
+            FOR EACH t IN e.beteiligte
+                IF t.person = id THEN
+                    DIM m AS Teilnahme = NEW Teilnahme()
+                    m.ereignis = e
+                    m.familie = f.id
+                    m.rolle = t.rolle
+                    ARRAY_PUSH(aus, m)
+                END IF
+            NEXT
+        NEXT
+    NEXT
+    ' nach dem Datum, ohne Datum ans Ende
+    DIM i, j AS INTEGER
+    FOR i = 1 TO LEN(aus) - 1
+        j = i
+        WHILE j > 0 AND teilnahmeSchluessel(aus[j - 1]) > teilnahmeSchluessel(aus[j])
+            DIM x AS Teilnahme = aus[j]
+            aus[j] = aus[j - 1]
+            aus[j - 1] = x
+            j = j - 1
+        WEND
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION teilnahmeSchluessel(n AS Teilnahme) AS INTEGER
+    DIM s AS INTEGER = datumSchluessel(n.ereignis.datum)
+    RETURN IIF(s = 0, 99999999, s)
+END FUNCTION
+
+' "bei der Taufe", "bei der Heirat", "beim Ereignis „Militärdienst“"
+FUNCTION beiWas$(e AS Ereignis) AS STRING
+    SELECT CASE e.art
+        CASE "CHR", "BAPM"
+            RETURN "bei der Taufe"
+        CASE "MARR"
+            RETURN "bei der Heirat"
+        CASE "BIRT"
+            RETURN "bei der Geburt"
+        CASE "DEAT"
+            RETURN "beim Tod"
+        CASE "BURI"
+            RETURN "beim Begräbnis"
+        CASE "CONF"
+            RETURN "bei der Konfirmation"
+        CASE "FCOM"
+            RETURN "bei der Erstkommunion"
+        CASE "ENGA"
+            RETURN "bei der Verlobung"
+    END SELECT
+    RETURN "bei „" + ereignisTitel$(e) + "“"
+END FUNCTION
+
+' "Pate bei der Taufe von Thomas Brenner (1958)"
+FUNCTION teilnahmeText$(b AS Stammbaum, n AS Teilnahme) AS STRING
+    DIM wessen AS STRING = ""
+    IF n.person <> "" THEN
+        wessen = vollerName$(personVon(b, n.person))
+    ELSE
+        DIM f AS Familie = familieVon(b, n.familie)
+        DIM namen AS ARRAY OF STRING
+        DIM id AS STRING
+        FOR EACH id IN [f.mann, f.frau]
+            IF personVon(b, id) <> NIL THEN ARRAY_PUSH(namen, vollerName$(personVon(b, id)))
+        NEXT
+        wessen = JOIN$(namen, " und ")
+    END IF
+    DIM j AS STRING = kurzJahr$(n.ereignis.datum)
+    RETURN IIF(n.rolle = "", "Beteiligt", n.rolle) + " " + beiWas$(n.ereignis) + " von " + wessen + IIF(j = "", "", " (" + j + ")")
+END FUNCTION

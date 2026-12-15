@@ -27,7 +27,7 @@ Erfurt: 6
 Friedrichroda: 2
 Gotha: 16
 Gotha, Hauptfriedhof: 1
-Gotha, St. Margarethen: 1
+Gotha, St. Margarethen: 3
 Ilmenau: 2
 Jena: 3
 Ohrdruf: 2
@@ -35,9 +35,9 @@ Waltershausen: 1
 Weimar: 1
 Ilmenau: Geburt von Elisabeth Vogel, 1912
 Ilmenau: Geburt von Gertrud Vogel, 1934
-got: Gotha / Gotha, Hauptfriedhof / Gotha, St. Margarethen
+got: Gotha / Gotha, St. Margarethen / Gotha, Hauptfriedhof
 margarethen: Gotha, St. Margarethen
-gotha (der Ort selbst nicht): Gotha, Hauptfriedhof / Gotha, St. Margarethen
+gotha (der Ort selbst nicht): Gotha, St. Margarethen / Gotha, Hauptfriedhof
 leer: 0
 aehnlich wie Gotha: Gotha, Hauptfriedhof / Gotha, St. Margarethen
 Kern: ilmenauthuer, Wort: gotha
@@ -74,7 +74,7 @@ umbenannt: 15
 zusammen: 1
 gleich: 0
 Gotha, Hauptfriedhof: 1
-Gotha, St. Margarethen: 1
+Gotha, St. Margarethen: 3
 Gotha, Thüringen: 16
 Fehler: Ein Ort braucht einen Namen
 Erfurt: Heirat von Thomas Brenner und Sabine Kühn, 1984

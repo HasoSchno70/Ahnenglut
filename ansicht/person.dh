@@ -74,12 +74,12 @@ SUB kopfBildNachziehen()
     IF da THEN GTK_REDRAW(pBild)
 END SUB
 
-' Eine Zeile im Raster: Beschriftung links, Feld rechts
 ' „geborene Möller“, bei einem Mann „geborener“
 FUNCTION geborenWort$(geschlecht AS STRING) AS STRING
     RETURN IIF(geschlecht = "M", "geborener", "geborene")
 END FUNCTION
 
+' Eine Zeile im Raster: Beschriftung links, Feld rechts
 FUNCTION feldZeile(g AS GTKWIDGET, zeile AS INTEGER, text AS STRING, feld AS GTKWIDGET) AS GTKWIDGET
     DIM l AS GTKWIDGET = GTK_LABEL(text)
     GTK_SET_PROPERTY(l, "xalign", 1.0)
@@ -147,6 +147,11 @@ DIM lAlter AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(lAlter, "leise")
 GTK_SET_PROPERTY(lAlter, "xalign", 0.0)
 GTK_ATTACH(gLeben, lAlter, 1, LEN(LEBENSDATEN) * 3 + 1)
+
+' Weitere Ereignisse, Paten und Zeugen (ansicht/ereignisse.dh fuellt es)
+GTK_ADD(karte, zwischentitel("Weitere Ereignisse"))
+DIM ereignisPlatz AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(karte, ereignisPlatz)
 
 GTK_ADD(karte, zwischentitel("Notiz"))
 DIM tNotiz AS GTKWIDGET = GTK_TEXTAREA()
@@ -345,6 +350,8 @@ SUB personZeigen()
     wahlSchliessen()
     ortVorschlaegeZu()
     belegFeldSchliessen()
+    ereignisFeldSchliessen()
+    ereignisseAufbauen(p)
     belegeAufbauen(p)
     medienAufbauen(mbPerson, p.id)
     kopfBildNachziehen()
@@ -938,6 +945,8 @@ SUB karteTun(auftrag AS STRING)
             ortStelleZeigen(INT(VAL(t[1])))
         CASE "ortwahl"
             ortWaehlen(MID$(auftrag, LEN("ortwahl:")))
+        CASE "ereignis", "ereignisneu", "paten", "zeugen", "ereigniszu", "ereignisweg", "beteiligtweg", "beteiligtdazu", "beteiligtmit", "teilnahme"
+            ereignisTun(auftrag)
         CASE "beleg"
             belegFeldOeffnen()
         CASE "belegzu"

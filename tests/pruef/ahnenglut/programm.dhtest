@@ -72,7 +72,7 @@ probe: Gotha: 16 Ereignisse | Was dort geschah (16)
 probe: Hinweis: „Ilmenau“ gibt es schon: beide werden ein Ort.
 probe: Hinweis: Alle 16 Stellen heißen danach „Gotha, Thüringen“.
 probe: umbenannt: „Gotha“ heißt jetzt „Gotha, Thüringen“ (16 Stellen) | gewaehlt Gotha, Thüringen | Gotha noch 0
-probe: Vorschlag sichtbar TRUE: Gotha, Thüringen / Gotha, Hauptfriedhof / Gotha, St. Margarethen
+probe: Vorschlag sichtbar TRUE: Gotha, Thüringen / Gotha, St. Margarethen / Gotha, Hauptfriedhof
 probe: Geburtsort jetzt Gotha, Thüringen, Vorschlag sichtbar FALSE
 probe: zurueck: Baum sichtbar TRUE, Orte sichtbar FALSE
 probe: Anna: 2 Bilder, im Baum Anna Brenner, um 1925, Kopfbild sichtbar TRUE, Kacheln 2
@@ -97,4 +97,20 @@ probe: als PDF: TRUE | Gesichert: anna.pdf
 probe: gedruckt: TRUE | 1 Seite gedruckt in gedruckt.pdf
 probe: nach der Notiz: neu gesetzt TRUE, Notiz drin TRUE
 probe: zurueck: Druckseite sichtbar FALSE
+probe: Thomas: ≈ Taufe · 23.02.1958, Gotha, St. Margarethen · Paten: Heinz Kühn, Margarete Fischer
+probe: Heinz: Pate bei der Taufe von Thomas Brenner (1958)
+probe: ein Klick darauf: Thomas Brenner
+probe: Walter: ⚭ Heirat mit Erika Schulz · 1954, Gotha, Thüringen · Trauzeugen: Otto Schulz, Gerhard Lange
+probe: Paten: Taufe – Lena Brenner | Feld offen TRUE | Art zu sehen FALSE | Rolle Pate
+probe: Vorschlag: 1 Heinz Kühn
+probe: dabei: Paten: Heinz Kühn, Ursula Lindner
+probe: Lena: ≈ Taufe · Paten: Heinz Kühn, Ursula Lindner
+probe: in der Datei: TRUE
+probe: neu: Neues Ereignis: Wohnort | Anschrift | verstanden: von 2015
+probe: Lena: ≈ Taufe · Paten: Heinz Kühn, Ursula Lindner / Wohnort · von 2015, Erfurt, Domplatz 3
+probe: leer geschlossen: TRUE
+probe: geloescht: ≈ Taufe · Paten: Heinz Kühn, Ursula Lindner | „Wohnort“ gelöscht
+probe: Trauzeugen: Heirat – Felix Wagner und Lena Brenner | Rolle Trauzeuge | Löschen zu sehen FALSE
+probe: dazu: Trauzeugin Sabine Kühn
+probe: wieder weg: 0
 probe: ende

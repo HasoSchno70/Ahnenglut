@@ -36,6 +36,13 @@
 1 BIRT
 2 DATE 2 FEB 1958
 2 PLAC Gotha
+1 CHR
+2 DATE 23 FEB 1958
+2 PLAC Gotha, St. Margarethen
+2 ASSO @I13@
+3 RELA Pate
+2 _ASSO Margarete Fischer
+3 RELA Patin
 1 OCCU Lokführer
 1 OBJE @M6@
 1 FAMC @F4@
@@ -157,6 +164,10 @@
 2 DATE BEF 1945
 2 NOTE Im Krieg vermisst.
 1 OCCU Bäcker
+1 EVEN
+2 TYPE Militärdienst
+2 DATE FROM 1916 TO 1918
+2 NOTE Infanterie, an der Westfront
 1 OBJE @M1@
 2 _PRIM Y
 1 OBJE @M3@
@@ -226,6 +237,13 @@
 2 PLAC Gotha
 1 CHR
 2 DATE 14 MAY 1865
+2 PLAC Gotha, St. Margarethen
+2 _ASSO Johann Christoph Sauer, Bäckermeister
+3 RELA Pate
+2 _ASSO Maria Dorothea Hartung
+3 RELA Patin
+1 CONF
+2 DATE 1879
 2 PLAC Gotha, St. Margarethen
 1 DEAT
 2 DATE 1930
@@ -318,6 +336,10 @@
 1 WIFE @I11@
 1 MARR
 2 DATE 1954
+2 ASSO @I17@
+3 RELA Trauzeuge
+2 _ASSO Gerhard Lange
+3 RELA Trauzeuge
 2 PLAC Gotha
 1 CHIL @I12@
 1 CHIL @I3@

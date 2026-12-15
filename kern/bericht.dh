@@ -387,6 +387,16 @@ END SUB
 
 ' --- Personenblatt ---
 
+' Unter einem Ereignis: "Paten: Johann Müller, Anna Sauer"
+SUB beteiligteZeilen(b AS Stammbaum, d AS BerichtTeil, e AS Ereignis)
+    DIM t AS STRING = beteiligteText$(b, e)
+    IF t = "" THEN RETURN
+    DIM g AS STRING
+    FOR EACH g IN SPLIT$(t, "; ")
+        datenZeile(d, "", g)
+    NEXT
+END SUB
+
 FUNCTION personenBlatt(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS Bericht
     DIM j AS STRING = lebensjahre$(p)
     DIM r AS Bericht = berichtNeu("person", nameMitGeburt$(p), IIF(j = "", "Personenblatt", j), w)
@@ -408,12 +418,13 @@ FUNCTION personenBlatt(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS Bericht
     DIM e AS Ereignis
     FOR EACH e IN p.ereignisse
         DIM was AS STRING = wannWo$([e], e.art)
-        IF e.art = "OCCU" OR e.art = "RELI" OR e.art = "TITL" OR e.art = "EDUC" THEN was = einfach$(e.wert + IIF(was = "", "", " (" + was + ")"))
-        IF e.art = "EVEN" AND e.typ <> "" THEN
-            datenZeile(d, e.typ, was)
-        ELSE
-            datenZeile(d, ereignisName$(e.art), was)
+        IF istMerkmal(e.art) THEN
+            was = einfach$(e.wert + IIF(was = "", "", " (" + was + ")"))
+        ELSEIF ARRAY_INDEXOF(KERN_EREIGNISSE, e.art) < 0 THEN
+            was = ereignisAngaben$(e)
         END IF
+        datenZeile(d, ereignisTitel$(e), was)
+        beteiligteZeilen(b, d, e)
     NEXT
     DIM alt AS STRING = alter$(ereignisDatum$(p.ereignisse, "BIRT"), ereignisDatum$(p.ereignisse, "DEAT"))
     IF alt <> "" THEN datenZeile(d, "Alter", alt)
@@ -442,6 +453,14 @@ FUNCTION personenBlatt(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS Bericht
             IF qe <> "" THEN datenZeile(et, "", qe)
         END IF
         datenZeile(et, "Heirat", wannWo$(f.ereignisse, "MARR"))
+        IF ereignisVon(f.ereignisse, "MARR") <> NIL THEN beteiligteZeilen(b, et, ereignisVon(f.ereignisse, "MARR"))
+        DIM fe AS Ereignis
+        FOR EACH fe IN f.ereignisse
+            IF fe.art <> "MARR" AND fe.art <> "DIV" THEN
+                datenZeile(et, ereignisTitel$(fe), ereignisAngaben$(fe))
+                beteiligteZeilen(b, et, fe)
+            END IF
+        NEXT
         IF ereignisVon(f.ereignisse, "DIV") <> NIL THEN datenZeile(et, "Scheidung", IIF(wannWo$(f.ereignisse, "DIV") = "", "ja", wannWo$(f.ereignisse, "DIV")))
         DIM kinder AS ARRAY OF Person = kinderVon(b, f)
         DIM i AS INTEGER
@@ -458,6 +477,17 @@ FUNCTION personenBlatt(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS Bericht
         DIM g AS Person
         FOR EACH g IN gs
             datenZeile(gt, nachGeschlecht$(g, "Bruder", "Schwester", "Geschwister"), mitJahren$(g))
+        NEXT
+    END IF
+
+    ' Wo sie Pate oder Zeuge war
+    DIM bei AS ARRAY OF Teilnahme = beteiligtBei(b, p.id)
+    IF LEN(bei) > 0 THEN
+        teil(r, "ueber", "Pate und Zeuge")
+        DIM pt AS BerichtTeil = teil(r, "daten", "")
+        DIM n AS Teilnahme
+        FOR EACH n IN bei
+            datenZeile(pt, "", teilnahmeText$(b, n))
         NEXT
     END IF
 

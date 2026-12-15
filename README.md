@@ -48,6 +48,13 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   `vor 1945`, `zwischen 1850 und 1855`, `1850-1855`, `10.3.1700 (jul.)`. Was
   Ahnenglut nicht versteht, bleibt als Text stehen und wird rot markiert.
 - **Die Liste** links sucht in Namen und Jahren (`brenner 18`).
+- **Weitere Ereignisse, Paten und Zeugen:** unter den Lebensdaten trägt man
+  Konfirmation, Wohnorte, Auswanderung, Militärdienst, Religion, Titel und
+  mehr ein, mit Datum, Ort und Beschreibung. *Paten* und *Trauzeugen* gehören
+  zur Taufe und zur Heirat: wer im Stammbaum steht, wird beim Tippen
+  vorgeschlagen und verknüpft, wer nicht, steht mit seinem Namen da, wie im
+  Kirchenbuch. In der Karte eines Paten steht umgekehrt, wo er Pate oder
+  Zeuge war. Gespeichert wird als `ASSO` mit `RELA` am Ereignis.
 - **Bilder und Dokumente**: Fotos, Urkunden, Briefe, Scans an einer Person
   oder Quelle. *Bild oder Dokument* nimmt eine Datei dazu; ein Klick auf die
   Kachel zeigt Titel, Datei und wer das Bild noch hat, dazu *Öffnen*, *Im
@@ -118,7 +125,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, GEDCOM, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, GEDCOM, Ereignisse, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es
