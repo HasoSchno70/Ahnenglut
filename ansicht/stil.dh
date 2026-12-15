@@ -62,7 +62,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .navigator .g_F { border-left-color: " + misch$(farbe$(t, "nav"), farbe$(t, "g_f"), 0.45) + "; }" + nl
     ' Eingaben in Liste und Karte
     DIM feld AS STRING
-    FOR EACH feld IN [k + " .navigator", k + " .personfeld"]
+    FOR EACH feld IN [k + " .navigator", k + " .personfeld", k + " .seite"]
         c = c + feld + " entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
         c = c + feld + " entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
         c = c + feld + " entry.unklar { border-color: " + farbe$(t, "fehler") + "; }" + nl
@@ -79,27 +79,34 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     NEXT
     ' die Karte rechts
     c = c + k + " .personfeld { border-left: 1px solid " + farbe$(t, "linie") + "; }" + nl
-    c = c + k + " .personfeld .personname { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-size: 20px; }" + nl
-    c = c + k + " .personfeld .verwandt { color: " + farbe$(t, "akzent") + "; font-style: italic; }" + nl
-    c = c + k + " .personfeld button.verwandter { padding: 2px 8px; border-left-width: 3px; }" + nl
-    c = c + k + " .personfeld button.verwandter.g_M { border-left-color: " + farbe$(t, "g_m") + "; }" + nl
-    c = c + k + " .personfeld button.verwandter.g_F { border-left-color: " + farbe$(t, "g_f") + "; }" + nl
-    c = c + k + " .personfeld button.loesen { color: " + farbe$(t, "leise") + "; }" + nl
-    c = c + k + " .personfeld button.vorhanden { color: " + farbe$(t, "b_person") + "; border-style: dashed; padding: 2px 8px; }" + nl
-    ' die Auswahl einer vorhandenen Person
-    c = c + k + " .personfeld .wahl { background-color: " + misch$(farbe$(t, "nav"), farbe$(t, "b_person"), 0.08) + "; border: 1px solid " + farbe$(t, "b_person") + "; border-radius: 4px; padding: 8px; }" + nl
-    c = c + k + " .personfeld .wahltitel { color: " + farbe$(t, "tinte") + "; font-weight: bold; }" + nl
-    c = c + k + " .personfeld .wahl list { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + farbe$(t, "linie") + "; }" + nl
-    c = c + k + " .personfeld .wahl row { padding: 3px 6px; }" + nl
-    c = c + k + " .personfeld .wahl row:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
-    c = c + k + " .personfeld .wahl row label { color: " + farbe$(t, "tinte") + "; }" + nl
-    c = c + k + " .personfeld .wahl row label.leise { color: " + farbe$(t, "leise") + "; }" + nl
-    c = c + k + " .personfeld .wahl box.zeile { border-left: 3px solid transparent; padding-left: 6px; }" + nl
-    c = c + k + " .personfeld .wahl .g_M { border-left-color: " + farbe$(t, "g_m") + "; }" + nl
-    c = c + k + " .personfeld .wahl .g_F { border-left-color: " + farbe$(t, "g_f") + "; }" + nl
-    c = c + k + " .personfeld button.neu { color: " + farbe$(t, "b_person") + "; border-style: dashed; }" + nl
-    c = c + k + " .personfeld button.gefahr:hover { border-color: " + farbe$(t, "fehler") + "; color: " + farbe$(t, "fehler") + "; }" + nl
-    c = c + k + " .personfeld .familie { border-top: 1px solid " + farbe$(t, "linie") + "; padding-top: 6px; margin-top: 4px; }" + nl
+    DIM kf AS STRING
+    FOR EACH kf IN [".personfeld", ".blatt"]
+        c = c + k + " " + kf + " .personname { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-size: 20px; }" + nl
+        c = c + k + " " + kf + " .verwandt { color: " + farbe$(t, "akzent") + "; font-style: italic; }" + nl
+        c = c + k + " " + kf + " button.verwandter { padding: 2px 8px; border-left-width: 3px; }" + nl
+        c = c + k + " " + kf + " button.verwandter.g_M { border-left-color: " + farbe$(t, "g_m") + "; }" + nl
+        c = c + k + " " + kf + " button.verwandter.g_F { border-left-color: " + farbe$(t, "g_f") + "; }" + nl
+        c = c + k + " " + kf + " button.loesen { color: " + farbe$(t, "leise") + "; }" + nl
+        c = c + k + " " + kf + " button.vorhanden { color: " + farbe$(t, "b_person") + "; border-style: dashed; padding: 2px 8px; }" + nl
+        ' die Auswahl einer vorhandenen Person
+        c = c + k + " " + kf + " .wahl { background-color: " + misch$(farbe$(t, "nav"), farbe$(t, "b_person"), 0.08) + "; border: 1px solid " + farbe$(t, "b_person") + "; border-radius: 4px; padding: 8px; }" + nl
+        c = c + k + " " + kf + " .wahltitel { color: " + farbe$(t, "tinte") + "; font-weight: bold; }" + nl
+        c = c + k + " " + kf + " .wahl list { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + farbe$(t, "linie") + "; }" + nl
+        c = c + k + " " + kf + " .wahl row { padding: 3px 6px; }" + nl
+        c = c + k + " " + kf + " .wahl row:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
+        c = c + k + " " + kf + " .wahl row label { color: " + farbe$(t, "tinte") + "; }" + nl
+        c = c + k + " " + kf + " .wahl row label.leise { color: " + farbe$(t, "leise") + "; }" + nl
+        c = c + k + " " + kf + " .wahl box.zeile { border-left: 3px solid transparent; padding-left: 6px; }" + nl
+        c = c + k + " " + kf + " .wahl .g_M { border-left-color: " + farbe$(t, "g_m") + "; }" + nl
+        c = c + k + " " + kf + " .wahl .g_F { border-left-color: " + farbe$(t, "g_f") + "; }" + nl
+        c = c + k + " " + kf + " button.neu { color: " + farbe$(t, "b_person") + "; border-style: dashed; }" + nl
+        c = c + k + " " + kf + " button.gefahr:hover { border-color: " + farbe$(t, "fehler") + "; color: " + farbe$(t, "fehler") + "; }" + nl
+        c = c + k + " " + kf + " .familie { border-top: 1px solid " + farbe$(t, "linie") + "; padding-top: 6px; margin-top: 4px; }" + nl
+        c = c + k + " " + kf + " button.beleg { padding: 2px 8px; border-left-width: 3px; border-left-color: " + farbe$(t, "b_quellen") + "; }" + nl
+        c = c + k + " " + kf + " .wahl box.neu label { color: " + farbe$(t, "b_quellen") + "; font-weight: bold; }" + nl
+        c = c + k + " " + kf + " button.vorschlag { padding: 0 6px; min-height: 0; font-size: 11px; border-style: dashed; color: " + farbe$(t, "b_orte") + "; }" + nl
+    NEXT
+    c = c + k + " .blatt { background-color: " + farbe$(t, "seite") + "; }" + nl
     ' die Leiste ueber dem Baum
     c = c + k + " .baumleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; padding: 3px 8px; }" + nl
     c = c + k + " .baumleiste label { color: " + farbe$(t, "leise") + "; }" + nl
@@ -120,6 +127,7 @@ FUNCTION stilCss$() AS STRING
     NEXT
     ' Abstaende, fuer beide Themen
     c = c + ".personfeld .innen { padding: 10px 14px 14px 14px; }" + CHR$(10)
+    c = c + ".blatt { padding: 14px 24px 24px 24px; }" + CHR$(10)
     c = c + ".navigator .suche { margin: 8px; }" + CHR$(10)
     c = c + ".schiene button label { font-size: 11px; }" + CHR$(10)
     RETURN c

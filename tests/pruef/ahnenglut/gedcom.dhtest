@@ -4,7 +4,7 @@
 === die beispielfamilie
 IMPORT "ag.dh"
 DIM b AS Stammbaum = beispiel()
-PRINT LEN(b.personen); " Personen, "; LEN(b.familien); " Familien, "; LEN(b.sonst); " sonst, Hinweise "; LEN(gedcomHinweise)
+PRINT LEN(b.personen); " Personen, "; LEN(b.familien); " Familien, "; LEN(b.quellen); " Quellen, "; LEN(b.sonst); " sonst, Hinweise "; LEN(gedcomHinweise)
 PRINT "Stammperson "; vollerName$(personVon(b, b.stammperson)); ", Einsender "; b.einsender
 DIM p AS Person = personVon(b, "I15")
 PRINT vollerName$(p); " | "; lebensjahre$(p); " | "; ereignisZeile$(p.ereignisse, "BIRT"); " | "; ereignisZeile$(p.ereignisse, "DEAT")
@@ -16,7 +16,7 @@ PRINT "Ehen von Georg Adam: "; LEN(eigeneFamilien(b, g)); " ("; vollerName$(part
 CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
 IMPORT "{sammlung}/_kern.dh"
 --- erwartet
-29 Personen, 13 Familien, 3 sonst, Hinweise 0
+29 Personen, 13 Familien, 3 Quellen, 2 sonst, Hinweise 0
 Stammperson Lena Brenner, Einsender @U1@
 Friedrich Wilhelm Brenner | 1898 – vor 1945 | * 12.03.1898 Gotha | † vor 1945
 Eltern: Johann Georg Brenner und Christiane Sauer

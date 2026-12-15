@@ -29,6 +29,7 @@ SUB listeFuellen()
         GTK_SET_PROPERTY(n, "ellipsize", "end")
         GTK_ADD(z, n)
         DIM j AS STRING = lebensjahre$(p)
+        IF geborenZusatz$(p) <> "" THEN j = geborenZusatz$(p) + IIF(j = "", "", " · " + j)
         IF p.id = b.stammperson THEN j = IIF(j = "", "", j + " · ") + "Stammperson"
         IF j <> "" THEN
             DIM l AS GTKWIDGET = GTK_LABEL(j)

@@ -1,0 +1,85 @@
+' Orte: zaehlen, finden, vorschlagen, umbenennen und zusammenfuehren.
+
+=== orte zaehlen und finden
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM o AS Ort
+FOR EACH o IN orteListe(b)
+    PRINT o.name; ": "; o.anzahl
+NEXT
+DIM s AS OrtStelle
+FOR EACH s IN ortStellen(b, "Ilmenau")
+    PRINT "Ilmenau: "; stelleText$(b, s)
+NEXT
+PRINT "got: "; JOIN$(ortVorschlaege(b, "got", 5), " / ")
+PRINT "margarethen: "; JOIN$(ortVorschlaege(b, "margarethen", 5), " / ")
+PRINT "gotha (der Ort selbst nicht): "; JOIN$(ortVorschlaege(b, "Gotha", 2), " / ")
+PRINT "leer: "; LEN(ortVorschlaege(b, "  ", 5))
+PRINT "aehnlich wie Gotha: "; JOIN$(ortAehnliche(b, "Gotha"), " / ")
+PRINT "Kern: "; ortKern$("Ilmenau / Thür."); ", Wort: "; ortWort$("Gotha, Hauptfriedhof")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Arnstadt: 5
+Bremen: 1
+Erfurt: 6
+Friedrichroda: 2
+Gotha: 16
+Gotha, Hauptfriedhof: 1
+Gotha, St. Margarethen: 1
+Ilmenau: 2
+Jena: 3
+Ohrdruf: 2
+Waltershausen: 1
+Weimar: 1
+Ilmenau: Geburt von Elisabeth Vogel, 1912
+Ilmenau: Geburt von Gertrud Vogel, 1934
+got: Gotha / Gotha, Hauptfriedhof / Gotha, St. Margarethen
+margarethen: Gotha, St. Margarethen
+gotha (der Ort selbst nicht): Gotha, Hauptfriedhof / Gotha, St. Margarethen
+leer: 0
+aehnlich wie Gotha: Gotha, Hauptfriedhof / Gotha, St. Margarethen
+Kern: ilmenauthuer, Wort: gotha
+
+=== umbenennen und zusammenfuehren
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+' eine zweite Schreibweise
+ereignisSetzen(wer(b, "Karin Brenner").ereignisse, "BIRT", "ort", "gotha ")
+PRINT "aehnlich wie Gotha: "; JOIN$(ortAehnliche(b, "Gotha"), " / ")
+PRINT "umbenannt: "; ortUmbenennen(b, "Gotha", "  Gotha,  Thüringen ")
+PRINT "zusammen: "; ortUmbenennen(b, "gotha", "Gotha, Thüringen")
+PRINT "gleich: "; ortUmbenennen(b, "Gotha, Thüringen", "Gotha, Thüringen")
+DIM o AS Ort
+FOR EACH o IN orteListe(b)
+    IF INSTR(o.name, "Gotha") >= 0 THEN PRINT o.name; ": "; o.anzahl
+NEXT
+TRY
+    ortUmbenennen(b, "Jena", " ")
+CATCH e
+    PRINT "Fehler: "; e
+END TRY
+' die Heirat zaehlt mit (ein Ereignis einer Familie)
+DIM s AS OrtStelle
+FOR EACH s IN ortStellen(b, "Erfurt")
+    PRINT "Erfurt: "; stelleText$(b, s)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+aehnlich wie Gotha: gotha / Gotha, Hauptfriedhof / Gotha, St. Margarethen
+umbenannt: 15
+zusammen: 1
+gleich: 0
+Gotha, Hauptfriedhof: 1
+Gotha, St. Margarethen: 1
+Gotha, Thüringen: 16
+Fehler: Ein Ort braucht einen Namen
+Erfurt: Heirat von Thomas Brenner und Sabine Kühn, 1984
+Erfurt: Geburt von Jonas Brenner, 1985
+Erfurt: Geburt von Lena Brenner, 1988
+Erfurt: Heirat von Felix Wagner und Lena Brenner, 2015
+Erfurt: Geburt von Emil Wagner, 2017
+Erfurt: Geburt von Mia Wagner, 2020

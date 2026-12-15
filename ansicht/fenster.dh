@@ -92,6 +92,9 @@ GTK_MENU_ITEM(menue, "Neue _Person", "person_neu", "<Control><Shift>n")
 GTK_MENU_ITEM(menue, "Person _suchen", "suchen", "<Control>f")
 GTK_MENU_ITEM(menue, "Baum als _Bild oder PDF sichern …", "bild", "<Control>e")
 GTK_MENU_ITEM(menue, "-")
+GTK_MENU_ITEM(menue, "_Quellen (F10)", "quellen")
+GTK_MENU_ITEM(menue, "_Orte (F11)", "orte")
+GTK_MENU_ITEM(menue, "-")
 GTK_MENU_ITEM(menue, "_Nacht ein und aus", "nacht", "<Control><Shift>l")
 GTK_MENU_ITEM(menue, "Ü_ber Ahnenglut", "ueber")
 GTK_MENU_ITEM(menue, "_Beenden", "beenden", "<Control>q")
@@ -109,12 +112,16 @@ GTK_ADD_CLASS(schiene, "schiene")
 DIM kAhnen AS GTKWIDGET = bereichKnopf("go-up-symbolic", "Ahnen", "Die Vorfahren: Eltern, Großeltern … (F5)", "baum", baumArt = "ahnen")
 DIM kNach AS GTKWIDGET = bereichKnopf("go-down-symbolic", "Nachfahren", "Die Nachfahren: Kinder, Enkel … (F6)", "baum", baumArt = "nachfahren")
 DIM kSand AS GTKWIDGET = bereichKnopf("view-dual-symbolic", "Sanduhr", "Vorfahren und Nachfahren zugleich (F7)", "baum", baumArt = "sanduhr")
+DIM kQuellen AS GTKWIDGET = bereichKnopf("accessories-dictionary-symbolic", "Quellen", "Kirchenbücher, Register, Urkunden – und wo sie genannt sind (F10)", "quellen", FALSE)
+DIM kOrte AS GTKWIDGET = bereichKnopf("mark-location-symbolic", "Orte", "Alle Orte, was dort geschah, Schreibweisen zusammenführen (F11)", "orte", FALSE)
 DIM kListe AS GTKWIDGET = bereichKnopf("system-users-symbolic", "Personen", "Die Liste aller Personen (F8)", "personen", listeAn)
 DIM kPerson AS GTKWIDGET = bereichKnopf("avatar-default-symbolic", "Person", "Die Karte der gewählten Person (F9)", "person", personAn)
 DIM kNacht AS GTKWIDGET = bereichKnopf("weather-clear-night-symbolic", "Nacht", "Dunkel (Strg+Umschalt+L)", "", thema = "nacht")
 GTK_ADD(schiene, kAhnen)
 GTK_ADD(schiene, kNach)
 GTK_ADD(schiene, kSand)
+GTK_ADD(schiene, kQuellen)
+GTK_ADD(schiene, kOrte)
 GTK_ADD(schiene, GTK_SEPARATOR())
 GTK_ADD(schiene, kListe)
 GTK_ADD(schiene, kPerson)
@@ -217,7 +224,10 @@ GTK_ADD(tisch, baumLeiste)
 DIM flaeche AS GTKWIDGET = GTK_CANVAS()
 GTK_SET_PROPERTY(flaeche, "can-focus", TRUE)
 GTK_ADD(tisch, flaeche, expand: TRUE)
-GTK_ADD(haupt, tisch, expand: TRUE)
+' die Mitte: der Baum, die Quellen oder die Orte (ansicht/quellen.dh, orte.dh)
+DIM mitteBox AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD(mitteBox, tisch, expand: TRUE)
+GTK_ADD(haupt, mitteBox, expand: TRUE)
 
 ' --- Person -------------------------------------------------------------------
 FUNCTION personZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
@@ -249,13 +259,39 @@ GTK_ADD(aussen, statusLeiste)
 
 ' --- Was die Leisten tun --------------------------------------------------------
 
+' Die Knoepfe oben in der Schiene: einer ist gedrueckt
+SUB schieneSetzen()
+    DIM vorher AS BOOLEAN = setzend
+    setzend = TRUE
+    GTK_SET_CHECKED(kAhnen, mitte = "baum" AND baumArt = "ahnen")
+    GTK_SET_CHECKED(kNach, mitte = "baum" AND baumArt = "nachfahren")
+    GTK_SET_CHECKED(kSand, mitte = "baum" AND baumArt = "sanduhr")
+    GTK_SET_CHECKED(kQuellen, mitte = "quellen")
+    GTK_SET_CHECKED(kOrte, mitte = "orte")
+    setzend = vorher
+END SUB
+
+' In der Mitte steht der Baum, die Quellen oder die Orte
+SUB mitteZeigen(was AS STRING)
+    mitte = was
+    schieneSetzen()
+    GTK_SET_PROPERTY(tisch, "visible", was = "baum")
+    GTK_SET_PROPERTY(quellenSeite, "no-show-all", FALSE)
+    GTK_SET_PROPERTY(orteSeite, "no-show-all", FALSE)
+    IF was = "quellen" THEN GTK_SHOW(quellenSeite) ELSE GTK_SET_PROPERTY(quellenSeite, "visible", FALSE)
+    IF was = "orte" THEN GTK_SHOW(orteSeite) ELSE GTK_SET_PROPERTY(orteSeite, "visible", FALSE)
+    IF was = "quellen" THEN quellenFuellen()
+    IF was = "orte" THEN orteFuellen()
+    IF was = "baum" THEN baumNeu("")
+END SUB
+
 SUB artSetzen(art AS STRING)
     baumArt = art
-    setzend = TRUE
-    GTK_SET_CHECKED(kAhnen, art = "ahnen")
-    GTK_SET_CHECKED(kNach, art = "nachfahren")
-    GTK_SET_CHECKED(kSand, art = "sanduhr")
-    setzend = FALSE
+    mitte = "baum"
+    schieneSetzen()
+    GTK_SET_PROPERTY(tisch, "visible", TRUE)
+    GTK_SET_PROPERTY(quellenSeite, "visible", FALSE)
+    GTK_SET_PROPERTY(orteSeite, "visible", FALSE)
     GTK_SET_PROPERTY(sAhnen, "sensitive", art <> "nachfahren")
     GTK_SET_PROPERTY(lAhnen, "sensitive", art <> "nachfahren")
     GTK_SET_PROPERTY(sNach, "sensitive", art <> "ahnen")
@@ -265,16 +301,26 @@ END SUB
 
 FUNCTION artGeklickt(w AS GTKWIDGET) AS BOOLEAN
     IF setzend THEN RETURN FALSE
+    ' ein Bereich laesst sich nicht abwaehlen, nur ein anderer waehlen
+    IF w = kQuellen THEN
+        mitteZeigen("quellen")
+        RETURN FALSE
+    END IF
+    IF w = kOrte THEN
+        mitteZeigen("orte")
+        RETURN FALSE
+    END IF
     DIM art AS STRING = "sanduhr"
     IF w = kAhnen THEN art = "ahnen"
     IF w = kNach THEN art = "nachfahren"
-    ' ein Bereich laesst sich nicht abwaehlen, nur ein anderer waehlen
     artSetzen(art)
     RETURN FALSE
 END FUNCTION
 GTK_CONNECT(kAhnen, "toggled", artGeklickt)
 GTK_CONNECT(kNach, "toggled", artGeklickt)
 GTK_CONNECT(kSand, "toggled", artGeklickt)
+GTK_CONNECT(kQuellen, "toggled", artGeklickt)
+GTK_CONNECT(kOrte, "toggled", artGeklickt)
 
 SUB listeZeigen(an AS BOOLEAN)
     listeAn = an
@@ -343,6 +389,12 @@ FUNCTION fensterTaste(w AS GTKWIDGET) AS BOOLEAN
             RETURN TRUE
         CASE "F9"
             personFeldZeigen(NOT personAn)
+            RETURN TRUE
+        CASE "F10"
+            mitteZeigen("quellen")
+            RETURN TRUE
+        CASE "F11"
+            mitteZeigen("orte")
             RETURN TRUE
     END SELECT
     RETURN FALSE

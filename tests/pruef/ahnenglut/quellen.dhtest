@@ -1,0 +1,220 @@
+' Quellen und Belege, Geburts- und Ehenamen: lesen, anlegen, loesen, schreiben.
+
+=== die beispielfamilie nennt ihre quellen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM q AS Quelle
+FOR EACH q IN quellenSortiert(b)
+    PRINT q.id; ": "; q.titel; " | "; q.autor; " | "; q.angaben; " | "; q.notiz; " | fremd "; LEN(q.fremd)
+    DIM n AS Nennung
+    FOR EACH n IN nennungen(b, q.id)
+        PRINT "  "; nennungWofuer$(b, n, NIL); " · "; n.beleg.seite
+    NEXT
+NEXT
+DIM g AS Person = wer(b, "Gertrud Vogel")
+FOR EACH n IN belegeVon(b, g)
+    PRINT "Gertrud: "; nennungWofuer$(b, n, g); " · "; belegText$(b, n.beleg)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+S2: Ev. Kirchenbuch Waltershausen, Taufen 1890-1910 | Ev.-Luth. Pfarramt Waltershausen | Landeskirchenarchiv Eisenach |  | fremd 0
+  Geburt von Anna Brenner · Taufen 1900, S. 112, Nr. 7
+S3: Familienstammbuch Kühn | Heinz Kühn |  | Im Besitz der Familie, abgeschrieben 2019. | fremd 0
+  Gertrud Vogel · Seite 2 und 3
+S1: Standesamt Gotha, Geburtsregister |  |  |  | fremd 1
+  Geburt von Friedrich Wilhelm Brenner · Geburtsregister 1898, Nr. 212
+Gertrud: Person · Familienstammbuch Kühn, Seite 2 und 3
+
+=== belege angeben und loesen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS Person = wer(b, "Walter Brenner")
+DIM z AS STRING
+FOR EACH z IN belegZiele(b, w)
+    PRINT "Ziel '"; z; "': "; belegZielName$(b, w, z)
+NEXT
+DIM kb AS Quelle = quelleAnlegen(b, "  Kirchenbuch   Gotha, Taufen 1929 ")
+PRINT "neu: "; kb.id; " '"; kb.titel; "'"
+belegDazu(b, w, "BIRT", kb.id, "S. 12")
+belegDazu(b, w, "BIRT", kb.id, "s. 12 ")
+belegDazu(b, w, "BIRT", kb.id, "S. 13")
+belegDazu(b, w, "", kb.id, "")
+DIM f AS Familie = eigeneFamilien(b, w)[0]
+belegDazu(b, w, "MARR:" + f.id, quelleAnlegen(b, "Standesamt Gotha, Heiratsregister").id, "1954, Nr. 88")
+DIM n AS Nennung
+FOR EACH n IN belegeVon(b, w)
+    PRINT "Walter: "; nennungWofuer$(b, n, w); " · "; belegText$(b, n.beleg)
+NEXT
+' die Heirat ist auch bei Erika belegt
+PRINT "Erika: "; LEN(belegeVon(b, wer(b, "Erika Schulz")))
+TRY
+    belegDazu(b, w, "CHR", kb.id, "")
+CATCH e
+    PRINT "Fehler: "; e
+END TRY
+TRY
+    belegDazu(b, w, "BIRT", "S99", "")
+CATCH e
+    PRINT "Fehler: "; e
+END TRY
+' ein Ereignis, das nur noch einen Beleg traegt, bleibt
+ereignisSetzen(w.ereignisse, "BIRT", "datum", "")
+ereignisSetzen(w.ereignisse, "BIRT", "ort", "")
+PRINT "Geburt noch da: "; ereignisVon(w.ereignisse, "BIRT") <> NIL; ", Belege "; LEN(ereignisVon(w.ereignisse, "BIRT").belege)
+nennungLoesen(b, belegeVon(b, w)[0])
+PRINT "nach dem Loesen: "; LEN(belegeVon(b, w)); ", Quellen "; LEN(b.quellen)
+quelleLoeschen(b, kb)
+PRINT "Quelle geloescht: "; LEN(belegeVon(b, w)); " Belege, Quellen "; LEN(b.quellen); ", "; quelleVon(b, kb.id) = NIL
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Ziel '': Die Person im Ganzen
+Ziel 'BIRT': Geburt
+Ziel 'DEAT': Tod
+Ziel 'BURI': Begräbnis
+Ziel 'OCCU': Beruf
+Ziel 'MARR:F4': Heirat mit Erika Schulz
+neu: S4 'Kirchenbuch Gotha, Taufen 1929'
+Walter: Person · Kirchenbuch Gotha, Taufen 1929
+Walter: Geburt · Kirchenbuch Gotha, Taufen 1929, S. 12
+Walter: Geburt · Kirchenbuch Gotha, Taufen 1929, S. 13
+Walter: Heirat mit Erika Schulz · Standesamt Gotha, Heiratsregister, 1954, Nr. 88
+Erika: 1
+Fehler: Taufe ist nicht eingetragen
+Fehler: Die Quelle S99 gibt es nicht
+Geburt noch da: TRUE, Belege 2
+nach dem Loesen: 3, Quellen 5
+Quelle geloescht: 1 Belege, Quellen 4, TRUE
+
+=== quellen hin und zurueck
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM kb AS Quelle = quelleAnlegen(b, "Brief von Karl an Frieda, 1921")
+kb.autor = "Karl Kühn"
+kb.notiz = "Zwei Seiten," + LF + "mit Foto @ Rückseite"
+belegDazu(b, wer(b, "Karl Kühn"), "", kb.id, "Seite 1")
+DIM t AS STRING = gedcomText$(b, "16 DEC 2026", "")
+DIM z AS STRING
+FOR EACH z IN SPLIT$(t, CR + LF)
+    IF INSTR(z, "SOUR @S") >= 0 OR INSTR(z, "PAGE") >= 0 OR INSTR(z, "TITL") >= 0 OR INSTR(z, "AUTH") >= 0 OR INSTR(z, "PUBL") >= 0 OR INSTR(z, "REPO") >= 0 OR INSTR(z, "Zwei Seiten") >= 0 OR INSTR(z, "Rückseite") >= 0 THEN PRINT z
+NEXT
+DIM c AS Stammbaum = gedcomLesen(t)
+PRINT "wieder gelesen: "; LEN(c.quellen); " Quellen, "; LEN(nennungen(c, "")); " Belege, Hinweise "; LEN(gedcomHinweise); ", gleich "; gedcomText$(c, "16 DEC 2026", "") = t
+PRINT "Notiz: "; REPLACE$(quelleVon(c, kb.id).notiz, LF, " / ")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+1 SOUR @S3@
+2 PAGE Seite 2 und 3
+2 SOUR @S1@
+3 PAGE Geburtsregister 1898, Nr. 212
+2 SOUR @S2@
+3 PAGE Taufen 1900, S. 112, Nr. 7
+1 SOUR @S4@
+2 PAGE Seite 1
+1 TITL Standesamt Gotha, Geburtsregister
+1 REPO @R1@
+1 TITL Ev. Kirchenbuch Waltershausen, Taufen 1890-1910
+1 AUTH Ev.-Luth. Pfarramt Waltershausen
+1 PUBL Landeskirchenarchiv Eisenach
+1 TITL Familienstammbuch Kühn
+1 AUTH Heinz Kühn
+1 TITL Brief von Karl an Frieda, 1921
+1 AUTH Karl Kühn
+1 NOTE Zwei Seiten,
+2 CONT mit Foto @@ Rückseite
+0 @R1@ REPO
+wieder gelesen: 4 Quellen, 4 Belege, Hinweise 0, gleich TRUE
+Notiz: Zwei Seiten, / mit Foto @ Rückseite
+
+=== ehenamen lesen und schreiben
+IMPORT "ag.dh"
+DIM zeilen AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8", "1 SUBM @U1@", "0 @U1@ SUBM", "1 NAME Probe"]
+' wie Ahnenblatt: der Ehename unter dem Geburtsnamen
+ARRAY_PUSH(zeilen, "0 @I1@ INDI")
+ARRAY_PUSH(zeilen, "1 NAME Martha /Lange/")
+ARRAY_PUSH(zeilen, "2 _MARNM Schulz")
+ARRAY_PUSH(zeilen, "1 SEX F")
+' wie Gramps: ein zweiter NAME mit TYPE married, dazu ein Rufname (aka)
+ARRAY_PUSH(zeilen, "0 @I2@ INDI")
+ARRAY_PUSH(zeilen, "1 NAME Anna Maria /Möller/")
+ARRAY_PUSH(zeilen, "2 GIVN Anna Maria")
+ARRAY_PUSH(zeilen, "2 SURN Möller")
+ARRAY_PUSH(zeilen, "1 NAME Mieze /Möller/")
+ARRAY_PUSH(zeilen, "2 TYPE aka")
+ARRAY_PUSH(zeilen, "1 NAME Anna Maria /Brenner/")
+ARRAY_PUSH(zeilen, "2 TYPE married")
+ARRAY_PUSH(zeilen, "2 SURN Brenner")
+ARRAY_PUSH(zeilen, "2 NPFX Frau")
+ARRAY_PUSH(zeilen, "1 SEX F")
+ARRAY_PUSH(zeilen, "1 BIRT")
+ARRAY_PUSH(zeilen, "2 SOUR @S7@")
+ARRAY_PUSH(zeilen, "3 PAGE fehlt")
+' ohne Ehenamen
+ARRAY_PUSH(zeilen, "0 @I3@ INDI")
+ARRAY_PUSH(zeilen, "1 NAME Otto /Schulz/")
+ARRAY_PUSH(zeilen, "1 SEX M")
+ARRAY_PUSH(zeilen, "0 TRLR")
+DIM b AS Stammbaum = gedcomLesen(JOIN$(zeilen, LF))
+DIM p AS Person
+FOR EACH p IN b.personen
+    PRINT p.id; ": "; vollerName$(p); " | geboren '"; p.geboren; "' | "; nameMitGeburt$(p); " | "; listenName$(p); " | fremd "; LEN(p.fremd)
+NEXT
+DIM h AS STRING
+FOR EACH h IN gedcomHinweise
+    PRINT "Hinweis: "; h
+NEXT
+' der Vater einer verheirateten Frau traegt ihren Geburtsnamen
+DIM v AS Person = elternteilAnlegen(b, personVon(b, "I2"), "M")
+PRINT "Vater: "; vollerName$(v)
+PRINT "Suche moeller: "; passtZu(personVon(b, "I2"), "möller"); ", brenner: "; passtZu(personVon(b, "I2"), "brenner")
+' gleich geschrieben ist kein anderer Geburtsname
+DIM o AS Person = personVon(b, "I3")
+o.geboren = "schulz"
+PRINT "Otto: '"; geborenZusatz$(o); "'"
+DIM t AS STRING = gedcomText$(b, "16 DEC 2026", "")
+DIM z AS STRING
+DIM drin AS BOOLEAN = FALSE
+FOR EACH z IN SPLIT$(t, CR + LF)
+    IF LEFT$(z, 2) = "0 " THEN drin = INSTR(z, "INDI") >= 0
+    IF drin AND (INSTR(z, "NAME") >= 0 OR INSTR(z, "TYPE") >= 0 OR INSTR(z, "SURN") >= 0 OR INSTR(z, "NPFX") >= 0 OR INSTR(z, "INDI") >= 0) THEN PRINT z
+NEXT
+DIM c AS Stammbaum = gedcomLesen(t)
+PRINT "wieder gelesen gleich: "; gedcomText$(c, "16 DEC 2026", "") = t; ", "; nameMitGeburt$(personVon(c, "I1"))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+I1: Martha Schulz | geboren 'Lange' | Martha Schulz geb. Lange | Schulz, Martha | fremd 0
+I2: Anna Maria Brenner | geboren 'Möller' | Anna Maria Brenner geb. Möller | Brenner, Anna Maria | fremd 1
+I3: Otto Schulz | geboren '' | Otto Schulz | Schulz, Otto | fremd 0
+Hinweis: Belege auf Quellen, die es nicht gibt, wurden übergangen: @S7@
+Vater: Möller
+Suche moeller: TRUE, brenner: TRUE
+Otto: ''
+0 @I1@ INDI
+1 NAME Martha /Lange/
+2 SURN Lange
+1 NAME Martha /Schulz/
+2 TYPE married
+2 SURN Schulz
+0 @I2@ INDI
+1 NAME Anna Maria /Möller/
+2 SURN Möller
+1 NAME Anna Maria /Brenner/
+2 TYPE married
+2 SURN Brenner
+2 NPFX Frau
+1 NAME Mieze /Möller/
+2 TYPE aka
+0 @I3@ INDI
+1 NAME Otto /Schulz/
+2 SURN Schulz
+0 @I4@ INDI
+1 NAME /Möller/
+2 SURN Möller
+wieder gelesen gleich: TRUE, Martha Schulz geb. Lange

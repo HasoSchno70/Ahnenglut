@@ -26,6 +26,8 @@ IMPORT "kern/text.dh"
 IMPORT "kern/einstellungen.dh"
 IMPORT "kern/datum.dh"
 IMPORT "kern/stammbaum.dh"
+IMPORT "kern/quellen.dh"
+IMPORT "kern/orte.dh"
 IMPORT "kern/gedcom.dh"
 IMPORT "kern/verwandt.dh"
 IMPORT "kern/verbinden.dh"
@@ -89,6 +91,7 @@ DIM zuletztGeaendert AS INTEGER = 0
 DIM gesichertUm AS STRING = ""
 DIM fokusId AS STRING = ""          ' um wen der Baum steht
 DIM wahlId AS STRING = ""           ' wessen Karte rechts steht
+DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte"
 DIM setzend AS BOOLEAN = FALSE      ' das Programm fuellt gerade Felder
 DIM beendet AS BOOLEAN = FALSE
 
@@ -120,6 +123,8 @@ IMPORT "ansicht/fenster.dh"
 IMPORT "ansicht/baum.dh"
 IMPORT "ansicht/liste.dh"
 IMPORT "ansicht/person.dh"
+IMPORT "ansicht/quellen.dh"
+IMPORT "ansicht/orte.dh"
 IMPORT "ansicht/probe.dh"
 
 ' --- Anzeige -------------------------------------------------------------
@@ -213,6 +218,8 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     listeFuellen()
     personZeigen()
     baumNeu("fokus")
+    quellenNachziehen()
+    orteNachziehen()
     titelAktualisieren()
     IF pfad <> "" THEN
         einstSetzen("datei.zuletzt", pfad)
@@ -469,6 +476,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             bildSichernFragen()
         CASE "nacht"
             themaSetzen(IIF(thema = "nacht", "papier", "nacht"))
+        CASE "quellen", "orte"
+            mitteZeigen(tag)
         CASE "suchen"
             IF NOT listeAn THEN listeZeigen(TRUE)
             GTK_SET_PROPERTY(suchFeld, "has-focus", TRUE)

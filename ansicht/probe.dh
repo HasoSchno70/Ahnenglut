@@ -181,6 +181,73 @@ FUNCTION probeWeiter() AS BOOLEAN
             GTK_SET_TEXT(wahlSuche, "hans")
             karteTun("verbindeMit:" + wahlIds[0])
             pz("Geschwister von Karin: " + STR$(LEN(geschwisterVon(b, personVon(b, wahlId)))) + ", " + zahlText$())
+        CASE 15
+            ' eine verheiratete Frau: Ehename und Geburtsname, dann ihr Vater
+            personWaehlen(werHeisst$("Anna Hoffmann"), "karte")
+            DIM anna AS Person = personVon(b, wahlId)
+            GTK_SET_TEXT(eNachname, "Brenner")
+            GTK_SET_TEXT(eGeboren, "Hoffmann")
+            pz("Anna: " + nameMitGeburt$(anna) + " | " + GTK_GET_TEXT$(pJahre) + " | Liste " + listenName$(anna))
+            karteTun("vater")
+            DIM av AS Person = vaterVon(b, anna)
+            pz("ihr Vater heisst " + av.nachname + ", " + zahlText$())
+            GTK_SET_TEXT(suchFeld, "hoffmann")
+            pz("Suche hoffmann: " + GTK_GET_TEXT$(listenKopf))
+            GTK_SET_TEXT(suchFeld, "")
+            ' eine neue Quelle fuer ihre Geburt
+            personWaehlen(anna.id, "karte")
+            karteTun("beleg")
+            pz("Quelle angeben: offen " + STR$(GTK_GET_PROPERTY_BOOL(belegFeld, "visible")) + ", wofuer " + belegZielName$(b, anna, belegZielListe[GTK_GET_SELECTED(dBelegZiel)]) + " (" + STR$(LEN(belegZielListe)) + " Ziele)")
+            GTK_SET_TEXT(eBelegSuche, "Kirchenbuch Jena, Taufen 1980-1990")
+            GTK_SET_TEXT(eBelegSeite, "S. 41, Nr. 3")
+            pz("zur Wahl: " + STR$(LEN(belegQuellenIds)) + ", die erste neu " + STR$(belegQuellenIds[0] = ""))
+            karteTun("belegnehmen")
+            pz("belegt: " + STR$(LEN(belegeVon(b, anna))) + ", Quellen " + STR$(LEN(b.quellen)) + ", Feld offen " + STR$(GTK_GET_PROPERTY_BOOL(belegFeld, "visible")))
+            ' eine vorhandene fuer die Heirat, mit Eingabe
+            karteTun("beleg")
+            GTK_SET_SELECTED(dBelegZiel, LEN(belegZielListe) - 1)
+            GTK_SET_TEXT(eBelegSuche, "familienstamm")
+            pz("familienstamm: " + STR$(LEN(belegQuellenIds)) + ", gewaehlt " + quelleName$(quelleVon(b, belegQuellenIds[GTK_GET_SELECTED(belegQuellen)])))
+            belegEingabe(eBelegSuche)
+        CASE 16
+            DIM an AS Person = personVon(b, wahlId)
+            DIM bn AS Nennung
+            FOR EACH bn IN belegeVon(b, an)
+                pz("Beleg: " + nennungWofuer$(b, bn, an) + " · " + belegText$(b, bn.beleg))
+            NEXT
+            GTK_SNAPSHOT(karte, datenOrdner + "/quellenkarte.png")
+            ' die Seite der Quellen
+            quelleZeigen("S3")
+            pz("Mitte " + mitte + ", Baum sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(tisch, "visible")) + ", " + GTK_GET_TEXT$(quellenKopf) + ", " + GTK_GET_TEXT$(qName) + ", " + GTK_GET_TEXT$(qGenanntTitel))
+            GTK_SET_TEXT(eqAngaben, "Familienbesitz, Mappe 2")
+            pz("geaendert: " + quelleVon(b, "S3").angaben)
+            GTK_SNAPSHOT(fenster, datenOrdner + "/quellen.png")
+            karteTun("nennung:0")
+            pz("Nennung 0 zeigt " + vollerName$(personVon(b, wahlId)))
+            GTK_SET_TEXT(qSuche, "kirchenbuch")
+            pz("Suche kirchenbuch: " + GTK_GET_TEXT$(quellenKopf))
+            GTK_SET_TEXT(qSuche, "")
+        CASE 17
+            ' die Orte
+            mitteZeigen("orte")
+            pz("Orte: " + GTK_GET_TEXT$(orteKopf) + ", Quellen sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(quellenSeite, "visible")))
+            ortWaehlen("Gotha")
+            pz("Gotha: " + GTK_GET_TEXT$(oZahl) + " | " + GTK_GET_TEXT$(oDaTitel))
+            GTK_SET_TEXT(eoNeu, "Ilmenau")
+            pz("Hinweis: " + GTK_GET_TEXT$(oUmHinweis))
+            GTK_SET_TEXT(eoNeu, "Gotha, Thüringen")
+            pz("Hinweis: " + GTK_GET_TEXT$(oUmHinweis))
+            GTK_SNAPSHOT(fenster, datenOrdner + "/orte.png")
+            karteTun("ortum")
+            pz("umbenannt: " + GTK_GET_TEXT$(statusLinks) + " | gewaehlt " + ortName + " | Gotha noch " + STR$(LEN(ortStellen(b, "Gotha"))))
+            ' beim Tippen in der Karte: Orte, die schon da sind
+            personWaehlen("I16", "karte")             ' Anna Brenner geb. Möller
+            GTK_SET_TEXT(eOrt[0], "gotha")
+            pz("Vorschlag sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(ortVorschlag[0], "visible")) + ": " + JOIN$(ortVorschlaege(b, "gotha", 3), " / "))
+            karteTun("ort:0:Gotha, Thüringen")
+            pz("Geburtsort jetzt " + ereignisOrt$(personVon(b, wahlId).ereignisse, "BIRT") + ", Vorschlag sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(ortVorschlag[0], "visible")))
+            mitteZeigen("baum")
+            pz("zurueck: Baum sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(tisch, "visible")) + ", Orte sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(orteSeite, "visible")))
         CASE ELSE
             pz("ende")
             beenden()

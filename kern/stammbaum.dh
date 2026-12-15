@@ -27,6 +27,30 @@ CLASS Knoten
     END SUB
 END CLASS
 
+' Wo etwas belegt ist: eine Quelle (SOUR) und die Stelle darin (PAGE)
+CLASS Beleg
+    DIM quelle AS STRING            ' "S1"
+    DIM seite AS STRING             ' "S. 34, Nr. 12" -- die Stelle in der Quelle
+    DIM fremd AS ARRAY OF Knoten    ' QUAY, DATA, Bilder ... wie gelesen
+    SUB Init(q AS STRING, s AS STRING)
+        quelle = q
+        seite = s
+    END SUB
+END CLASS
+
+' Eine Quelle: Kirchenbuch, Standesamtsregister, Brief, Grabstein ...
+CLASS Quelle
+    DIM id AS STRING                ' "S1"
+    DIM titel AS STRING             ' TITL
+    DIM autor AS STRING             ' AUTH: wer sie schrieb oder fuehrte
+    DIM angaben AS STRING           ' PUBL: Archiv, Signatur, Verlag
+    DIM notiz AS STRING
+    DIM fremd AS ARRAY OF Knoten
+    SUB Init(i AS STRING)
+        id = i
+    END SUB
+END CLASS
+
 ' Etwas, das einer Person oder Familie geschah
 CLASS Ereignis
     DIM art AS STRING               ' GEDCOM: BIRT, CHR, DEAT, BURI, MARR, OCCU ...
@@ -35,7 +59,8 @@ CLASS Ereignis
     DIM wert AS STRING              ' Beruf bei OCCU, "Y" bei einem Ereignis ohne Angaben
     DIM typ AS STRING               ' TYPE, bei EVEN die Art in Worten
     DIM notiz AS STRING
-    DIM fremd AS ARRAY OF Knoten    ' alles andere darunter (Quellen, Bilder ...)
+    DIM belege AS ARRAY OF Beleg    ' woher man es weiss
+    DIM fremd AS ARRAY OF Knoten    ' alles andere darunter (Bilder ...)
     SUB Init(a AS STRING)
         art = a
     END SUB
@@ -44,13 +69,16 @@ END CLASS
 CLASS Person
     DIM id AS STRING                ' "I1" (in der Datei "@I1@")
     DIM vornamen AS STRING
-    DIM nachname AS STRING          ' bei Frauen nach altem Brauch der Geburtsname
+    DIM nachname AS STRING          ' der Name, den sie trug (nach der Heirat der Ehename)
+    DIM geboren AS STRING           ' der Geburtsname, wenn er anders war; "" = derselbe
     DIM geschlecht AS STRING        ' "M", "F" oder "U"
     DIM ereignisse AS ARRAY OF Ereignis
     DIM notiz AS STRING
     DIM elternFam AS ARRAY OF STRING ' FAMC, die erste sind die leiblichen Eltern
     DIM eigeneFam AS ARRAY OF STRING ' FAMS, in der Reihenfolge der Ehen
     DIM nameFremd AS ARRAY OF Knoten ' was unter NAME stand ausser GIVN und SURN
+    DIM eheNameFremd AS ARRAY OF Knoten ' dasselbe unter dem Ehenamen
+    DIM belege AS ARRAY OF Beleg    ' Quellen zur Person im Ganzen
     DIM fremd AS ARRAY OF Knoten
     SUB Init(i AS STRING)
         id = i
@@ -76,7 +104,9 @@ CLASS Stammbaum
     DIM familien AS ARRAY OF Familie
     DIM pNr AS MAP OF INTEGER       ' Person -> ihr Platz in personen
     DIM fNr AS MAP OF INTEGER
-    DIM sonst AS ARRAY OF Knoten    ' Quellen, Notizen, Bilder, Einsender ... wie gelesen
+    DIM quellen AS ARRAY OF Quelle
+    DIM qNr AS MAP OF INTEGER
+    DIM sonst AS ARRAY OF Knoten    ' Notizen, Bilder, Archive, Einsender ... wie gelesen
     DIM stammperson AS STRING       ' von wem aus Verwandtschaft gerechnet wird
     DIM einsender AS STRING         ' "@U1@" aus dem Kopf der Datei, "" = keiner
     DIM quelleProgramm AS STRING    ' welches Programm die Datei schrieb
@@ -158,12 +188,16 @@ END FUNCTION
 SUB nummernNeu(b AS Stammbaum)
     MAPCLEAR(b.pNr)
     MAPCLEAR(b.fNr)
+    MAPCLEAR(b.qNr)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(b.personen) - 1
         b.pNr[b.personen[i].id] = i
     NEXT
     FOR i = 0 TO LEN(b.familien) - 1
         b.fNr[b.familien[i].id] = i
+    NEXT
+    FOR i = 0 TO LEN(b.quellen) - 1
+        b.qNr[b.quellen[i].id] = i
     NEXT
 END SUB
 
@@ -182,13 +216,22 @@ FUNCTION familieVon(b AS Stammbaum, id AS STRING) AS Familie
     RETURN b.familien[i]
 END FUNCTION
 
-' Die naechste freie Nummer: "I17", "F9"
+FUNCTION quelleVon(b AS Stammbaum, id AS STRING) AS Quelle
+    IF id = "" THEN RETURN NIL
+    DIM i AS INTEGER = MAPGETOR(b.qNr, id, -1)
+    IF i < 0 THEN RETURN NIL
+    RETURN b.quellen[i]
+END FUNCTION
+
+' Die naechste freie Nummer: "I17", "F9", "S3"
 FUNCTION freieId$(b AS Stammbaum, vorsilbe AS STRING) AS STRING
     DIM n AS INTEGER = 1
-    IF vorsilbe = "I" THEN n = LEN(b.personen) + 1 ELSE n = LEN(b.familien) + 1
+    IF vorsilbe = "I" THEN n = LEN(b.personen) + 1
+    IF vorsilbe = "F" THEN n = LEN(b.familien) + 1
+    IF vorsilbe = "S" THEN n = LEN(b.quellen) + 1
     WHILE TRUE
         DIM id AS STRING = vorsilbe + STR$(n)
-        IF NOT MAPHAS(b.pNr, id) AND NOT MAPHAS(b.fNr, id) THEN RETURN id
+        IF NOT MAPHAS(b.pNr, id) AND NOT MAPHAS(b.fNr, id) AND NOT MAPHAS(b.qNr, id) THEN RETURN id
         n = n + 1
     WEND
     RETURN ""
@@ -202,6 +245,11 @@ END SUB
 SUB familieAufnehmen(b AS Stammbaum, f AS Familie)
     b.fNr[f.id] = LEN(b.familien)
     ARRAY_PUSH(b.familien, f)
+END SUB
+
+SUB quelleAufnehmen(b AS Stammbaum, q AS Quelle)
+    b.qNr[q.id] = LEN(b.quellen)
+    ARRAY_PUSH(b.quellen, q)
 END SUB
 
 FUNCTION personAnlegen(b AS Stammbaum, vornamen AS STRING, nachname AS STRING, geschlecht AS STRING) AS Person
@@ -281,7 +329,7 @@ SUB ereignisSetzen(liste AS ARRAY OF Ereignis, art AS STRING, feld AS STRING, we
         CASE "wert"
             e.wert = einfach$(wert)
     END SELECT
-    IF e.datum = "" AND e.ort = "" AND e.wert = "" AND e.notiz = "" AND e.typ = "" AND LEN(e.fremd) = 0 THEN
+    IF e.datum = "" AND e.ort = "" AND e.wert = "" AND e.notiz = "" AND e.typ = "" AND LEN(e.fremd) = 0 AND LEN(e.belege) = 0 THEN
         ARRAY_REMOVE_AT(liste, ARRAY_INDEXOF(liste, e))
     END IF
 END SUB
@@ -293,6 +341,25 @@ FUNCTION vollerName$(p AS Person) AS STRING
     DIM n AS STRING = einfach$(p.vornamen + " " + p.nachname)
     IF n = "" THEN RETURN "(ohne Namen)"
     RETURN n
+END FUNCTION
+
+' Der Geburtsname: bei einer verheirateten Frau oft ein anderer als der Nachname
+FUNCTION geburtsname$(p AS Person) AS STRING
+    IF p.geboren <> "" THEN RETURN p.geboren
+    RETURN p.nachname
+END FUNCTION
+
+' "geb. Vogel", "" = kein anderer Geburtsname
+FUNCTION geborenZusatz$(p AS Person) AS STRING
+    IF p = NIL THEN RETURN ""
+    IF p.geboren = "" OR sortierText$(p.geboren) = sortierText$(p.nachname) THEN RETURN ""
+    RETURN "geb. " + p.geboren
+END FUNCTION
+
+' "Gertrud Kühn geb. Vogel"
+FUNCTION nameMitGeburt$(p AS Person) AS STRING
+    DIM z AS STRING = geborenZusatz$(p)
+    RETURN vollerName$(p) + IIF(z = "", "", " " + z)
 END FUNCTION
 
 ' "Müller, Johann Georg" fuer Listen
@@ -324,8 +391,13 @@ FUNCTION ereignisZeile$(liste AS ARRAY OF Ereignis, art AS STRING) AS STRING
     RETURN ereignisZeichen$(art) + " " + teile
 END FUNCTION
 
+' Teile eines Sortierschluessels: CHR$(1) liegt vor jedem Zeichen, so kommt
+' "Brenner" vor "Brenner-Schulz" und "Gotha" vor "Gotha, Hauptfriedhof"
+CONST SORT_FUGE = 1
+
 FUNCTION sortSchluessel$(p AS Person) AS STRING
-    RETURN sortierText$(p.nachname) + "|" + sortierText$(p.vornamen) + "|" + PADL$(STR$(datumSchluessel(ereignisDatum$(p.ereignisse, "BIRT"))), 8, "0") + "|" + p.id
+    DIM f AS STRING = CHR$(SORT_FUGE)
+    RETURN sortierText$(p.nachname) + f + sortierText$(p.vornamen) + f + PADL$(STR$(datumSchluessel(ereignisDatum$(p.ereignisse, "BIRT"))), 8, "0") + f + p.id
 END FUNCTION
 
 ' Alle, nach Nachname, Vorname und Geburt
@@ -339,7 +411,7 @@ FUNCTION personenSortiert(b AS Stammbaum) AS ARRAY OF Person
     DIM aus AS ARRAY OF Person
     DIM s AS STRING
     FOR EACH s IN schluessel
-        DIM teile AS ARRAY OF STRING = SPLIT$(s, "|")
+        DIM teile AS ARRAY OF STRING = SPLIT$(s, CHR$(SORT_FUGE))
         ARRAY_PUSH(aus, personVon(b, teile[LEN(teile) - 1]))
     NEXT
     RETURN aus
@@ -349,7 +421,7 @@ END FUNCTION
 FUNCTION passtZu(p AS Person, suche AS STRING) AS BOOLEAN
     DIM s AS STRING = sortierText$(einfach$(suche))
     IF s = "" THEN RETURN TRUE
-    DIM name AS STRING = sortierText$(p.vornamen + " " + p.nachname + " " + lebensjahre$(p))
+    DIM name AS STRING = sortierText$(p.vornamen + " " + p.nachname + " " + p.geboren + " " + lebensjahre$(p))
     DIM w AS STRING
     FOR EACH w IN SPLIT$(s, " ")
         IF INSTR(name, w) < 0 THEN RETURN FALSE
@@ -511,7 +583,8 @@ FUNCTION elternteilAnlegen(b AS Stammbaum, p AS Person, geschlecht AS STRING) AS
     IF geschlecht = "M" AND f.mann <> "" THEN RETURN NIL
     IF geschlecht = "F" AND f.frau <> "" THEN RETURN NIL
     ' der Vater traegt meist den Namen des Kindes
-    DIM name AS STRING = IIF(geschlecht = "M", p.nachname, "")
+    ' der Vater traegt den Geburtsnamen, nicht den Namen aus der Ehe
+    DIM name AS STRING = IIF(geschlecht = "M", geburtsname$(p), "")
     DIM e AS Person = personAnlegen(b, "", name, geschlecht)
     partnerSetzen(b, f, e)
     RETURN e

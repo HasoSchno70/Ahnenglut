@@ -53,4 +53,25 @@ probe: fuer Lena: Urgroßvater, 31 Personen · 13 Familien
 probe: Kekule 14: Gustav Kranz
 probe: Esc: Wahl offen FALSE
 probe: Geschwister von Karin: 2, 32 Personen · 13 Familien
+probe: Anna: Anna Brenner geb. Hoffmann | geb. Hoffmann · * 1987 | Liste Brenner, Anna
+probe: ihr Vater heisst Hoffmann, 33 Personen · 14 Familien
+probe: Suche hoffmann: Personen (2 von 33)
+probe: Quelle angeben: offen TRUE, wofuer Geburt (3 Ziele)
+probe: zur Wahl: 1, die erste neu TRUE
+probe: belegt: 1, Quellen 4, Feld offen FALSE
+probe: familienstamm: 2, gewaehlt Familienstammbuch Kühn
+probe: Beleg: Geburt · Kirchenbuch Jena, Taufen 1980-1990, S. 41, Nr. 3
+probe: Beleg: Heirat mit Jonas Brenner · Familienstammbuch Kühn
+probe: Mitte quellen, Baum sichtbar FALSE, Quellen (4), Familienstammbuch Kühn, Genannt bei (2)
+probe: geaendert: Familienbesitz, Mappe 2
+probe: Nennung 0 zeigt Gertrud Vogel
+probe: Suche kirchenbuch: Quellen (2 von 4)
+probe: Orte: Orte (12), Quellen sichtbar FALSE
+probe: Gotha: 16 Ereignisse | Was dort geschah (16)
+probe: Hinweis: „Ilmenau“ gibt es schon: beide werden ein Ort.
+probe: Hinweis: Alle 16 Stellen heißen danach „Gotha, Thüringen“.
+probe: umbenannt: „Gotha“ heißt jetzt „Gotha, Thüringen“ (16 Stellen) | gewaehlt Gotha, Thüringen | Gotha noch 0
+probe: Vorschlag sichtbar TRUE: Gotha, Thüringen / Gotha, Hauptfriedhof / Gotha, St. Margarethen
+probe: Geburtsort jetzt Gotha, Thüringen, Vorschlag sichtbar FALSE
+probe: zurueck: Baum sichtbar TRUE, Orte sichtbar FALSE
 probe: ende

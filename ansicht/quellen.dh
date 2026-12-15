@@ -1,0 +1,306 @@
+' Ahnenglut -- die Quellen (in der Mitte statt des Baums)
+'
+' Links alle Quellen mit Suche, rechts die gewaehlte: Titel, wer sie fuehrte,
+' wo sie liegt, eine Notiz -- und wo sie genannt ist. Ein Klick dort zeigt
+' die Person. Angegeben wird eine Quelle in der Karte der Person.
+
+DIM quellenIds AS ARRAY OF STRING           ' Zeile -> Quelle
+DIM quelleId AS STRING = ""                 ' die gewaehlte
+DIM quellNennungen AS ARRAY OF Nennung
+
+FUNCTION quellenZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM quellenSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(quellenSeite, "seite")
+GTK_SET_PROPERTY(quellenSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, quellenSeite, expand: TRUE)
+DIM quellenKopf AS GTKWIDGET = feldKopf("Quellen", quellenSeite, "quellen", quellenZuGeklickt)
+DIM quellenInnen AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD(quellenSeite, quellenInnen, expand: TRUE)
+
+' --- links: die Liste ---
+DIM qLinks AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(qLinks, "navigator")
+GTK_SET_PROPERTY(qLinks, "width-request", 300)
+DIM qSuche AS GTKWIDGET = GTK_ENTRY("")
+GTK_ADD_CLASS(qSuche, "suche")
+GTK_SET_PROPERTY(qSuche, "placeholder-text", "Titel, Archiv, Pfarramt suchen …")
+GTK_SET_PROPERTY(qSuche, "primary-icon-name", "edit-find-symbolic")
+GTK_ADD(qLinks, qSuche)
+DIM qRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(qRoll, "hscrollbar-policy", "never")
+DIM qListe AS GTKWIDGET = GTK_LISTBOX()
+GTK_ADD(qRoll, qListe)
+GTK_ADD(qLinks, qRoll, expand: TRUE)
+DIM qFuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_SET_PROPERTY(qFuss, "margin", 8)
+DIM kQuelleNeu AS GTKWIDGET = GTK_BUTTON("Neue Quelle", "list-add-symbolic")
+GTK_SET_PROPERTY(kQuelleNeu, "always-show-image", TRUE)
+GTK_SET_PROPERTY(kQuelleNeu, "tooltip-text", "Eine Quelle anlegen, noch ohne Beleg")
+GTK_ADD(qFuss, kQuelleNeu, expand: TRUE)
+GTK_ADD(qLinks, qFuss)
+GTK_ADD(quellenInnen, qLinks)
+
+' --- rechts: die gewaehlte ---
+DIM qRechtsRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(qRechtsRoll, "hscrollbar-policy", "never")
+DIM qRechts AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(qRechts, "innen")
+GTK_ADD_CLASS(qRechts, "blatt")
+GTK_ADD(qRechtsRoll, qRechts)
+GTK_ADD(quellenInnen, qRechtsRoll, expand: TRUE)
+
+DIM qLeer AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(qLeer, "leise")
+GTK_SET_PROPERTY(qLeer, "wrap", TRUE)
+GTK_SET_PROPERTY(qLeer, "xalign", 0.0)
+GTK_SET_PROPERTY(qLeer, "margin-top", 24)
+GTK_ADD(qRechts, qLeer)
+
+DIM qKarte AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_SET_PROPERTY(qKarte, "no-show-all", TRUE)
+GTK_ADD(qRechts, qKarte)
+DIM qName AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(qName, "personname")
+GTK_SET_PROPERTY(qName, "xalign", 0.0)
+GTK_SET_PROPERTY(qName, "wrap", TRUE)
+GTK_ADD(qKarte, qName)
+DIM qZahl AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(qZahl, "leise")
+GTK_SET_PROPERTY(qZahl, "xalign", 0.0)
+GTK_ADD(qKarte, qZahl)
+GTK_ADD(qKarte, zwischentitel("Die Quelle"))
+DIM qGitter AS GTKWIDGET = GTK_GRID(6)
+GTK_ADD(qKarte, qGitter)
+DIM eqTitel AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eqTitel, "placeholder-text", "z. B. Kirchenbuch Ilmenau, Taufen 1780–1830")
+feldZeile(qGitter, 0, "Titel", eqTitel)
+DIM eqAutor AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eqAutor, "placeholder-text", "Pfarramt, Standesamt, wer es schrieb")
+feldZeile(qGitter, 1, "Geführt von", eqAutor)
+DIM eqAngaben AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eqAngaben, "placeholder-text", "Archiv, Signatur, Film, Verlag")
+feldZeile(qGitter, 2, "Liegt in", eqAngaben)
+DIM tqNotiz AS GTKWIDGET = GTK_TEXTAREA()
+GTK_SET_PROPERTY(tqNotiz, "wrap-mode", "word-char")
+GTK_SET_PROPERTY(tqNotiz, "height-request", 70)
+GTK_ADD_CLASS(tqNotiz, "notiz")
+GTK_ADD(qKarte, zwischentitel("Notiz"))
+GTK_ADD(qKarte, tqNotiz)
+DIM qGenanntTitel AS GTKWIDGET = zwischentitel("Genannt bei")
+GTK_ADD(qKarte, qGenanntTitel)
+DIM qGenanntHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(qKarte, qGenanntHalter)
+DIM qGenannt AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(qGenanntHalter, qGenannt)
+DIM qTaten AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_SET_PROPERTY(qTaten, "margin-top", 14)
+GTK_ADD(qTaten, GTK_BOX(FALSE, 0), expand: TRUE)
+DIM kQuelleWeg AS GTKWIDGET = auftragKnopf("Quelle löschen", "user-trash-symbolic", "quelleweg", "Die Quelle und alle Belege, die sie nennen", "gefahr")
+GTK_ADD(qTaten, kQuelleWeg)
+GTK_ADD(qKarte, qTaten)
+
+' --- Fuellen ---
+
+SUB quellenFuellen()
+    quellenListe()
+    quelleKarte()
+END SUB
+
+' Nur die Liste links; die Felder rechts bleiben, wie sie sind
+SUB quellenListe()
+    DIM vorher AS BOOLEAN = setzend
+    setzend = TRUE
+    GTK_LISTBOX_CLEAR(qListe)
+    quellenIds = []
+    DIM suche AS STRING = GTK_GET_TEXT$(qSuche)
+    DIM zahl AS MAP OF INTEGER
+    DIM n AS Nennung
+    FOR EACH n IN nennungen(b, "")
+        zahl[n.beleg.quelle] = MAPGETOR(zahl, n.beleg.quelle, 0) + 1
+    NEXT
+    DIM q AS Quelle
+    FOR EACH q IN quellenSortiert(b)
+        IF NOT passtZuQuelle(q, suche) THEN CONTINUE
+        DIM z AS GTKWIDGET = GTK_BOX(TRUE, 0)
+        GTK_ADD_CLASS(z, "zeile")
+        DIM l AS GTKWIDGET = GTK_LABEL(quelleName$(q))
+        GTK_ADD_CLASS(l, "name")
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "ellipsize", "end")
+        GTK_ADD(z, l)
+        DIM k AS INTEGER = MAPGETOR(zahl, q.id, 0)
+        DIM unten AS STRING = IIF(k = 0, "noch nirgends genannt", IIF(k = 1, "1 Beleg", STR$(k) + " Belege"))
+        IF q.angaben <> "" THEN unten = q.angaben + " · " + unten
+        DIM j AS GTKWIDGET = GTK_LABEL(unten)
+        GTK_ADD_CLASS(j, "jahre")
+        GTK_SET_PROPERTY(j, "xalign", 0.0)
+        GTK_SET_PROPERTY(j, "ellipsize", "end")
+        GTK_ADD(z, j)
+        GTK_ADD(qListe, z)
+        ARRAY_PUSH(quellenIds, q.id)
+    NEXT
+    GTK_SHOW(qListe)
+    GTK_SET_TEXT(quellenKopf, IIF(suche = "", "Quellen (" + STR$(LEN(b.quellen)) + ")", "Quellen (" + STR$(LEN(quellenIds)) + " von " + STR$(LEN(b.quellen)) + ")"))
+    IF quelleVon(b, quelleId) = NIL THEN quelleId = IIF(LEN(quellenIds) > 0, quellenIds[0], "")
+    GTK_SET_SELECTED(qListe, ARRAY_INDEXOF(quellenIds, quelleId))
+    setzend = vorher
+END SUB
+
+SUB quelleKarte()
+    DIM q AS Quelle = quelleVon(b, quelleId)
+    GTK_SET_PROPERTY(qKarte, "visible", q <> NIL)
+    GTK_SET_PROPERTY(qLeer, "visible", q = NIL)
+    IF q = NIL THEN
+        GTK_SET_TEXT(qLeer, IIF(LEN(b.quellen) = 0, "Noch keine Quellen." + LF + LF + "Woher weißt du, was im Stammbaum steht? Kirchenbuch, Standesamt, Urkunde, Brief, Grabstein – in der Karte einer Person unter „Quelle angeben“, oder hier mit „Neue Quelle“.", "Keine Quelle passt zur Suche."))
+        RETURN
+    END IF
+    GTK_SET_PROPERTY(qKarte, "no-show-all", FALSE)
+    GTK_SHOW(qKarte)
+    setzend = TRUE
+    GTK_SET_TEXT(eqTitel, q.titel)
+    GTK_SET_TEXT(eqAutor, q.autor)
+    GTK_SET_TEXT(eqAngaben, q.angaben)
+    GTK_SET_TEXT(tqNotiz, q.notiz)
+    setzend = FALSE
+    quelleKopf()
+    ' wo sie genannt ist
+    GTK_FREE(qGenannt)
+    qGenannt = GTK_BOX(TRUE, 2)
+    GTK_ADD(qGenanntHalter, qGenannt)
+    quellNennungen = nennungen(b, q.id)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(quellNennungen) - 1
+        DIM n AS Nennung = quellNennungen[i]
+        DIM t AS STRING = nennungWofuer$(b, n, NIL)
+        IF n.beleg.seite <> "" THEN t = t + " · " + n.beleg.seite
+        DIM k AS GTKWIDGET = auftragKnopf(t, "", "nennung:" + STR$(i), "Die Person zeigen", "verwandter")
+        GTK_SET_PROPERTY(k, "xalign", 0.0)
+        GTK_ADD(qGenannt, k)
+    NEXT
+    IF LEN(quellNennungen) = 0 THEN
+        DIM l AS GTKWIDGET = GTK_LABEL("Noch nirgends genannt – angeben in der Karte einer Person.")
+        GTK_ADD_CLASS(l, "leise")
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_ADD(qGenannt, l)
+    END IF
+    GTK_SHOW(qGenannt)
+END SUB
+
+SUB quelleKopf()
+    DIM q AS Quelle = quelleVon(b, quelleId)
+    IF q = NIL THEN RETURN
+    GTK_SET_TEXT(qName, quelleName$(q))
+    DIM k AS INTEGER = LEN(nennungen(b, q.id))
+    GTK_SET_TEXT(qZahl, "@" + q.id + "@ · " + IIF(k = 0, "noch nirgends genannt", IIF(k = 1, "1 Beleg", STR$(k) + " Belege")))
+    GTK_SET_TEXT(qGenanntTitel, "Genannt bei (" + STR$(k) + ")")
+END SUB
+
+' Nach einer Aenderung anderswo (Karte, Laden): nur, wenn man sie sieht
+SUB quellenNachziehen()
+    IF mitte = "quellen" THEN quellenFuellen()
+END SUB
+
+' Aus der Karte: diese Quelle zeigen
+SUB quelleZeigen(id AS STRING)
+    quelleId = id
+    setzend = TRUE
+    GTK_SET_TEXT(qSuche, "")
+    setzend = FALSE
+    mitteZeigen("quellen")
+END SUB
+
+' --- Bearbeiten ---
+
+FUNCTION quelleFeldGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM q AS Quelle = quelleVon(b, quelleId)
+    IF q = NIL THEN RETURN FALSE
+    q.titel = einfach$(GTK_GET_TEXT$(eqTitel))
+    q.autor = einfach$(GTK_GET_TEXT$(eqAutor))
+    q.angaben = einfach$(GTK_GET_TEXT$(eqAngaben))
+    q.notiz = GTK_GET_TEXT$(tqNotiz)
+    aenderung()
+    quelleKopf()
+    ' die Liste erst, wenn das Tippen ruht (sie ordnet nach dem Titel)
+    IF NOT quellenListeGeplant THEN
+        quellenListeGeplant = TRUE
+        GTK_TIMEOUT(600, quellenListeNachziehen)
+    END IF
+    RETURN FALSE
+END FUNCTION
+DIM quellenListeGeplant AS BOOLEAN = FALSE
+FUNCTION quellenListeNachziehen() AS BOOLEAN
+    quellenListeGeplant = FALSE
+    IF NOT beendet AND mitte = "quellen" THEN quellenListe()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eqTitel, "changed", quelleFeldGeaendert)
+GTK_CONNECT(eqAutor, "changed", quelleFeldGeaendert)
+GTK_CONNECT(eqAngaben, "changed", quelleFeldGeaendert)
+GTK_CONNECT(tqNotiz, "changed", quelleFeldGeaendert)
+
+FUNCTION qWahlGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM i AS INTEGER = GTK_GET_SELECTED(qListe)
+    IF i < 0 OR i >= LEN(quellenIds) THEN RETURN FALSE
+    quelleId = quellenIds[i]
+    planen("quellkarte")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(qListe, "row-selected", qWahlGeaendert)
+
+FUNCTION qSucheGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT setzend THEN quellenFuellen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(qSuche, "changed", qSucheGeaendert)
+
+FUNCTION kQuelleNeuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    quelleNeu()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(kQuelleNeu, "clicked", kQuelleNeuGeklickt)
+
+SUB quelleNeu()
+    DIM q AS Quelle = quelleAnlegen(b, GTK_GET_TEXT$(qSuche))
+    aenderung()
+    quelleId = q.id
+    setzend = TRUE
+    GTK_SET_TEXT(qSuche, "")
+    setzend = FALSE
+    quellenFuellen()
+    GTK_SET_PROPERTY(eqTitel, "has-focus", TRUE)
+    melden("Neue Quelle angelegt – trag den Titel ein")
+END SUB
+
+SUB quelleLoeschenFragen()
+    DIM q AS Quelle = quelleVon(b, quelleId)
+    IF q = NIL THEN RETURN
+    DIM k AS INTEGER = LEN(nennungen(b, q.id))
+    IF k > 0 AND NOT probe THEN
+        IF GTK_MESSAGE$(fenster, "„" + quelleName$(q) + "“ löschen?" + LF + "Sie ist " + IIF(k = 1, "an einer Stelle", "an " + STR$(k) + " Stellen") + " genannt; diese Belege verschwinden mit ihr.", "question") <> "yes" THEN RETURN
+    END IF
+    quelleLoeschen(b, q)
+    aenderung()
+    quelleId = ""
+    quellenFuellen()
+    personZeigen()
+    melden("„" + quelleName$(q) + "“ gelöscht" + IIF(k > 0, " samt " + STR$(k) + IIF(k = 1, " Beleg", " Belegen"), ""))
+END SUB
+
+' Ein Klick auf eine Nennung: die Person zeigen (bei einer Heirat den Mann)
+SUB nennungZeigen(i AS INTEGER)
+    IF i < 0 OR i >= LEN(quellNennungen) THEN RETURN
+    DIM n AS Nennung = quellNennungen[i]
+    DIM id AS STRING = n.person
+    IF id = "" THEN
+        DIM f AS Familie = familieVon(b, n.familie)
+        id = IIF(f.mann <> "", f.mann, f.frau)
+    END IF
+    IF NOT personAn THEN personFeldZeigen(TRUE)
+    personWaehlen(id, "quellen")
+END SUB

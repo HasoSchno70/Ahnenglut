@@ -13,6 +13,7 @@ NEXT
 CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
 IMPORT "{sammlung}/_kern.dh"
 --- erwartet
+Brenner, Anna: Urgroßmutter
 Brenner, Friedrich Wilhelm: Urgroßvater
 Brenner, Georg Adam: Urururgroßvater
 Brenner, Johann Georg: Ururgroßvater
@@ -30,12 +31,11 @@ Kirchner, Dorothea: Ehefrau von Georg Adam Brenner (Urururgroßvater)
 Kühn, Heinz: Großvater
 Kühn, Karl: Urgroßvater
 Kühn, Sabine: Mutter
-Lange, Martha: Urgroßmutter
-Möller, Anna: Urgroßmutter
 Möller, Heinrich: Ururgroßvater
 Ritter, Frieda: Urgroßmutter
 Sauer, Christiane: Ururgroßmutter
 Schulz, Erika: Großmutter
+Schulz, Martha: Urgroßmutter
 Schulz, Otto: Urgroßvater
 Vogel, Elisabeth: Urgroßmutter
 Vogel, Gertrud: Großmutter
@@ -71,7 +71,7 @@ IMPORT "ag.dh"
 DIM b AS Stammbaum = beispiel()
 DIM a AS Ahn
 FOR EACH a IN ahnenliste(b, wer(b, "Lena Brenner"), 5)
-    PRINT a.nr; " "; a.generation; " "; vollerName$(a.person)
+    PRINT a.nr; " "; a.generation; " "; nameMitGeburt$(a.person)
 NEXT
 --- datei ag.dh
 CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
@@ -85,9 +85,9 @@ IMPORT "{sammlung}/_kern.dh"
 6 3 Heinz Kühn
 7 3 Gertrud Vogel
 8 4 Friedrich Wilhelm Brenner
-9 4 Anna Möller
+9 4 Anna Brenner geb. Möller
 10 4 Otto Schulz
-11 4 Martha Lange
+11 4 Martha Schulz geb. Lange
 12 4 Karl Kühn
 13 4 Frieda Ritter
 15 4 Elisabeth Vogel

@@ -138,6 +138,8 @@
 2 DATE 2011
 2 PLAC Arnstadt
 1 FAMC @F9@
+1 SOUR @S3@
+2 PAGE Seite 2 und 3
 1 FAMS @F5@
 0 @I15@ INDI
 1 NAME Friedrich Wilhelm /Brenner/
@@ -156,10 +158,14 @@
 1 FAMS @F6@
 0 @I16@ INDI
 1 NAME Anna /Möller/
+1 NAME Anna /Brenner/
+2 TYPE married
 1 SEX F
 1 BIRT
 2 DATE ABT 1900
 2 PLAC Waltershausen
+2 SOUR @S2@
+3 PAGE Taufen 1900, S. 112, Nr. 7
 1 DEAT
 2 DATE 1971
 2 PLAC Gotha
@@ -176,6 +182,7 @@
 1 FAMS @F7@
 0 @I18@ INDI
 1 NAME Martha /Lange/
+2 _MARNM Schulz
 1 SEX F
 1 BIRT
 2 DATE 1905
@@ -357,6 +364,14 @@
 0 @S1@ SOUR
 1 TITL Standesamt Gotha, Geburtsregister
 1 REPO @R1@
+0 @S2@ SOUR
+1 TITL Ev. Kirchenbuch Waltershausen, Taufen 1890-1910
+1 AUTH Ev.-Luth. Pfarramt Waltershausen
+1 PUBL Landeskirchenarchiv Eisenach
+0 @S3@ SOUR
+1 TITL Familienstammbuch Kühn
+1 AUTH Heinz Kühn
+1 NOTE Im Besitz der Familie, abgeschrieben 2019.
 0 @R1@ REPO
 1 NAME Stadtarchiv Gotha
 0 TRLR

@@ -207,11 +207,20 @@ SUB karteMalen(ka AS Kaestchen)
     END IF
     IF bild.hoch THEN
         ' stehend: Vornamen, darunter gross der Nachname
-        GTK_DRAW_TEXT(IIF(p.vornamen = "", "–", p.vornamen), links, y, farbe$(t, "tinte"), ZEICHEN_SERIF + "13px", breit)
+        DIM vn AS STRING = IIF(p.vornamen = "", "–", p.vornamen)
+        GTK_DRAW_TEXT(vn, links, y, farbe$(t, "tinte"), ZEICHEN_SERIF + "13px", breit)
+        ' der Geburtsname klein hinter den Vornamen, wenn er dort Platz hat
+        DIM gz AS STRING = geborenZusatz$(p)
+        IF gz <> "" THEN
+            DIM vb AS FLOAT = GTK_DRAW_TEXT_WIDTH(vn + " ", ZEICHEN_SERIF + "13px")
+            IF vb + GTK_DRAW_TEXT_WIDTH(gz, ZEICHEN_SANS + "Italic 11px") <= breit THEN GTK_DRAW_TEXT(gz, links + vb, y + 2, farbe$(t, "leise"), ZEICHEN_SANS + "Italic 11px", breit - vb)
+        END IF
         GTK_DRAW_TEXT(IIF(p.nachname = "", IIF(ausgabe, "", "(Nachname?)"), p.nachname), links, y + 17, farbe$(t, IIF(p.nachname = "", "leise", "tinte")), ZEICHEN_SERIF + "Bold 15px", ka.b - 24)
         y = y + 40
     ELSE
-        GTK_DRAW_TEXT(vollerName$(p), links, y, farbe$(t, "tinte"), ZEICHEN_SERIF + "Bold 14px", breit)
+        DIM nb AS STRING = vollerName$(p)
+        IF geborenZusatz$(p) <> "" AND GTK_DRAW_TEXT_WIDTH(nameMitGeburt$(p), ZEICHEN_SERIF + "Bold 14px") <= breit THEN nb = nameMitGeburt$(p)
+        GTK_DRAW_TEXT(nb, links, y, farbe$(t, "tinte"), ZEICHEN_SERIF + "Bold 14px", breit)
         y = y + 21
     END IF
     GTK_DRAW_TEXT(z[0], links, y, farbe$(t, "leise"), ZEICHEN_SANS + "11px", ka.b - 24)

@@ -1,0 +1,199 @@
+' Ahnenglut -- Orte
+'
+' Ein Ort ist in GEDCOM nur ein Text am Ereignis (PLAC). Derselbe Ort steht
+' darum oft in mehreren Schreibweisen da ("Ilmenau", "Ilmenau/Thür.",
+' "ilmenau"); hier werden sie gezaehlt, gefunden und zusammengefuehrt.
+'
+' Ohne Oberflaeche; braucht text und stammbaum.
+
+CLASS Ort
+    DIM name AS STRING
+    DIM anzahl AS INTEGER           ' so viele Ereignisse
+    SUB Init(n AS STRING)
+        name = n
+    END SUB
+END CLASS
+
+' Ein Ereignis an einem Ort
+CLASS OrtStelle
+    DIM person AS STRING            ' "" bei einer Familie
+    DIM familie AS STRING
+    DIM ereignis AS Ereignis
+END CLASS
+
+' Alle Ereignisse, ob einer Person oder einer Familie
+FUNCTION alleStellen(b AS Stammbaum) AS ARRAY OF OrtStelle
+    DIM aus AS ARRAY OF OrtStelle
+    DIM e AS Ereignis
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        FOR EACH e IN p.ereignisse
+            IF e.ort = "" THEN CONTINUE
+            DIM s AS OrtStelle = NEW OrtStelle()
+            s.person = p.id
+            s.ereignis = e
+            ARRAY_PUSH(aus, s)
+        NEXT
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        FOR EACH e IN f.ereignisse
+            IF e.ort = "" THEN CONTINUE
+            DIM t AS OrtStelle = NEW OrtStelle()
+            t.familie = f.id
+            t.ereignis = e
+            ARRAY_PUSH(aus, t)
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Alle Orte mit ihrer Zahl, nach dem Namen
+FUNCTION orteListe(b AS Stammbaum) AS ARRAY OF Ort
+    DIM nr AS MAP OF INTEGER
+    DIM orte AS ARRAY OF Ort
+    DIM s AS OrtStelle
+    FOR EACH s IN alleStellen(b)
+        DIM i AS INTEGER = MAPGETOR(nr, s.ereignis.ort, -1)
+        IF i < 0 THEN
+            i = LEN(orte)
+            nr[s.ereignis.ort] = i
+            ARRAY_PUSH(orte, NEW Ort(s.ereignis.ort))
+        END IF
+        orte[i].anzahl = orte[i].anzahl + 1
+    NEXT
+    DIM schluessel AS ARRAY OF STRING
+    DIM i2 AS INTEGER
+    FOR i2 = 0 TO LEN(orte) - 1
+        ARRAY_PUSH(schluessel, sortierText$(orte[i2].name) + CHR$(SORT_FUGE) + PADL$(STR$(i2), 6, "0"))
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Ort
+    DIM k AS STRING
+    FOR EACH k IN schluessel
+        DIM t AS ARRAY OF STRING = SPLIT$(k, CHR$(SORT_FUGE))
+        ARRAY_PUSH(aus, orte[INT(VAL(t[LEN(t) - 1]))])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wo der Ort genannt ist, nach dem Datum
+FUNCTION ortStellen(b AS Stammbaum, ort AS STRING) AS ARRAY OF OrtStelle
+    DIM gefunden AS ARRAY OF OrtStelle
+    DIM schluessel AS ARRAY OF STRING
+    DIM s AS OrtStelle
+    FOR EACH s IN alleStellen(b)
+        IF s.ereignis.ort <> ort THEN CONTINUE
+        ARRAY_PUSH(schluessel, PADL$(STR$(datumSchluessel(s.ereignis.datum)), 8, "0") + "|" + PADL$(STR$(LEN(gefunden)), 6, "0"))
+        ARRAY_PUSH(gefunden, s)
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF OrtStelle
+    DIM k AS STRING
+    FOR EACH k IN schluessel
+        ARRAY_PUSH(aus, gefunden[INT(VAL(SPLIT$(k, "|")[1]))])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' "Taufe von Anna Brenner, 1790" / "Heirat von Walter Brenner und Erika Schulz, 1954"
+FUNCTION stelleText$(b AS Stammbaum, s AS OrtStelle) AS STRING
+    DIM was AS STRING = ereignisName$(s.ereignis.art)
+    DIM wer AS STRING
+    IF s.person <> "" THEN
+        wer = vollerName$(personVon(b, s.person))
+    ELSE
+        DIM f AS Familie = familieVon(b, s.familie)
+        DIM namen AS ARRAY OF STRING
+        IF f.mann <> "" THEN ARRAY_PUSH(namen, vollerName$(personVon(b, f.mann)))
+        IF f.frau <> "" THEN ARRAY_PUSH(namen, vollerName$(personVon(b, f.frau)))
+        wer = JOIN$(namen, " und ")
+    END IF
+    DIM t AS STRING = was + IIF(wer = "", "", " von " + wer)
+    DIM j AS STRING = kurzJahr$(s.ereignis.datum)
+    IF j <> "" THEN t = t + ", " + j
+    RETURN t
+END FUNCTION
+
+' Benennt den Ort ueberall um; steht der neue Name schon da, sind beide danach
+' einer. Zurueck kommt die Zahl der geaenderten Ereignisse.
+FUNCTION ortUmbenennen(b AS Stammbaum, alt AS STRING, neu AS STRING) AS INTEGER
+    DIM n AS STRING = einfach$(neu)
+    IF n = "" THEN THROW "Ein Ort braucht einen Namen"
+    DIM zahl AS INTEGER = 0
+    DIM s AS OrtStelle
+    FOR EACH s IN alleStellen(b)
+        IF s.ereignis.ort = alt AND alt <> n THEN
+            s.ereignis.ort = n
+            zahl = zahl + 1
+        END IF
+    NEXT
+    RETURN zahl
+END FUNCTION
+
+' Orte, die zu dem passen, was man tippt: zuerst die, die so anfangen, dann
+' die, in denen es steht; je nach Haeufigkeit. Der Ort selbst nicht.
+FUNCTION ortVorschlaege(b AS Stammbaum, text AS STRING, hoechstens AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM s AS STRING = sortierText$(einfach$(text))
+    IF s = "" THEN RETURN aus
+    DIM schluessel AS ARRAY OF STRING
+    DIM o AS Ort
+    DIM orte AS ARRAY OF Ort = orteListe(b)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(orte) - 1
+        o = orte[i]
+        DIM n AS STRING = sortierText$(o.name)
+        IF n = s THEN CONTINUE
+        DIM lage AS INTEGER = INSTR(n, s)
+        IF lage < 0 THEN CONTINUE
+        DIM vorn AS INTEGER = IIF(lage = 0, 0, IIF(MID$(n, lage - 1, 1) = " " OR MID$(n, lage - 1, 1) = "-", 1, 2))
+        ARRAY_PUSH(schluessel, STR$(vorn) + "|" + PADL$(STR$(99999 - o.anzahl), 5, "0") + "|" + PADL$(STR$(i), 6, "0"))
+    NEXT
+    SORT(schluessel)
+    DIM k AS STRING
+    FOR EACH k IN schluessel
+        IF LEN(aus) >= hoechstens THEN EXIT FOR
+        ARRAY_PUSH(aus, orte[INT(VAL(SPLIT$(k, "|")[2]))].name)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Ein Ort ohne Satzzeichen und Leerraum: "Ilmenau / Thür." -> "ilmenauthuer"
+FUNCTION ortKern$(name AS STRING) AS STRING
+    DIM s AS STRING = sortierText$(name)
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s) - 1
+        DIM c AS STRING = MID$(s, i, 1)
+        IF (c >= "a" AND c <= "z") OR (c >= "0" AND c <= "9") THEN aus = aus + c
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Das erste Wort: "Ilmenau, Thüringen" -> "ilmenau"
+FUNCTION ortWort$(name AS STRING) AS STRING
+    DIM s AS STRING = sortierText$(name)
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s) - 1
+        DIM c AS STRING = MID$(s, i, 1)
+        IF NOT ((c >= "a" AND c <= "z") OR (c >= "0" AND c <= "9")) THEN EXIT FOR
+        aus = aus + c
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Andere Schreibweisen, die derselbe Ort sein koennten: gleich bis auf
+' Satzzeichen und Gross/klein, oder mit demselben ersten Wort
+FUNCTION ortAehnliche(b AS Stammbaum, name AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM k AS STRING = ortKern$(name)
+    DIM w AS STRING = ortWort$(name)
+    DIM o AS Ort
+    FOR EACH o IN orteListe(b)
+        IF o.name = name THEN CONTINUE
+        IF ortKern$(o.name) = k OR (LEN(w) >= 3 AND ortWort$(o.name) = w) THEN ARRAY_PUSH(aus, o.name)
+    NEXT
+    RETURN aus
+END FUNCTION

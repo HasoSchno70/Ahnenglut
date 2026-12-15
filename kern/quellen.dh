@@ -1,0 +1,255 @@
+' Ahnenglut -- Quellen und Belege
+'
+' Eine Quelle steht einmal im Stammbaum (in GEDCOM ein eigener Datensatz):
+'
+'   0 @S1@ SOUR
+'   1 TITL Kirchenbuch Ilmenau, Taufen 1780-1830
+'   1 AUTH Ev. Pfarramt Ilmenau
+'   1 PUBL Landeskirchenarchiv Eisenach, Signatur K 117
+'
+' Ereignisse und Personen nennen sie mit der Stelle darin -- das ist ein Beleg:
+'
+'   1 CHR
+'   2 DATE 3 MAR 1790
+'   2 SOUR @S1@
+'   3 PAGE S. 34, Nr. 12
+'
+' Ohne Oberflaeche; braucht text und stammbaum.
+
+FUNCTION quelleAnlegen(b AS Stammbaum, titel AS STRING) AS Quelle
+    DIM q AS Quelle = NEW Quelle(freieId$(b, "S"))
+    q.titel = einfach$(titel)
+    quelleAufnehmen(b, q)
+    RETURN q
+END FUNCTION
+
+FUNCTION quelleName$(q AS Quelle) AS STRING
+    IF q = NIL THEN RETURN "(Quelle fehlt)"
+    IF q.titel = "" THEN RETURN "(Quelle ohne Titel)"
+    RETURN q.titel
+END FUNCTION
+
+' Jedes Wort der Suche steht in Titel, Autor oder Angaben
+FUNCTION passtZuQuelle(q AS Quelle, suche AS STRING) AS BOOLEAN
+    DIM s AS STRING = sortierText$(einfach$(suche))
+    IF s = "" THEN RETURN TRUE
+    DIM text AS STRING = sortierText$(q.titel + " " + q.autor + " " + q.angaben)
+    DIM w AS STRING
+    FOR EACH w IN SPLIT$(s, " ")
+        IF INSTR(text, w) < 0 THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' Alle Quellen nach dem Titel
+FUNCTION quellenSortiert(b AS Stammbaum) AS ARRAY OF Quelle
+    DIM schluessel AS ARRAY OF STRING
+    DIM q AS Quelle
+    FOR EACH q IN b.quellen
+        ARRAY_PUSH(schluessel, sortierText$(quelleName$(q)) + CHR$(SORT_FUGE) + q.id)
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Quelle
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        DIM t AS ARRAY OF STRING = SPLIT$(s, CHR$(SORT_FUGE))
+        ARRAY_PUSH(aus, quelleVon(b, t[LEN(t) - 1]))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Wo eine Quelle genannt ist -------------------------------------------------------
+
+' Ein Beleg und wo er steht
+CLASS Nennung
+    DIM person AS STRING            ' die Person, "" bei einem Ereignis einer Familie
+    DIM familie AS STRING           ' die Familie, "" bei einer Person
+    DIM ereignis AS Ereignis        ' NIL = die Person im Ganzen
+    DIM beleg AS Beleg
+END CLASS
+
+FUNCTION nennungNeu(person AS STRING, familie AS STRING, e AS Ereignis, bl AS Beleg) AS Nennung
+    DIM n AS Nennung = NEW Nennung()
+    n.person = person
+    n.familie = familie
+    n.ereignis = e
+    n.beleg = bl
+    RETURN n
+END FUNCTION
+
+' Alle Belege, die auf die Quelle zeigen ("" = alle Belege ueberhaupt)
+FUNCTION nennungen(b AS Stammbaum, quelleId AS STRING) AS ARRAY OF Nennung
+    DIM aus AS ARRAY OF Nennung
+    DIM bl AS Beleg
+    DIM e AS Ereignis
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        FOR EACH bl IN p.belege
+            IF quelleId = "" OR bl.quelle = quelleId THEN ARRAY_PUSH(aus, nennungNeu(p.id, "", NIL, bl))
+        NEXT
+        FOR EACH e IN p.ereignisse
+            FOR EACH bl IN e.belege
+                IF quelleId = "" OR bl.quelle = quelleId THEN ARRAY_PUSH(aus, nennungNeu(p.id, "", e, bl))
+            NEXT
+        NEXT
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        FOR EACH e IN f.ereignisse
+            FOR EACH bl IN e.belege
+                IF quelleId = "" OR bl.quelle = quelleId THEN ARRAY_PUSH(aus, nennungNeu("", f.id, e, bl))
+            NEXT
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Belege einer Person: zu ihr, zu ihren Ereignissen, zu ihren Ehen
+FUNCTION belegeVon(b AS Stammbaum, p AS Person) AS ARRAY OF Nennung
+    DIM aus AS ARRAY OF Nennung
+    IF p = NIL THEN RETURN aus
+    DIM bl AS Beleg
+    DIM e AS Ereignis
+    FOR EACH bl IN p.belege
+        ARRAY_PUSH(aus, nennungNeu(p.id, "", NIL, bl))
+    NEXT
+    FOR EACH e IN p.ereignisse
+        FOR EACH bl IN e.belege
+            ARRAY_PUSH(aus, nennungNeu(p.id, "", e, bl))
+        NEXT
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        FOR EACH e IN f.ereignisse
+            FOR EACH bl IN e.belege
+                ARRAY_PUSH(aus, nennungNeu("", f.id, e, bl))
+            NEXT
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wofuer ein Beleg steht, aus der Sicht von p: "Taufe", "Heirat mit Erika Schulz",
+' "Person"; ohne p (in der Liste einer Quelle) mit Namen: "Taufe von Anna Brenner"
+FUNCTION nennungWofuer$(b AS Stammbaum, n AS Nennung, p AS Person) AS STRING
+    IF n.familie <> "" THEN
+        DIM f AS Familie = familieVon(b, n.familie)
+        DIM was AS STRING = ereignisName$(n.ereignis.art)
+        DIM m AS Person = personVon(b, f.mann)
+        DIM w AS Person = personVon(b, f.frau)
+        IF p <> NIL THEN
+            DIM q AS Person = partnerIn(b, f, p)
+            RETURN was + IIF(q = NIL, "", " mit " + vollerName$(q))
+        END IF
+        IF m <> NIL AND w <> NIL THEN RETURN was + " von " + vollerName$(m) + " und " + vollerName$(w)
+        IF m <> NIL THEN RETURN was + " von " + vollerName$(m)
+        IF w <> NIL THEN RETURN was + " von " + vollerName$(w)
+        RETURN was
+    END IF
+    DIM t AS STRING = IIF(n.ereignis = NIL, "Person", ereignisName$(n.ereignis.art))
+    IF p = NIL THEN
+        DIM wer AS Person = personVon(b, n.person)
+        IF n.ereignis = NIL THEN RETURN vollerName$(wer)
+        RETURN t + " von " + vollerName$(wer)
+    END IF
+    RETURN t
+END FUNCTION
+
+' "Kirchenbuch Ilmenau, S. 34"
+FUNCTION belegText$(b AS Stammbaum, bl AS Beleg) AS STRING
+    DIM t AS STRING = quelleName$(quelleVon(b, bl.quelle))
+    IF bl.seite <> "" THEN t = t + ", " + bl.seite
+    RETURN t
+END FUNCTION
+
+' --- Belege setzen und loesen -------------------------------------------------------
+
+' Wofuer man bei p eine Quelle angeben kann: "" (die Person im Ganzen), die
+' Arten ihrer Ereignisse ("CHR"), die Ereignisse ihrer Ehen ("MARR:F3")
+FUNCTION belegZiele(b AS Stammbaum, p AS Person) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING = [""]
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        nichtDoppelt(aus, e.art)
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        FOR EACH e IN f.ereignisse
+            nichtDoppelt(aus, e.art + ":" + f.id)
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION belegZielName$(b AS Stammbaum, p AS Person, ziel AS STRING) AS STRING
+    IF ziel = "" THEN RETURN "Die Person im Ganzen"
+    DIM t AS ARRAY OF STRING = SPLIT$(ziel, ":")
+    DIM was AS STRING = ereignisName$(t[0])
+    IF LEN(t) = 1 THEN RETURN was
+    DIM q AS Person = partnerIn(b, familieVon(b, t[1]), p)
+    RETURN was + IIF(q = NIL, "", " mit " + vollerName$(q))
+END FUNCTION
+
+' Die Liste der Belege zu einem Ziel
+FUNCTION belegListe(b AS Stammbaum, p AS Person, ziel AS STRING) AS ARRAY OF Beleg
+    IF ziel = "" THEN RETURN p.belege
+    DIM t AS ARRAY OF STRING = SPLIT$(ziel, ":")
+    DIM e AS Ereignis
+    IF LEN(t) = 1 THEN
+        e = ereignisVon(p.ereignisse, t[0])
+    ELSE
+        DIM f AS Familie = familieVon(b, t[1])
+        IF f = NIL THEN THROW "Die Familie " + t[1] + " gibt es nicht"
+        e = ereignisVon(f.ereignisse, t[0])
+    END IF
+    IF e = NIL THEN THROW ereignisName$(t[0]) + " ist nicht eingetragen"
+    RETURN e.belege
+END FUNCTION
+
+' Nennt die Quelle fuer ein Ziel (belegZiele); dieselbe Stelle zweimal gibt es nicht
+FUNCTION belegDazu(b AS Stammbaum, p AS Person, ziel AS STRING, quelleId AS STRING, seite AS STRING) AS Beleg
+    IF quelleVon(b, quelleId) = NIL THEN THROW "Die Quelle " + quelleId + " gibt es nicht"
+    DIM liste AS ARRAY OF Beleg = belegListe(b, p, ziel)
+    DIM s AS STRING = einfach$(seite)
+    DIM bl AS Beleg
+    FOR EACH bl IN liste
+        IF bl.quelle = quelleId AND sortierText$(bl.seite) = sortierText$(s) THEN RETURN bl
+    NEXT
+    bl = NEW Beleg(quelleId, s)
+    ARRAY_PUSH(liste, bl)
+    RETURN bl
+END FUNCTION
+
+SUB nennungLoesen(b AS Stammbaum, n AS Nennung)
+    DIM liste AS ARRAY OF Beleg
+    IF n.ereignis <> NIL THEN
+        liste = n.ereignis.belege
+    ELSE
+        liste = personVon(b, n.person).belege
+    END IF
+    DIM i AS INTEGER = ARRAY_INDEXOF(liste, n.beleg)
+    IF i >= 0 THEN ARRAY_REMOVE_AT(liste, i)
+END SUB
+
+' Die Quelle verschwindet samt allen Belegen, die auf sie zeigen
+SUB quelleLoeschen(b AS Stammbaum, q AS Quelle)
+    DIM n AS Nennung
+    FOR EACH n IN nennungen(b, q.id)
+        nennungLoesen(b, n)
+    NEXT
+    ARRAY_REMOVE_AT(b.quellen, ARRAY_INDEXOF(b.quellen, q))
+    nummernNeu(b)
+END SUB
+
+' Belege auf Quellen, die es nicht gibt, fallen weg; zurueck kommt, worauf sie zeigten
+FUNCTION belegeOhneQuelle(b AS Stammbaum) AS ARRAY OF STRING
+    DIM fehlt AS ARRAY OF STRING
+    DIM n AS Nennung
+    FOR EACH n IN nennungen(b, "")
+        IF quelleVon(b, n.beleg.quelle) = NIL THEN
+            nichtDoppelt(fehlt, "@" + n.beleg.quelle + "@")
+            nennungLoesen(b, n)
+        END IF
+    NEXT
+    RETURN fehlt
+END FUNCTION

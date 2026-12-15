@@ -26,7 +26,7 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
 - **Fehlt ein Elternteil**, steht ein gestrichelter Kasten da: ein Klick
   darauf legt Vater oder Mutter an.
 - **Die Karte** rechts: Namen, Geschlecht, Geburt, Taufe, Tod, Begräbnis (je
-  Datum und Ort), Beruf, Notiz, darunter die Familie mit Eltern,
+  Datum und Ort), Beruf, Notiz, Quellen, darunter die Familie mit Eltern,
   Geschwistern, jeder Ehe samt Heirat und Kindern. `+` legt eine neue Person
   an, `–` löst eine Verbindung (die Person bleibt).
 - **Vorhandene …** neben jedem `+` verbindet eine Person, die schon im
@@ -35,6 +35,11 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   der nach dem eigenen Kind geboren ist; wem die Jahre passen, steht oben.
   Hat das Kind schon eine Mutter, kommt der Vater zu ihr dazu; gibt es das
   Paar schon, kommt das Kind in dessen Familie, statt eine zweite anzulegen.
+- **Geburtsname:** Bei einer verheirateten Frau steht unter *Nachname* der
+  Name aus der Ehe und unter *geboren* ihr Geburtsname – „Anna Brenner
+  geb. Hoffmann“. Die Familie, aus der sie kommt, heißt in der Karte
+  „Eltern – Familie Hoffmann“; ein Vater, den man dort einträgt, heißt
+  gleich Hoffmann. Gesucht wird unter beiden Namen.
 - Oben auf der Karte steht, wie die Person mit der
   **Stammperson** verwandt ist: „Ururgroßvater von Lena Brenner“,
   „Cousine 2. Grades“, „Schwiegersohn“ …
@@ -42,13 +47,27 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   `vor 1945`, `zwischen 1850 und 1855`, `1850-1855`, `10.3.1700 (jul.)`. Was
   Ahnenglut nicht versteht, bleibt als Text stehen und wird rot markiert.
 - **Die Liste** links sucht in Namen und Jahren (`brenner 18`).
+- **Quellen** (F10): woher man es weiß – Kirchenbuch, Standesamtsregister,
+  Urkunde, Brief, Grabstein. In der Karte gibt *Quelle angeben* eine an:
+  wofür (Geburt, Taufe, Heirat mit …, die Person im Ganzen), welche (eine
+  vorhandene suchen oder einen neuen Titel tippen) und die Stelle darin
+  („S. 34, Nr. 12“). Die Seite *Quellen* zeigt jede Quelle mit Titel, wer
+  sie führte, wo sie liegt, einer Notiz – und wo sie genannt ist.
+- **Orte** (F11): alle Orte mit ihrer Zahl und was dort geschah. *Überall
+  ändern* benennt einen Ort an jeder Stelle um; heißt der neue Name schon
+  so, sind beide danach einer. Ähnliche Schreibweisen stehen dabei
+  („Gotha“, „gotha“, „Gotha, Hauptfriedhof“). Wer in der Karte einen Ort
+  tippt, bekommt die passenden, die schon da sind, zum Anklicken.
 
 ## Dateien
 
 Gespeichert wird in **GEDCOM 5.5.1** (UTF-8), dem Format, das jedes Programm
 der Ahnenforschung liest und schreibt. Ahnenglut liest auch ANSEL und
-Windows-1252, und was es selbst nicht bearbeitet (Quellen, Bilder, eigene
-Felder anderer Programme), schreibt es unverändert zurück.
+Windows-1252, und was es selbst nicht bearbeitet (Bilder, Archive, eigene
+Felder anderer Programme), schreibt es unverändert zurück. Quellen stehen
+als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
+(`2 SOUR @S1@` / `3 PAGE`), der Name aus der Ehe als zweiter `NAME` mit
+`TYPE married`; gelesen wird auch `_MARNM`.
 
 - Gesichert wird **von selbst**, kurz nachdem man aufgehört hat zu tippen.
   Vor dem ersten Schreiben in eine Datei bleibt ihre alte Fassung als
@@ -76,8 +95,8 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, GEDCOM, Verwandtschaft, Verbinden, Lage des Baums,
-Farben) sind
+Die Rechenkerne (Daten, GEDCOM, Verwandtschaft, Verbinden, Quellen, Orte,
+Lage des Baums, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es
 sieht.

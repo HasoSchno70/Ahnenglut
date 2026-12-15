@@ -1,0 +1,265 @@
+' Ahnenglut -- die Orte (in der Mitte statt des Baums)
+'
+' Links alle Orte, die im Stammbaum stehen, mit ihrer Zahl; rechts der
+' gewaehlte: wer dort geboren, getauft, gestorben ist oder heiratete, und
+' aehnliche Schreibweisen. Umbenennen aendert den Ort an jeder Stelle --
+' heisst der neue Name schon so, sind beide danach einer.
+
+DIM orteNamen AS ARRAY OF STRING            ' Zeile -> Ort
+DIM ortName AS STRING = ""                  ' der gewaehlte
+DIM ortDa AS ARRAY OF OrtStelle
+
+FUNCTION orteZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM orteSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(orteSeite, "seite")
+GTK_SET_PROPERTY(orteSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, orteSeite, expand: TRUE)
+DIM orteKopf AS GTKWIDGET = feldKopf("Orte", orteSeite, "orte", orteZuGeklickt)
+DIM orteInnen AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD(orteSeite, orteInnen, expand: TRUE)
+
+DIM oLinks AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(oLinks, "navigator")
+GTK_SET_PROPERTY(oLinks, "width-request", 300)
+DIM oSuche AS GTKWIDGET = GTK_ENTRY("")
+GTK_ADD_CLASS(oSuche, "suche")
+GTK_SET_PROPERTY(oSuche, "placeholder-text", "Ort suchen …")
+GTK_SET_PROPERTY(oSuche, "primary-icon-name", "edit-find-symbolic")
+GTK_ADD(oLinks, oSuche)
+DIM oRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(oRoll, "hscrollbar-policy", "never")
+DIM oListe AS GTKWIDGET = GTK_LISTBOX()
+GTK_ADD(oRoll, oListe)
+GTK_ADD(oLinks, oRoll, expand: TRUE)
+GTK_ADD(orteInnen, oLinks)
+
+DIM oRechtsRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(oRechtsRoll, "hscrollbar-policy", "never")
+DIM oRechts AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(oRechts, "innen")
+GTK_ADD_CLASS(oRechts, "blatt")
+GTK_ADD(oRechtsRoll, oRechts)
+GTK_ADD(orteInnen, oRechtsRoll, expand: TRUE)
+
+DIM oLeer AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(oLeer, "leise")
+GTK_SET_PROPERTY(oLeer, "wrap", TRUE)
+GTK_SET_PROPERTY(oLeer, "xalign", 0.0)
+GTK_SET_PROPERTY(oLeer, "margin-top", 24)
+GTK_ADD(oRechts, oLeer)
+
+DIM oKarte AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_SET_PROPERTY(oKarte, "no-show-all", TRUE)
+GTK_ADD(oRechts, oKarte)
+DIM oNameL AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(oNameL, "personname")
+GTK_SET_PROPERTY(oNameL, "xalign", 0.0)
+GTK_SET_PROPERTY(oNameL, "wrap", TRUE)
+GTK_SET_PROPERTY(oNameL, "selectable", TRUE)
+GTK_ADD(oKarte, oNameL)
+DIM oZahl AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(oZahl, "leise")
+GTK_SET_PROPERTY(oZahl, "xalign", 0.0)
+GTK_ADD(oKarte, oZahl)
+GTK_ADD(oKarte, zwischentitel("Umbenennen"))
+DIM oUm AS GTKWIDGET = GTK_BOX(FALSE, 4)
+DIM eoNeu AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eoNeu, "placeholder-text", "der Name, wie er überall stehen soll")
+GTK_ADD(oUm, eoNeu, expand: TRUE)
+DIM kOrtUm AS GTKWIDGET = auftragKnopf("Überall ändern", "", "ortum", "An jeder Stelle, an der der Ort steht (Eingabe)", "")
+GTK_ADD(oUm, kOrtUm)
+GTK_ADD(oKarte, oUm)
+DIM oUmHinweis AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(oUmHinweis, "leise")
+GTK_SET_PROPERTY(oUmHinweis, "xalign", 0.0)
+GTK_SET_PROPERTY(oUmHinweis, "wrap", TRUE)
+GTK_ADD(oKarte, oUmHinweis)
+DIM oAehnlichTitel AS GTKWIDGET = zwischentitel("Ähnlich geschrieben")
+GTK_ADD(oKarte, oAehnlichTitel)
+DIM oAehnlichHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(oKarte, oAehnlichHalter)
+DIM oAehnlich AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(oAehnlichHalter, oAehnlich)
+DIM oDaTitel AS GTKWIDGET = zwischentitel("Was dort geschah")
+GTK_ADD(oKarte, oDaTitel)
+DIM oDaHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(oKarte, oDaHalter)
+DIM oDa AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(oDaHalter, oDa)
+
+' --- Fuellen ---
+
+SUB orteFuellen()
+    orteListeFuellen()
+    ortKarte()
+END SUB
+
+SUB orteListeFuellen()
+    DIM vorher AS BOOLEAN = setzend
+    setzend = TRUE
+    GTK_LISTBOX_CLEAR(oListe)
+    orteNamen = []
+    DIM suche AS STRING = sortierText$(einfach$(GTK_GET_TEXT$(oSuche)))
+    DIM alle AS ARRAY OF Ort = orteListe(b)
+    DIM o AS Ort
+    DIM gibt AS BOOLEAN = FALSE
+    FOR EACH o IN alle
+        IF o.name = ortName THEN gibt = TRUE
+        IF suche <> "" AND INSTR(sortierText$(o.name), suche) < 0 THEN CONTINUE
+        DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        GTK_ADD_CLASS(z, "zeile")
+        DIM l AS GTKWIDGET = GTK_LABEL(o.name)
+        GTK_ADD_CLASS(l, "name")
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "ellipsize", "end")
+        GTK_ADD(z, l, expand: TRUE)
+        DIM j AS GTKWIDGET = GTK_LABEL(STR$(o.anzahl))
+        GTK_ADD_CLASS(j, "jahre")
+        GTK_ADD(z, j)
+        GTK_ADD(oListe, z)
+        ARRAY_PUSH(orteNamen, o.name)
+    NEXT
+    GTK_SHOW(oListe)
+    GTK_SET_TEXT(orteKopf, IIF(suche = "", "Orte (" + STR$(LEN(alle)) + ")", "Orte (" + STR$(LEN(orteNamen)) + " von " + STR$(LEN(alle)) + ")"))
+    IF NOT gibt THEN ortName = IIF(LEN(orteNamen) > 0, orteNamen[0], "")
+    GTK_SET_SELECTED(oListe, ARRAY_INDEXOF(orteNamen, ortName))
+    setzend = vorher
+END SUB
+
+SUB ortKarte()
+    GTK_SET_PROPERTY(oKarte, "visible", ortName <> "")
+    GTK_SET_PROPERTY(oLeer, "visible", ortName = "")
+    IF ortName = "" THEN
+        GTK_SET_TEXT(oLeer, IIF(LEN(orteNamen) = 0 AND GTK_GET_TEXT$(oSuche) = "", "Noch keine Orte." + LF + LF + "Orte trägst du in der Karte einer Person ein: bei Geburt, Taufe, Tod und Begräbnis, und bei der Heirat.", "Kein Ort passt zur Suche."))
+        RETURN
+    END IF
+    GTK_SET_PROPERTY(oKarte, "no-show-all", FALSE)
+    GTK_SHOW(oKarte)
+    GTK_SET_TEXT(oNameL, ortName)
+    setzend = TRUE
+    GTK_SET_TEXT(eoNeu, ortName)
+    setzend = FALSE
+    ortUmHinweisSetzen()
+    ortDa = ortStellen(b, ortName)
+    GTK_SET_TEXT(oZahl, IIF(LEN(ortDa) = 1, "1 Ereignis", STR$(LEN(ortDa)) + " Ereignisse"))
+    GTK_SET_TEXT(oDaTitel, "Was dort geschah (" + STR$(LEN(ortDa)) + ")")
+    GTK_FREE(oDa)
+    oDa = GTK_BOX(TRUE, 2)
+    GTK_ADD(oDaHalter, oDa)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ortDa) - 1
+        DIM k AS GTKWIDGET = auftragKnopf(stelleText$(b, ortDa[i]), "", "ortstelle:" + STR$(i), "Die Person zeigen", "verwandter")
+        GTK_SET_PROPERTY(k, "xalign", 0.0)
+        GTK_ADD(oDa, k)
+    NEXT
+    GTK_SHOW(oDa)
+    ' aehnliche Schreibweisen: Orte, in denen dieser steht, und umgekehrt
+    GTK_FREE(oAehnlich)
+    oAehnlich = GTK_BOX(TRUE, 2)
+    GTK_ADD(oAehnlichHalter, oAehnlich)
+    DIM aehnlich AS ARRAY OF STRING = ortAehnliche(b, ortName)
+    DIM a AS STRING
+    FOR EACH a IN aehnlich
+        DIM ka AS GTKWIDGET = auftragKnopf(a, "", "ortwahl:" + a, "Diesen Ort zeigen – zum Zusammenführen dort umbenennen", "verwandter")
+        GTK_SET_PROPERTY(ka, "xalign", 0.0)
+        GTK_ADD(oAehnlich, ka)
+    NEXT
+    GTK_SET_PROPERTY(oAehnlichTitel, "visible", LEN(aehnlich) > 0)
+    GTK_SHOW(oAehnlich)
+END SUB
+
+' Was "Ueberall aendern" tun wuerde
+SUB ortUmHinweisSetzen()
+    DIM neu AS STRING = einfach$(GTK_GET_TEXT$(eoNeu))
+    DIM h AS STRING = ""
+    IF neu = "" THEN
+        h = "Ein Ort braucht einen Namen."
+    ELSEIF neu = ortName THEN
+        h = "Tipp den Namen, wie er überall stehen soll – z. B. „Ilmenau, Thüringen“."
+    ELSEIF ARRAY_INDEXOF(orteNamen, neu) >= 0 OR ortGibtEs(neu) THEN
+        h = "„" + neu + "“ gibt es schon: beide werden ein Ort."
+    ELSE
+        h = "Alle " + STR$(LEN(ortStellen(b, ortName))) + " Stellen heißen danach „" + neu + "“."
+    END IF
+    GTK_SET_TEXT(oUmHinweis, h)
+    GTK_SET_PROPERTY(kOrtUm, "sensitive", neu <> "" AND neu <> ortName)
+END SUB
+
+FUNCTION ortGibtEs(name AS STRING) AS BOOLEAN
+    DIM o AS Ort
+    FOR EACH o IN orteListe(b)
+        IF o.name = name THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+SUB orteNachziehen()
+    IF mitte = "orte" THEN orteFuellen()
+END SUB
+
+' --- Bedienen ---
+
+SUB ortUmbenennenJetzt()
+    DIM neu AS STRING = einfach$(GTK_GET_TEXT$(eoNeu))
+    IF neu = "" OR neu = ortName THEN RETURN
+    DIM zusammen AS BOOLEAN = ortGibtEs(neu)
+    DIM n AS INTEGER = ortUmbenennen(b, ortName, neu)
+    DIM alt AS STRING = ortName
+    ortName = neu
+    aenderung()
+    orteFuellen()
+    personZeigen()
+    melden(IIF(zusammen, "„" + alt + "“ und „" + neu + "“ sind jetzt ein Ort", "„" + alt + "“ heißt jetzt „" + neu + "“") + " (" + STR$(n) + IIF(n = 1, " Stelle)", " Stellen)"))
+END SUB
+
+SUB ortStelleZeigen(i AS INTEGER)
+    IF i < 0 OR i >= LEN(ortDa) THEN RETURN
+    DIM s AS OrtStelle = ortDa[i]
+    DIM id AS STRING = s.person
+    IF id = "" THEN
+        DIM f AS Familie = familieVon(b, s.familie)
+        id = IIF(f.mann <> "", f.mann, f.frau)
+    END IF
+    IF NOT personAn THEN personFeldZeigen(TRUE)
+    personWaehlen(id, "orte")
+END SUB
+
+SUB ortWaehlen(name AS STRING)
+    ortName = name
+    setzend = TRUE
+    GTK_SET_TEXT(oSuche, "")
+    setzend = FALSE
+    orteFuellen()
+END SUB
+
+FUNCTION oWahlGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM i AS INTEGER = GTK_GET_SELECTED(oListe)
+    IF i < 0 OR i >= LEN(orteNamen) THEN RETURN FALSE
+    ortName = orteNamen[i]
+    planen("ortkarte")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(oListe, "row-selected", oWahlGeaendert)
+
+FUNCTION oSucheGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT setzend THEN orteFuellen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(oSuche, "changed", oSucheGeaendert)
+
+FUNCTION oNeuGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT setzend THEN ortUmHinweisSetzen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eoNeu, "changed", oNeuGeaendert)
+
+FUNCTION oNeuEingabe(w AS GTKWIDGET) AS BOOLEAN
+    planen("ortum")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eoNeu, "activate", oNeuEingabe)
