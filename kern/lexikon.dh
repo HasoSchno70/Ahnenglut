@@ -1,0 +1,255 @@
+' Ahnenglut -- ein kleines Lexikon fuer alte Quellen
+'
+' Alte Berufe, lateinische Woerter der Kirchenbuecher, alte deutsche Woerter
+' und Masse. Je Eintrag: Schreibweisen (mit "/"), Bereich, Erklaerung.
+' Gesucht wird ohne Gross/klein und ohne Umlaute; ein Wort, das genau passt,
+' kommt zuerst.
+'
+' Ohne Oberflaeche; braucht text.
+
+CLASS LexikonEintrag
+    DIM woerter AS ARRAY OF STRING      ' "Böttcher", "Büttner", "Küfer" ...
+    DIM bereich AS STRING               ' "Beruf", "Latein", "Wort", "Maß"
+    DIM text AS STRING
+END CLASS
+
+DIM LEXIKON AS ARRAY OF LexikonEintrag
+
+SUB lexikonFuellen()
+    IF LEN(LEXIKON) > 0 THEN RETURN
+    DIM z AS ARRAY OF STRING = [
+        "Ackermann/Ackerbürger|Beruf|Bauer mit eigenem Hof und Gespann; der Ackerbürger lebte in einer Stadt und bestellte Felder vor ihren Toren.",
+        "Anspänner/Pferdner|Beruf|Bauer, der mit eigenen Pferden Spanndienste für die Herrschaft leistete (Thüringen, Sachsen, Anhalt) – ein größerer Bauer.",
+        "Halbspänner/Halbhüfner/Halbbauer|Beruf|Bauer mit halbem Gespann oder halber Hufe Land.",
+        "Hüfner/Hufner/Hufenbauer/Vollbauer|Beruf|Bauer mit einer ganzen Hufe Land – der volle Bauer eines Dorfes.",
+        "Hintersasse/Hintersättler/Hintersiedler|Beruf|Kleinbauer, abhängig von einem Grundherrn, mit wenig oder ohne eigenes Land.",
+        "Kossät/Kossäte/Kossate|Beruf|Kleinbauer mit Haus und wenig Land (Mark Brandenburg, Pommern, Mecklenburg).",
+        "Kötter/Kotsasse/Köter|Beruf|Kleinbauer mit Kate und wenig Land (Westfalen, Niedersachsen).",
+        "Büdner|Beruf|Kleinstbauer mit Häuschen (Bude) und etwas Garten (Mecklenburg, Pommern).",
+        "Häusler/Häusling/Hausgenosse|Beruf|Besaß ein kleines Haus, aber kaum Land – lebte meist vom Tagelohn. Der Hausgenosse wohnte zur Miete.",
+        "Gärtner|Beruf|In Schlesien, Böhmen und Sachsen oft ein Kleinbauer mit Haus und Garten, kein Gärtner im heutigen Sinn.",
+        "Inste/Instmann/Insthaus|Beruf|Landarbeiter auf einem Gut mit Wohnung und etwas Deputat (Norddeutschland, Ostpreußen).",
+        "Auszügler/Altsitzer/Ausgedinger/Altenteiler/Leibzüchter|Beruf|Bauer im Ruhestand, der den Hof übergeben hat und vom Altenteil lebt.",
+        "Einwohner/Inwohner|Wort|Wohnte im Ort, aber ohne Bürger- oder Gemeinderecht.",
+        "Beisasse/Beisitzer/Schutzverwandter|Wort|Einwohner einer Stadt ohne volles Bürgerrecht.",
+        "Bürger/civis|Wort|Mit Bürgerrecht in einer Stadt – oft eigens erworben und im Bürgerbuch verzeichnet.",
+        "Nachbar/Gemeindsmann|Wort|Im Dorf: ein vollberechtigtes Mitglied der Gemeinde.",
+        "Tagelöhner/Taglöhner|Beruf|Arbeitete gegen Lohn für den Tag, ohne feste Stellung.",
+        "Knecht/famulus|Beruf|Gesinde: Arbeiter auf einem Hof, meist unverheiratet und im Haus des Bauern.",
+        "Magd/ancilla|Beruf|Gesinde: Arbeiterin auf einem Hof oder im Haushalt.",
+        "Schultheiß/Schulze/Schulz/Dorfschulze|Beruf|Vorsteher eines Dorfes, oft auch niederer Richter.",
+        "Schöffe/Schöppe|Beruf|Beisitzer im Dorf- oder Stadtgericht.",
+        "Vogt/Amtsvogt|Beruf|Verwaltungs- und Gerichtsbeamter einer Herrschaft.",
+        "Amtmann/Amtsschösser/Schösser|Beruf|Leitender Beamter eines Amtes; der Schösser zog die Abgaben ein.",
+        "Rentmeister/Rentschreiber|Beruf|Verwalter der Einkünfte einer Herrschaft.",
+        "Kanzlist/Kopist|Beruf|Schreiber in einer Kanzlei.",
+        "Akziseeinnehmer/Akziser/Torschreiber|Beruf|Zog die Verbrauchssteuer (Akzise) am Stadttor ein.",
+        "Büttel/Fronbote/Gerichtsdiener|Beruf|Diener eines Gerichts: lud vor, pfändete, bewachte Gefangene.",
+        "Nachtwächter|Beruf|Ging nachts durch den Ort, rief die Stunden aus und wachte über Feuer.",
+        "Abdecker/Wasenmeister/Schinder/Kaviller|Beruf|Beseitigte tote Tiere und verwertete Haut und Knochen – ein „unehrlicher“ Beruf.",
+        "Scharfrichter/Nachrichter/Henker|Beruf|Vollstreckte Strafen; oft zugleich Abdecker und Heiler.",
+        "Totengräber|Beruf|Hob die Gräber aus, oft im Dienst der Kirche.",
+        "Bader|Beruf|Betrieb eine Badestube; zugleich Wundarzt, Barbier und Zahnzieher.",
+        "Barbier/Balbierer/Feldscher/Chirurgus/Wundarzt|Beruf|Handwerklich ausgebildeter Wundarzt; der Feldscher diente beim Militär.",
+        "Hebamme/Wehmutter/obstetrix|Beruf|Geburtshelferin; durfte im Notfall taufen (Nottaufe).",
+        "Kantor|Beruf|Leiter der Kirchenmusik, meist zugleich Lehrer.",
+        "Küster/Kirchner/Mesner/Messner/Sigrist/Opfermann/aedituus|Beruf|Kirchendiener: läutete, schloss auf, half beim Gottesdienst – im Dorf oft zugleich Lehrer.",
+        "Schulmeister/Ludimagister/ludimoderator|Beruf|Lehrer, oft zugleich Küster oder Kantor.",
+        "Pfarrer/Pastor/parochus/plebanus|Beruf|Geistlicher einer Pfarrei, der das Kirchenbuch führte.",
+        "Diakon/Diaconus/Archidiakon|Beruf|In evangelischen Städten der zweite (dritte) Pfarrer.",
+        "Superintendent|Beruf|Evangelischer Geistlicher, der die Pfarrer eines Bezirks beaufsichtigte.",
+        "Adjunkt|Beruf|Gehilfe und meist Nachfolger, etwa eines Pfarrers oder Beamten.",
+        "Förster/Heidereiter/Holzförster|Beruf|Beaufsichtigte den Wald; der Heidereiter ritt die Wälder ab.",
+        "Jäger/Leibjäger|Beruf|Jäger im Dienst einer Herrschaft.",
+        "Köhler|Beruf|Brannte im Meiler Holzkohle.",
+        "Flößer|Beruf|Beförderte Holz als Floß auf dem Wasser.",
+        "Schäfer/Pachtschäfer|Beruf|Hütete die Schafe einer Herrschaft oder Gemeinde; der Pachtschäfer hielt die Schäferei in Pacht.",
+        "Hirte/Kuhhirt/Sauhirt/Gänsehirt/Gemeindehirt|Beruf|Hütete das Vieh der ganzen Gemeinde.",
+        "Müller/molitor|Beruf|Betrieb eine Mühle (Mahl-, Öl-, Säge-, Walkmühle).",
+        "Bäcker/Beck/Becker/pistor|Beruf|Backte Brot; „Beck“ ist die süddeutsche Form.",
+        "Fleischer/Metzger/Fleischhauer/Schlachter/Knochenhauer/lanio|Beruf|Schlachtete und verkaufte Fleisch – das Wort wechselt mit der Gegend.",
+        "Brauer/Bierbrauer/Mälzer|Beruf|Braute Bier; der Mälzer bereitete das Malz.",
+        "Böttcher/Büttner/Fassbinder/Küfer/Schäffler/Binder|Beruf|Machte Fässer, Bottiche und Wannen.",
+        "Wagner/Stellmacher/Rademacher|Beruf|Baute Räder und Wagen.",
+        "Schmied/Hufschmied/Grobschmied/faber|Beruf|Schmiedete Eisen; der Hufschmied beschlug Pferde.",
+        "Nagelschmied|Beruf|Schmiedete Nägel von Hand.",
+        "Kupferschmied|Beruf|Fertigte Kessel und Geschirr aus Kupfer.",
+        "Schlosser|Beruf|Fertigte Schlösser, Beschläge und feinere Eisenarbeiten.",
+        "Klempner/Spengler/Flaschner/Blechner|Beruf|Verarbeitete Blech – das Wort wechselt mit der Gegend.",
+        "Zinngießer/Kannengießer|Beruf|Goss Geschirr aus Zinn.",
+        "Gürtler|Beruf|Fertigte Gürtel, Schnallen und Beschläge aus Metall.",
+        "Weber/Leineweber/Zeugmacher/textor|Beruf|Wob Leinen oder Stoffe; der Zeugmacher leichte Wollstoffe.",
+        "Tuchmacher|Beruf|Stellte Wolltuch her.",
+        "Tuchscherer|Beruf|Schor das gewalkte Tuch glatt.",
+        "Färber/Blaufärber|Beruf|Färbte Garn und Stoffe; der Blaufärber mit Indigo oder Waid.",
+        "Spinner/Spinnerin|Beruf|Spann Garn, oft als Heimarbeit.",
+        "Strumpfwirker/Strumpfstricker|Beruf|Stellte Strümpfe auf dem Wirkstuhl her.",
+        "Posamentierer/Bortenwirker|Beruf|Fertigte Borten, Quasten, Bänder und Schnüre.",
+        "Seiler/Reepschläger|Beruf|Drehte Seile und Taue.",
+        "Schneider/sartor|Beruf|Nähte Kleider.",
+        "Schuhmacher/Schuster/sutor|Beruf|Fertigte und flickte Schuhe; der Altflicker nur Ausbesserungen.",
+        "Gerber/Lohgerber/Rotgerber/Weißgerber/Löber|Beruf|Machte aus Häuten Leder; der Lohgerber mit Rinde (Lohe), der Weißgerber mit Alaun.",
+        "Kürschner|Beruf|Verarbeitete Pelze.",
+        "Sattler/Riemer|Beruf|Fertigte Sättel, Zaumzeug und Riemen.",
+        "Drechsler|Beruf|Drehte Holz, Horn oder Bein auf der Drehbank.",
+        "Tischler/Schreiner/Kistler|Beruf|Fertigte Möbel – das Wort wechselt mit der Gegend.",
+        "Zimmermann/Zimmerer|Beruf|Baute Dachstühle und Fachwerk.",
+        "Maurer|Beruf|Mauerte und putzte.",
+        "Steinmetz|Beruf|Behaute Steine.",
+        "Ziegler|Beruf|Brannte Ziegel in der Ziegelei.",
+        "Töpfer/Hafner/Pötter/Euler|Beruf|Machte Geschirr und Kacheln aus Ton.",
+        "Glaser|Beruf|Setzte Glas in Fenster.",
+        "Tüncher/Weißbinder/Weißer|Beruf|Strich Wände an (Maler und Anstreicher).",
+        "Dachdecker/Schieferdecker/Strohdecker|Beruf|Deckte Dächer mit Ziegeln, Schiefer oder Stroh.",
+        "Korbmacher/Korbflechter|Beruf|Flocht Körbe aus Weiden.",
+        "Seifensieder/Lichtzieher|Beruf|Sott Seife und zog Kerzen aus Talg.",
+        "Salzsieder/Sieder|Beruf|Gewann Salz aus Sole.",
+        "Bergmann/Häuer/Bergknappe/Steiger|Beruf|Arbeitete im Bergwerk; der Häuer löste das Gestein, der Steiger führte die Aufsicht.",
+        "Fuhrmann/Lohnkutscher|Beruf|Fuhr Waren oder Menschen gegen Lohn.",
+        "Krämer/Höker/Hökner|Beruf|Kleinhändler mit Laden oder Stand.",
+        "Kaufmann/Handelsmann/mercator|Beruf|Großhändler oder Händler mit Laden.",
+        "Wirt/Krüger/Kretschmer/Schenkwirt/Gastwirt/caupo|Beruf|Wirt eines Kruges oder Kretschams (Dorfschenke).",
+        "Musketier/Grenadier/Füsilier/Kürassier/Dragoner/Husar/miles|Beruf|Soldat: Musketier, Grenadier und Füsilier zu Fuß, Kürassier, Dragoner und Husar zu Pferd.",
+        "Gutsbesitzer/Rittergutsbesitzer|Beruf|Besaß ein Gut; mit einem Rittergut waren Rechte über die Bauern verbunden.",
+        "Pächter/Gutspächter|Beruf|Bewirtschaftete ein Gut oder Land gegen Pacht.",
+        "Verwalter/Gutsverwalter/Inspektor|Beruf|Leitete ein Gut für den Besitzer.",
+        "natus/nata/nati|Latein|geboren (er/sie/sie, Mehrzahl)",
+        "baptizatus/baptizata/baptizavi|Latein|getauft (er/sie); „ich habe getauft“",
+        "renatus/renata|Latein|„wiedergeboren“: getauft",
+        "denatus/denata/obiit/mortuus/defunctus|Latein|gestorben",
+        "sepultus/sepulta/humatus|Latein|begraben",
+        "copulatus/copulati/copulavi|Latein|getraut (er; das Paar); „ich habe getraut“",
+        "sponsus/sponsa|Latein|Bräutigam, Braut",
+        "proclamati/proclamatio|Latein|aufgeboten, das Aufgebot",
+        "patrinus/patrina/matrina/levans/susceptor/susceptrix|Latein|Pate, Patin",
+        "patrini/levantes/susceptores|Latein|die Paten",
+        "testis/testes|Latein|Zeuge, Zeugen (bei der Trauung: Trauzeugen)",
+        "pater/mater/parentes|Latein|Vater, Mutter, Eltern",
+        "filius/filia/proles/infans|Latein|Sohn, Tochter, Kind",
+        "legitimus/legitima/ex legitimo thoro|Latein|ehelich",
+        "illegitimus/illegitima/spurius/spuria|Latein|unehelich",
+        "avus/avia|Latein|Großvater, Großmutter",
+        "vidua/viduus/relicta|Latein|Witwe, Witwer; die Hinterbliebene",
+        "uxor/maritus/coniux/coniunx|Latein|Ehefrau, Ehemann, Gatte",
+        "virgo|Latein|Jungfrau: unverheiratete Frau",
+        "iuvenis/juvenis/adolescens|Latein|junger Mann, Junggeselle",
+        "honestus/honesta/pudica|Latein|ehrbar, ehrsam; züchtig",
+        "quondam/olim/p.m./piae memoriae|Latein|einst, verstorben („seligen Angedenkens“)",
+        "gemelli/gemini|Latein|Zwillinge",
+        "puerpera|Latein|Wöchnerin",
+        "in partu|Latein|bei der Geburt",
+        "privatim baptizatus/in necessitate|Latein|im Haus oder in Not getauft (Nottaufe)",
+        "incola/inquilinus|Latein|Einwohner; Mieter, Häusler",
+        "colonus/agricola/rusticus|Latein|Bauer",
+        "parochia/ecclesia/filia ecclesiae|Latein|Pfarrei, Kirche; Tochterkirche (Filiale)",
+        "huius loci/hic/ibidem/ibid.|Latein|dieses Ortes, hier, ebenda",
+        "eodem die/eadem die/eodem|Latein|am selben Tag",
+        "anno/annorum/aetatis|Latein|im Jahr; (alt) … Jahre; im Alter von",
+        "circiter/circa/ca.|Latein|ungefähr",
+        "mane/vespere/nocte/meridie|Latein|morgens, abends, nachts, mittags",
+        "hora|Latein|Stunde: „hora 3 pomeridiana“ = um 3 Uhr nachmittags",
+        "Dominica/Dom.|Latein|Sonntag; „Dominica Laetare“ = am Sonntag Laetare",
+        "feria secunda/feria II/feria tertia/feria III/feria quarta/feria IV/feria quinta/feria V/feria sexta/feria VI/sabbato|Latein|Montag, Dienstag, Mittwoch, Donnerstag, Freitag; sabbato = Samstag",
+        "7bris/8bris/9bris/Xbris/10bris|Latein|September, Oktober, November, Dezember (septem, octo, novem, decem)",
+        "N.N./nomen nescio|Latein|Name unbekannt",
+        "ut supra/ut s.|Latein|wie oben",
+        "dispensatio/consanguinitas/affinitas|Latein|Befreiung (von einem Ehehindernis); Blutsverwandtschaft; Schwägerschaft",
+        "Gevatter/Gevatterin/Pate/Patin/Taufpate|Wort|Pate, Patin – auch der Taufzeuge. In alten Kirchenbüchern stehen oft mehr als zwei, bei Adligen zehn und mehr.",
+        "Wittib/Wittwe/Wittiber|Wort|Witwe, Witwer",
+        "Hausfrau/Eheweib/Eheliebste|Wort|Ehefrau",
+        "Jungfer|Wort|unverheiratete Frau",
+        "Junggesell/Junggeselle|Wort|unverheirateter Mann",
+        "Kindbetterin/Sechswöchnerin|Wort|Wöchnerin, Frau im Kindbett",
+        "Nottaufe/Jähtaufe/Jachtaufe/Gähtaufe|Wort|Taufe in Lebensgefahr, oft durch die Hebamme.",
+        "totgeboren/tot zur Welt/stillgeboren|Wort|tot geboren",
+        "Kopulation/kopuliert/copuliert|Wort|Trauung, getraut",
+        "Proklamation/proklamiert/Aufgebot|Wort|Aufgebot vor der Trauung, meist an drei Sonntagen",
+        "Hurkind/Hurenkind/Bankert|Wort|abwertend: uneheliches Kind",
+        "selig/sel./weiland/wld.|Wort|verstorben: „des seligen“, „weiland“ = vormals",
+        "ehelich/ehel.|Wort|aus einer Ehe geboren",
+        "Hufe/Hube/mansus|Maß|Landmaß für einen Bauernhof, je nach Gegend etwa 7 bis 30 Hektar.",
+        "Morgen/Acker/Tagwerk/Juchert|Maß|Feldmaß: so viel, wie man an einem Vormittag pflügt – je nach Gegend 0,2 bis 0,6 Hektar.",
+        "Rute|Maß|Längenmaß, je nach Gegend 3 bis 5 Meter; auch Flächenmaß (Quadratrute).",
+        "Elle|Maß|Längenmaß für Tuch, etwa 55 bis 80 Zentimeter.",
+        "Klafter|Maß|Längenmaß (etwa 1,8 Meter) und Raummaß für Holz.",
+        "Scheffel/Malter/Metze|Maß|Hohlmaße für Getreide, je nach Gegend sehr verschieden.",
+        "Mandel|Maß|15 Stück",
+        "Schock|Maß|60 Stück (vier Mandeln); auch eine Münzrechnung",
+        "Groschen/Taler/Gulden/Kreuzer/Pfennig|Maß|Münzen: im Norden Taler und Groschen, im Süden Gulden und Kreuzer."]
+    DIM t AS STRING
+    FOR EACH t IN z
+        DIM teil AS ARRAY OF STRING = SPLIT$(t, "|")
+        DIM e AS LexikonEintrag = NEW LexikonEintrag()
+        e.woerter = SPLIT$(teil[0], "/")
+        e.bereich = teil[1]
+        e.text = teil[2]
+        ARRAY_PUSH(LEXIKON, e)
+    NEXT
+END SUB
+
+' Fuer den Vergleich: klein, ohne Umlaute und Punkte
+FUNCTION lexNorm$(t AS STRING) AS STRING
+    DIM s AS STRING = LOWER$(einfach$(t))
+    s = REPLACE$(REPLACE$(REPLACE$(REPLACE$(s, "ä", "ae"), "ö", "oe"), "ü", "ue"), "ß", "ss")
+    s = REPLACE$(REPLACE$(REPLACE$(s, "Ä", "ae"), "Ö", "oe"), "Ü", "ue")
+    RETURN REPLACE$(s, ".", "")
+END FUNCTION
+
+' Wie gut ein Eintrag passt: 4 genau, 3 Anfang eines Worts, 2 in einem Wort,
+' 1 in der Erklaerung, 0 gar nicht
+FUNCTION lexikonGuete(e AS LexikonEintrag, such AS STRING) AS INTEGER
+    DIM best AS INTEGER = 0
+    DIM w AS STRING
+    FOR EACH w IN e.woerter
+        DIM n AS STRING = lexNorm$(w)
+        IF n = such THEN RETURN 4
+        IF LEFT$(n, LEN(such)) = such THEN
+            best = MAX(best, 3)
+        ELSEIF INSTR(n, such) >= 0 THEN
+            best = MAX(best, 2)
+        END IF
+    NEXT
+    IF best = 0 AND LEN(such) >= 4 AND INSTR(lexNorm$(e.text), such) >= 0 THEN best = 1
+    RETURN best
+END FUNCTION
+
+' Was zu einem Suchwort passt, das Beste zuerst; leer gesucht = nichts
+FUNCTION lexikonSuchen(text AS STRING) AS ARRAY OF LexikonEintrag
+    lexikonFuellen()
+    DIM aus AS ARRAY OF LexikonEintrag
+    DIM such AS STRING = lexNorm$(text)
+    IF LEN(such) < 2 THEN RETURN aus
+    DIM stufe AS INTEGER
+    FOR stufe = 4 TO 1 STEP -1
+        DIM e AS LexikonEintrag
+        FOR EACH e IN LEXIKON
+            IF lexikonGuete(e, such) = stufe THEN ARRAY_PUSH(aus, e)
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Fuer das Berufsfeld: die Erklaerungen der Woerter der Angabe, die genau ein
+' Beruf des Lexikons sind ("Hufschmied und Anspänner" -> beide), je Zeile
+' eine; "" = keine
+FUNCTION berufErklaerung$(beruf AS STRING) AS STRING
+    lexikonFuellen()
+    DIM aus AS ARRAY OF STRING
+    DIM wort AS STRING
+    FOR EACH wort IN SPLIT$(REPLACE$(REPLACE$(einfach$(beruf), ",", " "), ";", " "), " ")
+        DIM n AS STRING = lexNorm$(wort)
+        IF LEN(n) < 3 THEN CONTINUE
+        DIM e AS LexikonEintrag
+        FOR EACH e IN LEXIKON
+            IF e.bereich <> "Beruf" THEN CONTINUE
+            DIM w AS STRING
+            FOR EACH w IN e.woerter
+                IF lexNorm$(w) = n THEN
+                    DIM zeile AS STRING = w + ": " + e.text
+                    IF ARRAY_INDEXOF(aus, zeile) < 0 THEN ARRAY_PUSH(aus, zeile)
+                END IF
+            NEXT
+        NEXT
+    NEXT
+    RETURN JOIN$(aus, LF)
+END FUNCTION

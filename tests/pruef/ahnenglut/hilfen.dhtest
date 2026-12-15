@@ -1,0 +1,202 @@
+' Hilfen fuer alte Quellen: Daten des Kirchenjahrs (kern/kirchenjahr.dh), das
+' Lexikon (kern/lexikon.dh) und die Adressen der Suche im Netz (kern/netzsuche.dh).
+
+=== ostern und die sonntage
+IMPORT "ag.dh"
+' Ostern, nachgesehen: 2026 am 5. April, 2000 am 23. April, 1818 am 22. Maerz
+' (der frueheste Tag), 1943 am 25. April (der spaeteste)
+DIM j AS INTEGER
+FOR EACH j IN [2026, 2000, 1818, 1943, 1765]
+    PRINT j; ": "; tagText$(ostern(j, FALSE), FALSE)
+NEXT
+' julianisch: 1500 am 19. April, 1650 am 14. April
+PRINT tagText$(ostern(1500, TRUE), TRUE); " | "; tagText$(ostern(1650, TRUE), TRUE)
+DIM s AS STRING
+FOR EACH s IN ["Dominica Laetare 1765", "Sonntag Laetare 1765", "Septuagesimae 1765", "Invocavit 1765", "Palmarum 1765", "Karfreitag 1765", "Quasimodogeniti 1765", "Misericordias Domini 1765", "Christi Himmelfahrt 1765", "Pfingstmontag 1765", "Trinitatis 1765", "Fronleichnam 1765", "3. Sonntag nach Trinitatis 1712", "Dom. 3 p. Trin. 1712", "Sonntag nach Epiphanias 1801", "2. Sonntag nach Epiphanias 1801", "1. Advent 2026", "4. Advent 2023", "4. Advent 2022", "1. Advent 2022", "Montag nach Michaelis 1790", "Sonntag vor Martini 1800", "feria III post Pascha 1750", "Mariä Lichtmess 1802", "am Tage Johannis 1750", "Michaelis 1699/00"]
+    DIM r AS FestTreffer = festVerstehen(s, FALSE)
+    PRINT s; " -> "; r.name; " = "; tagText$(r.tag, FALSE)
+NEXT
+FOR EACH s IN ["Laetare", "Sonntag 1765", "Hans 1765", "5. Mittwoch 1765", "Montag nach 1765", "1765"]
+    PRINT "["; s; "] "; festVerstehen(s, FALSE) = NIL
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+2026: Sonntag, 5. April 2026
+2000: Sonntag, 23. April 2000
+1818: Sonntag, 22. März 1818
+1943: Sonntag, 25. April 1943
+1765: Sonntag, 7. April 1765
+Sonntag, 19. April 1500 | Sonntag, 14. April 1650
+Dominica Laetare 1765 -> Laetare = Sonntag, 17. März 1765
+Sonntag Laetare 1765 -> Laetare = Sonntag, 17. März 1765
+Septuagesimae 1765 -> Septuagesimae = Sonntag, 3. Februar 1765
+Invocavit 1765 -> Invocavit = Sonntag, 24. Februar 1765
+Palmarum 1765 -> Palmarum = Sonntag, 31. März 1765
+Karfreitag 1765 -> Karfreitag = Freitag, 5. April 1765
+Quasimodogeniti 1765 -> Quasimodogeniti = Sonntag, 14. April 1765
+Misericordias Domini 1765 -> Misericordias Domini = Sonntag, 21. April 1765
+Christi Himmelfahrt 1765 -> Christi Himmelfahrt = Donnerstag, 16. Mai 1765
+Pfingstmontag 1765 -> Pfingstmontag = Montag, 27. Mai 1765
+Trinitatis 1765 -> Trinitatis = Sonntag, 2. Juni 1765
+Fronleichnam 1765 -> Fronleichnam = Donnerstag, 6. Juni 1765
+3. Sonntag nach Trinitatis 1712 -> 3. Sonntag nach Trinitatis = Sonntag, 12. Juni 1712
+Dom. 3 p. Trin. 1712 -> 3. Sonntag nach Trinitatis = Sonntag, 12. Juni 1712
+Sonntag nach Epiphanias 1801 -> Sonntag nach Epiphanias = Sonntag, 11. Januar 1801
+2. Sonntag nach Epiphanias 1801 -> 2. Sonntag nach Epiphanias = Sonntag, 18. Januar 1801
+1. Advent 2026 -> 1. Advent = Sonntag, 29. November 2026
+4. Advent 2023 -> 4. Advent = Sonntag, 24. Dezember 2023
+4. Advent 2022 -> 4. Advent = Sonntag, 18. Dezember 2022
+1. Advent 2022 -> 1. Advent = Sonntag, 27. November 2022
+Montag nach Michaelis 1790 -> Montag nach Michaelis = Montag, 4. Oktober 1790
+Sonntag vor Martini 1800 -> Sonntag vor Martini = Sonntag, 9. November 1800
+feria III post Pascha 1750 -> Dienstag nach Ostersonntag = Dienstag, 31. März 1750
+Mariä Lichtmess 1802 -> Mariä Lichtmess = Dienstag, 2. Februar 1802
+am Tage Johannis 1750 -> Johannis = Mittwoch, 24. Juni 1750
+Michaelis 1699/00 -> Michaelis = Dienstag, 29. September 1699
+[Laetare] TRUE
+[Sonntag 1765] TRUE
+[Hans 1765] TRUE
+[5. Mittwoch 1765] TRUE
+[Montag nach 1765] TRUE
+[1765] TRUE
+
+=== julianisch und gregorianisch
+IMPORT "ag.dh"
+DIM s AS STRING
+FOR EACH s IN ["Laetare 1500", "Quasimodogeniti 1690", "Laetare 1690 (jul.)", "Ostern 1765", "12.3.1650", "4.10.1582", "15.10.1582", "12.3.1650 (jul.)", "irgendwann", "1765"]
+    PRINT s
+    DIM z AS STRING
+    FOR EACH z IN festErklaeren(s)
+        PRINT "  "; z
+    NEXT
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Laetare 1500
+  Laetare 1500: Sonntag, 29. März 1500 (julianisch)
+Quasimodogeniti 1690
+  Quasimodogeniti 1690: Sonntag, 2. April 1690
+  So rechneten die katholischen Gebiete. In evangelischen galt bis 1700 der julianische Kalender: dort war es Sonntag, 27. April 1690 – nach heutigem Kalender Sonntag, 7. Mai 1690.
+Laetare 1690 (jul.)
+  Laetare 1690: Sonntag, 30. März 1690 (julianisch)
+  das ist nach dem gregorianischen Kalender Sonntag, 9. April 1690
+Ostern 1765
+  Ostersonntag 1765: Sonntag, 7. April 1765
+12.3.1650
+  Samstag, 12. März 1650
+  nach dem julianischen Kalender: Samstag, 2. März 1650
+4.10.1582
+  Donnerstag, 4. Oktober 1582 (julianisch)
+  nach dem gregorianischen Kalender: Donnerstag, 14. Oktober 1582
+15.10.1582
+  Montag, 15. Oktober 1582 (julianisch)
+  nach dem gregorianischen Kalender: Montag, 25. Oktober 1582
+12.3.1650 (jul.)
+  Dienstag, 12. März 1650 (julianisch)
+  nach dem gregorianischen Kalender: Dienstag, 22. März 1650
+irgendwann
+1765
+
+=== feste in den datumsfeldern
+IMPORT "ag.dh"
+DIM s AS STRING
+FOR EACH s IN ["Laetare 1765", "Dom. 3 p. Trin. 1712", "vor Michaelis 1790", "nach Ostern 1800", "Laetare 1690 (jul.)", "Ostern 1500", "zwischen Ostern 1800 und Pfingsten 1800", "um 1850", "Hans 1765"]
+    DIM g AS STRING = datumAusEingabe$(s)
+    DIM a AS STRING = datumAnzeige$(g)
+    PRINT s; " -> "; g; " -> "; a; " -> "; datumAusEingabe$(a) = g
+NEXT
+' gespeichert und wieder gelesen: das Kirchenbuch-Wort bleibt
+DIM b AS Stammbaum = beispiel()
+DIM p AS Person = wer(b, "Johann Georg Brenner")
+ereignisSetzen(p.ereignisse, "CHR", "datum", datumAusEingabe$("Laetare 1690 (jul.)"))
+DIM c AS Stammbaum = gedcomLesen(gedcomText$(b, "15 DEC 2026", ""))
+PRINT ereignisDatum$(wer(c, "Johann Georg Brenner").ereignisse, "CHR")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Laetare 1765 -> INT 17 MAR 1765 (Laetare 1765) -> 17.03.1765 (Laetare 1765) -> TRUE
+Dom. 3 p. Trin. 1712 -> INT 12 JUN 1712 (Dom. 3 p. Trin. 1712) -> 12.06.1712 (Dom. 3 p. Trin. 1712) -> TRUE
+vor Michaelis 1790 -> BEF 29 SEP 1790 -> vor 29.09.1790 -> TRUE
+nach Ostern 1800 -> AFT 13 APR 1800 -> nach 13.04.1800 -> TRUE
+Laetare 1690 (jul.) -> INT @#DJULIAN@ 30 MAR 1690 (Laetare 1690) -> 30.03.1690 (julianisch) (Laetare 1690) -> TRUE
+Ostern 1500 -> INT @#DJULIAN@ 19 APR 1500 (Ostern 1500) -> 19.04.1500 (julianisch) (Ostern 1500) -> TRUE
+zwischen Ostern 1800 und Pfingsten 1800 -> (zwischen Ostern 1800 und Pfingsten 1800) -> zwischen Ostern 1800 und Pfingsten 1800 -> TRUE
+um 1850 -> ABT 1850 -> um 1850 -> TRUE
+Hans 1765 -> (Hans 1765) -> Hans 1765 -> TRUE
+INT @#DJULIAN@ 30 MAR 1690 (Laetare 1690)
+
+=== lexikon
+IMPORT "ag.dh"
+DIM s AS STRING
+FOR EACH s IN ["Kossät", "kossat", "KÖTTER", "koetter", "Boettcher", "Anspaenner", "schmied", "copulati", "9bris", "Pate", "x", "Glasbläser"]
+    DIM t AS ARRAY OF STRING
+    DIM e AS LexikonEintrag
+    FOR EACH e IN lexikonSuchen(s)
+        ARRAY_PUSH(t, e.woerter[0])
+    NEXT
+    PRINT s; ": "; JOIN$(t, ", ")
+NEXT
+' jeder Eintrag hat Woerter, einen bekannten Bereich und eine Erklaerung
+DIM falsch AS INTEGER = 0
+FOR EACH e IN LEXIKON
+    IF LEN(e.woerter) = 0 OR e.text = "" OR ARRAY_INDEXOF(["Beruf", "Latein", "Wort", "Maß"], e.bereich) < 0 THEN falsch = falsch + 1
+NEXT
+PRINT LEN(LEXIKON) > 150; " Eintraege, falsch "; falsch
+FOR EACH s IN ["Hufschmied und Anspänner", "Gerichtsschöppe", "Lokführer", "Kossät, Gerichtsschöffe", ""]
+    PRINT "["; s; "] "; REPLACE$(berufErklaerung$(s), LF, " / ")
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Kossät: Kossät
+kossat: Kossät
+KÖTTER: Kötter
+koetter: Kötter
+Boettcher: Böttcher
+Anspaenner: Anspänner
+schmied: Schmied, Nagelschmied, Kupferschmied
+copulati: copulatus
+9bris: 7bris
+Pate: Gevatter, pater, patrinus, patrini
+x: 
+Glasbläser: 
+TRUE Eintraege, falsch 0
+[Hufschmied und Anspänner] Hufschmied: Schmiedete Eisen; der Hufschmied beschlug Pferde. / Anspänner: Bauer, der mit eigenen Pferden Spanndienste für die Herrschaft leistete (Thüringen, Sachsen, Anhalt) – ein größerer Bauer.
+[Gerichtsschöppe] 
+[Lokführer] 
+[Kossät, Gerichtsschöffe] Kossät: Kleinbauer mit Haus und wenig Land (Mark Brandenburg, Pommern, Mecklenburg).
+[] 
+
+=== suche im netz
+IMPORT "ag.dh"
+DIM d AS STRING
+FOR EACH d IN ["familysearch", "gedbas", "matricula", "gov", "meta"]
+    PRINT d; ": "; netzAdresse$(d, "Kühn", "Anna Maria", "Gotha, Thüringen")
+    PRINT d; " ohne Ort: ["; netzAdresse$(d, "Kühn", "", ""); "]"
+    PRINT d; " ohne Namen: ["; netzAdresse$(d, "", "", "Gotha"); "]"
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+familysearch: https://www.familysearch.org/search/record/results?q.givenName=Anna%20Maria&q.surname=K%C3%BChn&q.anyPlace=Gotha%2C%20Th%C3%BCringen
+familysearch ohne Ort: [https://www.familysearch.org/search/record/results?q.givenName=&q.surname=K%C3%BChn]
+familysearch ohne Namen: []
+gedbas: https://gedbas.genealogy.net/search/simple?lastname=K%C3%BChn&firstname=Anna%20Maria&placename=Gotha%2C%20Th%C3%BCringen&timelimit=none
+gedbas ohne Ort: [https://gedbas.genealogy.net/search/simple?lastname=K%C3%BChn&firstname=&placename=&timelimit=none]
+gedbas ohne Namen: []
+matricula: https://data.matricula-online.eu/de/suchen/?place=Gotha%2C%20Th%C3%BCringen
+matricula ohne Ort: []
+matricula ohne Namen: [https://data.matricula-online.eu/de/suchen/?place=Gotha]
+gov: https://gov.genealogy.net/search/name?name=Gotha%2C%20Th%C3%BCringen
+gov ohne Ort: []
+gov ohne Namen: [https://gov.genealogy.net/search/name?name=Gotha]
+meta: https://meta.genealogy.net/
+meta ohne Ort: [https://meta.genealogy.net/]
+meta ohne Namen: [https://meta.genealogy.net/]

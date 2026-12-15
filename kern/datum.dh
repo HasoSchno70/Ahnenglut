@@ -192,6 +192,14 @@ FUNCTION datumVerstehen$(t AS STRING) AS STRING
         kalender = JULIANISCH + " "
         s = TRIM$(LEFT$(s, INSTRREV(s, "(")))
     END IF
+    ' "30.03.1690 (julianisch) (Laetare 1690)": so zeigt die Anzeige ein
+    ' gedeutetes julianisches Datum
+    DIM jm AS INTEGER = INSTR(LOWER$(s), " (julianisch) (")
+    IF jm < 0 THEN jm = INSTR(LOWER$(s), " (jul.) (")
+    IF jm > 0 AND RIGHT$(s, 1) = ")" THEN
+        kalender = JULIANISCH + " "
+        s = LEFT$(s, jm) + MID$(s, INSTR(s, ") (", jm) + 1)
+    END IF
     ' GEDCOM selbst, wie es aus einer Datei kam
     IF datumIstGed(s) THEN RETURN s
     ' "1850 (laut Kirchenbuch)": ein gedeutetes Datum
@@ -204,6 +212,10 @@ FUNCTION datumVerstehen$(t AS STRING) AS STRING
     END IF
     DIM d AS ARRAY OF INTEGER = einfachesDatum(s)
     IF LEN(d) > 0 THEN RETURN kalender + gedEinfach$(d)
+    ' "Laetare 1765", "3. Sonntag nach Trinitatis 1712": ein Tag des Kirchenjahrs,
+    ' die Worte des Kirchenbuchs bleiben dabei (kirchenjahr.dh)
+    DIM fest AS FestTreffer = festImKalender(s, kalender <> "")
+    IF fest <> NIL THEN RETURN "INT " + festGed$(fest) + " (" + s + ")"
     ' "1850-1855", "1850 – 1855": eine Spanne von Jahren
     DIM sp AS STRING = REPLACE$(REPLACE$(s, "–", "-"), " ", "")
     IF REGEX_TEST(sp, "^[0-9]{3,4}-[0-9]{3,4}$") THEN
@@ -233,7 +245,12 @@ FUNCTION datumVerstehen$(t AS STRING) AS STRING
         IF z = "BET" THEN RETURN ""
     END IF
     DIM e AS ARRAY OF INTEGER = einfachesDatum(rest)
-    IF LEN(e) = 0 THEN RETURN ""
+    IF LEN(e) = 0 THEN
+        ' "vor Michaelis 1790"
+        DIM ef AS FestTreffer = festImKalender(rest, kalender <> "")
+        IF ef = NIL OR z = "BET" OR z = "INT" THEN RETURN ""
+        RETURN z + " " + festGed$(ef)
+    END IF
     RETURN z + " " + kalender + gedEinfach$(e)
 END FUNCTION
 

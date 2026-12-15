@@ -84,6 +84,22 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   gelten erst als Fehler, wenn sie in keiner Deutung passen; julianische
   Daten werden umgerechnet. Ein Klick zeigt die Person, *Stimmt so* nimmt
   den Befund aus der Liste (gemerkt in der Datei als `1 _AG_GEPRUEFT`).
+- **Hilfen für alte Quellen** (`Strg+H`):
+  - *Datum aus dem Kirchenbuch*: „Dominica Laetare 1765“, „3. Sonntag nach
+    Trinitatis 1712“ (auch „Dom. 3 p. Trin.“), „Montag nach Michaelis 1790“,
+    „2. Advent 1800“ – mit Wochentag, julianisch vor 1583 und, wo es darauf
+    ankommt (1583 bis 1700), in beiden Kalendern: katholische Gebiete
+    rechneten schon gregorianisch, evangelische bis 1700 julianisch. Dieselben
+    Angaben versteht jedes Datumsfeld der Karte; das Wort des Kirchenbuchs
+    bleibt dabei stehen (`INT 17 MAR 1765 (Laetare 1765)`).
+  - *Lexikon*: rund 170 alte Berufe (Anspänner, Kossät, Büdner, Häusler …),
+    lateinische Wörter der Kirchenbücher (copulati, levantes, 9bris …), alte
+    Wörter und Maße. Unter dem Beruf einer Person, die vor 1900 geboren ist,
+    steht die Erklärung von selbst.
+  - *Im Netz suchen*: FamilySearch, GEDBAS, Matricula (Kirchenbücher nach
+    Ort), das Ortsverzeichnis GOV und die Metasuche von genealogy.net,
+    vorbelegt mit der gewählten Person. Übermittelt wird nur, was in den
+    drei Feldern steht.
 
 ## Dateien
 
@@ -135,7 +151,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, GEDCOM, Ereignisse, Prüfen, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

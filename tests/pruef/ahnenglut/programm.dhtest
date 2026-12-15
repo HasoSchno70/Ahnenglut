@@ -121,4 +121,17 @@ probe: vermerkt: TRUE
 probe: wieder alle: 6 Fehler und 5 Hinweise | Eine Bestätigung zurückgenommen
 probe: zu den Orten: Prüfseite zu sehen FALSE, Knopf gedrückt FALSE
 probe: zurück: baum | Seite zu sehen FALSE
+probe: Hilfen: hilfen | Brenner | Johann Georg | Gotha
+probe: Rechner: 3. Sonntag nach Trinitatis 1712: Sonntag, 12. Juni 1712
+probe: strittig: 2 Zeilen, Quasimodogeniti 1690: Sonntag, 2. April 1690
+probe: Lexikon 9bris: 7bris
+probe: Lexikon kossat: Kossät
+probe: unverstanden: 0
+probe: GEDBAS: https://gedbas.genealogy.net/search/simple?lastname=Brenner&firstname=Johann%20Georg&placename=Gotha&timelimit=none | Würde öffnen: https://gedbas.genealogy.net/search/simple?lastname=Brenner&firstname=Johann%20Georg&placename=Gotha&timelimit=none
+probe: FamilySearch: https://www.familysearch.org/search/record/results?q.givenName=Johann%20Georg&q.surname=Brenner&q.anyPlace=Gotha
+probe: Matricula: https://data.matricula-online.eu/de/suchen/?place=Gotha
+probe: ohne Ort: [] Dafür braucht es einen Ort
+probe: nachgezogen: Möller Heinrich | Beruf: Hufschmied: Schmiedete Eisen; der Hufschmied beschlug Pferde. / Anspänner: Bauer, der mit eigenen Pferden Spanndienste für die Herrschaft leistete (Thüringen, Sachsen, Anhalt) – ein größerer Bauer.
+probe: heute geboren: Tischler [] sichtbar FALSE
+probe: Taufe: verstanden: 05.03.1690 (Dominica Laetare 1690) – gregorianisch; in evangelischen Gebieten „(jul.)“ anhängen | INT 5 MAR 1690 (Dominica Laetare 1690)
 probe: ende

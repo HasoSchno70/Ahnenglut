@@ -24,10 +24,14 @@ IMPORT "gtk"
 IMPORT "regex"
 IMPORT "pdf"
 IMPORT "imgfx"
+IMPORT "html"
 IMPORT "kern/text.dh"
 IMPORT "kern/einstellungen.dh"
 IMPORT "kern/datum.dh"
 IMPORT "kern/kalender.dh"
+IMPORT "kern/kirchenjahr.dh"
+IMPORT "kern/lexikon.dh"
+IMPORT "kern/netzsuche.dh"
 IMPORT "kern/stammbaum.dh"
 IMPORT "kern/ereignisse.dh"
 IMPORT "kern/pruefung.dh"
@@ -103,7 +107,7 @@ DIM zuletztGeaendert AS INTEGER = 0
 DIM gesichertUm AS STRING = ""
 DIM fokusId AS STRING = ""          ' um wen der Baum steht
 DIM wahlId AS STRING = ""           ' wessen Karte rechts steht
-DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "pruefen"
+DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "pruefen", "hilfen"
 DIM setzend AS BOOLEAN = FALSE      ' das Programm fuellt gerade Felder
 DIM beendet AS BOOLEAN = FALSE
 
@@ -140,6 +144,7 @@ IMPORT "ansicht/ereignisse.dh"
 IMPORT "ansicht/quellen.dh"
 IMPORT "ansicht/orte.dh"
 IMPORT "ansicht/pruefung.dh"
+IMPORT "ansicht/hilfen.dh"
 IMPORT "ansicht/drucken.dh"
 IMPORT "ansicht/probe.dh"
 
@@ -332,6 +337,7 @@ SUB personWaehlen(id AS STRING, woher AS STRING)
     IF personVon(b, id) = NIL THEN RETURN
     wahlId = id
     personZeigen()
+    hilfenNachziehen()
     IF woher <> "liste" THEN listeWahlSetzen()
     IF woher <> "baum" AND kastenVon(bild, id) = NIL THEN
         fokusId = id
@@ -520,7 +526,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 GTK_REDRAW(flaeche)
                 melden(IIF(bilderImBaum, "Bilder im Baum", "Der Baum ohne Bilder"))
             END IF
-        CASE "quellen", "orte", "pruefen"
+        CASE "quellen", "orte", "pruefen", "hilfen"
             mitteZeigen(tag)
         CASE "suchen"
             IF NOT listeAn THEN listeZeigen(TRUE)

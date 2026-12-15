@@ -1,0 +1,346 @@
+' Ahnenglut -- Daten aus dem Kirchenbuch: Sonntage und Feste
+'
+' Alte Kirchenbuecher datieren nach dem Kirchenjahr: "Dominica Laetare 1765",
+' "3. Sonntag nach Trinitatis 1712", "Montag nach Michaelis 1790". Hier wird
+' daraus ein Tag -- im gregorianischen oder im julianischen Kalender (die
+' katholischen Gebiete stellten 1583 um, die evangelischen erst 1700).
+'
+' Ohne Oberflaeche; braucht text, datum und kalender.
+
+CLASS FestTreffer
+    DIM tag AS INTEGER              ' Tagesnummer (kalender.dh)
+    DIM jahr AS INTEGER
+    DIM julianisch AS BOOLEAN
+    DIM name AS STRING              ' "Laetare", "3. Sonntag nach Trinitatis"
+END CLASS
+
+' Je Zeile: Schreibweisen (mit "/") ; Abstand zu Ostern ODER Tag.Monat ; Name
+DIM FESTE AS ARRAY OF STRING
+SUB festeFuellen()
+    IF LEN(FESTE) > 0 THEN RETURN
+    DIM z AS ARRAY OF STRING = [
+        "septuagesimae/septuagesima;-63;Septuagesimae",
+        "sexagesimae/sexagesima;-56;Sexagesimae",
+        "estomihi/esto mihi/quinquagesimae/quinquagesima/fastnachtssonntag;-49;Estomihi",
+        "rosenmontag;-48;Rosenmontag",
+        "fastnacht/fastnachtsdienstag;-47;Fastnacht",
+        "aschermittwoch/cinerum;-46;Aschermittwoch",
+        "invocavit/invocabit/invokavit/quadragesimae/quadragesima;-42;Invocavit",
+        "reminiscere/reminiszere;-35;Reminiscere",
+        "oculi/okuli;-28;Oculi",
+        "laetare/latare;-21;Laetare",
+        "judica/iudica;-14;Judica",
+        "palmarum/palmsonntag/palmae;-7;Palmarum",
+        "gruendonnerstag/coena domini;-3;Gründonnerstag",
+        "karfreitag/charfreitag/parasceve;-2;Karfreitag",
+        "karsamstag/ostersamstag;-1;Karsamstag",
+        "ostern/ostersonntag/osterfest/ostertag/pascha/paschae/paschatis/pasch;0;Ostersonntag",
+        "ostermontag;1;Ostermontag",
+        "osterdienstag;2;Osterdienstag",
+        "quasimodogeniti/quasimodo/weisser sonntag;7;Quasimodogeniti",
+        "misericordias domini/misericordia domini/misericordias;14;Misericordias Domini",
+        "jubilate/iubilate;21;Jubilate",
+        "cantate/kantate;28;Cantate",
+        "rogate/vocem jucunditatis;35;Rogate",
+        "himmelfahrt/christi himmelfahrt/ascensio/ascensionis/ascensio domini;39;Christi Himmelfahrt",
+        "exaudi;42;Exaudi",
+        "pfingsten/pfingstsonntag/pfingstfest/pentecostes/pentecoste;49;Pfingstsonntag",
+        "pfingstmontag;50;Pfingstmontag",
+        "pfingstdienstag;51;Pfingstdienstag",
+        "trinitatis/trinitas/trin/dreifaltigkeit/dreifaltigkeitssonntag;56;Trinitatis",
+        "fronleichnam/corporis christi;60;Fronleichnam",
+        "neujahr/neujahrstag/circumcisio/circumcisionis domini;1.1;Neujahr",
+        "epiphanias/epiphaniae/epiphania/epiph/heilige drei koenige/dreikoenig/dreikoenigstag/hohes neujahr;6.1;Epiphanias",
+        "pauli bekehrung/conversio pauli;25.1;Pauli Bekehrung",
+        "lichtmess/mariae lichtmess/mariae reinigung/purificatio/purificationis mariae;2.2;Mariä Lichtmess",
+        "petri stuhlfeier/cathedra petri;22.2;Petri Stuhlfeier",
+        "matthias/matthiae/matthiastag;24.2;Matthiä",
+        "gregorii/gregor;12.3;Gregorii",
+        "josephi/joseph/josef;19.3;Josephi",
+        "mariae verkuendigung/verkuendigung/annuntiatio/annuntiationis mariae;25.3;Mariä Verkündigung",
+        "georgi/georg/georgii/georgstag;23.4;Georgi",
+        "marci/markus/markustag;25.4;Marci",
+        "walpurgis/philippi jacobi/philippi und jacobi/philippus und jakobus;1.5;Philippus und Jakobus (Walpurgis)",
+        "urbani/urban;25.5;Urbani",
+        "johannis/johanni/johannistag/johannes der taeufer/nativitas johannis/johannis baptistae;24.6;Johannis",
+        "peter und paul/petri und pauli/peter paul/petri pauli;29.6;Peter und Paul",
+        "mariae heimsuchung/heimsuchung/visitatio mariae/visitationis mariae;2.7;Mariä Heimsuchung",
+        "kiliani/kilian;8.7;Kiliani",
+        "mariae magdalenae/magdalena/magdalenen;22.7;Maria Magdalena",
+        "jacobi/jakobi/jakobus/jacobus;25.7;Jacobi",
+        "annae/anna/annentag;26.7;Anna",
+        "laurentii/laurentius/lorenz;10.8;Laurentii",
+        "mariae himmelfahrt/assumptio/assumptionis mariae;15.8;Mariä Himmelfahrt",
+        "bartholomaei/bartholomaeus/bartholomae;24.8;Bartholomäi",
+        "aegidii/aegidius/egidius/egidi;1.9;Ägidii",
+        "mariae geburt/nativitas mariae/nativitatis mariae;8.9;Mariä Geburt",
+        "kreuzerhoehung/exaltatio crucis;14.9;Kreuzerhöhung",
+        "matthaei/matthaeus;21.9;Matthäi",
+        "michaelis/michael/michaelistag/michaeli;29.9;Michaelis",
+        "galli/gallus;16.10;Galli",
+        "simon und judae/simonis und judae/simon juda/simonis judae;28.10;Simon und Judas",
+        "reformationsfest/reformationstag;31.10;Reformationstag",
+        "allerheiligen/omnium sanctorum;1.11;Allerheiligen",
+        "allerseelen/omnium animarum;2.11;Allerseelen",
+        "martini/martin/martinstag;11.11;Martini",
+        "elisabeth/elisabethae;19.11;Elisabeth",
+        "katharina/catharinae/katharinae;25.11;Katharina",
+        "andreae/andreas/andreastag;30.11;Andreä",
+        "barbara/barbarae;4.12;Barbara",
+        "nikolaus/nicolai/nikolai;6.12;Nikolaus",
+        "mariae empfaengnis/conceptio mariae;8.12;Mariä Empfängnis",
+        "luciae/lucia;13.12;Lucia",
+        "thomae/thomas/thomastag;21.12;Thomä",
+        "heiligabend/christabend;24.12;Heiligabend",
+        "weihnachten/christtag/christfest/weihnachtstag/erster weihnachtstag/nativitas domini/nativitatis christi;25.12;Weihnachten",
+        "stephani/stephan/zweiter weihnachtstag;26.12;Stephani",
+        "unschuldige kinder/innocentium;28.12;Unschuldige Kinder",
+        "silvester/sylvester;31.12;Silvester"]
+    FESTE = z
+END SUB
+
+' Die Wochentage, wie sie geschrieben werden: 0 = Sonntag
+FUNCTION wochentagWort(w AS STRING) AS INTEGER
+    SELECT CASE w
+        CASE "sonntag", "sonntags", "dominica", "dom", "dominicam"
+            RETURN 0
+        CASE "montag", "montags"
+            RETURN 1
+        CASE "dienstag", "dienstags"
+            RETURN 2
+        CASE "mittwoch", "mittwochs"
+            RETURN 3
+        CASE "donnerstag", "donnerstags"
+            RETURN 4
+        CASE "freitag", "freitags"
+            RETURN 5
+        CASE "samstag", "sonnabend", "samstags", "sonnabends", "sabbato", "sabbatum"
+            RETURN 6
+    END SELECT
+    RETURN -1
+END FUNCTION
+
+' "feria ii" ... "feria vi": Montag bis Freitag
+FUNCTION feriaWort(w AS STRING) AS INTEGER
+    DIM i AS INTEGER = ARRAY_INDEXOF(["ii", "iii", "iv", "v", "vi"], w)
+    IF i >= 0 THEN RETURN i + 1
+    i = ARRAY_INDEXOF(["secunda", "tertia", "quarta", "quinta", "sexta"], w)
+    IF i >= 0 THEN RETURN i + 1
+    i = ARRAY_INDEXOF(["2", "3", "4", "5", "6"], w)
+    IF i >= 0 THEN RETURN i + 1
+    RETURN -1
+END FUNCTION
+
+' Kleingeschrieben, ohne Umlaute und Punkte, einfache Leerzeichen
+FUNCTION festNorm$(t AS STRING) AS STRING
+    DIM s AS STRING = LOWER$(t)
+    s = REPLACE$(REPLACE$(REPLACE$(REPLACE$(s, "ä", "ae"), "ö", "oe"), "ü", "ue"), "ß", "ss")
+    s = REPLACE$(REPLACE$(REPLACE$(s, "Ä", "ae"), "Ö", "oe"), "Ü", "ue")
+    s = REPLACE$(REPLACE$(REPLACE$(s, ".", " "), ",", " "), "-", " ")
+    RETURN einfach$(s)
+END FUNCTION
+
+' Ostersonntag als Tagesnummer, im gregorianischen oder julianischen Kalender
+FUNCTION ostern(jahr AS INTEGER, julianisch AS BOOLEAN) AS INTEGER
+    IF julianisch THEN
+        DIM ja AS INTEGER = jahr MOD 4
+        DIM jb AS INTEGER = jahr MOD 7
+        DIM jc AS INTEGER = jahr MOD 19
+        DIM jd AS INTEGER = (19 * jc + 15) MOD 30
+        DIM je AS INTEGER = (2 * ja + 4 * jb - jd + 34) MOD 7
+        DIM jm AS INTEGER = (jd + je + 114) \ 31
+        RETURN tagJulian((jd + je + 114) MOD 31 + 1, jm, jahr)
+    END IF
+    DIM a AS INTEGER = jahr MOD 19
+    DIM b AS INTEGER = jahr \ 100
+    DIM c AS INTEGER = jahr MOD 100
+    DIM d AS INTEGER = b \ 4
+    DIM e AS INTEGER = b MOD 4
+    DIM f AS INTEGER = (b + 8) \ 25
+    DIM g AS INTEGER = (b - f + 1) \ 3
+    DIM h AS INTEGER = (19 * a + b - d - g + 15) MOD 30
+    DIM i AS INTEGER = c \ 4
+    DIM k AS INTEGER = c MOD 4
+    DIM l AS INTEGER = (32 + 2 * e + 2 * i - h - k) MOD 7
+    DIM m AS INTEGER = (a + 11 * h + 22 * l) \ 451
+    DIM mo AS INTEGER = (h + l - 7 * m + 114) \ 31
+    RETURN tagGregor((h + l - 7 * m + 114) MOD 31 + 1, mo, jahr)
+END FUNCTION
+
+' Ein Tag im Kalender des Jahres
+FUNCTION kalenderTag(t AS INTEGER, m AS INTEGER, jahr AS INTEGER, julianisch AS BOOLEAN) AS INTEGER
+    IF julianisch THEN RETURN tagJulian(t, m, jahr)
+    RETURN tagGregor(t, m, jahr)
+END FUNCTION
+
+' Ein benanntes Fest: [Tagesnummer] und sein Name; leer = keins
+FUNCTION benanntesFest(name AS STRING, jahr AS INTEGER, julianisch AS BOOLEAN) AS FestTreffer
+    festeFuellen()
+    DIM z AS STRING
+    FOR EACH z IN FESTE
+        DIM t AS ARRAY OF STRING = SPLIT$(z, ";")
+        IF ARRAY_INDEXOF(SPLIT$(t[0], "/"), name) < 0 THEN CONTINUE
+        DIM r AS FestTreffer = NEW FestTreffer()
+        r.jahr = jahr
+        r.julianisch = julianisch
+        r.name = t[2]
+        IF INSTR(t[1], ".") > 0 THEN
+            DIM dm AS ARRAY OF STRING = SPLIT$(t[1], ".")
+            r.tag = kalenderTag(INT(VAL(dm[0])), INT(VAL(dm[1])), jahr, julianisch)
+        ELSE
+            r.tag = ostern(jahr, julianisch) + INT(VAL(t[1]))
+        END IF
+        RETURN r
+    NEXT
+    ' der n. Advent: der 4. ist der letzte Sonntag vor Weihnachten
+    DIM w AS ARRAY OF STRING = SPLIT$(name, " ")
+    IF LEN(w) = 2 AND w[1] = "advent" AND ARRAY_INDEXOF(["1", "2", "3", "4"], w[0]) >= 0 THEN
+        DIM wn AS INTEGER = kalenderTag(25, 12, jahr, julianisch)
+        DIM vierter AS INTEGER = wn - 1 - wochentag(wn - 1)
+        DIM a AS FestTreffer = NEW FestTreffer()
+        a.jahr = jahr
+        a.julianisch = julianisch
+        a.name = w[0] + ". Advent"
+        a.tag = vierter - 7 * (4 - INT(VAL(w[0])))
+        RETURN a
+    END IF
+    RETURN NIL
+END FUNCTION
+
+' Was ein Kirchenbuch schreibt -> der Tag; NIL = nicht verstanden.
+' julianisch: in welchem Kalender gerechnet wird.
+FUNCTION festVerstehen(eingabe AS STRING, julianisch AS BOOLEAN) AS FestTreffer
+    DIM w AS ARRAY OF STRING = SPLIT$(festNorm$(eingabe), " ")
+    IF LEN(w) < 2 THEN RETURN NIL
+    ' das Jahr am Ende, auch als Doppeljahr "1699/00"
+    DIM jt AS STRING = w[LEN(w) - 1]
+    IF REGEX_TEST(jt, "^[0-9]{3,4}/[0-9]{2}$") THEN jt = SPLIT$(jt, "/")[0]
+    IF NOT REGEX_TEST(jt, "^[0-9]{3,4}$") THEN RETURN NIL
+    DIM jahr AS INTEGER = INT(VAL(jt))
+    IF jahr < 300 THEN RETURN NIL
+    ARRAY_REMOVE_AT(w, LEN(w) - 1)
+    ' "anno" vor dem Jahr, Fuellwoerter
+    DIM rein AS ARRAY OF STRING
+    DIM x AS STRING
+    FOR EACH x IN w
+        IF ARRAY_INDEXOF(["anno", "am", "an", "tage", "tag", "des", "der", "dem", "den", "die", "festo", "festum", "fest", "in", "st", "sankt", "sanct", "s", "heiligen", "hl", "im", "jahr", "jahre"], x) < 0 THEN ARRAY_PUSH(rein, x)
+    NEXT
+    IF LEN(rein) = 0 THEN RETURN NIL
+    ' [n.] Wochentag nach/vor Fest: "3. Sonntag nach Trinitatis", "Montag nach Michaelis", "feria iii post pascha"
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(rein) - 1
+        IF ARRAY_INDEXOF(["nach", "post", "p", "vor", "ante", "a"], rein[i]) < 0 THEN CONTINUE
+        DIM vorn AS ARRAY OF STRING = woerterVon(rein, 0, i)
+        DIM hinten AS STRING = JOIN$(woerterVon(rein, i + 1, LEN(rein)), " ")
+        IF LEN(vorn) = 0 OR hinten = "" THEN RETURN NIL
+        ' die Zahl steht vorn oder hinten: "3. Sonntag", "Dom. 3 p. Trin."
+        DIM n AS INTEGER = 1
+        DIM zi AS INTEGER
+        FOR zi = LEN(vorn) - 1 TO 0 STEP -1
+            IF REGEX_TEST(vorn[zi], "^[0-9]{1,2}$") AND NOT (zi = 1 AND vorn[0] = "feria") THEN
+                n = INT(VAL(vorn[zi]))
+                ARRAY_REMOVE_AT(vorn, zi)
+                EXIT FOR
+            END IF
+        NEXT
+        IF LEN(vorn) = 0 OR n < 1 THEN RETURN NIL
+        DIM wt AS INTEGER = -1
+        IF LEN(vorn) = 1 THEN wt = wochentagWort(vorn[0])
+        IF LEN(vorn) = 2 AND vorn[0] = "feria" THEN wt = feriaWort(vorn[1])
+        IF wt < 0 THEN RETURN NIL
+        DIM grund AS FestTreffer = benanntesFest(hinten, jahr, julianisch)
+        IF grund = NIL THEN RETURN NIL
+        DIM nach AS BOOLEAN = rein[i] = "nach" OR rein[i] = "post" OR rein[i] = "p"
+        DIM t AS INTEGER = grund.tag
+        DIM k AS INTEGER
+        FOR k = 1 TO n
+            t = t + IIF(nach, 1, -1)
+            WHILE wochentag(t) <> wt
+                t = t + IIF(nach, 1, -1)
+            WEND
+        NEXT
+        grund.tag = t
+        grund.name = IIF(n > 1, STR$(n) + ". ", "") + WOCHENTAGE[wt] + IIF(nach, " nach ", " vor ") + grund.name
+        RETURN grund
+    NEXT
+    DIM name AS STRING = JOIN$(rein, " ")
+    DIM r AS FestTreffer = benanntesFest(name, jahr, julianisch)
+    ' "Sonntag Laetare", "Dominica Laetare"
+    IF r = NIL AND LEN(rein) > 1 AND wochentagWort(rein[0]) = 0 THEN r = benanntesFest(JOIN$(woerterVon(rein, 1, LEN(rein)), " "), jahr, julianisch)
+    RETURN r
+END FUNCTION
+
+' Ein Fest im Kalender seines Jahres: vor 1583 (oder auf Wunsch) julianisch
+FUNCTION festImKalender(t AS STRING, julianisch AS BOOLEAN) AS FestTreffer
+    DIM g AS FestTreffer = festVerstehen(t, FALSE)
+    IF g = NIL THEN RETURN NIL
+    IF julianisch OR julianischVorgabe(g.jahr) THEN RETURN festVerstehen(t, TRUE)
+    RETURN g
+END FUNCTION
+
+' Ob ein Jahr in deutschen Landen strittig ist: katholisch schon
+' gregorianisch, evangelisch noch julianisch
+FUNCTION kalenderStrittig(jahr AS INTEGER) AS BOOLEAN
+    RETURN jahr >= 1583 AND jahr < 1700
+END FUNCTION
+
+' Der Kalender, mit dem ein Datum ohne Angabe gerechnet wird
+FUNCTION julianischVorgabe(jahr AS INTEGER) AS BOOLEAN
+    RETURN jahr < 1583
+END FUNCTION
+
+' "Sonntag, 10. März 1765"
+FUNCTION tagText$(tag AS INTEGER, julianisch AS BOOLEAN) AS STRING
+    DIM d AS ARRAY OF INTEGER = IIF(julianisch, ausTagJulian(tag), ausTagGregor(tag))
+    RETURN WOCHENTAGE[wochentag(tag)] + ", " + STR$(d[0]) + ". " + DE_MONATE[d[1] - 1] + " " + STR$(d[2])
+END FUNCTION
+
+' Der Tag als GEDCOM-Datum ("10 MAR 1765", julianisch mit @#DJULIAN@)
+FUNCTION festGed$(r AS FestTreffer) AS STRING
+    DIM d AS ARRAY OF INTEGER = IIF(r.julianisch, ausTagJulian(r.tag), ausTagGregor(r.tag))
+    RETURN IIF(r.julianisch, JULIANISCH + " ", "") + gedEinfach$(d)
+END FUNCTION
+
+' Fuer den Rechner: was der Tag ist, in beiden Kalendern, wo es darauf ankommt
+FUNCTION festErklaeren(eingabe AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM jul AS BOOLEAN = FALSE
+    DIM t AS STRING = eingabe
+    IF REGEX_TEST(LOWER$(TRIM$(t)), "\(jul(ianisch|\.)?\)$") THEN
+        jul = TRUE
+        t = TRIM$(LEFT$(TRIM$(t), INSTRREV(TRIM$(t), "(")))
+    END IF
+    DIM g AS FestTreffer = festVerstehen(t, FALSE)
+    IF g = NIL THEN
+        ' ein gewoehnliches Datum: der Wochentag und der andere Kalender
+        DIM d AS ARRAY OF INTEGER = einfachesDatum(t)
+        IF LEN(d) = 0 OR d[0] = 0 THEN RETURN aus
+        DIM nr AS INTEGER = IIF(jul OR julianischVorgabe(d[2]), tagJulian(d[0], d[1], d[2]), tagGregor(d[0], d[1], d[2]))
+        DIM alsJul AS BOOLEAN = jul OR julianischVorgabe(d[2])
+        ARRAY_PUSH(aus, tagText$(nr, alsJul) + IIF(alsJul, " (julianisch)", ""))
+        IF d[2] >= 1583 OR alsJul THEN ARRAY_PUSH(aus, IIF(alsJul, "nach dem gregorianischen Kalender: ", "nach dem julianischen Kalender: ") + tagText$(nr, NOT alsJul))
+        RETURN aus
+    END IF
+    IF julianischVorgabe(g.jahr) OR jul THEN
+        DIM j AS FestTreffer = festVerstehen(t, TRUE)
+        ARRAY_PUSH(aus, j.name + " " + STR$(j.jahr) + ": " + tagText$(j.tag, TRUE) + " (julianisch)")
+        IF j.jahr >= 1583 OR jul THEN ARRAY_PUSH(aus, "das ist nach dem gregorianischen Kalender " + tagText$(j.tag, FALSE))
+        RETURN aus
+    END IF
+    ARRAY_PUSH(aus, g.name + " " + STR$(g.jahr) + ": " + tagText$(g.tag, FALSE))
+    IF kalenderStrittig(g.jahr) THEN
+        DIM e AS FestTreffer = festVerstehen(t, TRUE)
+        ARRAY_PUSH(aus, "So rechneten die katholischen Gebiete. In evangelischen galt bis 1700 der julianische Kalender: dort war es " + tagText$(e.tag, TRUE) + " – nach heutigem Kalender " + tagText$(e.tag, FALSE) + ".")
+    END IF
+    RETURN aus
+END FUNCTION
+
+' Die Woerter von "von" bis vor "bis"
+FUNCTION woerterVon(w AS ARRAY OF STRING, von AS INTEGER, bis AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = von TO bis - 1
+        ARRAY_PUSH(aus, w[i])
+    NEXT
+    RETURN aus
+END FUNCTION

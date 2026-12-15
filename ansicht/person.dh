@@ -143,10 +143,18 @@ NEXT
 DIM eBeruf AS GTKWIDGET = GTK_ENTRY("")
 GTK_SET_PROPERTY(eBeruf, "placeholder-text", "z. B. Glasbläser, Lehrerin")
 feldZeile(gLeben, LEN(LEBENSDATEN) * 3, "Beruf", eBeruf)
+' was ein alter Beruf war (kern/lexikon.dh)
+DIM lBeruf AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(lBeruf, "leise")
+GTK_SET_PROPERTY(lBeruf, "xalign", 0.0)
+GTK_SET_PROPERTY(lBeruf, "wrap", TRUE)
+GTK_SET_PROPERTY(lBeruf, "max-width-chars", 40)
+GTK_SET_PROPERTY(lBeruf, "no-show-all", TRUE)
+GTK_ATTACH(gLeben, lBeruf, 1, LEN(LEBENSDATEN) * 3 + 1)
 DIM lAlter AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(lAlter, "leise")
 GTK_SET_PROPERTY(lAlter, "xalign", 0.0)
-GTK_ATTACH(gLeben, lAlter, 1, LEN(LEBENSDATEN) * 3 + 1)
+GTK_ATTACH(gLeben, lAlter, 1, LEN(LEBENSDATEN) * 3 + 2)
 
 ' Weitere Ereignisse, Paten und Zeugen (ansicht/ereignisse.dh fuellt es)
 GTK_ADD(karte, zwischentitel("Weitere Ereignisse"))
@@ -317,8 +325,22 @@ SUB datumHinweis(i AS INTEGER, eingabe AS STRING)
     END IF
     ' nur zeigen, wenn es anders dasteht als eingetippt
     DIM anzeige AS STRING = datumAnzeige$(datumAusEingabe$(e))
+    ' ein Fest zwischen 1583 und 1700: evangelisch galt noch der alte Kalender
+    DIM fest AS FestTreffer = festVerstehen(e, FALSE)
+    IF fest <> NIL AND kalenderStrittig(fest.jahr) AND INSTR(LOWER$(e), "(jul") < 0 THEN anzeige = anzeige + " – gregorianisch; in evangelischen Gebieten „(jul.)“ anhängen"
     GTK_SET_TEXT(l, "verstanden: " + anzeige)
     GTK_SET_PROPERTY(l, "visible", anzeige <> e)
+END SUB
+
+' Unter dem Beruf: was ein alter Beruf war -- nur bei Menschen, die vor
+' 1900 geboren sind (ein Baecker von heute braucht das nicht)
+SUB berufHinweis(p AS Person)
+    DIM h AS STRING = ""
+    DIM j AS INTEGER = datumJahr(ereignisDatum$(p.ereignisse, "BIRT"))
+    IF j = 0 THEN j = datumJahr(ereignisDatum$(p.ereignisse, "CHR"))
+    IF j = 0 OR j < 1900 THEN h = berufErklaerung$(GTK_GET_TEXT$(eBeruf))
+    GTK_SET_TEXT(lBeruf, h)
+    GTK_SET_PROPERTY(lBeruf, "visible", h <> "")
 END SUB
 
 SUB personZeigen()
@@ -344,6 +366,7 @@ SUB personZeigen()
         datumHinweis(i, d)
     NEXT
     GTK_SET_TEXT(eBeruf, ereignisWert$(p.ereignisse, "OCCU"))
+    berufHinweis(p)
     GTK_SET_TEXT(tNotiz, p.notiz)
     setzend = FALSE
     kopfNachziehen()
@@ -850,6 +873,7 @@ FUNCTION berufGeaendert(w AS GTKWIDGET) AS BOOLEAN
     DIM p AS Person = gewaehlte()
     IF p = NIL THEN RETURN FALSE
     ereignisSetzen(p.ereignisse, "OCCU", "wert", GTK_GET_TEXT$(eBeruf))
+    berufHinweis(p)
     feldGeaendert(FALSE)
     RETURN FALSE
 END FUNCTION
@@ -943,6 +967,8 @@ SUB karteTun(auftrag AS STRING)
             ortUmbenennenJetzt()
         CASE "befund", "befundok", "befundealle"
             pruefTun(auftrag)
+        CASE "netz"
+            netzSuchen(t[1])
         CASE "ortstelle"
             ortStelleZeigen(INT(VAL(t[1])))
         CASE "ortwahl"

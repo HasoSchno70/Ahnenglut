@@ -115,6 +115,11 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + k + " " + kf + " button.vorschlag { padding: 0 6px; min-height: 0; font-size: 11px; border-style: dashed; color: " + farbe$(t, "b_orte") + "; }" + nl
     NEXT
     c = c + k + " .blatt { background-color: " + farbe$(t, "seite") + "; }" + nl
+    ' die Hilfen: das Ergebnis des Rechners, die Eintraege des Lexikons
+    c = c + k + " .blatt label.ergebnis { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-size: 17px; margin-top: 4px; }" + nl
+    c = c + k + " .blatt .lexikon { border-left: 3px solid " + farbe$(t, "b_hilfen") + "; padding: 2px 0 2px 8px; margin-top: 4px; }" + nl
+    c = c + k + " .blatt .lexikon label { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .blatt .lexikon label.lexwort { color: " + farbe$(t, "b_hilfen") + "; font-weight: bold; }" + nl
     ' die Leiste ueber dem Baum
     c = c + k + " .baumleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; padding: 3px 8px; }" + nl
     c = c + k + " .baumleiste label { color: " + farbe$(t, "leise") + "; }" + nl

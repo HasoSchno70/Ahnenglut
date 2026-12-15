@@ -427,6 +427,42 @@ FUNCTION probeWeiter() AS BOOLEAN
             ' F5 fuehrt zum Baum zurueck
             artSetzen("ahnen")
             pz("zurück: " + mitte + " | Seite zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(pruefSeite, "visible")))
+        CASE 31
+            ' Hilfen: vorbelegt mit der gewaehlten Person
+            personWaehlen(werHeisst$("Johann Georg Brenner"), "liste")
+            GTK_SET_CHECKED(kHilfen, TRUE)
+            pz("Hilfen: " + mitte + " | " + GTK_GET_TEXT$(eNetzName) + " | " + GTK_GET_TEXT$(eNetzVorname) + " | " + GTK_GET_TEXT$(eNetzOrt))
+            GTK_SET_TEXT(eFest, "Dom. 3 p. Trin. 1712")
+            pz("Rechner: " + JOIN$(festGezeigt, " / "))
+            GTK_SET_TEXT(eFest, "Quasimodogeniti 1690")
+            pz("strittig: " + STR$(LEN(festGezeigt)) + " Zeilen, " + festGezeigt[0])
+            GTK_SET_TEXT(eLexikon, "9bris")
+            pz("Lexikon 9bris: " + JOIN$(lexGezeigt, ", "))
+            GTK_SET_TEXT(eLexikon, "kossat")
+            pz("Lexikon kossat: " + JOIN$(lexGezeigt, ", "))
+            GTK_SNAPSHOT(hilfenSeite, datenOrdner + "/hilfen.png")
+            GTK_SET_TEXT(eFest, "irgendwann")
+            pz("unverstanden: " + STR$(LEN(festGezeigt)))
+            karteTun("netz:gedbas")
+            pz("GEDBAS: " + zuletztAdresse + " | " + GTK_GET_TEXT$(statusLinks))
+            karteTun("netz:familysearch")
+            pz("FamilySearch: " + zuletztAdresse)
+            karteTun("netz:matricula")
+            pz("Matricula: " + zuletztAdresse)
+            GTK_SET_TEXT(eNetzOrt, "")
+            zuletztAdresse = ""
+            karteTun("netz:gov")
+            pz("ohne Ort: [" + zuletztAdresse + "] " + GTK_GET_TEXT$(statusLinks))
+            ' eine andere Person: die Suche zieht nach, der alte Beruf ist erklaert
+            personWaehlen(werHeisst$("Heinrich Möller"), "liste")
+            pz("nachgezogen: " + GTK_GET_TEXT$(eNetzName) + " " + GTK_GET_TEXT$(eNetzVorname) + " | Beruf: " + REPLACE$(GTK_GET_TEXT$(lBeruf), LF, " / "))
+            ' Jonas ist Tischler von heute: kein Hinweis
+            personWaehlen(werHeisst$("Jonas Brenner"), "liste")
+            pz("heute geboren: " + GTK_GET_TEXT$(eBeruf) + " [" + GTK_GET_TEXT$(lBeruf) + "] sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(lBeruf, "visible")))
+            ' ein Fest im Datumsfeld der Karte
+            personWaehlen(werHeisst$("Johann Georg Brenner"), "liste")
+            GTK_SET_TEXT(eDatum[1], "Dominica Laetare 1690")
+            pz("Taufe: " + GTK_GET_TEXT$(lDatum[1]) + " | " + ereignisDatum$(gewaehlte().ereignisse, "CHR"))
         CASE ELSE
             pz("ende")
             beenden()

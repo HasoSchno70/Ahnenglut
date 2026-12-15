@@ -1,0 +1,208 @@
+' Ahnenglut -- Hilfen fuer alte Quellen (in der Mitte statt des Baums)
+'
+' Drei Werkzeuge untereinander: ein Datum aus dem Kirchenbuch ausrechnen
+' (Sonntage und Feste, julianisch und gregorianisch), ein Lexikon alter
+' Berufe und lateinischer Woerter, und die Suche bei FamilySearch, GEDBAS,
+' Matricula und im Ortsverzeichnis GOV -- vorbelegt mit der gewaehlten Person.
+
+DIM hilfeVon AS STRING = ""             ' fuer wen die Suche zuletzt vorbelegt wurde
+DIM zuletztAdresse AS STRING = ""       ' was zuletzt im Browser geoeffnet wurde (die Probe liest es)
+DIM festGezeigt AS ARRAY OF STRING      ' was der Rechner zeigt
+DIM lexGezeigt AS ARRAY OF STRING       ' welche Eintraege das Lexikon zeigt
+
+FUNCTION hilfenZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM hilfenSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(hilfenSeite, "seite")
+GTK_SET_PROPERTY(hilfenSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, hilfenSeite, expand: TRUE)
+DIM hilfenKopf AS GTKWIDGET = feldKopf("Hilfen für alte Quellen", hilfenSeite, "hilfen", hilfenZuGeklickt)
+DIM hilfenRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(hilfenRoll, "hscrollbar-policy", "never")
+DIM hilfenBlatt AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(hilfenBlatt, "innen")
+GTK_ADD_CLASS(hilfenBlatt, "blatt")
+GTK_ADD(hilfenRoll, hilfenBlatt)
+GTK_ADD(hilfenSeite, hilfenRoll, expand: TRUE)
+
+FUNCTION leiseZeile(text AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_ADD_CLASS(l, "leise")
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    RETURN l
+END FUNCTION
+
+' --- Datum aus dem Kirchenbuch ---
+GTK_ADD(hilfenBlatt, zwischentitel("Datum aus dem Kirchenbuch"))
+DIM eFest AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eFest, "placeholder-text", "Dominica Laetare 1765 · 3. Sonntag nach Trinitatis 1712 · Montag nach Michaelis 1790")
+GTK_ADD(hilfenBlatt, eFest)
+DIM festHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(hilfenBlatt, festHalter)
+DIM festAus AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(festHalter, festAus)
+GTK_ADD(hilfenBlatt, leiseZeile("Versteht die Sonntage vor und nach Ostern (Septuagesimae bis Trinitatis, auch lateinisch: „Dom. 3 p. Trin.“), den n. Sonntag nach Trinitatis oder Epiphanias, den n. Advent, die Feste der Heiligen (Lichtmess, Johannis, Michaelis, Martini …) und „Wochentag nach/vor Fest“. Ein gewöhnliches Datum zeigt den Wochentag. Vor 1583 wird julianisch gerechnet, „(jul.)“ am Ende rechnet immer so. In die Datumsfelder der Karte darf man dasselbe tippen."))
+
+' --- Lexikon ---
+GTK_ADD(hilfenBlatt, zwischentitel("Lexikon: alte Berufe, Latein, alte Wörter und Maße"))
+DIM eLexikon AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eLexikon, "placeholder-text", "Wort suchen: Anspänner, Kossät, copulati, levantes, 9bris, Hufe …")
+GTK_SET_PROPERTY(eLexikon, "primary-icon-name", "edit-find-symbolic")
+GTK_ADD(hilfenBlatt, eLexikon)
+DIM lexHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(hilfenBlatt, lexHalter)
+DIM lexAus AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(lexHalter, lexAus)
+CONST LEXIKON_HOECHSTENS = 25
+
+' --- Im Netz suchen ---
+GTK_ADD(hilfenBlatt, zwischentitel("Im Netz suchen"))
+DIM netzGitter AS GTKWIDGET = GTK_GRID()
+GTK_SET_PROPERTY(netzGitter, "row-spacing", 4)
+GTK_SET_PROPERTY(netzGitter, "column-spacing", 8)
+DIM eNetzName AS GTKWIDGET = GTK_ENTRY("")
+DIM eNetzVorname AS GTKWIDGET = GTK_ENTRY("")
+DIM eNetzOrt AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eNetzName, "hexpand", TRUE)
+DIM netzFelder AS ARRAY OF GTKWIDGET = [eNetzName, eNetzVorname, eNetzOrt]
+DIM netzWorte AS ARRAY OF STRING = ["Nachname", "Vorname", "Ort"]
+DIM nf AS INTEGER
+FOR nf = 0 TO 2
+    DIM nl AS GTKWIDGET = GTK_LABEL(netzWorte[nf])
+    GTK_ADD_CLASS(nl, "leise")
+    GTK_SET_PROPERTY(nl, "xalign", 1.0)
+    GTK_ATTACH(netzGitter, nl, 0, nf)
+    GTK_ATTACH(netzGitter, netzFelder[nf], 1, nf)
+NEXT
+GTK_ADD(hilfenBlatt, netzGitter)
+DIM netzKnoepfe AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_SET_PROPERTY(netzKnoepfe, "margin-top", 4)
+GTK_ADD(netzKnoepfe, auftragKnopf("FamilySearch", "web-browser-symbolic", "netz:familysearch", "Historische Aufzeichnungen bei FamilySearch: Name und Ort", ""))
+GTK_ADD(netzKnoepfe, auftragKnopf("GEDBAS", "web-browser-symbolic", "netz:gedbas", "Stammbäume anderer Forscher bei genealogy.net: Name, Vorname und Ort", ""))
+GTK_ADD(netzKnoepfe, auftragKnopf("Matricula", "web-browser-symbolic", "netz:matricula", "Digitalisierte Kirchenbücher – gesucht wird nach dem Ort", ""))
+GTK_ADD(netzKnoepfe, auftragKnopf("Ortsverzeichnis GOV", "web-browser-symbolic", "netz:gov", "Wo ein Ort liegt und zu welchem Kirchspiel, Amt, Land er gehörte", ""))
+GTK_ADD(netzKnoepfe, auftragKnopf("Metasuche", "web-browser-symbolic", "netz:meta", "Viele Datenbanken von genealogy.net auf einmal – den Namen dort eintippen", ""))
+GTK_ADD(hilfenBlatt, netzKnoepfe)
+GTK_ADD(hilfenBlatt, leiseZeile("Öffnet den Browser. Übermittelt wird nur, was in diesen drei Feldern steht – trag dort nichts über Lebende ein, was nicht ins Netz soll."))
+
+' --- Fuellen ---
+
+SUB hilfenFuellen()
+    ' die Suche mit der gewaehlten Person vorbelegen, wenn sie gewechselt hat
+    DIM p AS Person = gewaehlte()
+    IF p <> NIL AND p.id <> hilfeVon THEN
+        hilfeVon = p.id
+        setzend = TRUE
+        GTK_SET_TEXT(eNetzName, IIF(p.geboren <> "", p.geboren, p.nachname))
+        GTK_SET_TEXT(eNetzVorname, p.vornamen)
+        DIM ort AS STRING = ereignisOrt$(p.ereignisse, "BIRT")
+        IF ort = "" THEN ort = ereignisOrt$(p.ereignisse, "CHR")
+        ' "Gotha, St. Margarethen" -> "Gotha"
+        IF INSTR(ort, ",") > 0 THEN ort = TRIM$(LEFT$(ort, INSTR(ort, ",")))
+        GTK_SET_TEXT(eNetzOrt, ort)
+        setzend = FALSE
+    END IF
+    festZeigen()
+    lexikonZeigen()
+END SUB
+
+SUB hilfenNachziehen()
+    IF mitte = "hilfen" THEN hilfenFuellen()
+END SUB
+
+SUB festZeigen()
+    GTK_FREE(festAus)
+    festAus = GTK_BOX(TRUE, 2)
+    GTK_ADD(festHalter, festAus)
+    DIM t AS STRING = einfach$(GTK_GET_TEXT$(eFest))
+    festGezeigt = []
+    IF t <> "" THEN
+        DIM zeilen AS ARRAY OF STRING = festErklaeren(t)
+        festGezeigt = zeilen
+        IF LEN(zeilen) = 0 THEN
+            DIM l AS GTKWIDGET = leiseZeile("Nicht verstanden – fehlt das Jahr am Ende?")
+            GTK_ADD_CLASS(l, "warnung")
+            GTK_ADD(festAus, l)
+        END IF
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(zeilen) - 1
+            DIM z AS GTKWIDGET = GTK_LABEL(zeilen[i])
+            GTK_SET_PROPERTY(z, "xalign", 0.0)
+            GTK_SET_PROPERTY(z, "wrap", TRUE)
+            GTK_SET_PROPERTY(z, "selectable", TRUE)
+            IF i = 0 THEN GTK_ADD_CLASS(z, "ergebnis") ELSE GTK_ADD_CLASS(z, "leise")
+            GTK_ADD(festAus, z)
+        NEXT
+    END IF
+    GTK_SHOW(festAus)
+END SUB
+
+SUB lexikonZeigen()
+    GTK_FREE(lexAus)
+    lexAus = GTK_BOX(TRUE, 4)
+    GTK_ADD(lexHalter, lexAus)
+    DIM t AS STRING = einfach$(GTK_GET_TEXT$(eLexikon))
+    lexGezeigt = []
+    IF t <> "" THEN
+        DIM treffer AS ARRAY OF LexikonEintrag = lexikonSuchen(t)
+        IF LEN(treffer) = 0 THEN GTK_ADD(lexAus, leiseZeile(IIF(LEN(t) < 2, "Noch ein Buchstabe mehr …", "Nichts gefunden. Das Genealogische Wiki (wiki.genealogy.net) kennt viel mehr alte Berufe.")))
+        DIM i AS INTEGER
+        FOR i = 0 TO MIN(LEN(treffer), LEXIKON_HOECHSTENS) - 1
+            GTK_ADD(lexAus, lexikonZeile(treffer[i]))
+            ARRAY_PUSH(lexGezeigt, treffer[i].woerter[0])
+        NEXT
+        IF LEN(treffer) > LEXIKON_HOECHSTENS THEN GTK_ADD(lexAus, leiseZeile("… und " + STR$(LEN(treffer) - LEXIKON_HOECHSTENS) + " weitere – genauer suchen"))
+    END IF
+    GTK_SHOW(lexAus)
+END SUB
+
+' Eine Zeile: die Woerter fett, der Bereich leise, darunter die Erklaerung
+FUNCTION lexikonZeile(e AS LexikonEintrag) AS GTKWIDGET
+    DIM b AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD_CLASS(b, "lexikon")
+    DIM kopf AS GTKWIDGET = GTK_LABEL(JOIN$(e.woerter, ", ") + "  · " + e.bereich)
+    GTK_ADD_CLASS(kopf, "lexwort")
+    GTK_SET_PROPERTY(kopf, "xalign", 0.0)
+    GTK_SET_PROPERTY(kopf, "wrap", TRUE)
+    GTK_ADD(b, kopf)
+    DIM text AS GTKWIDGET = GTK_LABEL(e.text)
+    GTK_SET_PROPERTY(text, "xalign", 0.0)
+    GTK_SET_PROPERTY(text, "wrap", TRUE)
+    GTK_SET_PROPERTY(text, "selectable", TRUE)
+    GTK_ADD(b, text)
+    RETURN b
+END FUNCTION
+
+' --- Im Netz ---
+
+SUB netzSuchen(dienst AS STRING)
+    DIM a AS STRING = netzAdresse$(dienst, GTK_GET_TEXT$(eNetzName), GTK_GET_TEXT$(eNetzVorname), GTK_GET_TEXT$(eNetzOrt))
+    IF a = "" THEN
+        melden(IIF(dienst = "matricula" OR dienst = "gov", "Dafür braucht es einen Ort", "Dafür braucht es einen Nachnamen"))
+        RETURN
+    END IF
+    zuletztAdresse = a
+    ' die Probe oeffnet keinen Browser
+    IF probe THEN
+        melden("Würde öffnen: " + a)
+    ELSE
+        URL_OPEN(a)
+        melden("Im Browser geöffnet")
+    END IF
+END SUB
+
+FUNCTION eFestGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    festZeigen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eFest, "changed", eFestGeaendert)
+
+FUNCTION eLexikonGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    lexikonZeigen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eLexikon, "changed", eLexikonGeaendert)
