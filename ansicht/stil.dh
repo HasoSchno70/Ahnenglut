@@ -85,6 +85,18 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .personfeld button.verwandter.g_M { border-left-color: " + farbe$(t, "g_m") + "; }" + nl
     c = c + k + " .personfeld button.verwandter.g_F { border-left-color: " + farbe$(t, "g_f") + "; }" + nl
     c = c + k + " .personfeld button.loesen { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .personfeld button.vorhanden { color: " + farbe$(t, "b_person") + "; border-style: dashed; padding: 2px 8px; }" + nl
+    ' die Auswahl einer vorhandenen Person
+    c = c + k + " .personfeld .wahl { background-color: " + misch$(farbe$(t, "nav"), farbe$(t, "b_person"), 0.08) + "; border: 1px solid " + farbe$(t, "b_person") + "; border-radius: 4px; padding: 8px; }" + nl
+    c = c + k + " .personfeld .wahltitel { color: " + farbe$(t, "tinte") + "; font-weight: bold; }" + nl
+    c = c + k + " .personfeld .wahl list { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .personfeld .wahl row { padding: 3px 6px; }" + nl
+    c = c + k + " .personfeld .wahl row:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
+    c = c + k + " .personfeld .wahl row label { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .personfeld .wahl row label.leise { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .personfeld .wahl box.zeile { border-left: 3px solid transparent; padding-left: 6px; }" + nl
+    c = c + k + " .personfeld .wahl .g_M { border-left-color: " + farbe$(t, "g_m") + "; }" + nl
+    c = c + k + " .personfeld .wahl .g_F { border-left-color: " + farbe$(t, "g_f") + "; }" + nl
     c = c + k + " .personfeld button.neu { color: " + farbe$(t, "b_person") + "; border-style: dashed; }" + nl
     c = c + k + " .personfeld button.gefahr:hover { border-color: " + farbe$(t, "fehler") + "; color: " + farbe$(t, "fehler") + "; }" + nl
     c = c + k + " .personfeld .familie { border-top: 1px solid " + farbe$(t, "linie") + "; padding-top: 6px; margin-top: 4px; }" + nl

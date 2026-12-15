@@ -1,0 +1,133 @@
+' Wer schon im Stammbaum steht, verbinden: was nicht geht (und warum), was
+' mit den Familien geschieht, wer zuerst zur Wahl steht.
+
+=== was nicht geht
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM proben AS ARRAY OF STRING = ["Thomas Brenner|vater|Lena Brenner", "Gertrud Vogel|vater|Sabine Kühn", "Thomas Brenner|vater|Heinz Kühn", "Gertrud Vogel|vater|Heinz Kühn", "Gertrud Vogel|vater|Felix Wagner", "Gertrud Vogel|vater|Paul Brenner", "Gertrud Vogel|vater|Gertrud Vogel", "Gertrud Vogel|vater|Otto Schulz", "Lena Brenner|kind|Georg Adam Brenner", "Lena Brenner|partner|Felix Wagner", "Lena Brenner|partner|Thomas Brenner", "Lena Brenner|partner|Jonas Brenner", "Karin Brenner|geschwister|Thomas Brenner", "Karin Brenner|geschwister|Walter Brenner"]
+DIM z AS STRING
+FOR EACH z IN proben
+    DIM t AS ARRAY OF STRING = SPLIT$(z, "|")
+    DIM p AS Person = wer(b, t[0])
+    DIM f AS Familie = NIL
+    IF t[1] = "geschwister" THEN f = herkunft(b, p)
+    DIM w AS STRING = verbindenGeht$(b, p, wer(b, t[2]), t[1], f)
+    PRINT t[2]; " als "; t[1]; " von "; t[0]; ": "; IIF(w = "", "geht", w)
+NEXT
+' ein Kind dieser Ehe, das sie schon hat
+DIM lena AS Person = wer(b, "Lena Brenner")
+PRINT verbindenGeht$(b, lena, wer(b, "Emil Wagner"), "kind", eigeneFamilien(b, lena)[0])
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Lena Brenner als vater von Thomas Brenner: Lena Brenner ist als Frau eingetragen
+Sabine Kühn als vater von Gertrud Vogel: Sabine Kühn ist als Frau eingetragen
+Heinz Kühn als vater von Thomas Brenner: Thomas Brenner hat schon einen Vater
+Heinz Kühn als vater von Gertrud Vogel: Heinz Kühn ist Partner von Gertrud Vogel
+Felix Wagner als vater von Gertrud Vogel: Felix Wagner (1986) ist nicht vor Gertrud Vogel (1934) geboren
+Paul Brenner als vater von Gertrud Vogel: Paul Brenner stammt von Gertrud Vogel ab
+Gertrud Vogel als vater von Gertrud Vogel: Das ist dieselbe Person
+Otto Schulz als vater von Gertrud Vogel: geht
+Georg Adam Brenner als kind von Lena Brenner: Georg Adam Brenner ist ein Vorfahr von Lena Brenner
+Felix Wagner als partner von Lena Brenner: Felix Wagner ist schon Ehemann von Lena Brenner
+Thomas Brenner als partner von Lena Brenner: Ein Vorfahr kann nicht der Partner sein
+Jonas Brenner als partner von Lena Brenner: Jonas Brenner ist ein Geschwister von Lena Brenner
+Thomas Brenner als geschwister von Karin Brenner: Thomas Brenner ist schon ein Geschwister
+Walter Brenner als geschwister von Karin Brenner: Walter Brenner ist ein Vorfahr von Karin Brenner
+Emil Wagner ist schon ein Kind dieser Eltern
+
+=== der vater kommt dazu, die familie des paars bleibt die einzige
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM anna AS Person = personAnlegen(b, "Anna", "Vogt", "F")
+DIM bernd AS Person = partnerAnlegen(b, anna)
+bernd.vornamen = "Bernd"
+DIM ehe AS Familie = herkunftHolen(b, kindAnlegen(b, anna, NIL))
+DIM x AS Person = personAnlegen(b, "Xaver", "Vogt", "U")
+elternteilAnlegen(b, x, "F")
+DIM ersatz AS Person = mutterVon(b, x)
+' die Mutter von Xaver war doppelt angelegt: Anna ist es
+personLoeschen(b, ersatz)
+verbinden(b, x, anna, "mutter", NIL)
+PRINT "nach der Mutter: "; LEN(b.familien); " Familien, Xaver in "; herkunft(b, x).id; ", Vater ["; vollerName$(vaterVon(b, x)); "]"
+DIM f AS Familie = verbinden(b, x, bernd, "vater", NIL)
+PRINT "nach dem Vater: "; LEN(b.familien); " Familien, Xaver in "; f.id; " = Ehe "; f = ehe; ", Kinder "; LEN(ehe.kinder); ", Herkunft "; JOIN$(x.elternFam, ",")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+nach der Mutter: 2 Familien, Xaver in F2, Vater []
+nach dem Vater: 1 Familien, Xaver in F1 = Ehe TRUE, Kinder 2, Herkunft F1
+
+=== ein kind mit einer mutter bekommt den vater dazu
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM bernd AS Person = personAnlegen(b, "Bernd", "Vogt", "M")
+DIM anna AS Person = partnerAnlegen(b, bernd)
+DIM y AS Person = personAnlegen(b, "Yvonne", "Hahn", "F")
+DIM clara AS Person = elternteilAnlegen(b, y, "F")
+clara.vornamen = "Clara"
+' in die Ehe mit Anna passt sie nicht, sie hat schon eine Mutter
+PRINT verbindenGeht$(b, bernd, y, "kind", eigeneFamilien(b, bernd)[0])
+' als Kind von Bernd allein: Clara bleibt die Mutter, Bernd kommt dazu
+verbinden(b, bernd, y, "kind", NIL)
+PRINT "Yvonne: Vater "; vollerName$(vaterVon(b, y)); ", Mutter "; vollerName$(mutterVon(b, y)); ", Ehen von Bernd "; LEN(eigeneFamilien(b, bernd)); ", Familien "; LEN(b.familien)
+PRINT "Bernd ist fuer Yvonne: "; verwandtschaft(b, y, bernd).text; ", Anna: "; verwandtschaft(b, y, anna).text
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Yvonne Hahn hat schon eine Mutter: Clara
+Yvonne: Vater Bernd Vogt, Mutter Clara, Ehen von Bernd 2, Familien 2
+Bernd ist fuer Yvonne: Vater, Anna: Stiefmutter
+
+=== geschlecht, geschwister, partner, und die datei bleibt heil
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM gustav AS Person = personAnlegen(b, "Gustav", "Kranz", "U")
+DIM gertrud AS Person = wer(b, "Gertrud Vogel")
+verbinden(b, gertrud, gustav, "vater", NIL)
+PRINT "Gustav: "; gustav.geschlecht; ", Vater von Gertrud "; vaterVon(b, gertrud) = gustav; ", Mutter bleibt "; vollerName$(mutterVon(b, gertrud))
+DIM hans AS Person = personAnlegen(b, "Hans", "Brenner", "M")
+DIM karin AS Person = wer(b, "Karin Brenner")
+verbinden(b, karin, hans, "geschwister", herkunft(b, karin))
+PRINT "Hans fuer Karin: "; verwandtschaft(b, karin, hans).text; ", Eltern "; vollerName$(vaterVon(b, hans)); " und "; vollerName$(mutterVon(b, hans))
+DIM ida AS Person = personAnlegen(b, "Ida", "Sommer", "F")
+verbinden(b, hans, ida, "partner", NIL)
+PRINT "Ida fuer Hans: "; verwandtschaft(b, hans, ida).text; ", fuer Lena: "; verwandtschaft(b, wer(b, "Lena Brenner"), ida).text
+DIM t AS STRING = gedcomText$(b, "16 DEC 2026", "")
+DIM c AS Stammbaum = gedcomLesen(t)
+PRINT "wieder gelesen: "; LEN(c.personen); " Personen, "; LEN(c.familien); " Familien, Hinweise "; LEN(gedcomHinweise); ", gleich "; gedcomText$(c, "16 DEC 2026", "") = t
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Gustav: M, Vater von Gertrud TRUE, Mutter bleibt Elisabeth Vogel
+Hans fuer Karin: Bruder, Eltern Walter Brenner und Erika Schulz
+Ida fuer Hans: Partnerin, fuer Lena: Partnerin von Hans Brenner (Onkel)
+wieder gelesen: 32 Personen, 14 Familien, Hinweise 0, gleich TRUE
+
+=== wer zuerst zur wahl steht
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+personAnlegen(b, "Gustav", "Kranz", "U")
+DIM q AS Person
+FOR EACH q IN verbindenKandidaten(b, wer(b, "Gertrud Vogel"), "vater", NIL, "")
+    PRINT altersPassung(wer(b, "Gertrud Vogel"), q, "vater"); " "; listenName$(q); " ["; lebensjahre$(q); "]"
+NEXT
+PRINT "mit Suche: "; LEN(verbindenKandidaten(b, wer(b, "Gertrud Vogel"), "vater", NIL, "brenner"))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+0 Brenner, Friedrich Wilhelm [1898 – vor 1945]
+0 Brenner, Karl [* 1884]
+0 Kühn, Karl [* ~1895]
+0 Schulz, Otto [1901 – 1960]
+1 Kranz, Gustav []
+2 Brenner, Georg Adam [1832 – 1901]
+2 Brenner, Johann Georg [1865 – 1930]
+2 Brenner, Walter [1929 – 2004]
+2 Möller, Heinrich [* ~1868]
+mit Suche: 5

@@ -5,6 +5,7 @@ IMPORT "../../../kern/datum.dh"
 IMPORT "../../../kern/stammbaum.dh"
 IMPORT "../../../kern/gedcom.dh"
 IMPORT "../../../kern/verwandt.dh"
+IMPORT "../../../kern/verbinden.dh"
 IMPORT "../../../kern/baumlage.dh"
 IMPORT "../../../kern/sicherung.dh"
 

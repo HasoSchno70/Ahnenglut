@@ -107,6 +107,37 @@ GTK_ADD_CLASS(tNotiz, "notiz")
 GTK_ADD(karte, tNotiz)
 
 GTK_ADD(karte, zwischentitel("Familie"))
+
+' Die Auswahl einer Person, die schon im Stammbaum steht (statt der Familie,
+' solange sie offen ist)
+DIM wahlRolle AS STRING = ""             ' "vater", "mutter", "partner", "kind", "geschwister"
+DIM wahlFam AS STRING = ""               ' die Familie dazu, "" = keine
+DIM wahlIds AS ARRAY OF STRING           ' Zeile -> Person
+CONST WAHL_HOECHSTENS = 12
+DIM wahlFeld AS GTKWIDGET = GTK_BOX(TRUE, 6)
+GTK_ADD_CLASS(wahlFeld, "wahl")
+GTK_ADD(karte, wahlFeld)
+DIM wahlTitel AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(wahlTitel, "wahltitel")
+GTK_SET_PROPERTY(wahlTitel, "xalign", 0.0)
+GTK_SET_PROPERTY(wahlTitel, "wrap", TRUE)
+GTK_ADD(wahlFeld, wahlTitel)
+DIM wahlSuche AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(wahlSuche, "placeholder-text", "Name oder Jahr suchen …")
+GTK_SET_PROPERTY(wahlSuche, "primary-icon-name", "edit-find-symbolic")
+GTK_ADD(wahlFeld, wahlSuche)
+DIM wahlListe AS GTKWIDGET = GTK_LISTBOX()
+GTK_ADD(wahlFeld, wahlListe)
+DIM wahlHinweis AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(wahlHinweis, "leise")
+GTK_SET_PROPERTY(wahlHinweis, "xalign", 0.0)
+GTK_SET_PROPERTY(wahlHinweis, "wrap", TRUE)
+GTK_ADD(wahlFeld, wahlHinweis)
+DIM wahlFuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_ADD(wahlFuss, GTK_BOX(FALSE, 0), expand: TRUE)
+GTK_ADD(wahlFuss, auftragKnopf("Abbrechen", "", "wahlzu", "Zurück zur Familie (Esc)", ""))
+GTK_ADD(wahlFeld, wahlFuss)
+
 DIM familienHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
 GTK_ADD(karte, familienHalter)
 DIM familienBox AS GTKWIDGET = GTK_BOX(TRUE, 2)
@@ -215,8 +246,138 @@ SUB personZeigen()
     GTK_SET_TEXT(tNotiz, p.notiz)
     setzend = FALSE
     kopfNachziehen()
+    wahlSchliessen()
     familieAufbauen(p)
 END SUB
+
+' --- Eine vorhandene Person waehlen ------------------------------------------------
+
+FUNCTION wahlFrage$(p AS Person, rolle AS STRING, f AS Familie) AS STRING
+    DIM n AS STRING = vollerName$(p)
+    SELECT CASE rolle
+        CASE "vater"
+            RETURN "Wer ist der Vater von " + n + "?"
+        CASE "mutter"
+            RETURN "Wer ist die Mutter von " + n + "?"
+        CASE "partner"
+            RETURN "Mit wem " + IIF(f = NIL, "war " + n + " (noch) verheiratet", "war " + n + " verheiratet") + "?"
+        CASE "kind"
+            DIM q AS Person = NIL
+            IF f <> NIL THEN q = partnerIn(b, f, p)
+            RETURN "Wer ist ein Kind von " + n + IIF(q = NIL, "", " und " + vollerName$(q)) + "?"
+        CASE "geschwister"
+            RETURN "Wer ist ein Geschwister von " + n + "?"
+    END SELECT
+    RETURN ""
+END FUNCTION
+
+SUB wahlOeffnen(rolle AS STRING, famId AS STRING)
+    DIM p AS Person = gewaehlte()
+    IF p = NIL THEN RETURN
+    wahlRolle = rolle
+    wahlFam = famId
+    GTK_SET_TEXT(wahlTitel, wahlFrage$(p, rolle, familieVon(b, famId)))
+    setzend = TRUE
+    GTK_SET_TEXT(wahlSuche, "")
+    setzend = FALSE
+    wahlFuellen()
+    GTK_SET_PROPERTY(familienHalter, "visible", FALSE)
+    GTK_SET_PROPERTY(wahlFeld, "visible", TRUE)
+    GTK_SET_PROPERTY(wahlSuche, "has-focus", TRUE)
+END SUB
+
+SUB wahlSchliessen()
+    wahlRolle = ""
+    GTK_SET_PROPERTY(wahlFeld, "visible", FALSE)
+    GTK_SET_PROPERTY(familienHalter, "visible", TRUE)
+END SUB
+
+' Wer in Frage kommt; wer nicht passt (ein Nachfahre als Vater ...), steht nicht da
+SUB wahlFuellen()
+    DIM p AS Person = gewaehlte()
+    GTK_LISTBOX_CLEAR(wahlListe)
+    wahlIds = []
+    IF p = NIL OR wahlRolle = "" THEN RETURN
+    DIM suche AS STRING = einfach$(GTK_GET_TEXT$(wahlSuche))
+    DIM alle AS ARRAY OF Person = verbindenKandidaten(b, p, wahlRolle, familieVon(b, wahlFam), suche)
+    DIM q AS Person
+    FOR EACH q IN alle
+        IF LEN(wahlIds) >= WAHL_HOECHSTENS THEN EXIT FOR
+        DIM z AS GTKWIDGET = GTK_BOX(TRUE, 0)
+        GTK_ADD_CLASS(z, "zeile")
+        GTK_ADD_CLASS(z, "g_" + IIF(q.geschlecht = "M" OR q.geschlecht = "F", q.geschlecht, "U"))
+        DIM n AS GTKWIDGET = GTK_LABEL(listenName$(q))
+        GTK_SET_PROPERTY(n, "xalign", 0.0)
+        GTK_SET_PROPERTY(n, "ellipsize", "end")
+        GTK_ADD(z, n)
+        DIM j AS STRING = lebensjahre$(q)
+        IF j <> "" THEN
+            DIM l AS GTKWIDGET = GTK_LABEL(j)
+            GTK_ADD_CLASS(l, "leise")
+            GTK_SET_PROPERTY(l, "xalign", 0.0)
+            GTK_ADD(z, l)
+        END IF
+        GTK_ADD(wahlListe, z)
+        ARRAY_PUSH(wahlIds, q.id)
+    NEXT
+    GTK_SHOW(wahlListe)
+    DIM h AS STRING = ""
+    IF LEN(alle) = 0 THEN
+        h = IIF(suche = "", "Niemand im Stammbaum passt.", "Niemand passt zu „" + suche + "“.")
+        h = h + " Wer schon verbunden ist oder dafür nicht in Frage kommt (ein Nachfahre als Vater), steht nicht zur Wahl."
+    ELSEIF LEN(alle) > LEN(wahlIds) THEN
+        h = "… und " + STR$(LEN(alle) - LEN(wahlIds)) + " weitere – die Suche grenzt ein"
+    END IF
+    GTK_SET_TEXT(wahlHinweis, h)
+    GTK_SET_PROPERTY(wahlHinweis, "visible", h <> "")
+END SUB
+
+' Die Wahl ist getroffen: verbinden und alles neu zeigen
+SUB wahlNehmen(id AS STRING)
+    DIM p AS Person = gewaehlte()
+    DIM q AS Person = personVon(b, id)
+    IF p = NIL OR q = NIL OR wahlRolle = "" THEN RETURN
+    TRY
+        verbinden(b, p, q, wahlRolle, familieVon(b, wahlFam))
+    CATCH e
+        melden("Nicht verbunden: " + e)
+        RETURN
+    END TRY
+    aenderung()
+    listeFuellen()
+    personZeigen()
+    baumNeu("")
+    melden(vollerName$(q) + " ist jetzt " + verwandtschaft(b, p, q).text + " von " + vollerName$(p))
+END SUB
+
+FUNCTION wahlSucheGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT setzend THEN wahlFuellen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(wahlSuche, "changed", wahlSucheGeaendert)
+
+' Eingabe nimmt den ersten Treffer, Esc bricht ab
+FUNCTION wahlSucheBestaetigt(w AS GTKWIDGET) AS BOOLEAN
+    IF LEN(wahlIds) > 0 THEN planen("verbindeMit:" + wahlIds[0])
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(wahlSuche, "activate", wahlSucheBestaetigt)
+
+FUNCTION wahlTaste(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_EVENT_GET_KEY$() = "Escape" THEN
+        planen("wahlzu")
+        RETURN TRUE
+    END IF
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(wahlSuche, "key-press-event", wahlTaste)
+
+FUNCTION wahlAktiviert(w AS GTKWIDGET) AS BOOLEAN
+    DIM i AS INTEGER = GTK_GET_SELECTED(wahlListe)
+    IF i >= 0 AND i < LEN(wahlIds) THEN planen("verbindeMit:" + wahlIds[i])
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(wahlListe, "row-activated", wahlAktiviert)
 
 ' --- Die Familie ----------------------------------------------------------------
 
@@ -234,6 +395,15 @@ END FUNCTION
 
 FUNCTION neuKnopf(text AS STRING, auftrag AS STRING, hinweis AS STRING) AS GTKWIDGET
     RETURN auftragKnopf(text, "list-add-symbolic", auftrag, hinweis, "neu")
+END FUNCTION
+
+' "+ Vater eintragen" (eine neue Person) und daneben "Vorhandene …" (eine,
+' die schon im Stammbaum steht)
+FUNCTION neuZeile(text AS STRING, auftrag AS STRING, hinweis AS STRING, verbinden AS STRING) AS GTKWIDGET
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
+    GTK_ADD(z, neuKnopf(text, auftrag, hinweis), expand: TRUE)
+    GTK_ADD(z, auftragKnopf("Vorhandene …", "", verbinden, "Eine Person verbinden, die schon im Stammbaum steht", "vorhanden"))
+    RETURN z
 END FUNCTION
 
 FUNCTION unterTitel(text AS STRING) AS GTKWIDGET
@@ -270,12 +440,12 @@ SUB familieAufbauen(p AS Person)
     IF v <> NIL THEN
         GTK_ADD(familienBox, verwandterZeile(v, "Vater", "elternloesen:" + h.id + ":" + v.id))
     ELSE
-        GTK_ADD(familienBox, neuKnopf("Vater eintragen", "vater", "Eine neue Person als Vater"))
+        GTK_ADD(familienBox, neuZeile("Vater eintragen", "vater", "Eine neue Person als Vater", "verbinden:vater"))
     END IF
     IF m <> NIL THEN
         GTK_ADD(familienBox, verwandterZeile(m, "Mutter", "elternloesen:" + h.id + ":" + m.id))
     ELSE
-        GTK_ADD(familienBox, neuKnopf("Mutter eintragen", "mutter", "Eine neue Person als Mutter"))
+        GTK_ADD(familienBox, neuZeile("Mutter eintragen", "mutter", "Eine neue Person als Mutter", "verbinden:mutter"))
     END IF
 
     ' Geschwister
@@ -287,7 +457,7 @@ SUB familieAufbauen(p AS Person)
             GTK_ADD(familienBox, verwandterZeile(g, "", ""))
         NEXT
     END IF
-    IF h <> NIL THEN GTK_ADD(familienBox, neuKnopf("Geschwister eintragen", "geschwister:" + h.id, "Ein weiteres Kind dieser Eltern"))
+    IF h <> NIL THEN GTK_ADD(familienBox, neuZeile("Geschwister eintragen", "geschwister:" + h.id, "Ein weiteres Kind dieser Eltern", "verbinden:geschwister:" + h.id))
 
     ' je Ehe: Partner, Heirat, Kinder
     DIM fs AS ARRAY OF Familie = eigeneFamilien(b, p)
@@ -301,7 +471,7 @@ SUB familieAufbauen(p AS Person)
         IF q <> NIL THEN
             GTK_ADD(familienBox, verwandterZeile(q, nachGeschlecht$(q, "Ehemann", "Ehefrau", "Partner"), "partnerloesen:" + f.id + ":" + q.id))
         ELSE
-            GTK_ADD(familienBox, neuKnopf(IIF(p.geschlecht = "F", "Ehemann eintragen", IIF(p.geschlecht = "M", "Ehefrau eintragen", "Partner eintragen")), "partner:" + f.id, "Die andere Person dieser Ehe"))
+            GTK_ADD(familienBox, neuZeile(IIF(p.geschlecht = "F", "Ehemann eintragen", IIF(p.geschlecht = "M", "Ehefrau eintragen", "Partner eintragen")), "partner:" + f.id, "Die andere Person dieser Ehe", "verbinden:partner:" + f.id))
         END IF
         DIM hz AS GTKWIDGET = GTK_BOX(FALSE, 4)
         GTK_ADD(hz, heiratFeld(f, "datum"), expand: TRUE)
@@ -311,13 +481,13 @@ SUB familieAufbauen(p AS Person)
         FOR EACH k IN kinderVon(b, f)
             GTK_ADD(familienBox, verwandterZeile(k, nachGeschlecht$(k, "Sohn", "Tochter", "Kind"), "kindloesen:" + f.id + ":" + k.id))
         NEXT
-        GTK_ADD(familienBox, neuKnopf("Kind eintragen", "kind:" + f.id, "Ein Kind dieser Ehe"))
+        GTK_ADD(familienBox, neuZeile("Kind eintragen", "kind:" + f.id, "Ein Kind dieser Ehe", "verbinden:kind:" + f.id))
     NEXT
     IF LEN(fs) = 0 THEN
         GTK_ADD(familienBox, unterTitel("Ehe und Kinder"))
-        GTK_ADD(familienBox, neuKnopf("Kind eintragen", "kind:", "Ein Kind, der andere Elternteil noch unbekannt"))
+        GTK_ADD(familienBox, neuZeile("Kind eintragen", "kind:", "Ein Kind, der andere Elternteil noch unbekannt", "verbinden:kind:"))
     END IF
-    GTK_ADD(familienBox, neuKnopf(IIF(LEN(fs) = 0, "Ehe oder Partnerschaft eintragen", "Weitere Ehe eintragen"), "ehe", "Eine neue Person als Partner"))
+    GTK_ADD(familienBox, neuZeile(IIF(LEN(fs) = 0, "Ehe eintragen", "Weitere Ehe"), "ehe", "Eine neue Person als Partner", "verbinden:ehe"))
     GTK_SHOW(familienBox)
 END SUB
 
@@ -352,28 +522,12 @@ END FUNCTION
 GTK_CONNECT(eVornamen, "changed", nameGeaendert)
 GTK_CONNECT(eNachname, "changed", nameGeaendert)
 
-' Wechselt das Geschlecht, wechselt die Person in ihren Ehen den Platz
-SUB geschlechtSetzen(p AS Person, g AS STRING)
-    IF p.geschlecht = g THEN RETURN
-    p.geschlecht = g
-    DIM fid AS STRING
-    FOR EACH fid IN p.eigeneFam
-        DIM f AS Familie = familieVon(b, fid)
-        IF f = NIL THEN CONTINUE
-        IF (g = "F" AND f.mann = p.id) OR (g = "M" AND f.frau = p.id) THEN
-            DIM t AS STRING = f.mann
-            f.mann = f.frau
-            f.frau = t
-        END IF
-    NEXT
-END SUB
-
 FUNCTION geschlechtGeaendert(w AS GTKWIDGET) AS BOOLEAN
     IF setzend THEN RETURN FALSE
     DIM p AS Person = gewaehlte()
     DIM i AS INTEGER = GTK_GET_SELECTED(dGeschlecht)
     IF p = NIL OR i < 0 THEN RETURN FALSE
-    geschlechtSetzen(p, GESCHLECHTER[i])
+    geschlechtAendern(b, p, GESCHLECHTER[i])
     feldGeaendert(TRUE)
     ' Ehemann/Ehefrau, Sohn/Tochter heissen jetzt anders
     planen("neu")
@@ -472,6 +626,13 @@ SUB karteTun(auftrag AS STRING)
     DIM f AS Familie = NIL
     IF LEN(t) > 1 THEN f = familieVon(b, t[1])
     SELECT CASE was
+        CASE "verbinden"
+            ' "verbinden:vater", "verbinden:kind:F3", "verbinden:ehe" ...
+            IF LEN(t) > 1 THEN wahlOeffnen(IIF(t[1] = "ehe", "partner", t[1]), IIF(LEN(t) > 2, t[2], ""))
+        CASE "verbindeMit"
+            wahlNehmen(t[1])
+        CASE "wahlzu"
+            wahlSchliessen()
         CASE "neu"
             personZeigen()
         CASE "waehlen"

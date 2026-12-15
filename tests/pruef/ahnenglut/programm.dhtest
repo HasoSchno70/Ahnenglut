@@ -44,4 +44,13 @@ probe: sicherung: 1
 probe: wieder gelesen: 31 Personen, 15 Familien
 probe: geloescht: 30 Personen · 13 Familien, gewaehlt Petra
 probe: thema nacht
+probe: wahl: Wer ist der Vater von Gertrud Vogel? offen TRUE, Familie zu TRUE
+probe: zur Wahl: 9 | 
+probe: Jonas (ihr Enkel) als Vater: 0
+probe: Kranz: 1
+probe: verbunden: Vater von Gertrud Vogel ist Gustav Kranz (M), Wahl offen FALSE
+probe: fuer Lena: Urgroßvater, 31 Personen · 13 Familien
+probe: Kekule 14: Gustav Kranz
+probe: Esc: Wahl offen FALSE
+probe: Geschwister von Karin: 2, 32 Personen · 13 Familien
 probe: ende

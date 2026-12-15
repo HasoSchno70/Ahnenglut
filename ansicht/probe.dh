@@ -28,6 +28,14 @@ FUNCTION ersterLeererKasten() AS Kaestchen
     RETURN NIL
 END FUNCTION
 
+FUNCTION werHeisst$(name AS STRING) AS STRING
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        IF vollerName$(p) = name THEN RETURN p.id
+    NEXT
+    RETURN ""
+END FUNCTION
+
 FUNCTION dateiGroesse(p AS STRING) AS INTEGER
     IF NOT FILE_EXISTS(p) THEN RETURN 0
     RETURN FILE_SIZE(p)
@@ -133,6 +141,46 @@ FUNCTION probeWeiter() AS BOOLEAN
             themaSetzen("nacht")
             pz("thema " + thema)
             themaSetzen("papier")
+        CASE 12
+            ' eine Person, die schon da ist, als Vater verbinden
+            personNeu()
+            GTK_SET_TEXT(eVornamen, "Gustav")
+            GTK_SET_TEXT(eNachname, "Kranz")
+            DIM gustav AS STRING = wahlId
+            personWaehlen(werHeisst$("Gertrud Vogel"), "karte")
+            karteTun("verbinden:vater")
+            pz("wahl: " + GTK_GET_TEXT$(wahlTitel) + " offen " + STR$(GTK_GET_PROPERTY_BOOL(wahlFeld, "visible")) + ", Familie zu " + STR$(NOT GTK_GET_PROPERTY_BOOL(familienHalter, "visible")))
+            pz("zur Wahl: " + STR$(LEN(wahlIds)) + " | " + GTK_GET_TEXT$(wahlHinweis))
+            GTK_SNAPSHOT(karte, datenOrdner + "/wahl.png")
+            GTK_SET_TEXT(wahlSuche, "jonas")
+            pz("Jonas (ihr Enkel) als Vater: " + STR$(LEN(wahlIds)))
+            GTK_SET_TEXT(wahlSuche, "kranz")
+            pz("Kranz: " + STR$(LEN(wahlIds)))
+            wahlSucheBestaetigt(wahlSuche)          ' wie die Eingabetaste
+        CASE 13
+            p = personVon(b, wahlId)
+            DIM vater AS Person = vaterVon(b, p)
+            pz("verbunden: Vater von " + vollerName$(p) + " ist " + vollerName$(vater) + " (" + vater.geschlecht + "), Wahl offen " + STR$(GTK_GET_PROPERTY_BOOL(wahlFeld, "visible")))
+            pz("fuer Lena: " + verwandtschaft(b, personVon(b, b.stammperson), vater).text + ", " + zahlText$())
+            DIM a AS Ahn
+            FOR EACH a IN ahnenliste(b, personVon(b, b.stammperson), 4)
+                IF a.nr = 14 THEN pz("Kekule 14: " + vollerName$(a.person))
+            NEXT
+            ' ein Geschwister aus dem Stammbaum, abbrechen mit Esc
+            personNeu()
+            GTK_SET_TEXT(eVornamen, "Hans")
+            GTK_SET_TEXT(eNachname, "Brenner")
+            personWaehlen(werHeisst$("Karin Brenner"), "karte")
+            DIM h AS Familie = herkunft(b, personVon(b, wahlId))
+            karteTun("verbinden:geschwister:" + h.id)
+            GTK_EVENT_SEND(wahlSuche, "key-press-event", 0, 0, 1, 1, "Escape")
+        CASE 14
+            pz("Esc: Wahl offen " + STR$(GTK_GET_PROPERTY_BOOL(wahlFeld, "visible")))
+            DIM hf AS Familie = herkunft(b, personVon(b, wahlId))
+            karteTun("verbinden:geschwister:" + hf.id)
+            GTK_SET_TEXT(wahlSuche, "hans")
+            karteTun("verbindeMit:" + wahlIds[0])
+            pz("Geschwister von Karin: " + STR$(LEN(geschwisterVon(b, personVon(b, wahlId)))) + ", " + zahlText$())
         CASE ELSE
             pz("ende")
             beenden()

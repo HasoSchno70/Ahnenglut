@@ -1,0 +1,238 @@
+' Ahnenglut -- wer schon im Stammbaum steht, mit jemandem verbinden
+'
+' Rollen: was q fuer p werden soll
+'   "vater", "mutter"   ein Elternteil von p (der freie Platz in seiner Herkunft)
+'   "partner"           der freie Platz in der Familie f von p; f = NIL: eine neue Ehe
+'   "kind"              ein Kind von p in der Familie f; f = NIL: p hat noch keine
+'   "geschwister"       ein Kind der Familie f, aus der p stammt
+'
+' Nicht jede Person passt: niemand wird sein eigener Vorfahr, ein Vater ist
+' kein Frau (eine Person ohne Geschlecht bekommt das passende), und wer schon
+' Eltern hat, bekommt keine anderen. Stammt das Kind schon von einem der
+' beiden ab, rueckt der andere zu ihm in die Familie; gibt es das Paar schon,
+' kommt das Kind in dessen Familie -- so entsteht keine zweite.
+'
+' verbindenGeht$ sagt, warum nicht ("" = es geht); die Auswahl in der Karte
+' zeigt nur, was geht. verbinden tut es.
+
+' Ist a ein Vorfahr von p (oder p selbst)?
+FUNCTION stammtAb(b AS Stammbaum, p AS Person, a AS Person) AS BOOLEAN
+    IF p = NIL OR a = NIL THEN RETURN FALSE
+    RETURN MAPHAS(vorfahrenAbstand(b, p), a.id)
+END FUNCTION
+
+' Wechselt das Geschlecht, wechselt die Person in ihren Ehen den Platz
+SUB geschlechtAendern(b AS Stammbaum, p AS Person, g AS STRING)
+    IF p.geschlecht = g THEN RETURN
+    p.geschlecht = g
+    DIM fid AS STRING
+    FOR EACH fid IN p.eigeneFam
+        DIM f AS Familie = familieVon(b, fid)
+        IF f = NIL THEN CONTINUE
+        IF (g = "F" AND f.mann = p.id) OR (g = "M" AND f.frau = p.id) THEN
+            DIM t AS STRING = f.mann
+            f.mann = f.frau
+            f.frau = t
+        END IF
+    NEXT
+END SUB
+
+' Das Geburtsjahr (sonst das der Taufe); 0 = unbekannt
+FUNCTION geburtsjahr(p AS Person) AS INTEGER
+    DIM j AS INTEGER = datumJahr(ereignisDatum$(p.ereignisse, "BIRT"))
+    IF j = 0 THEN j = datumJahr(ereignisDatum$(p.ereignisse, "CHR"))
+    RETURN j
+END FUNCTION
+
+' Ein Elternteil ist vor dem Kind geboren -- "" = ja oder unbekannt
+FUNCTION spaeterGeboren$(eltern AS Person, kind AS Person) AS STRING
+    DIM je AS INTEGER = geburtsjahr(eltern)
+    DIM jk AS INTEGER = geburtsjahr(kind)
+    IF je = 0 OR jk = 0 OR je < jk THEN RETURN ""
+    RETURN vollerName$(eltern) + " (" + STR$(je) + ") ist nicht vor " + vollerName$(kind) + " (" + STR$(jk) + ") geboren"
+END FUNCTION
+
+' Wie gut q als `rolle` zu p passt, nach den Jahren: 0 = gut, 1 = unbekannt, 2 = ungewoehnlich
+FUNCTION altersPassung(p AS Person, q AS Person, rolle AS STRING) AS INTEGER
+    DIM jp AS INTEGER = geburtsjahr(p)
+    DIM jq AS INTEGER = geburtsjahr(q)
+    IF jp = 0 OR jq = 0 THEN RETURN 1
+    DIM d AS INTEGER = jp - jq                  ' wie viel q aelter ist
+    SELECT CASE rolle
+        CASE "vater", "mutter"
+            RETURN IIF(d >= 14 AND d <= 65, 0, 2)
+        CASE "kind"
+            RETURN IIF(-d >= 14 AND -d <= 65, 0, 2)
+        CASE ELSE
+            RETURN IIF(ABS(d) <= 25, 0, 2)
+    END SELECT
+END FUNCTION
+
+' Die Eltern, die ein Kind in Familie f oder bei p bekaeme: [mann, frau]
+FUNCTION zielEltern(b AS Stammbaum, p AS Person, f AS Familie) AS ARRAY OF STRING
+    IF f <> NIL THEN RETURN [f.mann, f.frau]
+    IF p.geschlecht = "F" THEN RETURN ["", p.id]
+    RETURN [p.id, ""]
+END FUNCTION
+
+' Passen die Eltern, die q schon hat, zu [mann, frau]? "" = ja, sonst warum nicht
+FUNCTION elternPassen$(b AS Stammbaum, q AS Person, ziel AS ARRAY OF STRING) AS STRING
+    DIM h AS Familie = herkunft(b, q)
+    IF h = NIL THEN RETURN ""
+    IF h.mann <> "" AND ziel[0] <> "" AND h.mann <> ziel[0] THEN RETURN vollerName$(q) + " hat schon einen Vater: " + vollerName$(personVon(b, h.mann))
+    IF h.frau <> "" AND ziel[1] <> "" AND h.frau <> ziel[1] THEN RETURN vollerName$(q) + " hat schon eine Mutter: " + vollerName$(personVon(b, h.frau))
+    IF h.mann = ziel[0] AND h.frau = ziel[1] THEN RETURN vollerName$(q) + " ist schon ein Kind dieser Eltern"
+    RETURN ""
+END FUNCTION
+
+FUNCTION verbindenGeht$(b AS Stammbaum, p AS Person, q AS Person, rolle AS STRING, f AS Familie) AS STRING
+    IF p = NIL OR q = NIL THEN RETURN "Niemand gewählt"
+    IF p = q THEN RETURN "Das ist dieselbe Person"
+    DIM h AS Familie
+    SELECT CASE rolle
+        CASE "vater", "mutter"
+            DIM g AS STRING = IIF(rolle = "vater", "M", "F")
+            IF q.geschlecht <> "U" AND q.geschlecht <> g THEN RETURN vollerName$(q) + IIF(g = "M", " ist als Frau eingetragen", " ist als Mann eingetragen")
+            h = herkunft(b, p)
+            IF h <> NIL THEN
+                IF (g = "M" AND h.mann <> "") OR (g = "F" AND h.frau <> "") THEN RETURN vollerName$(p) + IIF(g = "M", " hat schon einen Vater", " hat schon eine Mutter")
+                IF h.mann = q.id OR h.frau = q.id THEN RETURN vollerName$(q) + " ist schon ein Elternteil"
+            END IF
+            IF stammtAb(b, q, p) THEN RETURN vollerName$(q) + " stammt von " + vollerName$(p) + " ab"
+            IF ARRAY_INDEXOF(partnerVon(b, p), q) >= 0 THEN RETURN vollerName$(q) + " ist Partner von " + vollerName$(p)
+            RETURN spaeterGeboren$(q, p)
+        CASE "partner"
+            DIM r AS Person
+            FOR EACH r IN partnerVon(b, p)
+                IF r = q THEN RETURN vollerName$(q) + " ist schon " + nachGeschlecht$(q, "Ehemann", "Ehefrau", "Partner") + " von " + vollerName$(p)
+            NEXT
+            IF stammtAb(b, p, q) OR stammtAb(b, q, p) THEN RETURN "Ein Vorfahr kann nicht der Partner sein"
+            ' Cousins heirateten frueher oft; Geschwister nicht
+            IF ARRAY_INDEXOF(geschwisterVon(b, p), q) >= 0 THEN RETURN vollerName$(q) + " ist ein Geschwister von " + vollerName$(p)
+            IF f <> NIL THEN
+                IF f.mann <> p.id AND f.frau <> p.id THEN RETURN "Die Familie gehört nicht zu " + vollerName$(p)
+                IF f.mann <> "" AND f.frau <> "" THEN RETURN "In dieser Ehe ist kein Platz mehr frei"
+            END IF
+        CASE "kind"
+            IF f <> NIL AND f.mann <> p.id AND f.frau <> p.id THEN RETURN "Die Familie gehört nicht zu " + vollerName$(p)
+            DIM ziel AS ARRAY OF STRING = zielEltern(b, p, f)
+            DIM e AS STRING
+            FOR EACH e IN ziel
+                IF e = "" THEN CONTINUE
+                DIM el AS Person = personVon(b, e)
+                IF stammtAb(b, el, q) THEN RETURN vollerName$(q) + " ist ein Vorfahr von " + vollerName$(el)
+                IF ARRAY_INDEXOF(partnerVon(b, el), q) >= 0 THEN RETURN vollerName$(q) + " ist Partner von " + vollerName$(el)
+                DIM spaet AS STRING = spaeterGeboren$(el, q)
+                IF spaet <> "" THEN RETURN spaet
+            NEXT
+            RETURN elternPassen$(b, q, ziel)
+        CASE "geschwister"
+            IF f = NIL THEN RETURN vollerName$(p) + " hat noch keine Eltern"
+            IF stammtAb(b, p, q) THEN RETURN vollerName$(q) + " ist ein Vorfahr von " + vollerName$(p)
+            IF ARRAY_INDEXOF(f.kinder, q.id) >= 0 THEN RETURN vollerName$(q) + " ist schon ein Geschwister"
+            IF f.mann = "" AND f.frau = "" THEN
+                IF herkunft(b, q) <> NIL THEN RETURN vollerName$(q) + " hat schon Eltern"
+                RETURN ""
+            END IF
+            RETURN elternPassen$(b, q, [f.mann, f.frau])
+        CASE ELSE
+            RETURN "Unbekannte Rolle: " + rolle
+    END SELECT
+    RETURN ""
+END FUNCTION
+
+' Die Familie eines Paars, NIL = es gibt keine
+FUNCTION familieDesPaars(b AS Stammbaum, mann AS STRING, frau AS STRING) AS Familie
+    DIM p AS Person = personVon(b, IIF(mann <> "", mann, frau))
+    IF p = NIL THEN RETURN NIL
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        IF f.mann = mann AND f.frau = frau THEN RETURN f
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Eine Person in einen Platz der Familie (unabhaengig vom Geschlecht)
+SUB platzSetzen(b AS Stammbaum, f AS Familie, mann AS BOOLEAN, id AS STRING)
+    IF id = "" THEN RETURN
+    IF mann THEN f.mann = id ELSE f.frau = id
+    nichtDoppelt(personVon(b, id).eigeneFam, f.id)
+END SUB
+
+' q bekommt die Eltern [mann, frau], mit denen, die es schon hat; die
+' Familie des Paars wird genommen, wenn es sie gibt
+FUNCTION elternGeben(b AS Stammbaum, q AS Person, ziel AS ARRAY OF STRING) AS Familie
+    DIM h AS Familie = herkunft(b, q)
+    DIM mann AS STRING = ziel[0]
+    DIM frau AS STRING = ziel[1]
+    IF h <> NIL THEN
+        IF mann = "" THEN mann = h.mann
+        IF frau = "" THEN frau = h.frau
+    END IF
+    DIM g AS Familie = familieDesPaars(b, mann, frau)
+    IF g = NIL THEN
+        ' die eigene Herkunft bekommt den fehlenden Elternteil
+        IF h = NIL THEN
+            g = familieAnlegen(b)
+        ELSE
+            g = h
+        END IF
+        IF g.mann = "" THEN platzSetzen(b, g, TRUE, mann)
+        IF g.frau = "" THEN platzSetzen(b, g, FALSE, frau)
+    END IF
+    IF g <> h THEN
+        IF h <> NIL THEN alsKindLoesen(b, q, h)
+        nichtDoppelt(g.kinder, q.id)
+        ' die leiblichen Eltern stehen vorn
+        ohne(q.elternFam, g.id)
+        ARRAY_INSERT(q.elternFam, 0, g.id)
+    END IF
+    kinderOrdnen(b, g)
+    RETURN g
+END FUNCTION
+
+' Verbindet q mit p in der Rolle; geht es nicht, ein Fehler mit dem Grund.
+' Gibt die Familie zurueck, in der die Verbindung steht.
+FUNCTION verbinden(b AS Stammbaum, p AS Person, q AS Person, rolle AS STRING, f AS Familie) AS Familie
+    DIM warum AS STRING = verbindenGeht$(b, p, q, rolle, f)
+    IF warum <> "" THEN THROW warum
+    SELECT CASE rolle
+        CASE "vater", "mutter"
+            DIM g AS STRING = IIF(rolle = "vater", "M", "F")
+            IF q.geschlecht = "U" THEN geschlechtAendern(b, q, g)
+            RETURN elternGeben(b, p, IIF(g = "M", [q.id, ""], ["", q.id]))
+        CASE "partner"
+            IF f = NIL THEN RETURN paarVerbinden(b, p, q)
+            platzSetzen(b, f, f.mann = "", q.id)
+            RETURN f
+        CASE "kind"
+            RETURN elternGeben(b, q, zielEltern(b, p, f))
+        CASE "geschwister"
+            IF f.mann = "" AND f.frau = "" THEN
+                kindDazu(b, f, q)
+                kinderOrdnen(b, f)
+                RETURN f
+            END IF
+            RETURN elternGeben(b, q, [f.mann, f.frau])
+    END SELECT
+    RETURN NIL
+END FUNCTION
+
+' Wer in Frage kommt, nach der Suche gefiltert: zuerst, wem die Jahre passen,
+' dann, wessen Jahre unbekannt sind, zuletzt der Rest -- je nach dem Namen
+FUNCTION verbindenKandidaten(b AS Stammbaum, p AS Person, rolle AS STRING, f AS Familie, suche AS STRING) AS ARRAY OF Person
+    DIM schluessel AS ARRAY OF STRING
+    DIM q AS Person
+    FOR EACH q IN personenSortiert(b)
+        IF suche <> "" AND NOT passtZu(q, suche) THEN CONTINUE
+        IF verbindenGeht$(b, p, q, rolle, f) <> "" THEN CONTINUE
+        ARRAY_PUSH(schluessel, STR$(altersPassung(p, q, rolle)) + "|" + PADL$(STR$(LEN(schluessel)), 6, "0") + "|" + q.id)
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Person
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        ARRAY_PUSH(aus, personVon(b, SPLIT$(s, "|")[2]))
+    NEXT
+    RETURN aus
+END FUNCTION
