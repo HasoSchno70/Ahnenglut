@@ -75,6 +75,11 @@ SUB kopfBildNachziehen()
 END SUB
 
 ' Eine Zeile im Raster: Beschriftung links, Feld rechts
+' „geborene Möller“, bei einem Mann „geborener“
+FUNCTION geborenWort$(geschlecht AS STRING) AS STRING
+    RETURN IIF(geschlecht = "M", "geborener", "geborene")
+END FUNCTION
+
 FUNCTION feldZeile(g AS GTKWIDGET, zeile AS INTEGER, text AS STRING, feld AS GTKWIDGET) AS GTKWIDGET
     DIM l AS GTKWIDGET = GTK_LABEL(text)
     GTK_SET_PROPERTY(l, "xalign", 1.0)
@@ -97,7 +102,7 @@ feldZeile(gName, 1, "Nachname", eNachname)
 DIM eGeboren AS GTKWIDGET = GTK_ENTRY("")
 GTK_SET_PROPERTY(eGeboren, "placeholder-text", "Geburtsname, wenn er anders war")
 GTK_SET_PROPERTY(eGeboren, "tooltip-text", "Bei einer verheirateten Frau der Name ihrer Eltern: Vater, Mutter und Geschwister tragen ihn")
-feldZeile(gName, 2, "geboren", eGeboren)
+DIM lGeboren AS GTKWIDGET = feldZeile(gName, 2, geborenWort$(""), eGeboren)
 DIM dGeschlecht AS GTKWIDGET = GTK_DROPDOWN(["männlich", "weiblich", "unbekannt"])
 feldZeile(gName, 3, "Geschlecht", dGeschlecht)
 
@@ -324,6 +329,7 @@ SUB personZeigen()
     GTK_SET_TEXT(eVornamen, p.vornamen)
     GTK_SET_TEXT(eNachname, p.nachname)
     GTK_SET_TEXT(eGeboren, p.geboren)
+    GTK_SET_TEXT(lGeboren, geborenWort$(p.geschlecht))
     GTK_SET_SELECTED(dGeschlecht, MAX(0, ARRAY_INDEXOF(GESCHLECHTER, p.geschlecht)))
     DIM i AS INTEGER
     FOR i = 0 TO LEN(LEBENSDATEN) - 1

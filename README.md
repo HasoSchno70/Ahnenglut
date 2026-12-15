@@ -36,7 +36,7 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   Hat das Kind schon eine Mutter, kommt der Vater zu ihr dazu; gibt es das
   Paar schon, kommt das Kind in dessen Familie, statt eine zweite anzulegen.
 - **Geburtsname:** Bei einer verheirateten Frau steht unter *Nachname* der
-  Name aus der Ehe und unter *geboren* ihr Geburtsname – „Anna Brenner
+  Name aus der Ehe und unter *geborene* ihr Geburtsname – „Anna Brenner
   geb. Hoffmann“. Die Familie, aus der sie kommt, heißt in der Karte
   „Eltern – Familie Hoffmann“; ein Vater, den man dort einträgt, heißt
   gleich Hoffmann. Gesucht wird unter beiden Namen.

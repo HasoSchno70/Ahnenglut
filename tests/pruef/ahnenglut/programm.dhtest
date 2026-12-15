@@ -53,8 +53,8 @@ probe: fuer Lena: Urgroßvater, 31 Personen · 13 Familien
 probe: Kekule 14: Gustav Kranz
 probe: Esc: Wahl offen FALSE
 probe: Geschwister von Karin: 2, 32 Personen · 13 Familien
-probe: Anna: Anna Brenner geb. Hoffmann | geb. Hoffmann · * 1987 | Liste Brenner, Anna
-probe: ihr Vater heisst Hoffmann, 33 Personen · 14 Familien
+probe: Anna: Anna Brenner geb. Hoffmann | geb. Hoffmann · * 1987 | Liste Brenner, Anna | Feld geborene
+probe: ihr Vater heisst Hoffmann, 33 Personen · 14 Familien | Feld geborener
 probe: Suche hoffmann: Personen (2 von 33)
 probe: Quelle angeben: offen TRUE, wofuer Geburt (3 Ziele)
 probe: zur Wahl: 1, die erste neu TRUE
