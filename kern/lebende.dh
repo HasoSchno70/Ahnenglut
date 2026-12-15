@@ -1,0 +1,232 @@
+' Ahnenglut -- Lebende schuetzen
+'
+' Wer einen Stammbaum weitergibt (als GEDCOM an GEDBAS oder Verwandte, als
+' Bild, als gedruckte Liste), gibt auch Geburtstage, Wohnorte und Bilder
+' von Menschen weiter, die noch leben und nicht gefragt wurden. Ahnenglut
+' schaetzt, wer vermutlich lebt, und laesst bei ihnen beim Weitergeben die
+' Angaben weg -- in einer Kopie; der eigene Stammbaum bleibt, wie er ist.
+'
+' Vermutlich lebend: kein Tod und kein Begraebnis eingetragen, und juenger
+' als 110 Jahre. Fehlt die eigene Geburt, schaetzt Ahnenglut sie aus den
+' naechsten Verwandten (Eltern 25 Jahre frueher, Kinder 25 Jahre spaeter,
+' Partner gleich alt); weiss es gar nichts, gilt sie als lebend -- lieber
+' zu viel geschuetzt als zu wenig. "Immer schuetzen" (GEDCOM: RESN privacy)
+' gilt auch fuer Verstorbene.
+
+CONST LEBENS_GRENZE = 110           ' aelter wird niemand
+CONST GENERATION_JAHRE = 25
+CONST SCHAETZ_TIEFE = 3             ' so viele Schritte durch die Verwandtschaft
+DIM SCHUTZ_ARTEN AS ARRAY OF STRING = ["daten", "namen", "aus"]
+
+CLASS Lebensstand
+    DIM lebend AS BOOLEAN           ' vermutlich lebend
+    DIM schuetzen AS BOOLEAN        ' beim Weitergeben schuetzen (lebend oder "immer")
+    DIM immer AS BOOLEAN            ' RESN privacy/confidential
+    DIM jahr AS INTEGER             ' geschaetztes Geburtsjahr, 0 = keins
+    DIM grund AS STRING             ' "geboren 1988", "nach dem Vater geschätzt um 1955" ...
+END CLASS
+
+' Das Jahr einer Spanne: die Mitte, oder die Seite, die eine Grenze hat
+FUNCTION spannenJahr(s AS ARRAY OF INTEGER) AS INTEGER
+    IF LEN(s) = 0 THEN RETURN 0
+    DIM tag AS INTEGER
+    IF s[0] = TAG_FRUEHESTENS AND s[1] = TAG_SPAETESTENS THEN RETURN 0
+    IF s[0] = TAG_FRUEHESTENS THEN
+        tag = s[1]
+    ELSEIF s[1] = TAG_SPAETESTENS THEN
+        tag = s[0]
+    ELSE
+        tag = (s[0] + s[1]) \ 2
+    END IF
+    RETURN ausTagGregor(tag)[2]
+END FUNCTION
+
+FUNCTION istVerstorben(p AS Person) AS BOOLEAN
+    RETURN ereignisVon(p.ereignisse, "DEAT") <> NIL OR ereignisVon(p.ereignisse, "BURI") <> NIL OR ereignisVon(p.ereignisse, "CREM") <> NIL
+END FUNCTION
+
+FUNCTION immerSchuetzen(p AS Person) AS BOOLEAN
+    DIM k AS Knoten
+    FOR EACH k IN p.fremd
+        IF k.tag = "RESN" AND (LOWER$(TRIM$(k.wert)) = "privacy" OR LOWER$(TRIM$(k.wert)) = "confidential") THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+SUB immerSchuetzenSetzen(p AS Person, an AS BOOLEAN)
+    DIM i AS INTEGER
+    FOR i = LEN(p.fremd) - 1 TO 0 STEP -1
+        IF p.fremd[i].tag = "RESN" THEN ARRAY_REMOVE_AT(p.fremd, i)
+    NEXT
+    IF an THEN ARRAY_PUSH(p.fremd, NEW Knoten(1, "RESN", "privacy"))
+END SUB
+
+' "verstorben, Datum unbekannt": ein Tod ohne Angaben (GEDCOM: 1 DEAT Y)
+SUB verstorbenSetzen(p AS Person, an AS BOOLEAN)
+    DIM e AS Ereignis = ereignisVon(p.ereignisse, "DEAT")
+    IF an THEN
+        IF e = NIL THEN ereignisSetzen(p.ereignisse, "DEAT", "wert", "Y")
+    ELSEIF e <> NIL THEN
+        IF e.wert = "Y" THEN ereignisSetzen(p.ereignisse, "DEAT", "wert", "")
+    END IF
+END SUB
+
+' Wann jemand geboren ist, notfalls aus den Verwandten geschaetzt:
+' [jahr, schritte]; jahr 0 = nicht zu sagen. `woher` bekommt den Weg.
+FUNCTION geburtsjahrSchaetzen(b AS Stammbaum, p AS Person, woher AS ARRAY OF STRING) AS INTEGER
+    DIM eigen AS INTEGER = spannenJahr(geburtSpanne(p))
+    IF eigen > 0 THEN
+        ARRAY_PUSH(woher, "")
+        RETURN eigen
+    END IF
+    ' Schritt fuer Schritt durch die Verwandtschaft; auf jeder Stufe der
+    ' juengste Schaetzwert (lieber zu jung als zu alt)
+    DIM besucht AS MAP OF BOOLEAN
+    besucht[p.id] = TRUE
+    DIM rand AS ARRAY OF Person = [p]
+    DIM versatz AS ARRAY OF INTEGER = [0]
+    DIM weg AS ARRAY OF STRING = [""]
+    DIM tiefe AS INTEGER
+    FOR tiefe = 1 TO SCHAETZ_TIEFE
+        DIM neu AS ARRAY OF Person
+        DIM neuVersatz AS ARRAY OF INTEGER
+        DIM neuWeg AS ARRAY OF STRING
+        DIM bestes AS INTEGER = 0
+        DIM besterWeg AS STRING = ""
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(rand) - 1
+            DIM q AS Person = rand[i]
+            DIM nachbarn AS ARRAY OF Person
+            DIM schritt AS ARRAY OF INTEGER
+            DIM wort AS ARRAY OF STRING
+            DIM r AS Person
+            r = vaterVon(b, q)
+            IF r <> NIL THEN
+                ARRAY_PUSH(nachbarn, r)
+                ARRAY_PUSH(schritt, GENERATION_JAHRE)
+                ARRAY_PUSH(wort, nachGeschlecht$(r, "Vater", "Mutter", "Elternteil"))
+            END IF
+            r = mutterVon(b, q)
+            IF r <> NIL THEN
+                ARRAY_PUSH(nachbarn, r)
+                ARRAY_PUSH(schritt, GENERATION_JAHRE)
+                ARRAY_PUSH(wort, nachGeschlecht$(r, "Vater", "Mutter", "Elternteil"))
+            END IF
+            FOR EACH r IN partnerVon(b, q)
+                ARRAY_PUSH(nachbarn, r)
+                ARRAY_PUSH(schritt, 0)
+                ARRAY_PUSH(wort, nachGeschlecht$(r, "Ehemann", "Ehefrau", "Partner"))
+            NEXT
+            FOR EACH r IN alleKinder(b, q)
+                ARRAY_PUSH(nachbarn, r)
+                ARRAY_PUSH(schritt, -GENERATION_JAHRE)
+                ARRAY_PUSH(wort, nachGeschlecht$(r, "Sohn", "Tochter", "Kind"))
+            NEXT
+            DIM j AS INTEGER
+            FOR j = 0 TO LEN(nachbarn) - 1
+                DIM n AS Person = nachbarn[j]
+                IF MAPHAS(besucht, n.id) THEN CONTINUE
+                besucht[n.id] = TRUE
+                DIM v AS INTEGER = versatz[i] + schritt[j]
+                DIM w AS STRING = IIF(weg[i] = "", wort[j], weg[i] + " → " + wort[j])
+                DIM nj AS INTEGER = spannenJahr(geburtSpanne(n))
+                IF nj > 0 THEN
+                    IF nj + v > bestes THEN
+                        bestes = nj + v
+                        besterWeg = w
+                    END IF
+                END IF
+                ARRAY_PUSH(neu, n)
+                ARRAY_PUSH(neuVersatz, v)
+                ARRAY_PUSH(neuWeg, w)
+            NEXT
+        NEXT
+        IF bestes > 0 THEN
+            ARRAY_PUSH(woher, besterWeg)
+            RETURN bestes
+        END IF
+        rand = neu
+        versatz = neuVersatz
+        weg = neuWeg
+        IF LEN(rand) = 0 THEN EXIT FOR
+    NEXT
+    RETURN 0
+END FUNCTION
+
+FUNCTION lebensstand(b AS Stammbaum, p AS Person, heuteJahr AS INTEGER) AS Lebensstand
+    DIM s AS Lebensstand = NEW Lebensstand()
+    s.immer = immerSchuetzen(p)
+    IF istVerstorben(p) THEN
+        s.lebend = FALSE
+        s.grund = "verstorben"
+    ELSE
+        DIM woher AS ARRAY OF STRING
+        s.jahr = geburtsjahrSchaetzen(b, p, woher)
+        IF s.jahr = 0 THEN
+            s.lebend = TRUE
+            s.grund = "keine Daten, auch bei den Verwandten nicht"
+        ELSE
+            s.lebend = heuteJahr - s.jahr < LEBENS_GRENZE
+            IF woher[0] = "" THEN
+                s.grund = "geboren " + STR$(s.jahr)
+            ELSE
+                s.grund = "geschätzt um " + STR$(s.jahr) + " (über " + woher[0] + ")"
+            END IF
+        END IF
+    END IF
+    s.schuetzen = s.lebend OR s.immer
+    RETURN s
+END FUNCTION
+
+' Die Ids aller, die beim Weitergeben geschuetzt werden
+FUNCTION geschuetzteIds(b AS Stammbaum, heuteJahr AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        IF lebensstand(b, p, heuteJahr).schuetzen THEN ARRAY_PUSH(aus, p.id)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Eine Kopie zum Weitergeben, der eigene Stammbaum bleibt unberuehrt.
+' art "daten": Namen bleiben, Lebensdaten, Orte, Notizen, Bilder und
+' Quellen fallen weg; "namen": dazu wird der Vorname zu "Lebend";
+' "aus": nichts wird weggelassen.
+FUNCTION zumWeitergeben(b AS Stammbaum, heuteJahr AS INTEGER, art AS STRING) AS Stammbaum
+    ' (das Lesen vergaesse sonst die Hinweise vom Oeffnen)
+    DIM hinweise AS ARRAY OF STRING = gedcomHinweise
+    DIM k AS Stammbaum = gedcomLesen(gedcomText$(b, "", ""))
+    gedcomHinweise = hinweise
+    IF art = "aus" THEN RETURN k
+    DIM ids AS ARRAY OF STRING = geschuetzteIds(b, heuteJahr)
+    DIM id AS STRING
+    FOR EACH id IN ids
+        DIM p AS Person = personVon(k, id)
+        IF p = NIL THEN CONTINUE
+        p.ereignisse = []
+        p.notiz = ""
+        p.belege = []
+        p.medien = []
+        p.portrait = ""
+        p.nameFremd = []
+        p.eheNameFremd = []
+        p.fremd = [NEW Knoten(1, "RESN", "privacy")]
+        IF art = "namen" THEN p.vornamen = "Lebend"
+    NEXT
+    ' die Heirat und was sonst an der Familie steht, wenn einer der beiden lebt
+    DIM f AS Familie
+    FOR EACH f IN k.familien
+        IF ARRAY_INDEXOF(ids, f.mann) >= 0 OR ARRAY_INDEXOF(ids, f.frau) >= 0 THEN
+            f.ereignisse = []
+            f.notiz = ""
+            f.fremd = []
+        END IF
+    NEXT
+    ' Bilder, die nur noch an Geschuetzten hingen
+    DIM i AS INTEGER
+    FOR i = LEN(k.medien) - 1 TO 0 STEP -1
+        IF mediumGebraucht(b, k.medien[i].id) AND NOT mediumGebraucht(k, k.medien[i].id) THEN ARRAY_REMOVE_AT(k.medien, i)
+    NEXT
+    nummernNeu(k)
+    RETURN k
+END FUNCTION

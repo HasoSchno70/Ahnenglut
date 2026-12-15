@@ -1,0 +1,768 @@
+' Ahnenglut -- doppelte Personen finden und zusammenfuehren
+'
+' Wer aus zwei Quellen forscht oder zwei Dateien zusammentraegt, hat
+' Menschen bald zweimal im Stammbaum: einmal als "Johann Georg Brenner
+' * 1865", einmal als "Joh. Georg Brener, getauft 14.5.1865". Verglichen
+' werden Namen nach ihrem Klang (Koelner Phonetik: Meier, Meyer, Maier
+' klingen gleich), Geburt und Tod, der Geburtsort, die Eltern und die
+' Partner. Was sich ausschliesst (ein anderes Geschlecht, Geburten Jahre
+' auseinander, Eltern und Kind, ein Ehepaar), ist nie ein Paar.
+'
+' Zusammenfuehren verliert nichts: die Angaben beider bleiben, was sich
+' widerspricht, steht danach in der Notiz. Familien, Paten- und
+' Zeugenstellen und Verweise zeigen danach auf die bleibende Person.
+
+CONST VERSCHIEDEN_TAG = "_AG_VERSCHIEDEN"   ' 1 _AG_VERSCHIEDEN @I7@ -- "ist nicht dieselbe wie I7"
+CONST DUBLETTE_SCHWELLE = 60
+CONST DUBLETTE_JAHRE = 3                    ' Geburten weiter auseinander: verschiedene Menschen
+DIM EINMALIG AS ARRAY OF STRING = ["BIRT", "CHR", "DEAT", "BURI", "CREM", "MARR", "DIV"]
+
+CLASS Dublette
+    DIM erste AS STRING             ' "I3" -- die mit den meisten Angaben
+    DIM zweite AS STRING
+    DIM punkte AS INTEGER
+    DIM gruende AS ARRAY OF STRING  ' "gleicher Name", "beide * 1865" ...
+END CLASS
+
+' Was eine Person zum Vergleich ausmacht, einmal ausgerechnet
+CLASS DubMerkmal
+    DIM p AS Person
+    DIM namen AS ARRAY OF STRING    ' Klang von Nachname und Geburtsname
+    DIM namenText AS ARRAY OF STRING ' dieselben, nur vereinfacht geschrieben
+    DIM vor AS ARRAY OF STRING      ' Klang jedes Vornamens
+    DIM vorText AS STRING
+    DIM geburt AS ARRAY OF INTEGER  ' die Geburt, sonst die Taufe
+    DIM gebArt AS STRING            ' "BIRT", "CHR" oder ""
+    DIM taufe AS ARRAY OF INTEGER
+    DIM tod AS ARRAY OF INTEGER
+    DIM ort AS STRING               ' erstes Wort des Geburts- oder Taufortes
+END CLASS
+
+' --- Koelner Phonetik ---------------------------------------------------------
+
+' Der Klang eines Wortes als Ziffern: "Müller" -> "657", "Meyer" -> "67"
+FUNCTION koelner$(wort AS STRING) AS STRING
+    DIM s AS STRING = sortierText$(wort)
+    DIM t AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s) - 1
+        DIM c AS STRING = MID$(s, i, 1)
+        IF c >= "a" AND c <= "z" THEN t = t + c
+    NEXT
+    DIM roh AS STRING = ""
+    FOR i = 0 TO LEN(t) - 1
+        DIM z AS STRING = MID$(t, i, 1)
+        DIM v AS STRING = IIF(i > 0, MID$(t, MAX(i - 1, 0), 1), " ")
+        DIM n AS STRING = IIF(i < LEN(t) - 1, MID$(t, MIN(i + 1, LEN(t) - 1), 1), " ")
+        DIM k AS STRING = ""
+        IF INSTR("aeijouy", z) >= 0 THEN
+            k = "0"
+        ELSEIF z = "h" THEN
+            k = ""
+        ELSEIF z = "b" THEN
+            k = "1"
+        ELSEIF z = "p" THEN
+            k = IIF(n = "h", "3", "1")
+        ELSEIF z = "d" OR z = "t" THEN
+            k = IIF(INSTR("csz", n) >= 0, "8", "2")
+        ELSEIF INSTR("fvw", z) >= 0 THEN
+            k = "3"
+        ELSEIF INSTR("gkq", z) >= 0 THEN
+            k = "4"
+        ELSEIF z = "c" THEN
+            IF i = 0 THEN
+                k = IIF(INSTR("ahkloqrux", n) >= 0, "4", "8")
+            ELSEIF INSTR("sz", v) >= 0 THEN
+                k = "8"
+            ELSE
+                k = IIF(INSTR("ahkoqux", n) >= 0, "4", "8")
+            END IF
+        ELSEIF z = "x" THEN
+            k = IIF(INSTR("ckq", v) >= 0, "8", "48")
+        ELSEIF z = "l" THEN
+            k = "5"
+        ELSEIF z = "m" OR z = "n" THEN
+            k = "6"
+        ELSEIF z = "r" THEN
+            k = "7"
+        ELSEIF z = "s" OR z = "z" THEN
+            k = "8"
+        END IF
+        roh = roh + k
+    NEXT
+    ' gleiche Ziffern hintereinander einmal, dann die Nullen weg (ausser vorn)
+    DIM aus AS STRING = ""
+    DIM letzte AS STRING = ""
+    FOR i = 0 TO LEN(roh) - 1
+        DIM d AS STRING = MID$(roh, i, 1)
+        IF d <> letzte THEN
+            IF d <> "0" OR aus = "" THEN aus = aus + d
+        END IF
+        letzte = d
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Vergleichen ----------------------------------------------------------------
+
+FUNCTION woerter(t AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM w AS STRING
+    FOR EACH w IN SPLIT$(einfach$(REPLACE$(REPLACE$(t, "-", " "), ".", " ")), " ")
+        IF w <> "" THEN ARRAY_PUSH(aus, w)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION merkmalVon(p AS Person) AS DubMerkmal
+    DIM m AS DubMerkmal = NEW DubMerkmal()
+    m.p = p
+    DIM n AS STRING
+    FOR EACH n IN [p.nachname, p.geboren]
+        IF TRIM$(n) = "" THEN CONTINUE
+        DIM k AS STRING = koelner$(n)
+        IF k <> "" THEN nichtDoppelt(m.namen, k)
+        nichtDoppelt(m.namenText, sortierText$(einfach$(n)))
+    NEXT
+    DIM w AS STRING
+    FOR EACH w IN woerter(p.vornamen)
+        ARRAY_PUSH(m.vor, koelner$(w))
+    NEXT
+    m.vorText = sortierText$(einfach$(p.vornamen))
+    m.geburt = spanneVon(p.ereignisse, "BIRT")
+    m.gebArt = IIF(LEN(m.geburt) > 0, "BIRT", "")
+    m.taufe = spanneVon(p.ereignisse, "CHR")
+    IF LEN(m.geburt) = 0 AND LEN(m.taufe) > 0 THEN
+        m.geburt = m.taufe
+        m.gebArt = "CHR"
+    END IF
+    m.tod = todSpanne(p)
+    DIM o AS STRING = ereignisOrt$(p.ereignisse, "BIRT")
+    IF o = "" THEN o = ereignisOrt$(p.ereignisse, "CHR")
+    m.ort = ortWort$(o)
+    RETURN m
+END FUNCTION
+
+' Tage zwischen zwei Spannen, 0 = sie ueberschneiden sich
+FUNCTION spannenAbstand(a AS ARRAY OF INTEGER, c AS ARRAY OF INTEGER) AS INTEGER
+    RETURN MAX(0, MAX(a[0], c[0]) - MIN(a[1], c[1]))
+END FUNCTION
+
+FUNCTION spanneSchmal(a AS ARRAY OF INTEGER) AS BOOLEAN
+    RETURN a[0] > TAG_FRUEHESTENS AND a[1] < TAG_SPAETESTENS AND a[1] - a[0] < 400
+END FUNCTION
+
+' Haben beide denselben Menschen als Elternteil, oder klingt er gleich?
+FUNCTION elternPunkte(a AS Person, c AS Person) AS INTEGER
+    IF a = NIL OR c = NIL THEN RETURN 0
+    IF a.id = c.id THEN RETURN 20
+    DIM ma AS DubMerkmal = merkmalVon(a)
+    DIM mc AS DubMerkmal = merkmalVon(c)
+    IF LEN(ma.vor) = 0 OR LEN(mc.vor) = 0 THEN RETURN 0
+    IF ma.vor[0] <> mc.vor[0] THEN RETURN 0
+    DIM k AS STRING
+    FOR EACH k IN ma.namen
+        IF ARRAY_INDEXOF(mc.namen, k) >= 0 THEN RETURN 12
+    NEXT
+    RETURN 0
+END FUNCTION
+
+' Steht "nicht dieselbe" an einer der beiden?
+FUNCTION alsVerschieden(p AS Person, q AS Person) AS BOOLEAN
+    DIM k AS Knoten
+    FOR EACH k IN p.fremd
+        IF k.tag = VERSCHIEDEN_TAG AND TRIM$(k.wert) = "@" + q.id + "@" THEN RETURN TRUE
+    NEXT
+    FOR EACH k IN q.fremd
+        IF k.tag = VERSCHIEDEN_TAG AND TRIM$(k.wert) = "@" + p.id + "@" THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' "" = die beiden duerfen eine werden; sonst warum nicht
+FUNCTION zusammenGeht$(b AS Stammbaum, p AS Person, q AS Person) AS STRING
+    IF p = NIL OR q = NIL OR p = q THEN RETURN "dieselbe Person"
+    IF verheiratet(b, p, q) THEN RETURN "die beiden sind ein Paar"
+    IF ARRAY_INDEXOF(alleKinder(b, p), q) >= 0 OR ARRAY_INDEXOF(alleKinder(b, q), p) >= 0 THEN RETURN "Eltern und Kind"
+    IF p.geschlecht <> "U" AND q.geschlecht <> "U" AND p.geschlecht <> q.geschlecht THEN RETURN "verschiedenes Geschlecht"
+    RETURN ""
+END FUNCTION
+
+' Wie viel fuer "derselbe Mensch" spricht; NIL = nichts oder es schliesst sich aus
+FUNCTION dubletteVon(b AS Stammbaum, ma AS DubMerkmal, mc AS DubMerkmal) AS Dublette
+    DIM p AS Person = ma.p
+    DIM q AS Person = mc.p
+    IF LEN(ma.vor) = 0 OR LEN(mc.vor) = 0 OR LEN(ma.namen) = 0 OR LEN(mc.namen) = 0 THEN RETURN NIL
+    IF zusammenGeht$(b, p, q) <> "" THEN RETURN NIL
+    IF alsVerschieden(p, q) THEN RETURN NIL
+    DIM d AS Dublette = NEW Dublette()
+    DIM punkte AS INTEGER = 0
+
+    ' der Nachname (oder Geburtsname) muss klingen wie einer der anderen
+    DIM nameGleich AS BOOLEAN = FALSE
+    DIM t AS STRING
+    FOR EACH t IN ma.namenText
+        IF ARRAY_INDEXOF(mc.namenText, t) >= 0 THEN nameGleich = TRUE
+    NEXT
+    IF nameGleich THEN
+        punkte = punkte + 25
+    ELSE
+        DIM klang AS BOOLEAN = FALSE
+        DIM k AS STRING
+        FOR EACH k IN ma.namen
+            IF ARRAY_INDEXOF(mc.namen, k) >= 0 THEN klang = TRUE
+        NEXT
+        IF NOT klang THEN RETURN NIL
+        punkte = punkte + 15
+    END IF
+
+    ' die Vornamen: der erste gleich, oder wenigstens einer gemeinsam
+    IF ma.vorText = mc.vorText THEN
+        punkte = punkte + 25
+        ARRAY_PUSH(d.gruende, "gleicher Name")
+    ELSEIF ma.vor[0] = mc.vor[0] THEN
+        punkte = punkte + 18
+        ARRAY_PUSH(d.gruende, IIF(nameGleich, "gleicher Rufname", "ähnlicher Name"))
+    ELSE
+        DIM gemeinsam AS BOOLEAN = FALSE
+        DIM v AS STRING
+        FOR EACH v IN ma.vor
+            IF ARRAY_INDEXOF(mc.vor, v) >= 0 THEN gemeinsam = TRUE
+        NEXT
+        IF NOT gemeinsam THEN RETURN NIL
+        punkte = punkte + 10
+        ARRAY_PUSH(d.gruende, "ähnlicher Name")
+    END IF
+
+    ' Geburt und Tod: weit auseinander schliesst aus. Steht bei der einen die
+    ' Geburt, bei der anderen nur die Taufe, darf die Taufe bis ein Jahr
+    ' spaeter sein.
+    DIM ga AS ARRAY OF INTEGER = ma.geburt
+    DIM gc AS ARRAY OF INTEGER = mc.geburt
+    IF ma.gebArt <> mc.gebArt AND LEN(ga) > 0 AND LEN(gc) > 0 THEN
+        IF LEN(ma.taufe) > 0 AND LEN(mc.taufe) > 0 THEN
+            ga = ma.taufe
+            gc = mc.taufe
+        ELSEIF ma.gebArt = "CHR" THEN
+            ga = [MAX(TAG_FRUEHESTENS, ma.geburt[0] - 365), ma.geburt[1]]
+        ELSE
+            gc = [MAX(TAG_FRUEHESTENS, mc.geburt[0] - 365), mc.geburt[1]]
+        END IF
+    END IF
+    IF LEN(ga) > 0 AND LEN(gc) > 0 THEN
+        DIM ab AS INTEGER = spannenAbstand(ga, gc)
+        IF ab > DUBLETTE_JAHRE * 366 THEN RETURN NIL
+        ' zwei Tage, beide genau und ueber ein Jahr auseinander: Geschwister
+        ' gleichen Namens, kein Tippfehler
+        IF ab > 366 AND ga[1] - ga[0] < 2 AND gc[1] - gc[0] < 2 THEN RETURN NIL
+        IF ab = 0 AND ga[0] = gc[0] AND ga[1] = gc[1] AND ga[1] - ga[0] < 2 THEN
+            punkte = punkte + 35
+            DIM art AS STRING = IIF(ga = ma.taufe, "CHR", ma.gebArt)
+            ARRAY_PUSH(d.gruende, IIF(art = "CHR", "beide getauft ", "beide * ") + datumAnzeige$(ereignisDatum$(p.ereignisse, art)))
+        ELSEIF ab = 0 AND spanneSchmal(ga) AND spanneSchmal(gc) THEN
+            punkte = punkte + 25
+            ARRAY_PUSH(d.gruende, "Geburt passt")
+        ELSEIF ab = 0 THEN
+            punkte = punkte + 12
+            ARRAY_PUSH(d.gruende, "Geburt könnte passen")
+        ELSE
+            punkte = punkte + 3
+            ARRAY_PUSH(d.gruende, "Geburt fast gleich")
+        END IF
+    END IF
+    IF LEN(ma.tod) > 0 AND LEN(mc.tod) > 0 THEN
+        DIM at AS INTEGER = spannenAbstand(ma.tod, mc.tod)
+        IF at > DUBLETTE_JAHRE * 366 THEN RETURN NIL
+        IF at = 0 AND spanneSchmal(ma.tod) AND spanneSchmal(mc.tod) THEN
+            punkte = punkte + 20
+            ARRAY_PUSH(d.gruende, "Tod passt")
+        ELSEIF at = 0 THEN
+            punkte = punkte + 10
+            ARRAY_PUSH(d.gruende, "Tod könnte passen")
+        END IF
+    END IF
+    ' geboren erst nach dem Tod des anderen: zwei Menschen (der zweite traegt
+    ' oft den Namen des frueh gestorbenen ersten)
+    IF LEN(ma.geburt) > 0 AND LEN(mc.tod) > 0 THEN
+        IF sicherVor(mc.tod, ma.geburt) THEN RETURN NIL
+    END IF
+    IF LEN(mc.geburt) > 0 AND LEN(ma.tod) > 0 THEN
+        IF sicherVor(ma.tod, mc.geburt) THEN RETURN NIL
+    END IF
+
+    IF LEN(ma.ort) >= 3 AND ma.ort = mc.ort THEN
+        punkte = punkte + 12
+        ARRAY_PUSH(d.gruende, "beide aus " + ortOriginal$(p))
+    END IF
+
+    ' dieselben oder gleich klingende Eltern
+    DIM ep AS INTEGER = elternPunkte(vaterVon(b, p), vaterVon(b, q)) + elternPunkte(mutterVon(b, p), mutterVon(b, q))
+    IF ep > 0 THEN
+        punkte = punkte + MIN(ep, 30)
+        IF herkunft(b, p) <> NIL AND herkunft(b, p) = herkunft(b, q) THEN
+            ARRAY_PUSH(d.gruende, "dieselben Eltern")
+        ELSE
+            ARRAY_PUSH(d.gruende, "Eltern heißen gleich")
+        END IF
+    END IF
+
+    ' ein Partner, der derselbe ist oder gleich heisst
+    DIM pa AS Person
+    DIM pb AS Person
+    DIM partnerGleich AS BOOLEAN = FALSE
+    FOR EACH pa IN partnerVon(b, p)
+        FOR EACH pb IN partnerVon(b, q)
+            IF elternPunkte(pa, pb) > 0 THEN partnerGleich = TRUE
+        NEXT
+    NEXT
+    IF partnerGleich THEN
+        punkte = punkte + 15
+        ARRAY_PUSH(d.gruende, "Partner heißt gleich")
+    END IF
+
+    IF punkte < DUBLETTE_SCHWELLE THEN RETURN NIL
+    d.punkte = punkte
+    ' vorn steht, wer mehr Angaben hat: sie bleibt beim Zusammenfuehren
+    IF angabenZahl(q) > angabenZahl(p) THEN
+        d.erste = q.id
+        d.zweite = p.id
+    ELSE
+        d.erste = p.id
+        d.zweite = q.id
+    END IF
+    RETURN d
+END FUNCTION
+
+' Der Geburts- oder Taufort, wie er dasteht, ohne den Rest nach dem Komma
+FUNCTION ortOriginal$(p AS Person) AS STRING
+    DIM o AS STRING = ereignisOrt$(p.ereignisse, "BIRT")
+    IF o = "" THEN o = ereignisOrt$(p.ereignisse, "CHR")
+    IF INSTR(o, ",") >= 0 THEN o = LEFT$(o, INSTR(o, ","))
+    RETURN TRIM$(o)
+END FUNCTION
+
+' Wie viel ueber jemanden bekannt ist (fuer die Wahl, wer bleibt)
+FUNCTION angabenZahl(p AS Person) AS INTEGER
+    DIM n AS INTEGER = LEN(p.ereignisse) + LEN(p.elternFam) + LEN(p.eigeneFam) + LEN(p.belege) + LEN(p.medien)
+    IF p.notiz <> "" THEN n = n + 1
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        n = n + LEN(e.belege) + LEN(e.beteiligte)
+        IF e.datum <> "" THEN n = n + 1
+        IF e.ort <> "" THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Alle Paare, die dieselbe Person sein koennten, die wahrscheinlichsten zuerst.
+' Verglichen wird nur, wessen Nachname gleich klingt (schnell auch bei
+' zehntausend Personen).
+FUNCTION dublettenSuchen(b AS Stammbaum) AS ARRAY OF Dublette
+    DIM merkmale AS ARRAY OF DubMerkmal
+    DIM topf AS MAP OF STRING             ' Klang -> "3,17,240"
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(b.personen) - 1
+        DIM m AS DubMerkmal = merkmalVon(b.personen[i])
+        ARRAY_PUSH(merkmale, m)
+        DIM k AS STRING
+        FOR EACH k IN m.namen
+            IF MAPHAS(topf, k) THEN
+                topf[k] = topf[k] + "," + STR$(i)
+            ELSE
+                topf[k] = STR$(i)
+            END IF
+        NEXT
+    NEXT
+    DIM aus AS ARRAY OF Dublette
+    DIM gesehen AS MAP OF BOOLEAN
+    DIM schluessel AS STRING
+    FOR EACH schluessel IN MAPKEYS(topf)
+        DIM nrn AS ARRAY OF STRING = SPLIT$(topf[schluessel], ",")
+        IF LEN(nrn) < 2 THEN CONTINUE
+        DIM x AS INTEGER
+        DIM y AS INTEGER
+        FOR x = 0 TO LEN(nrn) - 2
+            FOR y = x + 1 TO LEN(nrn) - 1
+                DIM a AS INTEGER = INT(VAL(nrn[x]))
+                DIM c AS INTEGER = INT(VAL(nrn[y]))
+                DIM paar AS STRING = STR$(MIN(a, c)) + "|" + STR$(MAX(a, c))
+                IF MAPHAS(gesehen, paar) THEN CONTINUE
+                gesehen[paar] = TRUE
+                DIM d AS Dublette = dubletteVon(b, merkmale[MIN(a, c)], merkmale[MAX(a, c)])
+                IF d <> NIL THEN ARRAY_PUSH(aus, d)
+            NEXT
+        NEXT
+    NEXT
+    ' die wahrscheinlichsten zuerst, sonst nach dem Namen
+    DIM sortiert AS ARRAY OF Dublette
+    DIM nimm AS Dublette
+    WHILE LEN(aus) > 0
+        DIM beste AS INTEGER = 0
+        FOR i = 1 TO LEN(aus) - 1
+            IF aus[i].punkte > aus[beste].punkte THEN
+                beste = i
+            ELSEIF aus[i].punkte = aus[beste].punkte AND sortSchluessel$(personVon(b, aus[i].erste)) < sortSchluessel$(personVon(b, aus[beste].erste)) THEN
+                beste = i
+            END IF
+        NEXT
+        nimm = aus[beste]
+        ARRAY_REMOVE_AT(aus, beste)
+        ARRAY_PUSH(sortiert, nimm)
+    WEND
+    RETURN sortiert
+END FUNCTION
+
+' "Das sind zwei Menschen": steht an beiden, kommt nicht wieder
+SUB alsVerschiedenMerken(b AS Stammbaum, d AS Dublette)
+    DIM p AS Person = personVon(b, d.erste)
+    DIM q AS Person = personVon(b, d.zweite)
+    IF p = NIL OR q = NIL THEN RETURN
+    IF alsVerschieden(p, q) THEN RETURN
+    ARRAY_PUSH(p.fremd, NEW Knoten(1, VERSCHIEDEN_TAG, "@" + q.id + "@"))
+    ARRAY_PUSH(q.fremd, NEW Knoten(1, VERSCHIEDEN_TAG, "@" + p.id + "@"))
+END SUB
+
+FUNCTION verschiedenZahl(b AS Stammbaum) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM p AS Person
+    DIM k AS Knoten
+    FOR EACH p IN b.personen
+        FOR EACH k IN p.fremd
+            IF k.tag = VERSCHIEDEN_TAG THEN n = n + 1
+        NEXT
+    NEXT
+    RETURN n \ 2
+END FUNCTION
+
+' Alle "verschieden" zurueck; wie viele Paare es waren
+FUNCTION verschiedenZurueck(b AS Stammbaum) AS INTEGER
+    DIM n AS INTEGER = verschiedenZahl(b)
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        DIM i AS INTEGER
+        FOR i = LEN(p.fremd) - 1 TO 0 STEP -1
+            IF p.fremd[i].tag = VERSCHIEDEN_TAG THEN ARRAY_REMOVE_AT(p.fremd, i)
+        NEXT
+    NEXT
+    RETURN n
+END FUNCTION
+
+' --- Zusammenfuehren ---------------------------------------------------------------
+
+SUB belegeDazu(ziel AS ARRAY OF Beleg, dazu AS ARRAY OF Beleg)
+    DIM n AS Beleg
+    FOR EACH n IN dazu
+        DIM da AS BOOLEAN = FALSE
+        DIM z AS Beleg
+        FOR EACH z IN ziel
+            IF z.quelle = n.quelle AND z.seite = n.seite THEN da = TRUE
+        NEXT
+        IF NOT da THEN ARRAY_PUSH(ziel, n)
+    NEXT
+END SUB
+
+SUB beteiligteDazu(ziel AS ARRAY OF Beteiligter, dazu AS ARRAY OF Beteiligter)
+    DIM n AS Beteiligter
+    FOR EACH n IN dazu
+        DIM da AS BOOLEAN = FALSE
+        DIM z AS Beteiligter
+        FOR EACH z IN ziel
+            IF z.person = n.person AND sortierText$(z.name) = sortierText$(n.name) AND z.rolle = n.rolle THEN da = TRUE
+        NEXT
+        IF NOT da THEN ARRAY_PUSH(ziel, n)
+    NEXT
+END SUB
+
+FUNCTION textDazu$(alt AS STRING, neu AS STRING) AS STRING
+    IF TRIM$(neu) = "" OR TRIM$(neu) = TRIM$(alt) THEN RETURN alt
+    IF TRIM$(alt) = "" THEN RETURN neu
+    IF INSTR(alt, neu) >= 0 THEN RETURN alt
+    RETURN alt + LF + LF + neu
+END FUNCTION
+
+' Ein Ereignis an seinen Platz: Geburt vor Taufe vor Tod vor Begraebnis
+SUB ereignisEinreihen(liste AS ARRAY OF Ereignis, e AS Ereignis)
+    DIM folge AS ARRAY OF STRING = ["BIRT", "CHR", "DEAT", "BURI"]
+    DIM rang AS INTEGER = ARRAY_INDEXOF(folge, e.art)
+    IF rang >= 0 THEN
+        ' hinter das letzte, das davor gehoert; sonst vor das erste, das danach kommt
+        DIM nach AS INTEGER = -1
+        DIM vor AS INTEGER = -1
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(liste) - 1
+            DIM r AS INTEGER = ARRAY_INDEXOF(folge, liste[i].art)
+            IF r >= 0 AND r <= rang THEN nach = i
+            IF r > rang AND vor < 0 THEN vor = i
+        NEXT
+        IF nach >= 0 THEN
+            ARRAY_INSERT(liste, nach + 1, e)
+            RETURN
+        END IF
+        IF vor >= 0 THEN
+            ARRAY_INSERT(liste, vor, e)
+            RETURN
+        END IF
+    END IF
+    ARRAY_PUSH(liste, e)
+END SUB
+
+' Die Ereignisse von `dazu` zu denen von `ziel`; Geburt, Tod, Heirat ...
+' gibt es nur einmal: was dort schon anders steht, kommt als Satz zurueck
+FUNCTION ereignisseZusammen(ziel AS ARRAY OF Ereignis, dazu AS ARRAY OF Ereignis) AS ARRAY OF STRING
+    DIM abweichend AS ARRAY OF STRING
+    DIM e AS Ereignis
+    FOR EACH e IN dazu
+        DIM z AS Ereignis = NIL
+        DIM x AS Ereignis
+        IF ARRAY_INDEXOF(EINMALIG, e.art) >= 0 THEN
+            z = ereignisVon(ziel, e.art)
+        ELSE
+            FOR EACH x IN ziel
+                IF x.art = e.art AND x.datum = e.datum AND sortierText$(x.ort) = sortierText$(e.ort) AND sortierText$(x.wert) = sortierText$(e.wert) AND x.typ = e.typ THEN z = x
+            NEXT
+        END IF
+        IF z = NIL THEN
+            ereignisEinreihen(ziel, e)
+            CONTINUE
+        END IF
+        DIM anders AS ARRAY OF STRING
+        IF e.datum <> "" THEN
+            DIM sz AS ARRAY OF INTEGER = datumSpanne(z.datum)
+            DIM se AS ARRAY OF INTEGER = datumSpanne(e.datum)
+            IF z.datum = "" THEN
+                z.datum = e.datum
+            ELSEIF z.datum <> e.datum THEN
+                ' "um 1930" und "12.3.1930" widersprechen sich nicht: das genauere bleibt
+                DIM passt AS BOOLEAN = LEN(sz) > 0 AND LEN(se) > 0
+                IF passt THEN passt = spannenAbstand(sz, se) = 0 AND (se[0] >= sz[0] AND se[1] <= sz[1] OR sz[0] >= se[0] AND sz[1] <= se[1])
+                IF passt THEN
+                    IF se[1] - se[0] < sz[1] - sz[0] THEN z.datum = e.datum
+                ELSE
+                    ARRAY_PUSH(anders, datumAnzeige$(e.datum))
+                END IF
+            END IF
+        END IF
+        IF e.ort <> "" THEN
+            ' "Gotha" und "Gotha, St. Margarethen": das genauere bleibt
+            IF z.ort = "" OR INSTR(sortierText$(e.ort), sortierText$(z.ort)) >= 0 THEN
+                z.ort = e.ort
+            ELSEIF INSTR(sortierText$(z.ort), sortierText$(e.ort)) < 0 THEN
+                ARRAY_PUSH(anders, "in " + e.ort)
+            END IF
+        END IF
+        IF e.wert <> "" AND e.wert <> "Y" THEN
+            IF z.wert = "" OR z.wert = "Y" THEN
+                z.wert = e.wert
+            ELSEIF sortierText$(z.wert) <> sortierText$(e.wert) THEN
+                ARRAY_PUSH(anders, e.wert)
+            END IF
+        END IF
+        IF z.wert = "Y" AND (z.datum <> "" OR z.ort <> "") THEN z.wert = ""
+        IF e.typ <> "" AND z.typ = "" THEN z.typ = e.typ
+        z.notiz = textDazu$(z.notiz, e.notiz)
+        belegeDazu(z.belege, e.belege)
+        beteiligteDazu(z.beteiligte, e.beteiligte)
+        DIM c AS Knoten
+        FOR EACH c IN e.fremd
+            ARRAY_PUSH(z.fremd, c)
+        NEXT
+        IF LEN(anders) > 0 THEN ARRAY_PUSH(abweichend, ereignisName$(e.art) + ": " + JOIN$(anders, " "))
+    NEXT
+    RETURN abweichend
+END FUNCTION
+
+' Was auf `alt` zeigt ("@I7@"), zeigt danach auf `neu`
+SUB xrefErsetzen(liste AS ARRAY OF Knoten, alt AS STRING, neu AS STRING)
+    DIM k AS Knoten
+    FOR EACH k IN liste
+        IF TRIM$(k.wert) = alt THEN k.wert = neu
+        xrefErsetzen(k.kinder, alt, neu)
+    NEXT
+END SUB
+
+SUB ereignisVerweiseErsetzen(liste AS ARRAY OF Ereignis, alt AS STRING, neu AS STRING)
+    DIM e AS Ereignis
+    DIM t AS Beteiligter
+    FOR EACH e IN liste
+        xrefErsetzen(e.fremd, "@" + alt + "@", "@" + neu + "@")
+        FOR EACH t IN e.beteiligte
+            IF t.person = alt THEN t.person = neu
+        NEXT
+    NEXT
+END SUB
+
+SUB verweiseUmhaengen(b AS Stammbaum, alt AS STRING, neu AS STRING)
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        xrefErsetzen(p.fremd, "@" + alt + "@", "@" + neu + "@")
+        ereignisVerweiseErsetzen(p.ereignisse, alt, neu)
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        xrefErsetzen(f.fremd, "@" + alt + "@", "@" + neu + "@")
+        ereignisVerweiseErsetzen(f.ereignisse, alt, neu)
+    NEXT
+    xrefErsetzen(b.sonst, "@" + alt + "@", "@" + neu + "@")
+    IF b.stammperson = alt THEN b.stammperson = neu
+END SUB
+
+' Zwei Familien desselben Paares werden eine: Kinder, Heirat und Notiz
+' kommen zu `f`, `g` verschwindet; was sich widerspricht, zurueck
+FUNCTION familienZusammen(b AS Stammbaum, f AS Familie, g AS Familie) AS ARRAY OF STRING
+    DIM k AS STRING
+    FOR EACH k IN g.kinder
+        DIM kind AS Person = personVon(b, k)
+        nichtDoppelt(f.kinder, k)
+        IF kind <> NIL THEN
+            ohne(kind.elternFam, g.id)
+            nichtDoppelt(kind.elternFam, f.id)
+        END IF
+    NEXT
+    DIM abw AS ARRAY OF STRING = ereignisseZusammen(f.ereignisse, g.ereignisse)
+    f.notiz = textDazu$(f.notiz, g.notiz)
+    DIM c AS Knoten
+    FOR EACH c IN g.fremd
+        ARRAY_PUSH(f.fremd, c)
+    NEXT
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        ohne(p.eigeneFam, g.id)
+        IF ARRAY_INDEXOF(p.elternFam, g.id) >= 0 THEN
+            ohne(p.elternFam, g.id)
+            nichtDoppelt(p.elternFam, f.id)
+        END IF
+    NEXT
+    xrefErsetzen(b.sonst, "@" + g.id + "@", "@" + f.id + "@")
+    ARRAY_REMOVE_AT(b.familien, ARRAY_INDEXOF(b.familien, g))
+    nummernNeu(b)
+    kinderOrdnen(b, f)
+    RETURN abw
+END FUNCTION
+
+' Familien mit demselben Paar (nach dem Zusammenfuehren zweier Partner oft
+' doppelt) werden eine; die Saetze, was sich widersprach
+FUNCTION doppelteFamilienZusammen(b AS Stammbaum) AS ARRAY OF STRING
+    DIM abw AS ARRAY OF STRING
+    DIM weiter AS BOOLEAN = TRUE
+    WHILE weiter
+        weiter = FALSE
+        DIM paare AS MAP OF INTEGER
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(b.familien) - 1
+            DIM f AS Familie = b.familien[i]
+            IF f.mann = "" OR f.frau = "" THEN CONTINUE
+            DIM s AS STRING = f.mann + "|" + f.frau
+            IF MAPHAS(paare, s) THEN
+                DIM satz AS STRING
+                FOR EACH satz IN familienZusammen(b, b.familien[paare[s]], f)
+                    ARRAY_PUSH(abw, satz)
+                NEXT
+                weiter = TRUE
+                EXIT FOR
+            END IF
+            paare[s] = i
+        NEXT
+    WEND
+    RETURN abw
+END FUNCTION
+
+' Aus zwei wird eine: `bleibt` bekommt alles von `geht`, `geht` verschwindet.
+' Zurueck kommt, was sich widersprach (steht auch in der Notiz von `bleibt`).
+FUNCTION personenZusammen(b AS Stammbaum, bleibt AS Person, geht AS Person) AS ARRAY OF STRING
+    DIM abw AS ARRAY OF STRING
+    IF zusammenGeht$(b, bleibt, geht) <> "" THEN RETURN abw
+    ' Namen: fehlt einer, kommt der andere; sonst der vollstaendigere
+    IF TRIM$(bleibt.vornamen) = "" THEN
+        bleibt.vornamen = geht.vornamen
+    ELSEIF sortierText$(bleibt.vornamen) <> sortierText$(geht.vornamen) AND TRIM$(geht.vornamen) <> "" THEN
+        DIM alle AS BOOLEAN = LEN(woerter(geht.vornamen)) > LEN(woerter(bleibt.vornamen))
+        DIM w AS STRING
+        FOR EACH w IN woerter(bleibt.vornamen)
+            IF ARRAY_INDEXOF(woerter(geht.vornamen), w) < 0 THEN alle = FALSE
+        NEXT
+        IF alle THEN
+            bleibt.vornamen = geht.vornamen
+        ELSE
+            ARRAY_PUSH(abw, "Vornamen: " + geht.vornamen)
+        END IF
+    END IF
+    IF TRIM$(bleibt.geboren) = "" AND TRIM$(geht.geboren) <> "" AND sortierText$(geht.geboren) = sortierText$(bleibt.nachname) THEN
+        ' die eine unter dem Geburtsnamen, die andere unter dem Ehenamen: beides
+        bleibt.geboren = bleibt.nachname
+        bleibt.nachname = geht.nachname
+    ELSEIF TRIM$(bleibt.nachname) = "" THEN
+        bleibt.nachname = geht.nachname
+    ELSEIF sortierText$(bleibt.nachname) <> sortierText$(geht.nachname) AND TRIM$(geht.nachname) <> "" THEN
+        IF sortierText$(bleibt.geboren) <> sortierText$(geht.nachname) THEN ARRAY_PUSH(abw, "Name: " + geht.nachname)
+    END IF
+    IF TRIM$(bleibt.geboren) = "" AND sortierText$(geht.geboren) <> sortierText$(bleibt.nachname) THEN bleibt.geboren = geht.geboren
+    IF bleibt.geschlecht = "U" THEN bleibt.geschlecht = geht.geschlecht
+    IF LEN(bleibt.nameFremd) = 0 THEN bleibt.nameFremd = geht.nameFremd
+    IF LEN(bleibt.eheNameFremd) = 0 THEN bleibt.eheNameFremd = geht.eheNameFremd
+
+    DIM satz AS STRING
+    FOR EACH satz IN ereignisseZusammen(bleibt.ereignisse, geht.ereignisse)
+        ARRAY_PUSH(abw, satz)
+    NEXT
+    belegeDazu(bleibt.belege, geht.belege)
+    DIM v AS Verweis
+    FOR EACH v IN geht.medien
+        DIM da AS BOOLEAN = FALSE
+        DIM u AS Verweis
+        FOR EACH u IN bleibt.medien
+            IF u.medium = v.medium THEN da = TRUE
+        NEXT
+        IF NOT da THEN ARRAY_PUSH(bleibt.medien, v)
+    NEXT
+    IF bleibt.portrait = "" THEN bleibt.portrait = geht.portrait
+    DIM k AS Knoten
+    FOR EACH k IN geht.fremd
+        ' was die beiden gegeneinander wussten, ist jetzt gegenstandslos
+        IF k.tag = VERSCHIEDEN_TAG AND TRIM$(k.wert) = "@" + bleibt.id + "@" THEN CONTINUE
+        IF k.tag = GEPRUEFT_TAG THEN
+            ARRAY_PUSH(bleibt.fremd, NEW Knoten(k.ebene, k.tag, REPLACE$(k.wert, ":" + geht.id, ":" + bleibt.id)))
+        ELSE
+            ARRAY_PUSH(bleibt.fremd, k)
+        END IF
+    NEXT
+
+    ' Familien: wo `geht` Kind oder Partner war, steht jetzt `bleibt`
+    DIM fid AS STRING
+    FOR EACH fid IN geht.elternFam
+        DIM f AS Familie = familieVon(b, fid)
+        IF f = NIL THEN CONTINUE
+        DIM i AS INTEGER = ARRAY_INDEXOF(f.kinder, geht.id)
+        IF i >= 0 THEN
+            IF ARRAY_INDEXOF(f.kinder, bleibt.id) >= 0 THEN
+                ARRAY_REMOVE_AT(f.kinder, i)
+            ELSE
+                f.kinder[i] = bleibt.id
+            END IF
+        END IF
+        nichtDoppelt(bleibt.elternFam, fid)
+    NEXT
+    FOR EACH fid IN geht.eigeneFam
+        DIM g AS Familie = familieVon(b, fid)
+        IF g = NIL THEN CONTINUE
+        IF g.mann = geht.id THEN g.mann = bleibt.id
+        IF g.frau = geht.id THEN g.frau = bleibt.id
+        nichtDoppelt(bleibt.eigeneFam, fid)
+    NEXT
+    verweiseUmhaengen(b, geht.id, bleibt.id)
+    ' ein "verschieden" an der bleibenden, das auf sie selbst zeigt
+    DIM j AS INTEGER
+    FOR j = LEN(bleibt.fremd) - 1 TO 0 STEP -1
+        IF bleibt.fremd[j].tag = VERSCHIEDEN_TAG AND TRIM$(bleibt.fremd[j].wert) = "@" + bleibt.id + "@" THEN ARRAY_REMOVE_AT(bleibt.fremd, j)
+    NEXT
+    ARRAY_REMOVE_AT(b.personen, ARRAY_INDEXOF(b.personen, geht))
+    nummernNeu(b)
+    FOR EACH satz IN doppelteFamilienZusammen(b)
+        ARRAY_PUSH(abw, satz)
+    NEXT
+    verweiseAbgleichen(b)
+    FOR EACH fid IN bleibt.elternFam
+        IF familieVon(b, fid) <> NIL THEN kinderOrdnen(b, familieVon(b, fid))
+    NEXT
+    IF LEN(abw) > 0 THEN bleibt.notiz = textDazu$(bleibt.notiz, "Beim Zusammenführen abweichend – " + JOIN$(abw, "; "))
+    RETURN abw
+END FUNCTION

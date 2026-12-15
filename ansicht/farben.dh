@@ -7,7 +7,7 @@
 '
 ' Ohne Oberflaeche pruefbar (tests/pruef/ahnenglut/farben.dhtest).
 
-CONST BEREICHE = "baum personen person quellen orte pruefen hilfen drucken"
+CONST BEREICHE = "baum personen person quellen orte pruefen dubletten hilfen drucken"
 CONST THEMEN = "papier nacht"
 
 ' Die Farben fuer Tag und Nacht: "tag nacht"
@@ -81,6 +81,8 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#3f7022 #9fd36f"
         CASE "b_pruefen"
             RETURN "#a3322e #ff8f7a"
+        CASE "b_dubletten"
+            RETURN "#8c5010 #f2ae5e"
         CASE "b_hilfen"
             RETURN "#6b4c9a #b9a0f0"
         CASE "b_drucken"

@@ -89,6 +89,17 @@ DIM dRegister AS GTKWIDGET = GTK_CHECKBOX("Namensverzeichnis", einstJa("drucken.
 GTK_SET_PROPERTY(dRegister, "tooltip-text", "Am Ende alle Namen nach dem Alphabet, mit ihren Nummern")
 GTK_ADD(dLinks, dRegister)
 
+GTK_ADD(dLinks, zwischentitel("Lebende Personen"))
+DIM dSchutz AS GTKWIDGET = GTK_DROPDOWN(["ohne Lebensdaten", "ohne Lebensdaten und Vornamen", "alles zeigen"])
+GTK_SET_SELECTED(dSchutz, MAX(0, ARRAY_INDEXOF(SCHUTZ_ARTEN, schutzArt)))
+GTK_SET_PROPERTY(dSchutz, "tooltip-text", "Wer vermutlich noch lebt: was über ihn auf dem Papier steht. Gilt auch für das Bild des Baums und „Für andere speichern“.")
+GTK_ADD(dLinks, dSchutz)
+DIM dSchutzHinweis AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(dSchutzHinweis, "leise")
+GTK_SET_PROPERTY(dSchutzHinweis, "xalign", 0.0)
+GTK_SET_PROPERTY(dSchutzHinweis, "wrap", TRUE)
+GTK_ADD(dLinks, dSchutzHinweis)
+
 GTK_ADD(dLinks, zwischentitel("Drucker"))
 DIM dDrucker AS GTKWIDGET = GTK_DROPDOWN([""])
 GTK_ADD(dLinks, dDrucker)
@@ -196,6 +207,7 @@ SUB druckNeu()
     druckBilder = []
     DIM p AS Person = personVon(b, wahlId)
     GTK_SET_TEXT(dFuer, IIF(p = NIL, "Noch ist niemand gewählt.", "Für " + nameMitGeburt$(p)))
+    schutzHinweisSetzen()
     GTK_SET_PROPERTY(kDruckLos, "sensitive", FALSE)
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", FALSE)
     IF p = NIL THEN
@@ -204,7 +216,7 @@ SUB druckNeu()
         RETURN
     END IF
     TRY
-        druckBericht = berichtBauen(b, druckWahl())
+        druckBericht = berichtBauen(weitergabeBaum(), druckWahl())
         druckSatz = berichtSetzen(druckBericht)
         druckVorschau()
     CATCH e
@@ -411,3 +423,20 @@ GTK_CONNECT(dQuellen, "toggled", dWahlGeaendert)
 GTK_CONNECT(dBilder, "toggled", dWahlGeaendert)
 GTK_CONNECT(dRegister, "toggled", dWahlGeaendert)
 GTK_CONNECT(dDrucker, "changed", dDruckerGeaendert)
+
+SUB schutzHinweisSetzen()
+    GTK_SET_TEXT(dSchutzHinweis, schutzText$() + " – gilt auch für das Bild des Baums und „Für andere speichern“")
+END SUB
+
+' Wie Lebende auf dem Papier stehen -- gilt auch fuer Bild und GEDCOM fuer andere
+FUNCTION dSchutzGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    schutzArt = SCHUTZ_ARTEN[MAX(0, GTK_GET_SELECTED(dSchutz))]
+    einstSetzen("weitergeben.lebende", schutzArt)
+    einstSpeichern()
+    schutzHinweisSetzen()
+    druckNachziehen()
+    personZeigen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(dSchutz, "changed", dSchutzGeaendert)

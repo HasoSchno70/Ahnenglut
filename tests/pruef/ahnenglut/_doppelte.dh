@@ -1,0 +1,24 @@
+' Gemeinsames der Faelle in dubletten.dhtest
+
+' Johann Georg Brenner und seine Frau, ein zweites Mal eingetragen: aus
+' einem Kirchenbuch abgeschrieben, mit anderer Schreibweise
+SUB doppelteAnlegen(b AS Stammbaum)
+    DIM jg AS Person = personAnlegen(b, "Johan Georg", "Brener", "M")
+    ereignisSetzen(jg.ereignisse, "CHR", "datum", "14 MAY 1865")
+    ereignisSetzen(jg.ereignisse, "CHR", "ort", "Gotha")
+    ereignisSetzen(jg.ereignisse, "DEAT", "datum", "12 APR 1930")
+    ereignisSetzen(jg.ereignisse, "DEAT", "ort", "Gotha, Siechenhaus")
+    ereignisSetzen(jg.ereignisse, "BURI", "datum", "1931")
+    ereignisSetzen(jg.ereignisse, "OCCU", "wert", "Bäcker")
+    ARRAY_PUSH(ereignisVon(jg.ereignisse, "CHR").belege, NEW Beleg(b.quellen[0].id, "S. 112"))
+    jg.notiz = "Aus dem Taufbuch abgeschrieben."
+    DIM ch AS Person = personAnlegen(b, "Christiane", "Brenner", "F")
+    ch.geboren = "Sauer"
+    ereignisSetzen(ch.ereignisse, "BIRT", "datum", "1869")
+    DIM f AS Familie = paarVerbinden(b, jg, ch)
+    ereignisSetzen(f.ereignisse, "MARR", "datum", "12 OCT 1893")
+    ' als Pate bei der Taufe seines Sohnes
+    DIM fw AS Person = wer(b, "Friedrich Wilhelm Brenner")
+    ereignisSetzen(fw.ereignisse, "CHR", "datum", "20 MAR 1898")
+    ARRAY_PUSH(ereignisVon(fw.ereignisse, "CHR").beteiligte, NEW Beteiligter(jg.id, "", "Pate"))
+END SUB

@@ -1,0 +1,181 @@
+' Doppelte Personen (kern/dubletten.dh): der Klang der Namen, wer als Paar
+' vorgeschlagen wird und wer nie, das Zusammenfuehren ohne Verlust und
+' "verschiedene Menschen", das in der Datei bleibt.
+
+=== koelner phonetik
+IMPORT "ag.dh"
+DIM w AS STRING
+FOR EACH w IN ["Müller", "Mueller", "Möller", "Meyer", "Meier", "Maier", "Schmidt", "Schmitt", "Brenner", "Brener", "Christian", "Kristian", "Philipp", "Filip", "Xaver", "Hexe", "Breschnew", "Müller-Lüdenscheidt", "Wikipedia", "", "123"]
+    PRINT w; " = "; koelner$(w)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_doppelte.dh"
+--- erwartet
+Müller = 657
+Mueller = 657
+Möller = 657
+Meyer = 67
+Meier = 67
+Maier = 67
+Schmidt = 862
+Schmitt = 862
+Brenner = 1767
+Brener = 1767
+Christian = 47826
+Kristian = 47826
+Philipp = 351
+Filip = 351
+Xaver = 4837
+Hexe = 048
+Breschnew = 17863
+Müller-Lüdenscheidt = 65752682
+Wikipedia = 3412
+ = 
+123 = 
+
+=== die beispielfamilie hat keine
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+PRINT LEN(dublettenSuchen(b)); " Paare unter "; LEN(b.personen)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_doppelte.dh"
+--- erwartet
+0 Paare unter 29
+
+=== doppelt eingetragen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+doppelteAnlegen(b)
+' Georg Adam (* 1832) nur mit seiner Taufe: die darf bis ein Jahr spaeter sein
+DIM ga AS Person = personAnlegen(b, "Georg Adam", "Brenner", "M")
+ereignisSetzen(ga.ereignisse, "CHR", "datum", "1833")
+DIM d AS Dublette
+FOR EACH d IN dublettenSuchen(b)
+    PRINT vollerName$(personVon(b, d.erste)); " ("; d.erste; ") + "; vollerName$(personVon(b, d.zweite)); " ("; d.zweite; "): "; d.punkte; " – "; JOIN$(d.gruende, " · ")
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_doppelte.dh"
+--- erwartet
+Johann Georg Brenner (I22) + Johan Georg Brener (I30): 115 – ähnlicher Name · beide getauft 14.05.1865 · Tod passt · beide aus Gotha · Partner heißt gleich
+Christiane Sauer (I23) + Christiane Brenner (I31): 90 – gleicher Name · Geburt passt · Partner heißt gleich
+Georg Adam Brenner (I26) + Georg Adam Brenner (I32): 62 – gleicher Name · Geburt könnte passen
+
+=== wer nie ein paar ist
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM jg AS Person = wer(b, "Johann Georg Brenner")
+' der Sohn gleichen Namens
+DIM sohn AS Person = kindAnlegen(b, jg, familieVon(b, jg.eigeneFam[0]))
+sohn.vornamen = "Johann Georg"
+ereignisSetzen(sohn.ereignisse, "BIRT", "datum", "1866")
+' eine Frau gleichen Namens
+DIM frau AS Person = personAnlegen(b, "Johann Georg", "Brenner", "F")
+ereignisSetzen(frau.ereignisse, "BIRT", "datum", "5 MAY 1865")
+' zehn Jahre spaeter geboren
+DIM spaet AS Person = personAnlegen(b, "Johann Georg", "Brenner", "M")
+ereignisSetzen(spaet.ereignisse, "BIRT", "datum", "1875")
+ereignisSetzen(spaet.ereignisse, "BIRT", "ort", "Gotha")
+' geboren nach dem Tod des anderen (der zweite Sohn bekommt den Namen des ersten)
+DIM erster AS Person = personAnlegen(b, "Wilhelm", "Brenner", "M")
+ereignisSetzen(erster.ereignisse, "BIRT", "ort", "Gotha")
+ereignisSetzen(erster.ereignisse, "DEAT", "datum", "1900")
+DIM zweiter AS Person = personAnlegen(b, "Wilhelm", "Brenner", "M")
+ereignisSetzen(zweiter.ereignisse, "BIRT", "ort", "Gotha")
+ereignisSetzen(zweiter.ereignisse, "BIRT", "datum", "1901")
+' beide genau, ueber ein Jahr auseinander: Geschwister
+DIM felix AS Person = wer(b, "Felix Wagner")
+DIM g1 AS Person = kindAnlegen(b, felix, familieVon(b, felix.eigeneFam[0]))
+g1.vornamen = "Emil"
+ereignisSetzen(g1.ereignisse, "BIRT", "datum", "2 JAN 2016")
+' ein anderer Vorname
+DIM anders AS Person = personAnlegen(b, "Heinrich", "Brenner", "M")
+ereignisSetzen(anders.ereignisse, "BIRT", "datum", "5 MAY 1865")
+PRINT LEN(dublettenSuchen(b)); " Paare"
+PRINT "Sohn: ["; zusammenGeht$(b, jg, sohn); "] Frau: ["; zusammenGeht$(b, jg, frau); "] Partnerin: ["; zusammenGeht$(b, jg, wer(b, "Christiane Sauer")); "]"
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_doppelte.dh"
+--- erwartet
+0 Paare
+Sohn: [Eltern und Kind] Frau: [verschiedenes Geschlecht] Partnerin: [die beiden sind ein Paar]
+
+=== zusammenfuehren
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+doppelteAnlegen(b)
+DIM vorher AS INTEGER = LEN(b.familien)
+DIM jg AS Person = wer(b, "Johann Georg Brenner")
+DIM chr AS Person = wer(b, "Christiane Sauer")
+DIM abw AS ARRAY OF STRING = personenZusammen(b, jg, wer(b, "Johan Georg Brener"))
+PRINT "abweichend: "; JOIN$(abw, " | ")
+abw = personenZusammen(b, chr, wer(b, "Christiane Brenner"))
+PRINT "abweichend: "; JOIN$(abw, " | ")
+PRINT LEN(b.personen); " Personen, Familien "; vorher; " -> "; LEN(b.familien)
+' alles von beiden an der bleibenden
+DIM e AS Ereignis
+FOR EACH e IN jg.ereignisse
+    PRINT "  "; e.art; " "; e.datum; " "; e.ort; " "; e.wert; " Belege "; LEN(e.belege); " Beteiligte "; LEN(e.beteiligte)
+NEXT
+PRINT "Notiz: "; REPLACE$(jg.notiz, LF, " / ")
+PRINT "Christiane: "; vollerName$(chr); " geb. "; chr.geboren; " · "; LEN(chr.eigeneFam); " Ehe · Kinder "; LEN(alleKinder(b, chr))
+' die Heirat beider Familien ist eine
+DIM f AS Familie = familieVon(b, jg.eigeneFam[0])
+PRINT "Familie "; f.id; ": "; ereignisDatum$(f.ereignisse, "MARR"); " "; ereignisOrt$(f.ereignisse, "MARR"); " · Kinder "; LEN(f.kinder); " · Ehen von Johann Georg "; LEN(jg.eigeneFam)
+' wo der doppelte Pate stand, steht jetzt Johann Georg
+DIM t AS Beteiligter
+FOR EACH t IN ereignisVon(wer(b, "Friedrich Wilhelm Brenner").ereignisse, "CHR").beteiligte
+    PRINT "  Pate: "; t.person; " "; t.name; " "; t.rolle
+NEXT
+' und die Datei liest sich wieder so
+DIM text AS STRING = gedcomText$(b, "15 DEC 2026", "")
+DIM wieder AS Stammbaum = gedcomLesen(text)
+PRINT "wieder gelesen: "; LEN(wieder.personen); " Personen, "; LEN(wieder.familien); " Familien, gleich "; gedcomText$(wieder, "15 DEC 2026", "") = text
+PRINT "noch doppelt: "; LEN(dublettenSuchen(b))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_doppelte.dh"
+--- erwartet
+abweichend: Vornamen: Johan Georg | Name: Brener
+abweichend: 
+29 Personen, Familien 14 -> 13
+  BIRT 5 MAY 1865 Gotha  Belege 0 Beteiligte 0
+  CHR 14 MAY 1865 Gotha, St. Margarethen  Belege 1 Beteiligte 2
+  CONF 1879 Gotha, St. Margarethen  Belege 0 Beteiligte 0
+  DEAT 12 APR 1930 Gotha, Siechenhaus  Belege 0 Beteiligte 0
+  BURI 1931   Belege 0 Beteiligte 0
+  OCCU   Bäckermeister Belege 0 Beteiligte 0
+  OCCU   Bäcker Belege 0 Beteiligte 0
+Notiz: Beim Zusammenführen abweichend – Vornamen: Johan Georg; Name: Brener
+Christiane: Christiane Brenner geb. Sauer · 1 Ehe · Kinder 1
+Familie F10: 12 OCT 1893 Gotha · Kinder 1 · Ehen von Johann Georg 1
+  Pate: I22  Pate
+wieder gelesen: 29 Personen, 13 Familien, gleich TRUE
+noch doppelt: 0
+
+=== verschiedene menschen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+doppelteAnlegen(b)
+DIM paare AS ARRAY OF Dublette = dublettenSuchen(b)
+alsVerschiedenMerken(b, paare[0])
+alsVerschiedenMerken(b, paare[0])
+PRINT LEN(dublettenSuchen(b)); " Paar übrig, "; verschiedenZahl(b); " vermerkt"
+DIM wieder AS Stammbaum = gedcomLesen(gedcomText$(b, "", ""))
+PRINT "nach dem Lesen: "; LEN(dublettenSuchen(wieder)); " Paar übrig, "; verschiedenZahl(wieder); " vermerkt"
+PRINT verschiedenZurueck(wieder); " zurück, "; LEN(dublettenSuchen(wieder)); " Paare"
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_doppelte.dh"
+--- erwartet
+1 Paar übrig, 1 vermerkt
+nach dem Lesen: 1 Paar übrig, 1 vermerkt
+1 zurück, 2 Paare

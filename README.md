@@ -84,6 +84,17 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   gelten erst als Fehler, wenn sie in keiner Deutung passen; julianische
   Daten werden umgerechnet. Ein Klick zeigt die Person, *Stimmt so* nimmt
   den Befund aus der Liste (gemerkt in der Datei als `1 _AG_GEPRUEFT`).
+- **Doppelte Personen** (`Strg+D`): wer zweimal im Stammbaum steht, etwa aus
+  zwei Quellen oder zwei zusammengetragenen Dateien. Verglichen werden die
+  Namen nach ihrem Klang (Kölner Phonetik: Meier, Meyer und Maier, Brenner
+  und Brener), Geburt oder Taufe, Tod, der Geburtsort, die Eltern und die
+  Partner; ein anderes Geschlecht, Geburten Jahre auseinander, Eltern und
+  Kind oder ein Ehepaar sind nie ein Paar. *Zusammenführen* macht eine
+  Person daraus, ohne etwas zu verlieren: Ereignisse, Quellen, Bilder,
+  Familien, Paten- und Zeugenstellen kommen zusammen, das genauere Datum und
+  der genauere Ort bleiben, Widersprüche stehen danach in der Notiz.
+  *Verschiedene Menschen* nimmt ein Paar aus der Liste (gemerkt als
+  `1 _AG_VERSCHIEDEN`).
 - **Hilfen für alte Quellen** (`Strg+H`):
   - *Datum aus dem Kirchenbuch*: „Dominica Laetare 1765“, „3. Sonntag nach
     Trinitatis 1712“ (auch „Dom. 3 p. Trin.“), „Montag nach Michaelis 1790“,
@@ -122,6 +133,16 @@ als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
 - Ohne eigene Datei arbeitet man im **Entwurf**; *Speichern unter* macht eine
   daraus.
 - **Baum als Bild oder PDF** (`Strg+E`): PDF zum Drucken, PNG, oder SVG.
+- **Lebende schützen**: wer vermutlich noch lebt (kein Tod eingetragen,
+  jünger als 110 Jahre; ohne eigene Geburt geschätzt aus Eltern, Partnern
+  und Kindern, ohne jeden Anhalt lieber geschützt), steht beim Weitergeben
+  nur mit Namen da – im Bild des Baums, in den Berichten und in
+  *Für andere speichern …*, einer GEDCOM-Kopie für Verwandte oder GEDBAS.
+  Lebensdaten, Orte, Notizen, Quellen, Bilder und die Heirat bleiben weg;
+  auf Wunsch auch die Vornamen („Lebend“). Der eigene Stammbaum bleibt
+  vollständig. Die Karte sagt bei jeder Person, ob sie geschützt wird;
+  *verstorben* (`1 DEAT Y`) gilt für Tote ohne bekanntes Datum, *immer
+  schützen* (`1 RESN privacy`) auch für Verstorbene.
 - **Berichte zum Drucken** (`Strg+P`, der Drucker-Knopf über dem Baum oder
   der auf der Karte): die **Ahnenliste** nach Kekulé (Generation für
   Generation, wer zweimal vorkommt, steht beim zweiten Mal als „siehe Nr. 8“),
@@ -151,7 +172,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

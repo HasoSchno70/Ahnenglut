@@ -120,6 +120,9 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .blatt .lexikon { border-left: 3px solid " + farbe$(t, "b_hilfen") + "; padding: 2px 0 2px 8px; margin-top: 4px; }" + nl
     c = c + k + " .blatt .lexikon label { color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .blatt .lexikon label.lexwort { color: " + farbe$(t, "b_hilfen") + "; font-weight: bold; }" + nl
+    ' doppelte Personen: je Paar ein Kasten
+    c = c + k + " .blatt .dublette { border-left: 3px solid " + farbe$(t, "b_dubletten") + "; padding: 4px 0 6px 8px; }" + nl
+    c = c + k + " .blatt .dublette button.verwandter label { color: " + farbe$(t, "tinte") + "; }" + nl
     ' die Leiste ueber dem Baum
     c = c + k + " .baumleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; padding: 3px 8px; }" + nl
     c = c + k + " .baumleiste label { color: " + farbe$(t, "leise") + "; }" + nl

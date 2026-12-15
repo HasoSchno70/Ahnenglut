@@ -463,6 +463,80 @@ FUNCTION probeWeiter() AS BOOLEAN
             personWaehlen(werHeisst$("Johann Georg Brenner"), "liste")
             GTK_SET_TEXT(eDatum[1], "Dominica Laetare 1690")
             pz("Taufe: " + GTK_GET_TEXT$(lDatum[1]) + " | " + ereignisDatum$(gewaehlte().ereignisse, "CHR"))
+        CASE 32
+            ' Doppelte: die Beispielfamilie hat keine; dann kommt Johann Georg ein zweites Mal
+            GTK_SET_CHECKED(kDubletten, TRUE)
+            pz("doppelt: " + mitte + " | " + GTK_GET_TEXT$(dubSumme))
+            personNeu()
+            GTK_SET_TEXT(eVornamen, "Joh. Georg")
+            GTK_SET_TEXT(eNachname, "Brener")
+            GTK_SET_TEXT(eDatum[0], "5.5.1865")
+            GTK_SET_TEXT(eOrt[0], "Gotha")
+            GTK_SET_TEXT(eBeruf, "Bäcker")
+        CASE 33
+            pz("nachgezogen: " + GTK_GET_TEXT$(dubSumme) + " | " + GTK_GET_TEXT$(dubKopf) + " | " + probeDubletten$())
+            GTK_SNAPSHOT(dubSeite, datenOrdner + "/dubletten.png")
+            DIM zweiter AS STRING = dubletten[0].zweite
+            karteTun("dubperson:" + zweiter)
+            pz("ein Klick: " + vollerName$(gewaehlte()) + " (" + IIF(wahlId = zweiter, "der neue", "?") + ")")
+            DIM vorher AS INTEGER = LEN(b.personen)
+            karteTun("dubzus:0")
+            pz("zusammengeführt: " + STR$(vorher) + " -> " + STR$(LEN(b.personen)) + " Personen | " + GTK_GET_TEXT$(statusLinks) + " | gewählt " + vollerName$(gewaehlte()) + " | " + GTK_GET_TEXT$(dubSumme))
+            pz("Berufe: " + probeBerufe$(gewaehlte()) + " | Notiz: " + REPLACE$(gewaehlte().notiz, LF, " / "))
+            ' noch einmal: diesmal sind es zwei verschiedene Menschen
+            personNeu()
+            GTK_SET_TEXT(eVornamen, "Johann Georg")
+            GTK_SET_TEXT(eNachname, "Brenner")
+            GTK_SET_TEXT(eOrt[0], "Gotha")
+            GTK_SET_TEXT(eDatum[2], "1931")
+        CASE 34
+            pz("wieder: " + probeDubletten$())
+            karteTun("dubnein:0")
+            pz("verschieden: " + GTK_GET_TEXT$(dubSumme) + " | " + GTK_GET_TEXT$(statusLinks))
+            karteTun("dubealle")
+            pz("wieder vorschlagen: " + GTK_GET_TEXT$(dubSumme) + " | " + GTK_GET_TEXT$(statusLinks))
+            karteTun("dubnein:0")
+            personEntfernen(wahlId)
+            pz("gelöscht: " + GTK_GET_TEXT$(dubSumme) + " | " + STR$(LEN(b.personen)) + " Personen")
+            artSetzen("sanduhr")
+            pz("zurück: " + mitte + " | Seite zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dubSeite, "visible")))
+        CASE 35
+            ' Lebende: Jonas lebt, Walter nicht (Lena starb oben "1980"); Karin wird "verstorben" gesetzt
+            personWaehlen(werHeisst$("Jonas Brenner"), "liste")
+            pz("Jonas: " + probeLebt$())
+            personWaehlen(werHeisst$("Walter Brenner"), "liste")
+            pz("Walter: " + probeLebt$())
+            GTK_SET_CHECKED(cImmer, TRUE)
+            pz("Walter immer: " + probeLebt$())
+            GTK_SET_CHECKED(cImmer, FALSE)
+            personWaehlen(werHeisst$("Karin Brenner"), "liste")
+            GTK_SET_CHECKED(cTot, TRUE)
+            pz("Karin verstorben: " + probeLebt$() + " | DEAT " + ereignisWert$(gewaehlte().ereignisse, "DEAT"))
+            GTK_SET_CHECKED(cTot, FALSE)
+            pz("Karin wieder: " + probeLebt$() + " | Tod da " + STR$(istVerstorben(gewaehlte())))
+            ' fuer andere speichern: Jonas' Geburtstag steht nicht darin
+            DIM ziel AS STRING = datenOrdner + "/fuer-andere.ged"
+            weitergebenNach(ziel)
+            DIM inhalt AS STRING = FILE_READ$(ziel)
+            pz("für andere: " + GTK_GET_TEXT$(statusLinks) + " | 17 SEP 1985 " + STR$(INSTR(inhalt, "17 SEP 1985") >= 0) + " | 9 JUL 1929 " + STR$(INSTR(inhalt, "9 JUL 1929") >= 0) + " | eigener Stammbaum: " + ereignisDatum$(personVon(b, werHeisst$("Jonas Brenner")).ereignisse, "BIRT"))
+            ' drucken: dort steht die Wahl; Jonas' Ahnenliste ohne seinen Geburtstag
+            personWaehlen(werHeisst$("Jonas Brenner"), "liste")
+            druckZeigen("ahnen")
+            pz("drucken: " + dSchutzText$() + " | 17.09.1985 im Bericht " + STR$(berichtNennt(druckBericht, "17.09.1985")) + ", 09.07.1929 " + STR$(berichtNennt(druckBericht, "09.07.1929")))
+            GTK_SET_SELECTED(dSchutz, 2)
+            druckNeu()
+            pz("alles zeigen: " + schutzArt + " | " + dSchutzText$() + " | 17.09.1985 im Bericht " + STR$(berichtNennt(druckBericht, "17.09.1985")))
+            pz("Jonas dann: " + probeLebt$())
+            ' das Bild des Baums ungeschuetzt, zum Vergleich
+            artSetzen("sanduhr")
+            bildSichern(datenOrdner + "/baum-alles.png")
+            mitteZeigen("drucken")
+            GTK_SET_SELECTED(dSchutz, 0)
+            pz("wieder geschützt: " + schutzArt + " | " + dSchutzText$())
+            ' das Bild des Baums: gezeichnet wird die Kopie (weniger Text, kleinere Datei), danach ist alles wie vorher
+            artSetzen("sanduhr")
+            DIM bildOk AS BOOLEAN = bildSichern(datenOrdner + "/baum-fuer-andere.png")
+            pz("Bild: " + STR$(bildOk) + " | kleiner als ungeschützt " + STR$(FILE_SIZE(datenOrdner + "/baum-fuer-andere.png") < FILE_SIZE(datenOrdner + "/baum-alles.png")) + " | danach " + STR$(LEN(b.personen)) + " Personen, Jonas " + ereignisDatum$(personVon(b, werHeisst$("Jonas Brenner")).ereignisse, "BIRT"))
         CASE ELSE
             pz("ende")
             beenden()
@@ -470,6 +544,45 @@ FUNCTION probeWeiter() AS BOOLEAN
     END SELECT
     GTK_TIMEOUT(250, probeWeiter)
     RETURN FALSE
+END FUNCTION
+
+' Die Paare der Seite "Doppelte Personen"
+FUNCTION probeDubletten$() AS STRING
+    DIM teile AS ARRAY OF STRING
+    DIM d AS Dublette
+    FOR EACH d IN dubletten
+        ARRAY_PUSH(teile, vollerName$(personVon(b, d.erste)) + " + " + vollerName$(personVon(b, d.zweite)) + ": " + JOIN$(d.gruende, ", "))
+    NEXT
+    IF LEN(teile) = 0 THEN RETURN "(keine)"
+    RETURN JOIN$(teile, " / ")
+END FUNCTION
+
+FUNCTION probeBerufe$(p AS Person) AS STRING
+    DIM teile AS ARRAY OF STRING
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        IF e.art = "OCCU" THEN ARRAY_PUSH(teile, e.wert)
+    NEXT
+    RETURN JOIN$(teile, ", ")
+END FUNCTION
+
+' Was die Karte unter den Lebensdaten zum Leben sagt
+FUNCTION probeLebt$() AS STRING
+    RETURN "[" + GTK_GET_TEXT$(lLebt) + "] sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(lLebt, "visible")) + ", verstorben " + STR$(GTK_GET_CHECKED(cTot)) + IIF(GTK_GET_PROPERTY_BOOL(cTot, "sensitive"), "", " (fest)") + ", immer " + STR$(GTK_GET_CHECKED(cImmer))
+END FUNCTION
+
+' Steht der Text irgendwo im gesetzten Bericht?
+FUNCTION berichtNennt(r AS Bericht, was AS STRING) AS BOOLEAN
+    IF r = NIL THEN RETURN FALSE
+    DIM t AS BerichtTeil
+    FOR EACH t IN r.teile
+        IF INSTR(t.name + " " + t.zusatz + " " + JOIN$(t.zeilen, " ") + " " + JOIN$(t.klein, " "), was) >= 0 THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION dSchutzText$() AS STRING
+    RETURN STR$(GTK_GET_SELECTED(dSchutz)) + " " + GTK_GET_TEXT$(dSchutzHinweis)
 END FUNCTION
 
 ' Die Befunde der Pruefseite: F fuer Fehler, H fuer Hinweise

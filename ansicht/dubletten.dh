@@ -1,0 +1,185 @@
+' Ahnenglut -- doppelte Personen (in der Mitte statt des Baums)
+'
+' Je Paar die beiden Personen nebeneinander, darunter, was fuer "derselbe
+' Mensch" spricht. "Zusammenführen" macht eine daraus (nichts geht
+' verloren), "Verschiedene Menschen" nimmt das Paar aus der Liste und merkt
+' es sich in der Datei. Ein Klick auf eine Person zeigt ihre Karte.
+
+DIM dubletten AS ARRAY OF Dublette
+DIM dubGeplant AS BOOLEAN = FALSE
+
+FUNCTION dubZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM dubSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(dubSeite, "seite")
+GTK_SET_PROPERTY(dubSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, dubSeite, expand: TRUE)
+DIM dubKopf AS GTKWIDGET = feldKopf("Doppelte Personen", dubSeite, "dubletten", dubZuGeklickt)
+DIM dubRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(dubRoll, "hscrollbar-policy", "never")
+DIM dubBlatt AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(dubBlatt, "innen")
+GTK_ADD_CLASS(dubBlatt, "blatt")
+GTK_ADD(dubRoll, dubBlatt)
+GTK_ADD(dubSeite, dubRoll, expand: TRUE)
+
+DIM dubSumme AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(dubSumme, "personname")
+GTK_SET_PROPERTY(dubSumme, "xalign", 0.0)
+GTK_SET_PROPERTY(dubSumme, "wrap", TRUE)
+GTK_ADD(dubBlatt, dubSumme)
+DIM dubErklaerung AS GTKWIDGET = GTK_LABEL("Ahnenglut vergleicht Namen nach dem Klang (Meier, Meyer, Maier), Geburt und Tod, den Geburtsort, die Eltern und die Partner. Beim Zusammenführen geht nichts verloren: was sich widerspricht, steht danach in der Notiz.")
+GTK_ADD_CLASS(dubErklaerung, "leise")
+GTK_SET_PROPERTY(dubErklaerung, "xalign", 0.0)
+GTK_SET_PROPERTY(dubErklaerung, "wrap", TRUE)
+GTK_ADD(dubBlatt, dubErklaerung)
+DIM dubHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(dubBlatt, dubHalter)
+DIM dubInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(dubHalter, dubInnen)
+
+' --- Fuellen ---
+
+' "Johann Georg Brenner (1865–1930), Gotha · Eltern: Georg Adam und Maria Elisabeth"
+FUNCTION dubPersonText$(p AS Person) AS STRING
+    DIM t AS STRING = nameMitGeburt$(p)
+    DIM j AS STRING = lebensjahre$(p)
+    IF j <> "" THEN t = t + " " + j
+    DIM o AS STRING = ortOriginal$(p)
+    IF o <> "" THEN t = t + ", " + o
+    DIM eltern AS ARRAY OF STRING
+    DIM v AS Person = vaterVon(b, p)
+    DIM m AS Person = mutterVon(b, p)
+    IF v <> NIL THEN ARRAY_PUSH(eltern, vollerName$(v))
+    IF m <> NIL THEN ARRAY_PUSH(eltern, vollerName$(m))
+    IF LEN(eltern) > 0 THEN t = t + LF + "Eltern: " + JOIN$(eltern, " und ")
+    DIM partner AS ARRAY OF STRING
+    DIM q AS Person
+    FOR EACH q IN partnerVon(b, p)
+        ARRAY_PUSH(partner, vollerName$(q))
+    NEXT
+    IF LEN(partner) > 0 THEN t = t + LF + "Partner: " + JOIN$(partner, ", ")
+    RETURN t
+END FUNCTION
+
+SUB dubFuellen()
+    dubletten = dublettenSuchen(b)
+    GTK_SET_TEXT(dubKopf, IIF(LEN(dubletten) = 0, "Doppelte Personen", "Doppelte Personen (" + STR$(LEN(dubletten)) + ")"))
+    IF LEN(dubletten) = 0 THEN
+        GTK_SET_TEXT(dubSumme, IIF(LEN(b.personen) = 0, "Noch niemand im Stammbaum.", "Niemand scheint doppelt da zu sein."))
+    ELSE
+        GTK_SET_TEXT(dubSumme, IIF(LEN(dubletten) = 1, "Ein Paar könnte derselbe Mensch sein", STR$(LEN(dubletten)) + " Paare könnten derselbe Mensch sein"))
+    END IF
+    GTK_FREE(dubInnen)
+    dubInnen = GTK_BOX(TRUE, 10)
+    GTK_ADD(dubHalter, dubInnen)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(dubletten) - 1
+        DIM d AS Dublette = dubletten[i]
+        DIM p AS Person = personVon(b, d.erste)
+        DIM q AS Person = personVon(b, d.zweite)
+        DIM kasten AS GTKWIDGET = GTK_BOX(TRUE, 4)
+        GTK_ADD_CLASS(kasten, "dublette")
+        DIM zwei AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        GTK_SET_PROPERTY(zwei, "homogeneous", TRUE)
+        DIM ka AS GTKWIDGET = auftragKnopf(dubPersonText$(p), "", "dubperson:" + p.id, "Die Person zeigen", "verwandter")
+        DIM kb AS GTKWIDGET = auftragKnopf(dubPersonText$(q), "", "dubperson:" + q.id, "Die Person zeigen", "verwandter")
+        GTK_SET_PROPERTY(ka, "xalign", 0.0)
+        GTK_SET_PROPERTY(kb, "xalign", 0.0)
+        GTK_ADD(zwei, ka, expand: TRUE)
+        GTK_ADD(zwei, kb, expand: TRUE)
+        GTK_ADD(kasten, zwei)
+        DIM l AS GTKWIDGET = GTK_LABEL(JOIN$(d.gruende, " · "))
+        GTK_ADD_CLASS(l, "leise")
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "wrap", TRUE)
+        GTK_ADD(kasten, l)
+        DIM knoepfe AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        GTK_ADD(knoepfe, auftragKnopf("Zusammenführen", "", "dubzus:" + STR$(i), "Eine Person daraus machen – es bleibt die linke, alles von der rechten kommt dazu", ""), expand: FALSE)
+        GTK_ADD(knoepfe, auftragKnopf("Verschiedene Menschen", "", "dubnein:" + STR$(i), "Nicht mehr vorschlagen – wird in der Datei vermerkt", "loesen"), expand: FALSE)
+        GTK_ADD(kasten, knoepfe)
+        GTK_ADD(dubInnen, kasten)
+    NEXT
+    DIM n AS INTEGER = verschiedenZahl(b)
+    IF n > 0 THEN
+        DIM zo AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        GTK_SET_PROPERTY(zo, "margin-top", 14)
+        DIM lo AS GTKWIDGET = GTK_LABEL(IIF(n = 1, "Ein Paar ist als verschieden vermerkt.", STR$(n) + " Paare sind als verschieden vermerkt."))
+        GTK_ADD_CLASS(lo, "leise")
+        GTK_SET_PROPERTY(lo, "xalign", 0.0)
+        GTK_ADD(zo, lo, expand: TRUE)
+        GTK_ADD(zo, auftragKnopf("Wieder vorschlagen", "", "dubealle", "Auch diese Paare wieder in die Liste", "loesen"))
+        GTK_ADD(dubInnen, zo)
+    END IF
+    GTK_SHOW(dubInnen)
+END SUB
+
+FUNCTION dubJetzt() AS BOOLEAN
+    dubGeplant = FALSE
+    IF NOT beendet AND mitte = "dubletten" THEN dubFuellen()
+    RETURN FALSE
+END FUNCTION
+
+' Nach einer Aenderung: die Liste etwas spaeter neu
+SUB dubNachziehen()
+    IF mitte <> "dubletten" OR dubGeplant THEN RETURN
+    dubGeplant = TRUE
+    GTK_TIMEOUT(250, dubJetzt)
+END SUB
+
+' --- Bedienen ---
+
+' Zusammenfuehren ohne Rueckfrage (die Probe und der Knopf nach der Frage)
+SUB dubZusammen(d AS Dublette)
+    DIM p AS Person = personVon(b, d.erste)
+    DIM q AS Person = personVon(b, d.zweite)
+    IF p = NIL OR q = NIL THEN RETURN
+    DIM grund AS STRING = zusammenGeht$(b, p, q)
+    IF grund <> "" THEN
+        melden("Nicht zusammengeführt: " + grund)
+        RETURN
+    END IF
+    DIM name AS STRING = vollerName$(q)
+    DIM abw AS ARRAY OF STRING = personenZusammen(b, p, q)
+    IF fokusId = q.id THEN fokusId = p.id
+    wahlId = p.id
+    aenderung()
+    listeFuellen()
+    personZeigen()
+    baumNeu("")
+    dubFuellen()
+    melden(name + " ist jetzt in " + vollerName$(p) + IIF(LEN(abw) = 0, "", " – " + IIF(LEN(abw) = 1, "eine Abweichung", STR$(LEN(abw)) + " Abweichungen") + " in der Notiz"))
+END SUB
+
+SUB dubTun(auftrag AS STRING)
+    DIM t AS ARRAY OF STRING = SPLIT$(auftrag, ":")
+    SELECT CASE t[0]
+        CASE "dubperson"
+            IF NOT personAn THEN personFeldZeigen(TRUE)
+            personWaehlen(t[1], "dubletten")
+        CASE "dubzus"
+            DIM i AS INTEGER = INT(VAL(t[1]))
+            IF i < 0 OR i >= LEN(dubletten) THEN RETURN
+            DIM d AS Dublette = dubletten[i]
+            IF NOT probe THEN
+                DIM frage AS STRING = "„" + vollerName$(personVon(b, d.zweite)) + "“ mit „" + vollerName$(personVon(b, d.erste)) + "“ zusammenführen?" + LF + LF + "Es bleibt eine Person; alle Angaben, Familien, Quellen und Bilder beider kommen zusammen. Was sich widerspricht, steht danach in der Notiz. Die Datei vom Öffnen bleibt als Sicherung im Datenordner."
+                IF GTK_MESSAGE$(fenster, frage, "question") <> "yes" THEN RETURN
+            END IF
+            dubZusammen(d)
+        CASE "dubnein"
+            DIM j AS INTEGER = INT(VAL(t[1]))
+            IF j < 0 OR j >= LEN(dubletten) THEN RETURN
+            alsVerschiedenMerken(b, dubletten[j])
+            aenderung()
+            dubFuellen()
+            melden("Wird nicht mehr vorgeschlagen")
+        CASE "dubealle"
+            DIM n AS INTEGER = verschiedenZurueck(b)
+            aenderung()
+            dubFuellen()
+            melden(IIF(n = 1, "Ein Paar", STR$(n) + " Paare") + " wieder in der Liste")
+    END SELECT
+END SUB

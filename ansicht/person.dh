@@ -155,6 +155,24 @@ DIM lAlter AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(lAlter, "leise")
 GTK_SET_PROPERTY(lAlter, "xalign", 0.0)
 GTK_ATTACH(gLeben, lAlter, 1, LEN(LEBENSDATEN) * 3 + 2)
+' Lebt sie vermutlich? Dann geht beim Weitergeben nur ihr Name mit (kern/lebende.dh)
+DIM lebtBox AS GTKWIDGET = GTK_BOX(TRUE, 2)
+DIM lLebt AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(lLebt, "leise")
+GTK_SET_PROPERTY(lLebt, "xalign", 0.0)
+GTK_SET_PROPERTY(lLebt, "wrap", TRUE)
+GTK_SET_PROPERTY(lLebt, "max-width-chars", 40)
+GTK_SET_PROPERTY(lLebt, "no-show-all", TRUE)
+GTK_ADD(lebtBox, lLebt)
+DIM schutzZeile AS GTKWIDGET = GTK_BOX(FALSE, 12)
+DIM cTot AS GTKWIDGET = GTK_CHECKBOX("verstorben", FALSE)
+GTK_SET_PROPERTY(cTot, "tooltip-text", "Gestorben, aber wann und wo, weiß man nicht – dann lebt sie für Ahnenglut nicht mehr")
+DIM cImmer AS GTKWIDGET = GTK_CHECKBOX("immer schützen", FALSE)
+GTK_SET_PROPERTY(cImmer, "tooltip-text", "Auch nach dem Tod beim Weitergeben nur den Namen zeigen – Lebensdaten, Notizen und Bilder bleiben hier")
+GTK_ADD(schutzZeile, cTot)
+GTK_ADD(schutzZeile, cImmer)
+GTK_ADD(lebtBox, schutzZeile)
+GTK_ATTACH(gLeben, lebtBox, 1, LEN(LEBENSDATEN) * 3 + 3)
 
 ' Weitere Ereignisse, Paten und Zeugen (ansicht/ereignisse.dh fuellt es)
 GTK_ADD(karte, zwischentitel("Weitere Ereignisse"))
@@ -343,6 +361,51 @@ SUB berufHinweis(p AS Person)
     GTK_SET_PROPERTY(lBeruf, "visible", h <> "")
 END SUB
 
+' Unter den Lebensdaten: lebt sie vermutlich, wird sie geschuetzt?
+SUB lebtZeigen(p AS Person)
+    DIM s AS Lebensstand = lebensstand(b, p, jetztJahr())
+    DIM h AS STRING = ""
+    IF s.lebend THEN
+        h = "lebt vermutlich – " + s.grund + IIF(schutzArt = "aus", "; Schutz beim Weitergeben ist aus", "; beim Weitergeben nur der Name")
+    ELSEIF s.immer THEN
+        h = "beim Weitergeben nur der Name"
+    END IF
+    GTK_SET_TEXT(lLebt, h)
+    GTK_SET_PROPERTY(lLebt, "visible", h <> "")
+    DIM vorher AS BOOLEAN = setzend
+    setzend = TRUE
+    GTK_SET_CHECKED(cTot, istVerstorben(p))
+    ' ein Tod mit Datum oder Ort, ein Begraebnis: dann ist es keine Frage
+    DIM tod AS Ereignis = ereignisVon(p.ereignisse, "DEAT")
+    DIM nurJa AS BOOLEAN = tod <> NIL
+    IF nurJa THEN nurJa = tod.datum = "" AND tod.ort = ""
+    GTK_SET_PROPERTY(cTot, "sensitive", NOT istVerstorben(p) OR (nurJa AND ereignisVon(p.ereignisse, "BURI") = NIL AND ereignisVon(p.ereignisse, "CREM") = NIL))
+    GTK_SET_CHECKED(cImmer, s.immer)
+    setzend = vorher
+END SUB
+
+FUNCTION totGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM p AS Person = gewaehlte()
+    IF p = NIL THEN RETURN FALSE
+    verstorbenSetzen(p, GTK_GET_CHECKED(cTot))
+    lebtZeigen(p)
+    feldGeaendert(TRUE)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(cTot, "toggled", totGeklickt)
+
+FUNCTION immerGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM p AS Person = gewaehlte()
+    IF p = NIL THEN RETURN FALSE
+    immerSchuetzenSetzen(p, GTK_GET_CHECKED(cImmer))
+    lebtZeigen(p)
+    feldGeaendert(FALSE)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(cImmer, "toggled", immerGeklickt)
+
 SUB personZeigen()
     DIM p AS Person = gewaehlte()
     druckNachziehen()
@@ -367,6 +430,7 @@ SUB personZeigen()
     NEXT
     GTK_SET_TEXT(eBeruf, ereignisWert$(p.ereignisse, "OCCU"))
     berufHinweis(p)
+    lebtZeigen(p)
     GTK_SET_TEXT(tNotiz, p.notiz)
     setzend = FALSE
     kopfNachziehen()
@@ -825,6 +889,7 @@ FUNCTION lebenGeaendert(w AS GTKWIDGET) AS BOOLEAN
         DIM t AS STRING = GTK_GET_TEXT$(w)
         ereignisSetzen(p.ereignisse, art, "datum", datumAusEingabe$(t))
         datumHinweis(i, t)
+        lebtZeigen(p)
         feldGeaendert(TRUE)
     ELSE
         ereignisSetzen(p.ereignisse, art, "ort", GTK_GET_TEXT$(w))
@@ -967,6 +1032,8 @@ SUB karteTun(auftrag AS STRING)
             ortUmbenennenJetzt()
         CASE "befund", "befundok", "befundealle"
             pruefTun(auftrag)
+        CASE "dubperson", "dubzus", "dubnein", "dubealle"
+            dubTun(auftrag)
         CASE "netz"
             netzSuchen(t[1])
         CASE "ortstelle"

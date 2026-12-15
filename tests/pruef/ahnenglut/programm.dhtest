@@ -134,4 +134,25 @@ probe: ohne Ort: [] Dafür braucht es einen Ort
 probe: nachgezogen: Möller Heinrich | Beruf: Hufschmied: Schmiedete Eisen; der Hufschmied beschlug Pferde. / Anspänner: Bauer, der mit eigenen Pferden Spanndienste für die Herrschaft leistete (Thüringen, Sachsen, Anhalt) – ein größerer Bauer.
 probe: heute geboren: Tischler [] sichtbar FALSE
 probe: Taufe: verstanden: 05.03.1690 (Dominica Laetare 1690) – gregorianisch; in evangelischen Gebieten „(jul.)“ anhängen | INT 5 MAR 1690 (Dominica Laetare 1690)
+probe: doppelt: dubletten | Niemand scheint doppelt da zu sein.
+probe: nachgezogen: Ein Paar könnte derselbe Mensch sein | Doppelte Personen (1) | Johann Georg Brenner + Joh. Georg Brener: ähnlicher Name, beide * 05.05.1865, beide aus Gotha
+probe: ein Klick: Joh. Georg Brener (der neue)
+probe: zusammengeführt: 34 -> 33 Personen | Joh. Georg Brener ist jetzt in Johann Georg Brenner – 2 Abweichungen in der Notiz | gewählt Johann Georg Brenner | Niemand scheint doppelt da zu sein.
+probe: Berufe: Bäckermeister, Bäcker | Notiz: Beim Zusammenführen abweichend – Vornamen: Joh. Georg; Name: Brener
+probe: wieder: Johann Georg Brenner + Johann Georg Brenner: gleicher Name, beide aus Gotha
+probe: verschieden: Niemand scheint doppelt da zu sein. | Wird nicht mehr vorgeschlagen
+probe: wieder vorschlagen: Ein Paar könnte derselbe Mensch sein | Ein Paar wieder in der Liste
+probe: gelöscht: Niemand scheint doppelt da zu sein. | 33 Personen
+probe: zurück: baum | Seite zu sehen FALSE
+probe: Jonas: [lebt vermutlich – geboren 1985; beim Weitergeben nur der Name] sichtbar TRUE, verstorben FALSE, immer FALSE
+probe: Walter: [] sichtbar FALSE, verstorben TRUE (fest), immer FALSE
+probe: Walter immer: [beim Weitergeben nur der Name] sichtbar TRUE, verstorben TRUE (fest), immer TRUE
+probe: Karin verstorben: [] sichtbar FALSE, verstorben TRUE, immer FALSE | DEAT Y
+probe: Karin wieder: [lebt vermutlich – geboren 1955; beim Weitergeben nur der Name] sichtbar TRUE, verstorben FALSE, immer FALSE | Tod da FALSE
+probe: für andere: Für andere gesichert: fuer-andere.ged · 12 Personen ohne Lebensdaten (leben vermutlich) | 17 SEP 1985 FALSE | 9 JUL 1929 TRUE | eigener Stammbaum: 17 SEP 1985
+probe: drucken: 0 12 Personen ohne Lebensdaten (leben vermutlich) – gilt auch für das Bild des Baums und „Für andere speichern“ | 17.09.1985 im Bericht FALSE, 09.07.1929 TRUE
+probe: alles zeigen: aus | 2 Lebende ungeschützt – gilt auch für das Bild des Baums und „Für andere speichern“ | 17.09.1985 im Bericht TRUE
+probe: Jonas dann: [lebt vermutlich – geboren 1985; Schutz beim Weitergeben ist aus] sichtbar TRUE, verstorben FALSE, immer FALSE
+probe: wieder geschützt: daten | 0 12 Personen ohne Lebensdaten (leben vermutlich) – gilt auch für das Bild des Baums und „Für andere speichern“
+probe: Bild: TRUE | kleiner als ungeschützt TRUE | danach 33 Personen, Jonas 17 SEP 1985
 probe: ende

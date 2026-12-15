@@ -466,14 +466,19 @@ FUNCTION bildSichern(ziel AS STRING) AS BOOLEAN
     ausgabeB = MAX(ausgabeB, 620.0)
     DIM endung AS STRING = LOWER$(RIGHT$(ziel, 4))
     ausgabe = TRUE
+    ' gezeichnet wird die Kopie, in der Lebende geschuetzt sind
+    DIM echt AS Stammbaum = b
     TRY
+        b = weitergabeBaum()
         ' ein PNG doppelt so fein: gedruckt bleibt es scharf
         GTK_CANVAS_SAVE(flaeche, ziel, ausgabeB, ausgabeH, IIF(endung = ".png", 2, 1))
     CATCH e
+        b = echt
         ausgabe = FALSE
         melden("Nicht gesichert: " + e)
         RETURN FALSE
     END TRY
+    b = echt
     ausgabe = FALSE
     GTK_REDRAW(flaeche)
     RETURN TRUE
@@ -490,7 +495,7 @@ SUB bildSichernFragen()
     IF ziel = "" THEN RETURN
     DIM endung AS STRING = LOWER$(RIGHT$(ziel, 4))
     IF endung <> ".pdf" AND endung <> ".png" AND endung <> ".svg" THEN ziel = ziel + ".pdf"
-    IF bildSichern(ziel) THEN melden("Gesichert: " + BASENAME(ziel))
+    IF bildSichern(ziel) THEN melden("Gesichert: " + BASENAME(ziel) + " · " + schutzText$())
 END SUB
 
 ' --- Bildschirmfoto (--foto) ---------------------------------------------------------

@@ -424,6 +424,8 @@ SUB ereignisSetzen(liste AS ARRAY OF Ereignis, art AS STRING, feld AS STRING, we
         END IF
         ARRAY_INSERT(liste, platz, e)
     END IF
+    ' "Y" sagt nur, dass es geschah -- mit Datum oder Ort ist das klar
+    IF feld <> "wert" AND TRIM$(wert) <> "" AND e.wert = "Y" THEN e.wert = ""
     SELECT CASE feld
         CASE "datum"
             e.datum = wert

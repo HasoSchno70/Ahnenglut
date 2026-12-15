@@ -35,6 +35,8 @@ IMPORT "kern/netzsuche.dh"
 IMPORT "kern/stammbaum.dh"
 IMPORT "kern/ereignisse.dh"
 IMPORT "kern/pruefung.dh"
+IMPORT "kern/dubletten.dh"
+IMPORT "kern/lebende.dh"
 IMPORT "kern/quellen.dh"
 IMPORT "kern/medien.dh"
 IMPORT "kern/orte.dh"
@@ -107,7 +109,10 @@ DIM zuletztGeaendert AS INTEGER = 0
 DIM gesichertUm AS STRING = ""
 DIM fokusId AS STRING = ""          ' um wen der Baum steht
 DIM wahlId AS STRING = ""           ' wessen Karte rechts steht
-DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "pruefen", "hilfen"
+DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "pruefen", "dubletten", "hilfen"
+' Wie Lebende beim Weitergeben stehen: "daten", "namen" oder "aus" (kern/lebende.dh)
+DIM schutzArt AS STRING = einstText$("weitergeben.lebende", "daten")
+IF ARRAY_INDEXOF(SCHUTZ_ARTEN, schutzArt) < 0 THEN schutzArt = "daten"
 DIM setzend AS BOOLEAN = FALSE      ' das Programm fuellt gerade Felder
 DIM beendet AS BOOLEAN = FALSE
 
@@ -145,6 +150,7 @@ IMPORT "ansicht/quellen.dh"
 IMPORT "ansicht/orte.dh"
 IMPORT "ansicht/pruefung.dh"
 IMPORT "ansicht/hilfen.dh"
+IMPORT "ansicht/dubletten.dh"
 IMPORT "ansicht/drucken.dh"
 IMPORT "ansicht/probe.dh"
 
@@ -183,6 +189,7 @@ SUB aenderung()
     titelAktualisieren()
     druckNachziehen()
     pruefNachziehen()
+    dubNachziehen()
     IF NOT sichernGeplant THEN
         sichernGeplant = TRUE
         GTK_TIMEOUT(ruheMs, sichernWennRuhig)
@@ -245,6 +252,7 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     orteNachziehen()
     druckNachziehen()
     pruefNachziehen()
+    dubNachziehen()
     titelAktualisieren()
     IF pfad <> "" THEN
         einstSetzen("datei.zuletzt", pfad)
@@ -327,6 +335,56 @@ SUB speichern()
         geaendert = TRUE
         jetztSichern()
     END IF
+END SUB
+
+' --- Weitergeben -------------------------------------------------------------
+
+' Das Jahr von heute (die Probe rechnet mit einem festen Tag)
+FUNCTION jetztJahr() AS INTEGER
+    RETURN ausTagGregor(IIF(pruefHeute > 0, pruefHeute, heuteTag()))[2]
+END FUNCTION
+
+' Der Stammbaum, wie er hinausgeht: bei "aus" er selbst, sonst eine Kopie
+FUNCTION weitergabeBaum() AS Stammbaum
+    IF schutzArt = "aus" THEN RETURN b
+    RETURN zumWeitergeben(b, jetztJahr(), schutzArt)
+END FUNCTION
+
+' "9 Lebende ohne Lebensdaten" -- was der Schutz gerade tut
+FUNCTION schutzText$() AS STRING
+    IF schutzArt = "aus" THEN RETURN "Lebende ungeschützt"
+    DIM n AS INTEGER = LEN(geschuetzteIds(b, jetztJahr()))
+    IF n = 0 THEN RETURN "niemand zu schützen"
+    RETURN IIF(n = 1, "1 Person", STR$(n) + " Personen") + IIF(schutzArt = "namen", " ohne Lebensdaten und Vornamen", " ohne Lebensdaten") + " (leben vermutlich)"
+END FUNCTION
+
+' Eine GEDCOM-Datei fuer andere: der eigene Stammbaum bleibt, wie er ist
+FUNCTION weitergebenNach(ziel AS STRING) AS BOOLEAN
+    TRY
+        DIM k AS Stammbaum = weitergabeBaum()
+        IF k = b THEN k = zumWeitergeben(b, jetztJahr(), "aus")
+        medienUmziehen(k, medienOrdner$(), PATH_DIR(ziel))
+        gedcomSichern(k, ziel, "")
+        melden("Für andere gesichert: " + BASENAME(ziel) + " · " + schutzText$())
+        RETURN TRUE
+    CATCH e
+        melden("Nicht gesichert: " + e)
+        IF NOT probe THEN GTK_MESSAGE$(fenster, "Ahnenglut konnte nicht sichern:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+END FUNCTION
+
+SUB weitergebenFragen()
+    DIM st AS Person = personVon(b, b.stammperson)
+    DIM vorschlag AS STRING = "Stammbaum" + IIF(st = NIL, "", " " + st.nachname) + " (für andere).ged"
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Für andere speichern – " + schutzText$(), vorschlag, FILTER_GED, IIF(pfad = "", "", PATH_DIR(pfad)))
+    IF ziel = "" THEN RETURN
+    IF LOWER$(RIGHT$(ziel, 4)) <> ".ged" THEN ziel = ziel + ".ged"
+    IF pfad <> "" AND pfadVergleich$(ziel) = pfadVergleich$(pfad) THEN
+        GTK_MESSAGE$(fenster, "Das ist die Datei, an der du arbeitest. Bitte einen anderen Namen wählen – sonst gingen die Angaben der Lebenden verloren.", "warning")
+        RETURN
+    END IF
+    weitergebenNach(ziel)
 END SUB
 
 ' --- Waehlen -------------------------------------------------------------------
@@ -497,6 +555,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             speichern()
         CASE "speichern_unter"
             speichernUnter()
+        CASE "weitergeben"
+            weitergebenFragen()
         CASE "beispiel"
             DIM bp AS STRING = beispielPfad$()
             IF bp = "" THEN
@@ -526,7 +586,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 GTK_REDRAW(flaeche)
                 melden(IIF(bilderImBaum, "Bilder im Baum", "Der Baum ohne Bilder"))
             END IF
-        CASE "quellen", "orte", "pruefen", "hilfen"
+        CASE "quellen", "orte", "pruefen", "hilfen", "dubletten"
             mitteZeigen(tag)
         CASE "suchen"
             IF NOT listeAn THEN listeZeigen(TRUE)

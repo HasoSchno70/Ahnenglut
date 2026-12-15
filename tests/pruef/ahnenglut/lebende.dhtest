@@ -1,0 +1,166 @@
+' Lebende schuetzen (kern/lebende.dh): wer vermutlich lebt, wie es ohne
+' eigene Geburt geschaetzt wird, "verstorben" und "immer schuetzen" in der
+' Datei, und was die Kopie zum Weitergeben noch enthaelt.
+
+=== wer lebt in der beispielfamilie
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM p AS Person
+FOR EACH p IN b.personen
+    DIM s AS Lebensstand = lebensstand(b, p, 2026)
+    PRINT vollerName$(p); ": "; IIF(s.lebend, "lebt", "tot"); IIF(s.schuetzen, " (geschützt)", ""); " – "; s.grund
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Lena Brenner: lebt (geschützt) – geboren 1988
+Jonas Brenner: lebt (geschützt) – geboren 1985
+Thomas Brenner: lebt (geschützt) – geboren 1958
+Sabine Kühn: lebt (geschützt) – geboren 1961
+Felix Wagner: lebt (geschützt) – geboren 1986
+Emil Wagner: lebt (geschützt) – geboren 2017
+Mia Wagner: lebt (geschützt) – geboren 2020
+Anna Hoffmann: lebt (geschützt) – geboren 1987
+Paul Brenner: lebt (geschützt) – geboren 2012
+Walter Brenner: tot – verstorben
+Erika Schulz: tot – verstorben
+Karin Brenner: lebt (geschützt) – geboren 1955
+Heinz Kühn: tot – verstorben
+Gertrud Vogel: tot – verstorben
+Friedrich Wilhelm Brenner: tot – verstorben
+Anna Brenner: tot – verstorben
+Otto Schulz: tot – verstorben
+Martha Schulz: tot – verstorben
+Karl Kühn: tot – geboren 1895
+Frieda Ritter: tot – geboren 1899
+Elisabeth Vogel: tot – geboren 1912
+Johann Georg Brenner: tot – verstorben
+Christiane Sauer: tot – verstorben
+Heinrich Möller: tot – geboren 1869
+Luise Fischer: tot – geschätzt um 1875 (über Tochter)
+Georg Adam Brenner: tot – verstorben
+Maria Elisabeth Hartung: tot – verstorben
+Dorothea Kirchner: tot – geboren 1850
+Karl Brenner: tot – geboren 1884
+
+=== geschaetzt aus den verwandten
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+' die Mutter von Felix Wagner (* 1986): niemand weiss, wann sie geboren ist
+DIM mutter AS Person = elternteilAnlegen(b, wer(b, "Felix Wagner"), "F")
+' ihr Vater, zwei Schritte von Felix
+DIM opa AS Person = elternteilAnlegen(b, mutter, "M")
+' der Vater von Georg Adam Brenner (* 1832)
+DIM ahn AS Person = elternteilAnlegen(b, wer(b, "Georg Adam Brenner"), "M")
+' jemand ganz ohne Daten und ohne Verwandte
+DIM allein AS Person = personAnlegen(b, "Niemand", "Bekannt", "U")
+DIM q AS Person
+FOR EACH q IN [mutter, opa, ahn, allein, wer(b, "Luise Fischer")]
+    DIM s AS Lebensstand = lebensstand(b, q, 2026)
+    PRINT q.id; ": "; IIF(s.lebend, "lebt", "tot"); " "; s.jahr; " – "; s.grund
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+I30: lebt 1961 – geschätzt um 1961 (über Sohn)
+I31: lebt 1936 – geschätzt um 1936 (über Tochter → Sohn)
+I32: tot 1807 – geschätzt um 1807 (über Sohn)
+I33: lebt 0 – keine Daten, auch bei den Verwandten nicht
+I25: tot 1875 – geschätzt um 1875 (über Tochter)
+
+=== verstorben und immer schuetzen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM p AS Person = wer(b, "Karin Brenner")
+PRINT "vorher: "; lebensstand(b, p, 2026).lebend
+verstorbenSetzen(p, TRUE)
+PRINT "verstorben: "; lebensstand(b, p, 2026).lebend; " "; lebensstand(b, p, 2026).grund
+DIM w AS Person = wer(b, "Walter Brenner")
+immerSchuetzenSetzen(w, TRUE)
+immerSchuetzenSetzen(w, TRUE)
+DIM s AS Lebensstand = lebensstand(b, w, 2026)
+PRINT "Walter: lebt "; s.lebend; ", geschützt "; s.schuetzen; ", immer "; s.immer
+' so steht es in der Datei
+DIM text AS STRING = REPLACE$(gedcomText$(b, "", ""), CR, "")
+DIM wieder AS Stammbaum = gedcomLesen(text)
+PRINT "Karin nach dem Lesen: "; lebensstand(wieder, wer(wieder, "Karin Brenner"), 2026).lebend; ", Walter immer "; immerSchuetzen(wer(wieder, "Walter Brenner"))
+DIM z AS STRING
+FOR EACH z IN SPLIT$(text, LF)
+    IF z = "1 DEAT Y" OR z = "1 RESN privacy" THEN PRINT "  "; z
+NEXT
+' ein Datum macht aus "Y" einen gewoehnlichen Tod
+ereignisSetzen(p.ereignisse, "DEAT", "datum", "2020")
+PRINT "mit Datum: ["; ereignisWert$(p.ereignisse, "DEAT"); "] "; ereignisDatum$(p.ereignisse, "DEAT")
+' "verstorben" aus: nur ein Tod ohne Angaben verschwindet
+verstorbenSetzen(p, FALSE)
+PRINT "mit Datum bleibt: "; istVerstorben(p)
+verstorbenSetzen(wer(b, "Lena Brenner"), TRUE)
+verstorbenSetzen(wer(b, "Lena Brenner"), FALSE)
+PRINT "Lena: "; istVerstorben(wer(b, "Lena Brenner"))
+immerSchuetzenSetzen(w, FALSE)
+PRINT "Walter: "; lebensstand(b, w, 2026).schuetzen
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+vorher: TRUE
+verstorben: FALSE verstorben
+Walter: lebt FALSE, geschützt TRUE, immer TRUE
+Karin nach dem Lesen: FALSE, Walter immer TRUE
+  1 RESN privacy
+  1 DEAT Y
+mit Datum: [] 2020
+mit Datum bleibt: TRUE
+Lena: FALSE
+Walter: FALSE
+
+=== zum weitergeben
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM vorher AS STRING = gedcomText$(b, "", "")
+DIM k AS Stammbaum = zumWeitergeben(b, 2026, "daten")
+PRINT "eigener Stammbaum unverändert: "; gedcomText$(b, "", "") = vorher
+PRINT LEN(k.personen); " Personen, "; LEN(k.familien); " Familien, "; LEN(k.medien); " von "; LEN(b.medien); " Bildern"
+DIM p AS Person
+FOR EACH p IN k.personen
+    IF immerSchuetzen(p) THEN PRINT "  "; vollerName$(p); ": "; LEN(p.ereignisse); " Ereignisse, Notiz ["; p.notiz; "], "; LEN(p.medien); " Bilder"
+NEXT
+PRINT "Thomas und Sabine: Heirat ["; ereignisDatum$(familieVon(k, wer(k, "Thomas Brenner").eigeneFam[0]).ereignisse, "MARR"); "]"
+PRINT "Walter und Erika: Heirat ["; ereignisDatum$(familieVon(k, wer(k, "Walter Brenner").eigeneFam[0]).ereignisse, "MARR"); "]"
+PRINT "Lena verwandt mit Walter: "; verwandtschaft(k, wer(k, "Lena Brenner"), wer(k, "Walter Brenner")).text
+' in der Datei: kein Tag aus Lenas Leben
+DIM text AS STRING = gedcomText$(k, "", "")
+PRINT "4 JUN 1988 in der Datei: "; INSTR(text, "4 JUN 1988") >= 0; ", 9 JUL 1929: "; INSTR(text, "9 JUL 1929") >= 0
+DIM n AS Stammbaum = zumWeitergeben(b, 2026, "namen")
+PRINT "mit Namen: "; vollerName$(wer(n, "Lebend Brenner")) <> ""; ", Walter "; vollerName$(personVon(n, wer(b, "Walter Brenner").id))
+DIM lebend AS INTEGER = 0
+FOR EACH p IN n.personen
+    IF p.vornamen = "Lebend" THEN lebend = lebend + 1
+NEXT
+PRINT lebend; " heißen Lebend"
+PRINT "aus: "; gedcomText$(zumWeitergeben(b, 2026, "aus"), "", "") = vorher
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+eigener Stammbaum unverändert: TRUE
+29 Personen, 13 Familien, 7 von 8 Bildern
+  Lena Brenner: 0 Ereignisse, Notiz [], 0 Bilder
+  Jonas Brenner: 0 Ereignisse, Notiz [], 0 Bilder
+  Thomas Brenner: 0 Ereignisse, Notiz [], 0 Bilder
+  Sabine Kühn: 0 Ereignisse, Notiz [], 0 Bilder
+  Felix Wagner: 0 Ereignisse, Notiz [], 0 Bilder
+  Emil Wagner: 0 Ereignisse, Notiz [], 0 Bilder
+  Mia Wagner: 0 Ereignisse, Notiz [], 0 Bilder
+  Anna Hoffmann: 0 Ereignisse, Notiz [], 0 Bilder
+  Paul Brenner: 0 Ereignisse, Notiz [], 0 Bilder
+  Karin Brenner: 0 Ereignisse, Notiz [], 0 Bilder
+Thomas und Sabine: Heirat []
+Walter und Erika: Heirat [1954]
+Lena verwandt mit Walter: Großvater
+4 JUN 1988 in der Datei: FALSE, 9 JUL 1929: TRUE
+mit Namen: TRUE, Walter Walter Brenner
+10 heißen Lebend
+aus: TRUE
