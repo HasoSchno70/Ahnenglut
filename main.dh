@@ -22,6 +22,8 @@
 
 IMPORT "gtk"
 IMPORT "regex"
+IMPORT "pdf"
+IMPORT "imgfx"
 IMPORT "kern/text.dh"
 IMPORT "kern/einstellungen.dh"
 IMPORT "kern/datum.dh"
@@ -31,6 +33,8 @@ IMPORT "kern/medien.dh"
 IMPORT "kern/orte.dh"
 IMPORT "kern/gedcom.dh"
 IMPORT "kern/verwandt.dh"
+IMPORT "kern/bericht.dh"
+IMPORT "kern/berichtsatz.dh"
 IMPORT "kern/verbinden.dh"
 IMPORT "kern/baumlage.dh"
 IMPORT "kern/sicherung.dh"
@@ -131,6 +135,7 @@ IMPORT "ansicht/medien.dh"
 IMPORT "ansicht/person.dh"
 IMPORT "ansicht/quellen.dh"
 IMPORT "ansicht/orte.dh"
+IMPORT "ansicht/drucken.dh"
 IMPORT "ansicht/probe.dh"
 
 ' --- Anzeige -------------------------------------------------------------
@@ -166,6 +171,7 @@ SUB aenderung()
     geaendert = TRUE
     zuletztGeaendert = MILLIS()
     titelAktualisieren()
+    druckNachziehen()
     IF NOT sichernGeplant THEN
         sichernGeplant = TRUE
         GTK_TIMEOUT(ruheMs, sichernWennRuhig)
@@ -226,6 +232,7 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     baumNeu("fokus")
     quellenNachziehen()
     orteNachziehen()
+    druckNachziehen()
     titelAktualisieren()
     IF pfad <> "" THEN
         einstSetzen("datei.zuletzt", pfad)
@@ -447,6 +454,7 @@ SUB beenden()
     IF beendet THEN RETURN
     jetztSichern()
     einstellungenSichern()
+    druckAufraeumen()
     beendet = TRUE
     GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
 END SUB
@@ -488,6 +496,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             END IF
         CASE "person_neu"
             personNeu()
+        CASE "drucken"
+            druckZeigen("")
         CASE "bild"
             bildSichernFragen()
         CASE "nacht"

@@ -7,6 +7,7 @@
 
 DIM probeSchritt AS INTEGER = 0
 DIM probeNeu AS STRING = ""
+DIM probeDruckNr AS INTEGER = 0
 
 SUB pz(t AS STRING)
     PRINT "probe: " + t
@@ -301,6 +302,50 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("wiedergefunden: da " + STR$(dateiDa(fehlt, medienOrdner$())) + " | " + ohneBeispielOrdner$(GTK_GET_TEXT$(mbQuelle.lDatei)))
             GTK_SNAPSHOT(fenster, datenOrdner + "/quellenbilder.png")
             mitteZeigen("baum")
+        CASE 21
+            ' Drucken: die Ahnenliste von Lena, fuenf Generationen
+            personWaehlen(werHeisst$("Lena Brenner"), "liste")
+            druckZeigen("ahnen")
+            GTK_SET_VALUE(dGen, 5)
+            druckNeu()
+            pz("drucken: " + GTK_GET_TEXT$(druckKopf) + " | " + GTK_GET_TEXT$(dFuer) + " | " + GTK_GET_TEXT$(dStand))
+            pz("Vorschau: " + STR$(LEN(druckBilder)) + " Seiten als Bild, da " + STR$(FILE_EXISTS(druckBilder[0])) + ", Drucken " + STR$(GTK_GET_PROPERTY_BOOL(kDruckLos, "sensitive")) + ", PDF " + STR$(GTK_GET_PROPERTY_BOOL(kDruckPdf, "sensitive")))
+        CASE 22
+            GTK_SNAPSHOT(fenster, datenOrdner + "/drucken.png")
+            ' Nachfahren von Johann Georg, ohne Namensverzeichnis
+            personWaehlen(werHeisst$("Johann Georg Brenner"), "liste")
+            GTK_SET_SELECTED(dArt, 1)
+            GTK_SET_CHECKED(dRegister, FALSE)
+            druckNeu()
+            pz("Nachfahren: " + GTK_GET_TEXT$(dFuer) + " | " + GTK_GET_TEXT$(dStand) + " | Generationen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dGenZeile, "visible")))
+            pz("Namensverzeichnis drin: " + STR$(INSTR(berichtText$(druckBericht), "== Namensverzeichnis") >= 0))
+            GTK_SET_CHECKED(dRegister, TRUE)
+        CASE 23
+            ' das Personenblatt aus der Karte, ohne Quellen; als PDF und gedruckt (in eine Datei)
+            personWaehlen("I16", "liste")
+            karteTun("personenblatt")
+            GTK_SET_CHECKED(dQuellen, FALSE)
+            druckNeu()
+            pz("Personenblatt: " + GTK_GET_TEXT$(dFuer) + " | " + GTK_GET_TEXT$(dStand) + " | Generationen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dGenZeile, "visible")) + " | Quellen drin " + STR$(INSTR(berichtText$(druckBericht), "== Quellen") >= 0))
+            GTK_SET_CHECKED(dQuellen, TRUE)
+            druckNeu()
+            pz("mit Quellen: " + STR$(INSTR(berichtText$(druckBericht), "== Quellen") >= 0) + " | " + druckDateiName$())
+            DIM alsPdf AS STRING = datenOrdner + "/anna.pdf"
+            druckPdfNach(alsPdf)
+            pz("als PDF: " + STR$(dateiGroesse(alsPdf) > 10000) + " | " + GTK_GET_TEXT$(statusLinks))
+            karteTun("druck:los")
+            pz("gedruckt: " + STR$(dateiGroesse(druckNach) > 10000) + " | " + GTK_GET_TEXT$(statusLinks))
+            GTK_SNAPSHOT(fenster, datenOrdner + "/personenblatt.png")
+        CASE 24
+            ' eine Aenderung an der Karte setzt den Bericht neu
+            probeDruckNr = druckNr
+            p = personVon(b, "I16")
+            p.notiz = "Sie buk jeden Sonntag Streuselkuchen."
+            aenderung()
+        CASE 25
+            pz("nach der Notiz: neu gesetzt " + STR$(druckNr > probeDruckNr) + ", Notiz drin " + STR$(INSTR(berichtText$(druckBericht), "Streuselkuchen") >= 0))
+            mitteZeigen("baum")
+            pz("zurueck: Druckseite sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(druckSeite, "visible")))
         CASE ELSE
             pz("ende")
             beenden()

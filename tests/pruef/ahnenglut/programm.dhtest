@@ -86,4 +86,14 @@ probe: Bilder im Baum FALSE
 probe: Quelle S2: Kacheln 1, Taufen 1900, Seite 112
 probe: fehlt: Die Datei fehlt: verschollen.png
 probe: wiedergefunden: da TRUE | <beispiel>/medien/kirchenbuch-waltershausen-1900.png
+probe: drucken: Drucken | Für Lena Brenner | Lena Brenner · 5 Generationen · 19 Personen · 2 Seiten
+probe: Vorschau: 2 Seiten als Bild, da TRUE, Drucken TRUE, PDF TRUE
+probe: Nachfahren: Für Johann Georg Brenner | Johann Georg Brenner · 5 Generationen · 7 Nachfahren · 1 Seite | Generationen zu sehen TRUE
+probe: Namensverzeichnis drin: FALSE
+probe: Personenblatt: Für Anna Brenner geb. Möller | ~1900 – 1971 · Urgroßmutter von Lena Brenner · 1 Seite | Generationen zu sehen FALSE | Quellen drin FALSE
+probe: mit Quellen: TRUE | Personenblatt Anna Brenner.pdf
+probe: als PDF: TRUE | Gesichert: anna.pdf
+probe: gedruckt: TRUE | 1 Seite gedruckt in gedruckt.pdf
+probe: nach der Notiz: neu gesetzt TRUE, Notiz drin TRUE
+probe: zurueck: Druckseite sichtbar FALSE
 probe: ende

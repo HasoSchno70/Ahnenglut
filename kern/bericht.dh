@@ -1,0 +1,553 @@
+' Ahnenglut -- was in einem Bericht steht
+'
+' Drei Berichte zum Drucken:
+'   Ahnenliste       die Vorfahren nach Kekulé, nach Generationen: 1 die
+'                    Person, 2 ihr Vater, 3 ihre Mutter, 4 der Vater des
+'                    Vaters ... Wer zweimal vorkommt (Ahnenschwund), steht
+'                    beim zweiten Mal nur mit "siehe Nr. 12".
+'   Nachfahrenliste  die Nachfahren, jede Generation eingerückt: 1, 1.1,
+'                    1.1.1 ... mit den Ehepartnern und deren Eltern
+'   Personenblatt    alles über eine Person auf einem Blatt: Lebensdaten,
+'                    Eltern, Ehen und Kinder, Geschwister, Notiz, Quellen,
+'                    Bilder
+'
+' Hier steht nur, WAS gedruckt wird -- in Teilen (BerichtTeil). Wie es auf
+' die Seite kommt, rechnet kern/berichtsatz.dh. `berichtText$` gibt einen
+' Bericht als Text aus (fuer die Pruefungen).
+'
+' Ohne Oberflaeche; braucht text, datum, stammbaum, quellen, medien, verwandt.
+
+CONST BERICHT_ARTEN = "ahnen nachfahren person"
+
+' Was man im Dialog waehlt
+CLASS BerichtWahl
+    DIM art AS STRING               ' "ahnen", "nachfahren", "person"
+    DIM person AS STRING            ' fuer wen
+    DIM generationen AS INTEGER     ' samt der Person selbst
+    DIM quellen AS BOOLEAN          ' die Belege angeben
+    DIM bilder AS BOOLEAN           ' Porträts und Bilder
+    DIM register AS BOOLEAN         ' ein Namensverzeichnis am Ende
+    DIM ordner AS STRING            ' der Ordner des Stammbaums (fuer die Bilder)
+    DIM stand AS STRING             ' "15. Dezember 2026" -- steht unten auf jeder Seite
+    SUB Init(a AS STRING, p AS STRING)
+        art = a
+        person = p
+        generationen = 4
+        quellen = TRUE
+        bilder = TRUE
+        register = TRUE
+    END SUB
+END CLASS
+
+' Ein Stueck des Berichts
+'   "ueber"     eine Zwischenueberschrift (name)
+'   "eintrag"   eine Person in einer Liste: nr, name, zusatz, zeilen, klein, bild
+'   "partner"   ein Ehepartner unter einem Eintrag: name, zusatz (die Heirat), zeilen
+'   "daten"     Zeilen "Bezeichnung<TAB>Wert", links die Bezeichnung; bild rechts daneben
+'   "absatz"    ein Text, der umbrochen wird (name)
+'   "bilder"    eine Reihe Bilder (bilder) mit Unterschriften (zeilen)
+'   "register"  ein Name im Namensverzeichnis: name, zusatz (Jahre), nr (die Nummern)
+CLASS BerichtTeil
+    DIM art AS STRING
+    DIM nr AS STRING
+    DIM name AS STRING
+    DIM zusatz AS STRING
+    DIM zeilen AS ARRAY OF STRING
+    DIM klein AS ARRAY OF STRING
+    DIM bild AS STRING
+    DIM bilder AS ARRAY OF STRING
+    DIM einzug AS INTEGER
+    DIM person AS STRING
+    SUB Init(a AS STRING, n AS STRING)
+        art = a
+        name = n
+    END SUB
+END CLASS
+
+CLASS Bericht
+    DIM art AS STRING
+    DIM titel AS STRING             ' gross oben auf der ersten Seite
+    DIM untertitel AS STRING
+    DIM kurz AS STRING              ' oben auf den weiteren Seiten
+    DIM stand AS STRING
+    DIM teile AS ARRAY OF BerichtTeil
+END CLASS
+
+' --- Worte -------------------------------------------------------------------------
+
+FUNCTION roemisch$(n AS INTEGER) AS STRING
+    DIM werte AS ARRAY OF INTEGER = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+    DIM zeichen AS ARRAY OF STRING = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+    DIM s AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(werte) - 1
+        WHILE n >= werte[i]
+            s = s + zeichen[i]
+            n = n - werte[i]
+        WEND
+    NEXT
+    RETURN s
+END FUNCTION
+
+' Wer in Generation g einer Ahnenliste steht
+FUNCTION generationName$(g AS INTEGER) AS STRING
+    SELECT CASE g
+        CASE 1
+            RETURN "Proband"
+        CASE 2
+            RETURN "Eltern"
+        CASE 3
+            RETURN "Großeltern"
+    END SELECT
+    IF g <= 6 THEN RETURN mitUr$(g - 3, "Großeltern")
+    RETURN STR$(g - 3) + "fache Urgroßeltern"
+END FUNCTION
+
+' Wer in Generation g einer Nachfahrenliste steht (1 = der Stammvater)
+FUNCTION nachfahrenName$(g AS INTEGER) AS STRING
+    SELECT CASE g
+        CASE 1
+            RETURN "Stammeltern"
+        CASE 2
+            RETURN "Kinder"
+        CASE 3
+            RETURN "Enkel"
+    END SELECT
+    IF g <= 6 THEN RETURN mitUr$(g - 3, "Enkel")
+    RETURN STR$(g - 3) + "fache Urenkel"
+END FUNCTION
+
+FUNCTION generationenWort$(n AS INTEGER) AS STRING
+    RETURN anzahlWort$(n, "Generation", "Generationen")
+END FUNCTION
+
+FUNCTION anzahlWort$(n AS INTEGER, eins AS STRING, mehr AS STRING) AS STRING
+    RETURN STR$(n) + " " + IIF(n = 1, eins, mehr)
+END FUNCTION
+
+' "Anna Brenner geb. Möller (um 1900 – 1971)"
+FUNCTION mitJahren$(p AS Person) AS STRING
+    IF p = NIL THEN RETURN ""
+    DIM j AS STRING = lebensjahre$(p)
+    RETURN nameMitGeburt$(p) + IIF(j = "", "", " (" + j + ")")
+END FUNCTION
+
+' Die Ereignisse einer Person, wie sie in Listen stehen: "* 12.03.1898 Gotha"
+FUNCTION lebenszeilen(p AS Person) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM art AS STRING
+    FOR EACH art IN PERSON_EREIGNISSE
+        DIM z AS STRING = ereignisZeile$(p.ereignisse, art)
+        IF z <> "" THEN ARRAY_PUSH(aus, z)
+    NEXT
+    DIM berufe AS ARRAY OF STRING
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        IF e.art = "OCCU" AND e.wert <> "" AND ARRAY_INDEXOF(berufe, e.wert) < 0 THEN ARRAY_PUSH(berufe, e.wert)
+    NEXT
+    IF LEN(berufe) > 0 THEN ARRAY_PUSH(aus, "Beruf: " + JOIN$(berufe, ", "))
+    RETURN aus
+END FUNCTION
+
+' "* 1900 Gotha, † 1971 Gotha" -- Geburt (oder Taufe) und Tod (oder Begraebnis) in einer Zeile
+FUNCTION kurzLeben$(p AS Person) AS STRING
+    DIM teile AS ARRAY OF STRING
+    DIM z AS STRING = ereignisZeile$(p.ereignisse, "BIRT")
+    IF z = "" THEN z = ereignisZeile$(p.ereignisse, "CHR")
+    IF z <> "" THEN ARRAY_PUSH(teile, z)
+    z = ereignisZeile$(p.ereignisse, "DEAT")
+    IF z = "" THEN z = ereignisZeile$(p.ereignisse, "BURI")
+    IF z <> "" THEN ARRAY_PUSH(teile, z)
+    RETURN JOIN$(teile, ", ")
+END FUNCTION
+
+' "1925 Gotha" -- Datum und Ort der Heirat, "" = unbekannt
+FUNCTION heiratWann$(f AS Familie) AS STRING
+    DIM e AS Ereignis = ereignisVon(f.ereignisse, "MARR")
+    IF e = NIL THEN RETURN ""
+    RETURN einfach$(datumAnzeige$(e.datum) + " " + e.ort)
+END FUNCTION
+
+' "1925, Gotha" -- fuer Zeilen mit Bezeichnung davor
+FUNCTION wannWo$(liste AS ARRAY OF Ereignis, art AS STRING) AS STRING
+    DIM e AS Ereignis = ereignisVon(liste, art)
+    IF e = NIL THEN RETURN ""
+    DIM d AS STRING = datumAnzeige$(e.datum)
+    IF d <> "" AND e.ort <> "" THEN RETURN d + ", " + e.ort
+    RETURN einfach$(d + e.ort)
+END FUNCTION
+
+' "Sohn von Heinrich Möller und Luise Fischer", "" = keine Eltern bekannt
+FUNCTION kindVon$(b AS Stammbaum, p AS Person) AS STRING
+    DIM v AS Person = vaterVon(b, p)
+    DIM m AS Person = mutterVon(b, p)
+    IF v = NIL AND m = NIL THEN RETURN ""
+    DIM wer AS STRING = nachGeschlecht$(p, "Sohn", "Tochter", "Kind")
+    IF v <> NIL AND m <> NIL THEN RETURN wer + " von " + nameMitGeburt$(v) + " und " + nameMitGeburt$(m)
+    IF v <> NIL THEN RETURN wer + " von " + nameMitGeburt$(v)
+    RETURN wer + " von " + nameMitGeburt$(m)
+END FUNCTION
+
+' Die Belege einer Person, je einer: "Geburt: Kirchenbuch Waltershausen, S. 112"
+FUNCTION belegeAlsZeilen(b AS Stammbaum, p AS Person) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM n AS Nennung
+    FOR EACH n IN belegeVon(b, p)
+        DIM z AS STRING = nennungWofuer$(b, n, p) + ": " + belegText$(b, n.beleg)
+        IF ARRAY_INDEXOF(aus, z) < 0 THEN ARRAY_PUSH(aus, z)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION bildFuer$(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS STRING
+    IF NOT w.bilder THEN RETURN ""
+    RETURN portraitPfad$(b, p, w.ordner)
+END FUNCTION
+
+' --- Bauen ---------------------------------------------------------------------------
+
+FUNCTION berichtBauen(b AS Stammbaum, w AS BerichtWahl) AS Bericht
+    DIM p AS Person = personVon(b, w.person)
+    IF p = NIL THEN THROW "Für einen Bericht braucht es eine Person"
+    SELECT CASE w.art
+        CASE "ahnen"
+            RETURN ahnenBericht(b, p, w)
+        CASE "nachfahren"
+            RETURN nachfahrenBericht(b, p, w)
+        CASE "person"
+            RETURN personenBlatt(b, p, w)
+    END SELECT
+    THROW "Einen Bericht „" + w.art + "“ gibt es nicht"
+END FUNCTION
+
+FUNCTION berichtNeu(art AS STRING, titel AS STRING, untertitel AS STRING, w AS BerichtWahl) AS Bericht
+    DIM r AS Bericht = NEW Bericht()
+    r.art = art
+    r.titel = titel
+    r.untertitel = untertitel
+    r.kurz = titel + " · " + untertitel
+    r.stand = w.stand
+    RETURN r
+END FUNCTION
+
+FUNCTION teil(r AS Bericht, art AS STRING, name AS STRING) AS BerichtTeil
+    DIM t AS BerichtTeil = NEW BerichtTeil(art, name)
+    ARRAY_PUSH(r.teile, t)
+    RETURN t
+END FUNCTION
+
+' --- Ahnenliste ---
+
+FUNCTION ahnenBericht(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS Bericht
+    DIM gen AS INTEGER = CLAMP(w.generationen, 1, MAX_TIEFE)
+    DIM r AS Bericht = berichtNeu("ahnen", "Ahnenliste", vollerName$(p), w)
+    DIM ahnen AS ARRAY OF Ahn = ahnenliste(b, p, gen)
+    ' nach Nummern: die Liste kommt Generation fuer Generation, in jeder nicht geordnet
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ahnen) - 1
+        ARRAY_PUSH(schluessel, PADL$(STR$(ahnen[i].nr), 14, "0") + CHR$(SORT_FUGE) + STR$(i))
+    NEXT
+    SORT(schluessel)
+    DIM erste AS MAP OF INTEGER         ' Person -> ihre erste Nummer
+    DIM bisGen AS INTEGER = 0
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        DIM a AS Ahn = ahnen[INT(VAL(SPLIT$(s, CHR$(SORT_FUGE))[1]))]
+        IF a.generation > bisGen THEN
+            bisGen = a.generation
+            teil(r, "ueber", "Generation " + roemisch$(a.generation) + " – " + generationName$(a.generation))
+        END IF
+        DIM t AS BerichtTeil = teil(r, "eintrag", nameMitGeburt$(a.person))
+        t.nr = STR$(a.nr)
+        t.person = a.person.id
+        IF MAPHAS(erste, a.person.id) THEN
+            ' Ahnenschwund: dieselbe Person schon weiter oben
+            t.zusatz = "siehe Nr. " + STR$(erste[a.person.id])
+            CONTINUE
+        END IF
+        erste[a.person.id] = a.nr
+        t.zeilen = lebenszeilen(a.person)
+        ' die Heirat der Eltern steht beim Vater (gerade Nummer, die Mutter folgt),
+        ' bei der Person selbst ihre eigenen Ehen
+        IF a.nr = 1 THEN
+            DIM ef AS Familie
+            FOR EACH ef IN eigeneFamilien(b, a.person)
+                DIM eq AS Person = partnerIn(b, ef, a.person)
+                IF eq <> NIL THEN ARRAY_PUSH(t.zeilen, einfach$("⚭ " + heiratWann$(ef) + " mit " + nameMitGeburt$(eq)))
+            NEXT
+        ELSEIF a.nr MOD 2 = 0 THEN
+            DIM kind AS Ahn = ahnVonNr(ahnen, a.nr \ 2)
+            IF kind <> NIL THEN
+                DIM f AS Familie = herkunft(b, kind.person)
+                IF f <> NIL THEN
+                    DIM hw AS STRING = heiratWann$(f)
+                    IF hw <> "" THEN ARRAY_PUSH(t.zeilen, "⚭ " + hw)
+                END IF
+            END IF
+        END IF
+        IF w.quellen THEN t.klein = belegeAlsZeilen(b, a.person)
+        t.bild = bildFuer$(b, a.person, w)
+    NEXT
+    r.untertitel = vollerName$(p) + " · " + generationenWort$(bisGen) + " · " + anzahlWort$(LEN(MAPKEYS(erste)), "Person", "Personen")
+    IF w.register THEN registerAnhaengen(b, r)
+    RETURN r
+END FUNCTION
+
+FUNCTION ahnVonNr(ahnen AS ARRAY OF Ahn, nr AS INTEGER) AS Ahn
+    DIM a AS Ahn
+    FOR EACH a IN ahnen
+        IF a.nr = nr THEN RETURN a
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' --- Nachfahrenliste ---
+
+FUNCTION nachfahrenBericht(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS Bericht
+    DIM gen AS INTEGER = CLAMP(w.generationen, 1, MAX_TIEFE)
+    DIM r AS Bericht = berichtNeu("nachfahren", "Nachfahrenliste", vollerName$(p), w)
+    DIM gesehen AS MAP OF STRING        ' Person -> ihre Nummer
+    DIM tiefe AS INTEGER = nachfahrenDazu(b, r, w, p, "1", 1, gen, gesehen)
+    ' der Stammvater zaehlt nicht als sein eigener Nachfahr
+    r.untertitel = vollerName$(p) + " · " + generationenWort$(tiefe) + " · " + anzahlWort$(LEN(MAPKEYS(gesehen)) - 1, "Nachfahre", "Nachfahren")
+    IF w.register THEN registerAnhaengen(b, r)
+    RETURN r
+END FUNCTION
+
+' Setzt p mit Nummer nr und darunter seine Nachfahren; liefert, wie viele
+' Generationen tief es ging
+FUNCTION nachfahrenDazu(b AS Stammbaum, r AS Bericht, w AS BerichtWahl, p AS Person, nr AS STRING, g AS INTEGER, bis AS INTEGER, gesehen AS MAP OF STRING) AS INTEGER
+    DIM t AS BerichtTeil = teil(r, "eintrag", nameMitGeburt$(p))
+    t.nr = nr
+    t.person = p.id
+    t.einzug = g - 1
+    IF MAPHAS(gesehen, p.id) THEN
+        t.zusatz = "siehe " + gesehen[p.id]
+        RETURN g
+    END IF
+    gesehen[p.id] = nr
+    t.zeilen = lebenszeilen(p)
+    IF w.quellen THEN t.klein = belegeAlsZeilen(b, p)
+    t.bild = bildFuer$(b, p, w)
+    DIM tiefe AS INTEGER = g
+    DIM k AS INTEGER = 0
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        DIM q AS Person = partnerIn(b, f, p)
+        IF q <> NIL THEN
+            DIM pt AS BerichtTeil = teil(r, "partner", nameMitGeburt$(q))
+            pt.person = q.id
+            pt.nr = nr                  ' wessen Partner (fuer das Namensverzeichnis)
+            pt.einzug = g - 1
+            pt.zusatz = heiratWann$(f)
+            DIM kl AS STRING = kurzLeben$(q)
+            IF kl <> "" THEN ARRAY_PUSH(pt.zeilen, kl)
+            DIM kv AS STRING = kindVon$(b, q)
+            IF kv <> "" THEN ARRAY_PUSH(pt.zeilen, kv)
+        END IF
+        IF g < bis THEN
+            DIM c AS Person
+            FOR EACH c IN kinderVon(b, f)
+                k = k + 1
+                tiefe = MAX(tiefe, nachfahrenDazu(b, r, w, c, nr + "." + STR$(k), g + 1, bis, gesehen))
+            NEXT
+        END IF
+    NEXT
+    RETURN tiefe
+END FUNCTION
+
+' --- Namensverzeichnis ---
+
+' Alle Personen des Berichts, nach Namen, mit den Nummern, unter denen sie
+' stehen; Ehepartner ohne eigene Nummer mit der ihres Partners in Klammern
+SUB registerAnhaengen(b AS Stammbaum, r AS Bericht)
+    DIM nummern AS MAP OF STRING
+    DIM t AS BerichtTeil
+    FOR EACH t IN r.teile
+        IF t.person = "" OR (t.art <> "eintrag" AND t.art <> "partner") THEN CONTINUE
+        DIM n AS STRING = IIF(t.art = "eintrag", t.nr, "(" + t.nr + ")")
+        IF MAPHAS(nummern, t.person) THEN
+            IF ARRAY_INDEXOF(SPLIT$(nummern[t.person], ", "), n) < 0 THEN nummern[t.person] = nummern[t.person] + ", " + n
+        ELSE
+            nummern[t.person] = n
+        END IF
+    NEXT
+    IF LEN(MAPKEYS(nummern)) = 0 THEN RETURN
+    teil(r, "ueber", "Namensverzeichnis")
+    DIM p AS Person
+    FOR EACH p IN personenSortiert(b)
+        IF NOT MAPHAS(nummern, p.id) THEN CONTINUE
+        DIM rt AS BerichtTeil = teil(r, "register", listenName$(p) + IIF(geborenZusatz$(p) = "", "", " " + geborenZusatz$(p)))
+        rt.zusatz = lebensjahre$(p)
+        rt.nr = nummern[p.id]
+        rt.person = p.id
+    NEXT
+END SUB
+
+' --- Personenblatt ---
+
+FUNCTION personenBlatt(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS Bericht
+    DIM j AS STRING = lebensjahre$(p)
+    DIM r AS Bericht = berichtNeu("person", nameMitGeburt$(p), IIF(j = "", "Personenblatt", j), w)
+    r.kurz = "Personenblatt · " + vollerName$(p)
+    DIM stamm AS Person = personVon(b, b.stammperson)
+    IF stamm <> NIL AND stamm <> p THEN
+        DIM v AS Verwandtschaft = verwandtschaft(b, stamm, p)
+        IF v.text <> "nicht verwandt" THEN r.untertitel = r.untertitel + " · " + v.text + " von " + vollerName$(stamm)
+    END IF
+
+    ' Lebensdaten, daneben das Bild
+    DIM d AS BerichtTeil = teil(r, "daten", "")
+    d.person = p.id
+    d.bild = bildFuer$(b, p, w)
+    datenZeile(d, "Vornamen", p.vornamen)
+    datenZeile(d, "Nachname", p.nachname)
+    IF geborenZusatz$(p) <> "" THEN datenZeile(d, "Geburtsname", p.geboren)
+    datenZeile(d, "Geschlecht", nachGeschlecht$(p, "männlich", "weiblich", ""))
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        DIM was AS STRING = wannWo$([e], e.art)
+        IF e.art = "OCCU" OR e.art = "RELI" OR e.art = "TITL" OR e.art = "EDUC" THEN was = einfach$(e.wert + IIF(was = "", "", " (" + was + ")"))
+        IF e.art = "EVEN" AND e.typ <> "" THEN
+            datenZeile(d, e.typ, was)
+        ELSE
+            datenZeile(d, ereignisName$(e.art), was)
+        END IF
+    NEXT
+    DIM alt AS STRING = alter$(ereignisDatum$(p.ereignisse, "BIRT"), ereignisDatum$(p.ereignisse, "DEAT"))
+    IF alt <> "" THEN datenZeile(d, "Alter", alt)
+
+    ' Eltern
+    DIM v2 AS Person = vaterVon(b, p)
+    DIM m2 AS Person = mutterVon(b, p)
+    IF v2 <> NIL OR m2 <> NIL THEN
+        teil(r, "ueber", "Eltern")
+        DIM el AS BerichtTeil = teil(r, "daten", "")
+        datenZeile(el, "Vater", mitJahren$(v2))
+        datenZeile(el, "Mutter", mitJahren$(m2))
+        DIM hf AS Familie = herkunft(b, p)
+        IF hf <> NIL THEN datenZeile(el, "Heirat", wannWo$(hf.ereignisse, "MARR"))
+    END IF
+
+    ' Ehen und Kinder
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        DIM q AS Person = partnerIn(b, f, p)
+        teil(r, "ueber", IIF(q = NIL, "Kinder", "Ehe mit " + vollerName$(q)))
+        DIM et AS BerichtTeil = teil(r, "daten", "")
+        IF q <> NIL THEN
+            datenZeile(et, nachGeschlecht$(q, "Ehemann", "Ehefrau", "Partner"), mitJahren$(q))
+            DIM qe AS STRING = kindVon$(b, q)
+            IF qe <> "" THEN datenZeile(et, "", qe)
+        END IF
+        datenZeile(et, "Heirat", wannWo$(f.ereignisse, "MARR"))
+        IF ereignisVon(f.ereignisse, "DIV") <> NIL THEN datenZeile(et, "Scheidung", IIF(wannWo$(f.ereignisse, "DIV") = "", "ja", wannWo$(f.ereignisse, "DIV")))
+        DIM kinder AS ARRAY OF Person = kinderVon(b, f)
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(kinder) - 1
+            datenZeile(et, IIF(i = 0, IIF(LEN(kinder) = 1, "Kind", "Kinder"), ""), mitJahren$(kinder[i]))
+        NEXT
+    NEXT
+
+    ' Geschwister
+    DIM gs AS ARRAY OF Person = geschwisterVon(b, p)
+    IF LEN(gs) > 0 THEN
+        teil(r, "ueber", "Geschwister")
+        DIM gt AS BerichtTeil = teil(r, "daten", "")
+        DIM g AS Person
+        FOR EACH g IN gs
+            datenZeile(gt, nachGeschlecht$(g, "Bruder", "Schwester", "Geschwister"), mitJahren$(g))
+        NEXT
+    END IF
+
+    IF TRIM$(p.notiz) <> "" THEN
+        teil(r, "ueber", "Notiz")
+        teil(r, "absatz", TRIM$(p.notiz))
+    END IF
+
+    IF w.quellen THEN
+        DIM bz AS ARRAY OF STRING = belegeAlsZeilen(b, p)
+        IF LEN(bz) > 0 THEN
+            teil(r, "ueber", "Quellen")
+            DIM qt AS BerichtTeil = teil(r, "daten", "")
+            DIM z AS STRING
+            FOR EACH z IN bz
+                DIM doppel AS INTEGER = INSTR(z, ": ")
+                datenZeile(qt, LEFT$(z, doppel), MID$(z, doppel + 2))
+            NEXT
+        END IF
+    END IF
+
+    ' Bilder und Dokumente: Bilder als Reihe (wenn gewuenscht und da), der Rest als Zeilen
+    DIM ms AS ARRAY OF Medium = medienVon(b, p.id)
+    IF LEN(ms) > 0 THEN
+        teil(r, "ueber", "Bilder und Dokumente")
+        DIM reihe AS BerichtTeil = NIL
+        DIM rest AS BerichtTeil = NIL
+        DIM m AS Medium
+        FOR EACH m IN ms
+            DIM pf AS STRING = medienPfad$(m, w.ordner)
+            IF w.bilder AND istBild(m) AND dateiDa(m, w.ordner) THEN
+                IF reihe = NIL THEN reihe = teil(r, "bilder", "")
+                ARRAY_PUSH(reihe.bilder, pf)
+                ARRAY_PUSH(reihe.zeilen, mediumName$(m))
+            ELSE
+                IF rest = NIL THEN rest = teil(r, "daten", "")
+                datenZeile(rest, IIF(istBild(m), "Bild", "Dokument"), mediumName$(m) + IIF(m.datei = "", "", " (" + BASENAME(m.datei) + ")"))
+            END IF
+        NEXT
+    END IF
+    RETURN r
+END FUNCTION
+
+' Eine Zeile "Bezeichnung<TAB>Wert"; ein leerer Wert faellt weg
+SUB datenZeile(t AS BerichtTeil, was AS STRING, wert AS STRING)
+    IF TRIM$(wert) = "" THEN RETURN
+    ARRAY_PUSH(t.zeilen, was + CHR$(9) + wert)
+END SUB
+
+' --- Als Text (fuer die Pruefungen) ------------------------------------------------------
+
+FUNCTION berichtText$(r AS Bericht) AS STRING
+    DIM aus AS ARRAY OF STRING
+    ARRAY_PUSH(aus, "# " + r.titel)
+    ARRAY_PUSH(aus, "## " + r.untertitel)
+    DIM t AS BerichtTeil
+    FOR EACH t IN r.teile
+        DIM ein AS STRING = SPACE$(t.einzug * 2)
+        DIM z AS STRING
+        SELECT CASE t.art
+            CASE "ueber"
+                ARRAY_PUSH(aus, "== " + t.name)
+            CASE "eintrag"
+                ARRAY_PUSH(aus, ein + t.nr + "  " + t.name + IIF(t.zusatz = "", "", " – " + t.zusatz) + IIF(t.bild = "", "", " [Bild " + BASENAME(t.bild) + "]"))
+                FOR EACH z IN t.zeilen
+                    ARRAY_PUSH(aus, ein + "    " + z)
+                NEXT
+                FOR EACH z IN t.klein
+                    ARRAY_PUSH(aus, ein + "    (" + z + ")")
+                NEXT
+            CASE "partner"
+                ARRAY_PUSH(aus, ein + "  ⚭ " + IIF(t.zusatz = "", "", t.zusatz + " ") + t.name)
+                FOR EACH z IN t.zeilen
+                    ARRAY_PUSH(aus, ein + "      " + z)
+                NEXT
+            CASE "daten"
+                IF t.bild <> "" THEN ARRAY_PUSH(aus, "[Bild " + BASENAME(t.bild) + "]")
+                FOR EACH z IN t.zeilen
+                    ARRAY_PUSH(aus, REPLACE$(z, CHR$(9), " | "))
+                NEXT
+            CASE "absatz"
+                ARRAY_PUSH(aus, t.name)
+            CASE "bilder"
+                DIM i AS INTEGER
+                FOR i = 0 TO LEN(t.bilder) - 1
+                    ARRAY_PUSH(aus, "[Bild " + BASENAME(t.bilder[i]) + "] " + t.zeilen[i])
+                NEXT
+            CASE "register"
+                ARRAY_PUSH(aus, t.name + IIF(t.zusatz = "", "", " (" + t.zusatz + ")") + " … " + t.nr)
+        END SELECT
+    NEXT
+    RETURN JOIN$(aus, LF)
+END FUNCTION

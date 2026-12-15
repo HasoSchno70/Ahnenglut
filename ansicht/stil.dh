@@ -133,6 +133,7 @@ FUNCTION stilCss$() AS STRING
     c = c + ".personfeld .innen { padding: 10px 14px 14px 14px; }" + CHR$(10)
     c = c + ".blatt { padding: 14px 24px 24px 24px; }" + CHR$(10)
     c = c + ".navigator .suche { margin: 8px; }" + CHR$(10)
+    c = c + ".druckwahl { padding: 6px 14px 14px 14px; }" + CHR$(10)
     c = c + ".schiene button label { font-size: 11px; }" + CHR$(10)
     RETURN c
 END FUNCTION

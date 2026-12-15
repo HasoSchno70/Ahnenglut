@@ -1,0 +1,603 @@
+' Berichte zum Drucken: was in Ahnenliste, Nachfahrenliste und Personenblatt
+' steht (kern/bericht.dh), und wie es auf die Seiten kommt (kern/berichtsatz.dh).
+
+=== ahnenliste der beispielfamilie
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("ahnen", wer(b, "Lena Brenner").id)
+w.generationen = 6
+w.ordner = PATH_DIR(BEISPIEL_GED)
+PRINT berichtText$(berichtBauen(b, w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Ahnenliste
+## Lena Brenner · 6 Generationen · 20 Personen
+== Generation I – Proband
+1  Lena Brenner
+    * 04.06.1988 Erfurt
+    Beruf: Bibliothekarin
+    ⚭ 22.08.2015 Erfurt mit Felix Wagner
+== Generation II – Eltern
+2  Thomas Brenner [Bild thomas-1980.png]
+    * 02.02.1958 Gotha
+    Beruf: Lokführer
+    ⚭ 06.06.1984 Erfurt
+3  Sabine Kühn
+    * 23.10.1961 Arnstadt
+    Beruf: Krankenschwester
+== Generation III – Großeltern
+4  Walter Brenner [Bild walter-1950.png]
+    * 09.07.1929 Gotha
+    † 21.11.2004 Gotha
+    □ 26.11.2004 Gotha, Hauptfriedhof
+    Beruf: Schlosser
+    ⚭ 1954 Gotha
+5  Erika Schulz
+    * 03.04.1932 Ohrdruf
+    † 12.01.2019 Gotha
+6  Heinz Kühn
+    * 1930 Arnstadt
+    † 1998 Arnstadt
+    Beruf: Glasbläser
+    ⚭ 1958 Arnstadt
+7  Gertrud Vogel [Bild gertrud-1955.png]
+    * 02.12.1934 Ilmenau
+    † 2011 Arnstadt
+    (Person: Familienstammbuch Kühn, Seite 2 und 3)
+== Generation IV – Urgroßeltern
+8  Friedrich Wilhelm Brenner [Bild friedrich-wilhelm-1925.png]
+    * 12.03.1898 Gotha
+    † vor 1945
+    Beruf: Bäcker
+    ⚭ 1925 Gotha
+    (Geburt: Standesamt Gotha, Geburtsregister, Geburtsregister 1898, Nr. 212)
+9  Anna Brenner geb. Möller [Bild anna-1925.png]
+    * um 1900 Waltershausen
+    † 1971 Gotha
+    (Geburt: Ev. Kirchenbuch Waltershausen, Taufen 1890-1910, Taufen 1900, S. 112, Nr. 7)
+10  Otto Schulz
+    * 1901 Ohrdruf
+    † 1960
+11  Martha Schulz geb. Lange
+    * 1905
+    † 1988
+12  Karl Kühn
+    * um 1895
+13  Frieda Ritter
+    * 1899
+15  Elisabeth Vogel
+    * 1912 Ilmenau
+== Generation V – Ururgroßeltern
+16  Johann Georg Brenner
+    * 05.05.1865 Gotha
+    ≈ 14.05.1865 Gotha, St. Margarethen
+    † 1930 Gotha
+    Beruf: Bäckermeister
+    ⚭ 1893 Gotha
+17  Christiane Sauer
+    * 1869
+    † 1941
+18  Heinrich Möller
+    * zwischen 1868 und 1870
+    Beruf: Schmied
+19  Luise Fischer
+== Generation VI – Urururgroßeltern
+32  Georg Adam Brenner
+    * 1832 Friedrichroda
+    † 1901 Gotha
+    Beruf: Bäcker
+    ⚭ 1862 Friedrichroda
+33  Maria Elisabeth Hartung
+    * 1838
+    † 1880 Gotha
+== Namensverzeichnis
+Brenner, Anna geb. Möller (~1900 – 1971) … 9
+Brenner, Friedrich Wilhelm (1898 – vor 1945) … 8
+Brenner, Georg Adam (1832 – 1901) … 32
+Brenner, Johann Georg (1865 – 1930) … 16
+Brenner, Lena (* 1988) … 1
+Brenner, Thomas (* 1958) … 2
+Brenner, Walter (1929 – 2004) … 4
+Fischer, Luise … 19
+Hartung, Maria Elisabeth (1838 – 1880) … 33
+Kühn, Heinz (1930 – 1998) … 6
+Kühn, Karl (* ~1895) … 12
+Kühn, Sabine (* 1961) … 3
+Möller, Heinrich (* ~1868) … 18
+Ritter, Frieda (* 1899) … 13
+Sauer, Christiane (1869 – 1941) … 17
+Schulz, Erika (1932 – 2019) … 5
+Schulz, Martha geb. Lange (1905 – 1988) … 11
+Schulz, Otto (1901 – 1960) … 10
+Vogel, Elisabeth (* 1912) … 15
+Vogel, Gertrud (1934 – 2011) … 7
+
+=== ohne quellen bilder und verzeichnis
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("ahnen", wer(b, "Walter Brenner").id)
+w.generationen = 2
+w.quellen = FALSE
+w.bilder = FALSE
+w.register = FALSE
+w.ordner = PATH_DIR(BEISPIEL_GED)
+PRINT berichtText$(berichtBauen(b, w))
+' eine Generation: nur die Person
+w.generationen = 1
+PRINT berichtBauen(b, w).untertitel
+' wer nicht da ist
+TRY
+    berichtBauen(b, NEW BerichtWahl("ahnen", "I999"))
+CATCH f
+    PRINT "Fehler: "; f
+END TRY
+TRY
+    berichtBauen(b, NEW BerichtWahl("stammtafel", "I1"))
+CATCH f
+    PRINT "Fehler: "; f
+END TRY
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Ahnenliste
+## Walter Brenner · 2 Generationen · 3 Personen
+== Generation I – Proband
+1  Walter Brenner
+    * 09.07.1929 Gotha
+    † 21.11.2004 Gotha
+    □ 26.11.2004 Gotha, Hauptfriedhof
+    Beruf: Schlosser
+    ⚭ 1954 Gotha mit Erika Schulz
+== Generation II – Eltern
+2  Friedrich Wilhelm Brenner
+    * 12.03.1898 Gotha
+    † vor 1945
+    Beruf: Bäcker
+    ⚭ 1925 Gotha
+3  Anna Brenner geb. Möller
+    * um 1900 Waltershausen
+    † 1971 Gotha
+Walter Brenner · 1 Generation · 1 Person
+Fehler: Für einen Bericht braucht es eine Person
+Fehler: Einen Bericht „stammtafel“ gibt es nicht
+
+=== nachfahrenliste der beispielfamilie
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("nachfahren", wer(b, "Georg Adam Brenner").id)
+w.generationen = 4
+w.ordner = PATH_DIR(BEISPIEL_GED)
+PRINT berichtText$(berichtBauen(b, w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Nachfahrenliste
+## Georg Adam Brenner · 4 Generationen · 4 Nachfahren
+1  Georg Adam Brenner
+    * 1832 Friedrichroda
+    † 1901 Gotha
+    Beruf: Bäcker
+  ⚭ 1862 Friedrichroda Maria Elisabeth Hartung
+      * 1838, † 1880 Gotha
+  1.1  Johann Georg Brenner
+      * 05.05.1865 Gotha
+      ≈ 14.05.1865 Gotha, St. Margarethen
+      † 1930 Gotha
+      Beruf: Bäckermeister
+    ⚭ 1893 Gotha Christiane Sauer
+        * 1869, † 1941
+    1.1.1  Friedrich Wilhelm Brenner [Bild friedrich-wilhelm-1925.png]
+        * 12.03.1898 Gotha
+        † vor 1945
+        Beruf: Bäcker
+        (Geburt: Standesamt Gotha, Geburtsregister, Geburtsregister 1898, Nr. 212)
+      ⚭ 1925 Gotha Anna Brenner geb. Möller
+          * um 1900 Waltershausen, † 1971 Gotha
+          Tochter von Heinrich Möller und Luise Fischer
+      1.1.1.1  Walter Brenner [Bild walter-1950.png]
+          * 09.07.1929 Gotha
+          † 21.11.2004 Gotha
+          □ 26.11.2004 Gotha, Hauptfriedhof
+          Beruf: Schlosser
+        ⚭ 1954 Gotha Erika Schulz
+            * 03.04.1932 Ohrdruf, † 12.01.2019 Gotha
+            Tochter von Otto Schulz und Martha Schulz geb. Lange
+  ⚭ 1882 Gotha Dorothea Kirchner
+      * um 1850
+  1.2  Karl Brenner
+      * 1884 Gotha
+== Namensverzeichnis
+Brenner, Anna geb. Möller (~1900 – 1971) … (1.1.1)
+Brenner, Friedrich Wilhelm (1898 – vor 1945) … 1.1.1
+Brenner, Georg Adam (1832 – 1901) … 1
+Brenner, Johann Georg (1865 – 1930) … 1.1
+Brenner, Karl (* 1884) … 1.2
+Brenner, Walter (1929 – 2004) … 1.1.1.1
+Hartung, Maria Elisabeth (1838 – 1880) … (1)
+Kirchner, Dorothea (* ~1850) … (1)
+Sauer, Christiane (1869 – 1941) … (1.1)
+Schulz, Erika (1932 – 2019) … (1.1.1.1)
+
+=== ahnenschwund: vettern heiraten
+IMPORT "ag.dh"
+' Grossvater G und Grossmutter H haben zwei Kinder; deren Kinder heiraten sich
+DIM b AS Stammbaum = neuerStammbaum()
+DIM g AS Person = personAnlegen(b, "Georg", "Alt", "M")
+DIM h AS Person = personAnlegen(b, "Hanna", "Alt", "F")
+DIM gh AS Familie = paarVerbinden(b, g, h)
+DIM a AS Person = personAnlegen(b, "Anton", "Alt", "M")
+DIM c AS Person = personAnlegen(b, "Clara", "Alt", "F")
+kindDazu(b, gh, a)
+kindDazu(b, gh, c)
+DIM a2 AS Person = personAnlegen(b, "Agnes", "Bach", "F")
+DIM c2 AS Person = personAnlegen(b, "Carl", "Moor", "M")
+DIM x AS Person = personAnlegen(b, "Xaver", "Alt", "M")
+DIM y AS Person = personAnlegen(b, "Ylva", "Moor", "F")
+kindDazu(b, paarVerbinden(b, a, a2), x)
+kindDazu(b, paarVerbinden(b, c2, c), y)
+DIM p AS Person = personAnlegen(b, "Paul", "Alt", "M")
+kindDazu(b, paarVerbinden(b, x, y), p)
+DIM w AS BerichtWahl = NEW BerichtWahl("ahnen", p.id)
+w.generationen = 4
+PRINT berichtText$(berichtBauen(b, w))
+' von oben: Paul kommt ueber beide Kinder
+w = NEW BerichtWahl("nachfahren", g.id)
+w.generationen = 4
+PRINT berichtText$(berichtBauen(b, w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Ahnenliste
+## Paul Alt · 4 Generationen · 9 Personen
+== Generation I – Proband
+1  Paul Alt
+== Generation II – Eltern
+2  Xaver Alt
+3  Ylva Moor
+== Generation III – Großeltern
+4  Anton Alt
+5  Agnes Bach
+6  Carl Moor
+7  Clara Alt
+== Generation IV – Urgroßeltern
+8  Georg Alt
+9  Hanna Alt
+14  Georg Alt – siehe Nr. 8
+15  Hanna Alt – siehe Nr. 9
+== Namensverzeichnis
+Alt, Anton … 4
+Alt, Clara … 7
+Alt, Georg … 8, 14
+Alt, Hanna … 9, 15
+Alt, Paul … 1
+Alt, Xaver … 2
+Bach, Agnes … 5
+Moor, Carl … 6
+Moor, Ylva … 3
+# Nachfahrenliste
+## Georg Alt · 4 Generationen · 5 Nachfahren
+1  Georg Alt
+  ⚭ Hanna Alt
+  1.1  Anton Alt
+    ⚭ Agnes Bach
+    1.1.1  Xaver Alt
+      ⚭ Ylva Moor
+          Tochter von Carl Moor und Clara Alt
+      1.1.1.1  Paul Alt
+  1.2  Clara Alt
+    ⚭ Carl Moor
+    1.2.1  Ylva Moor
+      ⚭ Xaver Alt
+          Sohn von Anton Alt und Agnes Bach
+      1.2.1.1  Paul Alt – siehe 1.1.1.1
+== Namensverzeichnis
+Alt, Anton … 1.1
+Alt, Clara … 1.2
+Alt, Georg … 1
+Alt, Hanna … (1)
+Alt, Paul … 1.1.1.1, 1.2.1.1
+Alt, Xaver … 1.1.1, (1.2.1)
+Bach, Agnes … (1.1)
+Moor, Carl … (1.2)
+Moor, Ylva … (1.1.1), 1.2.1
+
+=== personenblatt
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("person", wer(b, "Gertrud Vogel").id)
+w.ordner = PATH_DIR(BEISPIEL_GED)
+PRINT berichtText$(berichtBauen(b, w))
+PRINT "-- ohne Bilder"
+w.bilder = FALSE
+DIM r AS Bericht = berichtBauen(b, w)
+DIM t AS BerichtTeil
+FOR EACH t IN r.teile
+    IF t.art = "bilder" OR t.bild <> "" THEN PRINT "Bild!"
+NEXT
+PRINT JOIN$(SPLIT$(berichtText$(r), LF), " / ")
+PRINT "-- Walter, mit Geschwistern und Scheidung"
+DIM walter AS Person = wer(b, "Walter Brenner")
+ereignisSetzen(eigeneFamilien(b, walter)[0].ereignisse, "DIV", "datum", "1960")
+PRINT berichtText$(berichtBauen(b, NEW BerichtWahl("person", walter.id)))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Gertrud Vogel
+## 1934 – 2011 · Großmutter von Lena Brenner
+[Bild gertrud-1955.png]
+Vornamen | Gertrud
+Nachname | Vogel
+Geschlecht | weiblich
+Geburt | 02.12.1934, Ilmenau
+Tod | 2011, Arnstadt
+Alter | ca. 77 Jahre
+== Eltern
+Mutter | Elisabeth Vogel (* 1912)
+== Ehe mit Heinz Kühn
+Ehemann | Heinz Kühn (1930 – 1998)
+ | Sohn von Karl Kühn und Frieda Ritter
+Heirat | 1958, Arnstadt
+Kind | Sabine Kühn (* 1961)
+== Quellen
+Person | Familienstammbuch Kühn, Seite 2 und 3
+== Bilder und Dokumente
+[Bild gertrud-1955.png] Gertrud Vogel, um 1955
+Dokument | Erinnerungen von Gertrud (erinnerungen-gertrud.txt)
+-- ohne Bilder
+# Gertrud Vogel / ## 1934 – 2011 · Großmutter von Lena Brenner / Vornamen | Gertrud / Nachname | Vogel / Geschlecht | weiblich / Geburt | 02.12.1934, Ilmenau / Tod | 2011, Arnstadt / Alter | ca. 77 Jahre / == Eltern / Mutter | Elisabeth Vogel (* 1912) / == Ehe mit Heinz Kühn / Ehemann | Heinz Kühn (1930 – 1998) /  | Sohn von Karl Kühn und Frieda Ritter / Heirat | 1958, Arnstadt / Kind | Sabine Kühn (* 1961) / == Quellen / Person | Familienstammbuch Kühn, Seite 2 und 3 / == Bilder und Dokumente / Bild | Gertrud Vogel, um 1955 (gertrud-1955.png) / Dokument | Erinnerungen von Gertrud (erinnerungen-gertrud.txt)
+-- Walter, mit Geschwistern und Scheidung
+# Walter Brenner
+## 1929 – 2004 · Großvater von Lena Brenner
+Vornamen | Walter
+Nachname | Brenner
+Geschlecht | männlich
+Geburt | 09.07.1929, Gotha
+Tod | 21.11.2004, Gotha
+Begräbnis | 26.11.2004, Gotha, Hauptfriedhof
+Beruf | Schlosser
+Alter | 75 Jahre
+== Eltern
+Vater | Friedrich Wilhelm Brenner (1898 – vor 1945)
+Mutter | Anna Brenner geb. Möller (~1900 – 1971)
+Heirat | 1925, Gotha
+== Ehe mit Erika Schulz
+Ehefrau | Erika Schulz (1932 – 2019)
+ | Tochter von Otto Schulz und Martha Schulz geb. Lange
+Heirat | 1954, Gotha
+Scheidung | 1960
+Kinder | Karin Brenner (* 1955)
+ | Thomas Brenner (* 1958)
+== Bilder und Dokumente
+Bild | Walter Brenner, um 1950 (walter-1950.png)
+
+=== der satz haelt die seite ein
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("ahnen", wer(b, "Lena Brenner").id)
+w.generationen = 6
+w.ordner = PATH_DIR(BEISPIEL_GED)
+w.stand = "15.12.2026"
+DIM r AS Bericht = berichtBauen(b, w)
+DIM s AS Satz = berichtSetzen(r)
+pruefen(s, r)
+PDF_SAVE(s.p, "ahnen.pdf")
+PRINT "PDF "; FILE_SIZE("ahnen.pdf") > 20000; ", Seiten "; PDF_PAGE_COUNT(s.p)
+satzFrei(s)
+' das Personenblatt: ein Bild rechts neben den Lebensdaten, eine Reihe unten
+w = NEW BerichtWahl("person", "I16")
+w.ordner = PATH_DIR(BEISPIEL_GED)
+r = berichtBauen(b, w)
+s = berichtSetzen(r)
+pruefen(s, r)
+DIM st AS Stueck
+FOR EACH st IN s.stuecke
+    IF st.art = "bild" THEN PRINT "Bild "; BASENAME(st.text); " bei x "; INT(st.x); ", "; INT(st.w); " mm breit"
+NEXT
+' ein Bild, das sich nicht laden laesst: der Bericht kommt trotzdem
+mediumVon(b, "M2").datei = "kaputt.png"
+sicherSchreiben("kaputt.png", "kein Bild")
+w.ordner = ""
+s = berichtSetzen(berichtBauen(b, w))
+PRINT "kaputt: "; JOIN$(ARRAY_MAP(s.kaputt, FUNCTION(d) BASENAME(d)), ", "); ", Seiten "; s.seiten
+' eine tiefe Nachfahrenliste: die lange Nummer (1.1.1.1.2) steht vor dem Namen, nicht darin
+w = NEW BerichtWahl("nachfahren", wer(b, "Georg Adam Brenner").id)
+w.generationen = 7
+r = berichtBauen(b, w)
+s = berichtSetzen(r)
+pruefen(s, r)
+DIM vorDemNamen AS BOOLEAN = TRUE
+DIM laengste AS STRING = ""
+DIM i AS INTEGER
+FOR i = 0 TO LEN(s.stuecke) - 2
+    DIM nr AS Stueck = s.stuecke[i]
+    IF nr.teil >= 0 AND nr.art = "text" AND nr.schrift = "sans-fett" AND r.teile[nr.teil].art = "eintrag" THEN
+        DIM name AS Stueck = s.stuecke[i + 1]
+        ' vor dem Namen und in ihrer eigenen Einrueckung, nicht in der davor
+        IF nr.x + nr.w > name.x - 1 OR nr.x < RAND_LINKS + r.teile[nr.teil].einzug * EINZUG_MM - 0.01 THEN vorDemNamen = FALSE
+        IF LEN(nr.text) > LEN(laengste) THEN laengste = nr.text
+    END IF
+NEXT
+PRINT "Nummern vor den Namen, in ihrer Einrueckung: "; vorDemNamen; ", die laengste "; laengste
+
+' Alles innerhalb der Raender, jeder Eintrag auf einer Seite, keine
+' Ueberschrift allein unten, das Verzeichnis in zwei Spalten
+SUB pruefen(s AS Satz, r AS Bericht)
+    DIM fehler AS INTEGER = 0
+    DIM seiteVon AS MAP OF INTEGER
+    DIM rechteSpalte AS BOOLEAN = FALSE
+    DIM st AS Stueck
+    FOR EACH st IN s.stuecke
+        IF st.x < RAND_LINKS - 0.01 OR st.x + st.w > SEITE_B - RAND_RECHTS + 0.01 THEN fehler = fehler + 1
+        IF st.y < RAND_OBEN - 0.01 OR st.y + st.h > SEITE_H - RAND_UNTEN + 0.01 THEN fehler = fehler + 1
+        IF st.teil < 0 THEN CONTINUE
+        DIM k AS STRING = STR$(st.teil)
+        IF r.teile[st.teil].art = "eintrag" OR r.teile[st.teil].art = "ueber" OR r.teile[st.teil].art = "partner" THEN
+            IF MAPHAS(seiteVon, k) AND seiteVon[k] <> st.seite THEN fehler = fehler + 1
+        END IF
+        seiteVon[k] = st.seite
+        IF r.teile[st.teil].art = "register" AND st.x > SEITE_B / 2 THEN rechteSpalte = TRUE
+    NEXT
+    ' was einer Ueberschrift folgt, beginnt auf ihrer Seite
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(r.teile) - 2
+        IF r.teile[i].art = "ueber" AND MAPHAS(seiteVon, STR$(i)) AND MAPHAS(seiteVon, STR$(i + 1)) THEN
+            IF seiteVon[STR$(i)] <> seiteVon[STR$(i + 1)] THEN fehler = fehler + 1
+        END IF
+    NEXT
+    PRINT r.titel; ": "; s.seiten; " Seiten, Fehler "; fehler; IIF(rechteSpalte, ", Verzeichnis zweispaltig", "")
+END SUB
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Ahnenliste: 3 Seiten, Fehler 0, Verzeichnis zweispaltig
+PDF TRUE, Seiten 3
+Anna Brenner geb. Möller: 1 Seiten, Fehler 0
+Bild anna-1925.png bei x 148, 42 mm breit
+Bild anna-1925.png bei x 22, 32 mm breit
+Bild hochzeit-1925.png bei x 59, 32 mm breit
+kaputt: kaputt.png, Seiten 1
+Nachfahrenliste: 2 Seiten, Fehler 0
+Nummern vor den Namen, in ihrer Einrueckung: TRUE, die laengste 1.1.1.1.2.1.1
+
+=== viele kinder brechen um
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM v AS Person = personAnlegen(b, "Viktor", "Viel", "M")
+DIM m AS Person = personAnlegen(b, "Maria", "Viel", "F")
+DIM f AS Familie = paarVerbinden(b, v, m)
+DIM i AS INTEGER
+FOR i = 1 TO 70
+    DIM k AS Person = personAnlegen(b, "Kind" + STR$(i), "Viel", IIF(i MOD 2 = 0, "F", "M"))
+    ereignisSetzen(k.ereignisse, "BIRT", "datum", gedEinfach$([1, 1, 1900 + i]))
+    ereignisSetzen(k.ereignisse, "BIRT", "ort", "Gotha")
+    kindDazu(b, f, k)
+NEXT
+DIM r AS Bericht = berichtBauen(b, NEW BerichtWahl("nachfahren", v.id))
+DIM s AS Satz = berichtSetzen(r)
+' jede Seite hat etwas, die letzte Nummer steht auf der letzten Seite
+DIM proSeite AS ARRAY OF INTEGER
+FOR i = 1 TO s.seiten
+    ARRAY_PUSH(proSeite, 0)
+NEXT
+DIM st AS Stueck
+DIM unten AS FLOAT = 0
+FOR EACH st IN s.stuecke
+    proSeite[st.seite - 1] = proSeite[st.seite - 1] + 1
+    unten = MAX(unten, st.y + st.h)
+NEXT
+PRINT s.seiten; " Seiten; je Seite etwas: "; ARRAY_INDEXOF(proSeite, 0) < 0; "; nichts unter dem Rand: "; unten <= SEITE_H - RAND_UNTEN
+PRINT "Seiten im PDF "; PDF_PAGE_COUNT(s.p)
+' 60 Kinder, jedes dritte verheiratet; Viktor hat 0 bis 20 Belege, so fallen
+' die Seitenumbrueche jedes Mal woanders hin: nie steht eine Ueberschrift
+' allein unten, nie ein Ehepartner getrennt von seinem Eintrag
+DIM verstoesse AS INTEGER = 0
+DIM seitenZahlen AS ARRAY OF INTEGER
+DIM n AS INTEGER
+FOR n = 0 TO 20
+    DIM b2 AS Stammbaum = neuerStammbaum()
+    DIM v2 AS Person = personAnlegen(b2, "Viktor", "Viel", "M")
+    DIM q2 AS Quelle = quelleAnlegen(b2, "Kirchenbuch")
+    FOR i = 1 TO n
+        ARRAY_PUSH(v2.belege, NEW Beleg(q2.id, "S. " + STR$(i)))
+    NEXT
+    DIM f2 AS Familie = paarVerbinden(b2, v2, personAnlegen(b2, "Maria", "Viel", "F"))
+    FOR i = 1 TO 60
+        DIM k2 AS Person = personAnlegen(b2, "Kind" + STR$(i), "Viel", "M")
+        ereignisSetzen(k2.ereignisse, "BIRT", "datum", gedEinfach$([1, 1, 1900 + i]))
+        kindDazu(b2, f2, k2)
+        IF i MOD 3 = 0 THEN paarVerbinden(b2, k2, personAnlegen(b2, "Frau" + STR$(i), "Fremd", "F"))
+    NEXT
+    DIM w2 AS BerichtWahl = NEW BerichtWahl("nachfahren", v2.id)
+    w2.generationen = 2
+    DIM r2 AS Bericht = berichtBauen(b2, w2)
+    DIM s2 AS Satz = berichtSetzen(r2)
+    DIM seiteVon AS MAP OF INTEGER
+    FOR EACH st IN s2.stuecke
+        IF st.teil >= 0 AND NOT MAPHAS(seiteVon, STR$(st.teil)) THEN seiteVon[STR$(st.teil)] = st.seite
+    NEXT
+    FOR i = 1 TO LEN(r2.teile) - 1
+        DIM davor AS BerichtTeil = r2.teile[i - 1]
+        IF (davor.art = "ueber" OR r2.teile[i].art = "partner") AND seiteVon[STR$(i - 1)] <> seiteVon[STR$(i)] THEN verstoesse = verstoesse + 1
+    NEXT
+    IF ARRAY_INDEXOF(seitenZahlen, s2.seiten) < 0 THEN ARRAY_PUSH(seitenZahlen, s2.seiten)
+    satzFrei(s2)
+NEXT
+PRINT "21 Listen mit "; JOIN$(ARRAY_MAP(seitenZahlen, FUNCTION(z) STR$(z)), ", "); " Seiten: getrennt "; verstoesse
+
+' Ein Eintrag mit so vielen Belegen, dass er mit seinen Ehen nicht auf eine
+' Seite passt: er beginnt oben auf einer Seite, die letzte Ehe kommt auf die naechste
+DIM b3 AS Stammbaum = neuerStammbaum()
+DIM viel AS Person = personAnlegen(b3, "Vinzenz", "Beleg", "M")
+DIM q AS Quelle = quelleAnlegen(b3, "Kirchenbuch")
+FOR i = 1 TO 64
+    ARRAY_PUSH(viel.belege, NEW Beleg(q.id, "S. " + STR$(i)))
+NEXT
+FOR i = 1 TO 3
+    paarVerbinden(b3, viel, personAnlegen(b3, "Ehefrau" + STR$(i), "Beleg", "F"))
+NEXT
+DIM w3 AS BerichtWahl = NEW BerichtWahl("nachfahren", viel.id)
+w3.register = FALSE
+DIM s3 AS Satz = berichtSetzen(berichtBauen(b3, w3))
+DIM tiefst AS FLOAT = 0
+DIM erste AS INTEGER = 0
+FOR EACH st IN s3.stuecke
+    tiefst = MAX(tiefst, st.y + st.h)
+    IF st.teil = 0 AND erste = 0 THEN erste = st.seite
+NEXT
+PRINT "lange Kette: "; s3.seiten; " Seiten, der Eintrag auf Seite "; erste; ", nichts unter dem Rand "; tiefst <= SEITE_H - RAND_UNTEN
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+5 Seiten; je Seite etwas: TRUE; nichts unter dem Rand: TRUE
+Seiten im PDF 5
+21 Listen mit 5 Seiten: getrennt 0
+lange Kette: 3 Seiten, der Eintrag auf Seite 2, nichts unter dem Rand TRUE
+
+=== zeichen ohne schrift und lange woerter
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM p AS Person = personAnlegen(b, "Mei 王", "Lin 🌸", "F")
+p.notiz = "Ein " + REPEAT$("x", 160) + " Wort, das allein breiter ist als die Zeile."
+DIM r AS Bericht = berichtBauen(b, NEW BerichtWahl("person", p.id))
+DIM s AS Satz = berichtSetzen(r)
+PRINT "ersetzt "; s.ersetzt; ", Titel '"; ersterText$(s); "'"
+DIM breit AS FLOAT = 0
+DIM zeilen AS INTEGER = 0
+DIM st AS Stueck
+FOR EACH st IN s.stuecke
+    IF st.art = "text" AND LEFT$(st.text, 3) = "xxx" THEN
+        zeilen = zeilen + 1
+        breit = MAX(breit, st.w)
+    END IF
+NEXT
+PRINT "das lange Wort: "; zeilen; " Zeilen, keine breiter als die Seite "; breit <= textBreite()
+' umbrechen allein
+DIM z AS STRING
+FOR EACH z IN umbrechen(s, "Ein kurzer Satz mit einigen Wörtern für eine schmale Spalte", "sans", 10, 40)
+    PRINT "["; z; "]"
+NEXT
+
+FUNCTION ersterText$(s AS Satz) AS STRING
+    DIM st AS Stueck
+    FOR EACH st IN s.stuecke
+        IF st.art = "text" THEN RETURN st.text
+    NEXT
+    RETURN ""
+END FUNCTION
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+ersetzt 4, Titel 'Mei ? Lin ?'
+das lange Wort: 2 Zeilen, keine breiter als die Seite TRUE
+[Ein kurzer Satz mit]
+[einigen Wörtern für]
+[eine schmale Spalte]

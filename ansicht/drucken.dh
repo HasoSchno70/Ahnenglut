@@ -1,0 +1,413 @@
+' Ahnenglut -- Berichte drucken (in der Mitte statt des Baums, Strg+P)
+'
+' Links, was gedruckt wird: Ahnenliste, Nachfahrenliste oder Personenblatt,
+' fuer die gewaehlte Person, wie viele Generationen, mit Quellen, Bildern
+' und Namensverzeichnis; darunter der Drucker. In der Mitte die Seiten, wie
+' sie aus dem Drucker kommen. Gesetzt wird in kern/bericht.dh und
+' kern/berichtsatz.dh; jede Seite der Vorschau ist ein Bild im Datenordner.
+'
+' Eine Probe druckt nie aufs Papier, sondern in gedruckt.pdf im Datenordner;
+' wer AHNENGLUT_DRUCKEN_NACH setzt,
+' druckt in diese Datei.
+
+CONST DRUCK_VORSCHAU_PX = 1100      ' so breit wird jede Seite gerechnet
+CONST DRUCK_RAND = 24               ' um die Seiten herum
+CONST DRUCK_LUECKE = 20             ' zwischen zwei Seiten
+CONST DRUCK_HOECHSTENS = 760        ' so breit wird eine Seite hoechstens gezeigt
+DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person"]
+
+DIM druckArt AS STRING = einstText$("drucken.art", "ahnen")
+IF ARRAY_INDEXOF(DRUCK_ARTEN, druckArt) < 0 THEN druckArt = "ahnen"
+DIM druckGen AS INTEGER = CLAMP(einstZahl("drucken.generationen", 5), 1, 12)
+DIM druckSatz AS Satz = NIL          ' der gesetzte Bericht
+DIM druckBericht AS Bericht = NIL
+DIM druckBilder AS ARRAY OF STRING   ' die Seiten der Vorschau
+DIM druckWeg AS ARRAY OF STRING      ' die vorigen: weg, wenn GTK sie nicht mehr zeigt
+DIM druckNr AS INTEGER = 0
+DIM druckGeplant AS BOOLEAN = FALSE
+DIM druckDrucker AS ARRAY OF STRING
+DIM druckNach AS STRING = ENV_GET$("AHNENGLUT_DRUCKEN_NACH", "")
+IF probe AND druckNach = "" THEN druckNach = datenOrdner + "/gedruckt.pdf"
+DIM druckHoehe AS INTEGER = 0
+
+FUNCTION druckZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM druckSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(druckSeite, "seite")
+GTK_SET_PROPERTY(druckSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, druckSeite, expand: TRUE)
+DIM druckKopf AS GTKWIDGET = feldKopf("Drucken", druckSeite, "drucken", druckZuGeklickt)
+DIM druckInnen AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD(druckSeite, druckInnen, expand: TRUE)
+
+' --- Links: was und wie ---
+
+DIM dLinksRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(dLinksRoll, "hscrollbar-policy", "never")
+GTK_ADD_CLASS(dLinksRoll, "navigator")
+GTK_SET_PROPERTY(dLinksRoll, "width-request", 300)
+DIM dLinks AS GTKWIDGET = GTK_BOX(TRUE, 6)
+GTK_ADD_CLASS(dLinks, "druckwahl")
+GTK_ADD(dLinksRoll, dLinks)
+GTK_ADD(druckInnen, dLinksRoll)
+
+GTK_ADD(dLinks, zwischentitel("Bericht"))
+DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt"])
+GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person")
+GTK_ADD(dLinks, dArt)
+DIM dFuer AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(dFuer, "xalign", 0.0)
+GTK_SET_PROPERTY(dFuer, "wrap", TRUE)
+GTK_ADD(dLinks, dFuer)
+DIM dFuerHinweis AS GTKWIDGET = GTK_LABEL("Eine andere Person: in der Liste oder im Baum wählen.")
+GTK_ADD_CLASS(dFuerHinweis, "leise")
+GTK_SET_PROPERTY(dFuerHinweis, "xalign", 0.0)
+GTK_SET_PROPERTY(dFuerHinweis, "wrap", TRUE)
+GTK_ADD(dLinks, dFuerHinweis)
+
+DIM dGenZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+DIM dGenL AS GTKWIDGET = GTK_LABEL("Generationen")
+GTK_SET_PROPERTY(dGenL, "xalign", 0.0)
+GTK_ADD(dGenZeile, dGenL, expand: TRUE)
+DIM dGen AS GTKWIDGET = GTK_SPINBUTTON(1, 12, 1)
+GTK_SET_VALUE(dGen, druckGen)
+GTK_SET_PROPERTY(dGen, "tooltip-text", "Wie viele Generationen, die Person selbst mitgezählt")
+GTK_ADD(dGenZeile, dGen)
+GTK_ADD(dLinks, dGenZeile)
+
+GTK_ADD(dLinks, zwischentitel("Mit"))
+DIM dQuellen AS GTKWIDGET = GTK_CHECKBOX("Quellen", einstJa("drucken.quellen", TRUE))
+GTK_SET_PROPERTY(dQuellen, "tooltip-text", "Woher man es weiß: bei jeder Person ihre Belege")
+GTK_ADD(dLinks, dQuellen)
+DIM dBilder AS GTKWIDGET = GTK_CHECKBOX("Bildern", einstJa("drucken.bilder", TRUE))
+GTK_SET_PROPERTY(dBilder, "tooltip-text", "Das Porträt neben jeder Person, auf dem Personenblatt auch die anderen Bilder")
+GTK_ADD(dLinks, dBilder)
+DIM dRegister AS GTKWIDGET = GTK_CHECKBOX("Namensverzeichnis", einstJa("drucken.register", TRUE))
+GTK_SET_PROPERTY(dRegister, "tooltip-text", "Am Ende alle Namen nach dem Alphabet, mit ihren Nummern")
+GTK_ADD(dLinks, dRegister)
+
+GTK_ADD(dLinks, zwischentitel("Drucker"))
+DIM dDrucker AS GTKWIDGET = GTK_DROPDOWN([""])
+GTK_ADD(dLinks, dDrucker)
+DIM dKopienZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+DIM dKopienL AS GTKWIDGET = GTK_LABEL("Exemplare")
+GTK_SET_PROPERTY(dKopienL, "xalign", 0.0)
+GTK_ADD(dKopienZeile, dKopienL, expand: TRUE)
+DIM dKopien AS GTKWIDGET = GTK_SPINBUTTON(1, 99, 1)
+GTK_SET_VALUE(dKopien, 1)
+GTK_ADD(dKopienZeile, dKopien)
+GTK_ADD(dLinks, dKopienZeile)
+
+DIM dKnoepfe AS GTKWIDGET = GTK_BOX(FALSE, 6)
+GTK_SET_PROPERTY(dKnoepfe, "margin-top", 8)
+DIM kDruckPdf AS GTKWIDGET = auftragKnopf("Als PDF …", "document-save-symbolic", "druck:pdf", "Den Bericht als PDF-Datei sichern", "")
+DIM kDruckLos AS GTKWIDGET = auftragKnopf("Drucken", "document-print-symbolic", "druck:los", "An den gewählten Drucker schicken", "suggested-action")
+GTK_ADD(dKnoepfe, kDruckPdf, expand: TRUE)
+GTK_ADD(dKnoepfe, kDruckLos, expand: TRUE)
+GTK_ADD(dLinks, dKnoepfe)
+DIM dStand AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(dStand, "leise")
+GTK_SET_PROPERTY(dStand, "xalign", 0.0)
+GTK_SET_PROPERTY(dStand, "wrap", TRUE)
+GTK_ADD(dLinks, dStand)
+
+' --- In der Mitte: die Seiten ---
+
+DIM dRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(dRoll, "hscrollbar-policy", "never")
+DIM dSeiten AS GTKWIDGET = GTK_CANVAS()
+GTK_ADD(dRoll, dSeiten)
+GTK_ADD(druckInnen, dRoll, expand: TRUE)
+
+FUNCTION druckMalen(w AS GTKWIDGET) AS BOOLEAN
+    DIM bw AS FLOAT = GTK_GET_WIDTH(w)
+    DIM th AS STRING = thema
+    GTK_DRAW_RECT(0, 0, bw, GTK_GET_HEIGHT(w), farbe$(th, "tisch"), 0)
+    DIM n AS INTEGER = LEN(druckBilder)
+    IF n = 0 THEN
+        GTK_DRAW_TEXT(GTK_GET_TEXT$(dStand), 0, 60, farbe$(th, "leise"), ZEICHEN_SANS + "Italic 14px", bw, "center")
+        RETURN FALSE
+    END IF
+    DIM pw AS FLOAT = MIN(bw - 2 * DRUCK_RAND, DRUCK_HOECHSTENS * 1.0)
+    DIM ph AS FLOAT = pw * SEITE_H / SEITE_B
+    DIM x AS FLOAT = (bw - pw) / 2
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        DIM y AS FLOAT = DRUCK_RAND + i * (ph + DRUCK_LUECKE)
+        GTK_DRAW_RECT(x + 3, y + 4, pw, ph, farbe$(th, "schatten"), 2)
+        TRY
+            GTK_DRAW_IMAGE(druckBilder[i], x, y, pw, ph, 0)
+        CATCH e
+            GTK_DRAW_RECT(x, y, pw, ph, "#ffffff", 0)
+        END TRY
+    NEXT
+    ' die Flaeche so hoch wie die Seiten (die Rolle laeuft dann mit)
+    DIM hoch AS INTEGER = INT(2 * DRUCK_RAND + n * ph + (n - 1) * DRUCK_LUECKE)
+    IF ABS(hoch - druckHoehe) > 2 THEN
+        druckHoehe = hoch
+        GTK_SET_PROPERTY(dSeiten, "height-request", hoch)
+    END IF
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(dSeiten, "draw", druckMalen)
+
+' --- Setzen ---
+
+FUNCTION druckWahl() AS BerichtWahl
+    DIM w AS BerichtWahl = NEW BerichtWahl(druckArt, wahlId)
+    w.generationen = druckGen
+    w.quellen = GTK_GET_CHECKED(dQuellen)
+    w.bilder = GTK_GET_CHECKED(dBilder)
+    w.register = GTK_GET_CHECKED(dRegister)
+    w.ordner = medienOrdner$()
+    w.stand = IIF(probe, "", datumAnzeige$(gedHeute$()))
+    RETURN w
+END FUNCTION
+
+' Nach einer Aenderung: neu setzen, wenn man die Seiten sieht (gesammelt)
+SUB druckNachziehen()
+    IF mitte <> "drucken" OR druckGeplant THEN RETURN
+    druckGeplant = TRUE
+    GTK_TIMEOUT(250, druckJetzt)
+END SUB
+
+FUNCTION druckJetzt() AS BOOLEAN
+    druckGeplant = FALSE
+    IF NOT beendet AND mitte = "drucken" THEN druckNeu()
+    RETURN FALSE
+END FUNCTION
+
+SUB druckNeu()
+    DIM vorher AS BOOLEAN = setzend
+    setzend = TRUE
+    GTK_SET_SELECTED(dArt, ARRAY_INDEXOF(DRUCK_ARTEN, druckArt))
+    GTK_SET_PROPERTY(dGenZeile, "visible", druckArt <> "person")
+    GTK_SET_PROPERTY(dRegister, "visible", druckArt <> "person")
+    setzend = vorher
+    IF druckSatz <> NIL THEN
+        satzFrei(druckSatz)
+        druckSatz = NIL
+    END IF
+    druckBericht = NIL
+    alleDazu(druckWeg, druckBilder)
+    druckBilder = []
+    DIM p AS Person = personVon(b, wahlId)
+    GTK_SET_TEXT(dFuer, IIF(p = NIL, "Noch ist niemand gewählt.", "Für " + nameMitGeburt$(p)))
+    GTK_SET_PROPERTY(kDruckLos, "sensitive", FALSE)
+    GTK_SET_PROPERTY(kDruckPdf, "sensitive", FALSE)
+    IF p = NIL THEN
+        GTK_SET_TEXT(dStand, "Wähle eine Person – in der Liste links oder im Baum.")
+        GTK_REDRAW(dSeiten)
+        RETURN
+    END IF
+    TRY
+        druckBericht = berichtBauen(b, druckWahl())
+        druckSatz = berichtSetzen(druckBericht)
+        druckVorschau()
+    CATCH e
+        GTK_SET_TEXT(dStand, "Der Bericht lässt sich nicht setzen: " + e)
+        GTK_REDRAW(dSeiten)
+        RETURN
+    END TRY
+    DIM t AS STRING = druckBericht.untertitel + " · " + IIF(druckSatz.seiten = 1, "1 Seite", STR$(druckSatz.seiten) + " Seiten")
+    IF LEN(druckSatz.kaputt) > 0 THEN
+        DIM namen AS ARRAY OF STRING
+        DIM k AS STRING
+        FOR EACH k IN druckSatz.kaputt
+            ARRAY_PUSH(namen, BASENAME(k))
+        NEXT
+        t = t + LF + "Nicht zu laden: " + JOIN$(namen, ", ")
+    END IF
+    GTK_SET_TEXT(dStand, t)
+    GTK_SET_PROPERTY(kDruckPdf, "sensitive", TRUE)
+    GTK_SET_PROPERTY(kDruckLos, "sensitive", LEN(druckDrucker) > 0 OR druckNach <> "")
+    GTK_REDRAW(dSeiten)
+END SUB
+
+' Jede Seite als Bild in den Datenordner
+SUB druckVorschau()
+    DIM ordner AS STRING = datenOrdner + "/vorschau"
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    ' PDF_PREVIEW braucht die Bilder der Laufzeit: ein Bild weckt sie
+    IMAGE_FREE(IMAGE_NEW(1, 1))
+    druckNr = druckNr + 1
+    DIM n AS INTEGER
+    FOR n = 1 TO druckSatz.seiten
+        DIM datei AS STRING = ordner + "/druck-" + STR$(druckNr) + "-" + STR$(n) + ".png"
+        DIM bild AS IMAGE = PDF_PREVIEW(druckSatz.p, n, DRUCK_VORSCHAU_PX)
+        IMAGE_SAVE(bild, datei, TRUE)
+        IMAGE_FREE(bild)
+        ARRAY_PUSH(druckBilder, datei)
+    NEXT
+    ' was GTK schon nicht mehr zeigt, kann weg (die eben ersetzten erst beim naechsten Mal)
+    DIM d AS STRING
+    DIM bleiben AS ARRAY OF STRING
+    FOR EACH d IN druckWeg
+        IF INSTR(d, "/druck-" + STR$(druckNr - 1) + "-") >= 0 THEN
+            ARRAY_PUSH(bleiben, d)
+        ELSE
+            TRY
+                IF FILE_EXISTS(d) THEN FILE_DELETE(d)
+            CATCH e
+            END TRY
+        END IF
+    NEXT
+    druckWeg = bleiben
+END SUB
+
+SUB alleDazu(liste AS ARRAY OF STRING, mehr AS ARRAY OF STRING)
+    DIM d AS STRING
+    FOR EACH d IN mehr
+        ARRAY_PUSH(liste, d)
+    NEXT
+END SUB
+
+' Beim Beenden: die Bilder der Vorschau weg
+SUB druckAufraeumen()
+    DIM d AS STRING
+    alleDazu(druckWeg, druckBilder)
+    FOR EACH d IN druckWeg
+        TRY
+            IF FILE_EXISTS(d) THEN FILE_DELETE(d)
+        CATCH e
+        END TRY
+    NEXT
+END SUB
+
+' --- Auf und zu ---
+
+' Die Seite zeigen; art "" = was zuletzt gewaehlt war
+SUB druckZeigen(art AS STRING)
+    IF art <> "" THEN druckArt = art
+    druckerHolen()
+    mitteZeigen("drucken")
+END SUB
+
+SUB druckerHolen()
+    TRY
+        druckDrucker = PRINTERS()
+    CATCH e
+        druckDrucker = []
+    END TRY
+    DIM wahl AS INTEGER = ARRAY_INDEXOF(druckDrucker, einstText$("drucken.drucker", ""))
+    IF wahl < 0 THEN
+        TRY
+            wahl = ARRAY_INDEXOF(druckDrucker, PRINTER_DEFAULT$())
+        CATCH e
+            wahl = -1
+        END TRY
+    END IF
+    DIM vorher AS BOOLEAN = setzend
+    setzend = TRUE
+    GTK_DROPDOWN_CLEAR(dDrucker)
+    DIM d AS STRING
+    FOR EACH d IN druckDrucker
+        GTK_DROPDOWN_ADD(dDrucker, d)
+    NEXT
+    IF LEN(druckDrucker) = 0 THEN GTK_DROPDOWN_ADD(dDrucker, "Kein Drucker eingerichtet")
+    GTK_SET_SELECTED(dDrucker, MAX(0, wahl))
+    GTK_SET_PROPERTY(dDrucker, "sensitive", LEN(druckDrucker) > 0)
+    setzend = vorher
+END SUB
+
+' --- Drucken und als PDF ---
+
+FUNCTION druckDateiName$() AS STRING
+    IF druckBericht = NIL THEN RETURN "Bericht.pdf"
+    DIM p AS Person = personVon(b, wahlId)
+    DIM wort AS STRING = IIF(druckArt = "ahnen", "Ahnenliste", IIF(druckArt = "nachfahren", "Nachfahren", "Personenblatt"))
+    RETURN REGEX_REPLACE(wort + " " + vollerName$(p), "[\\/:*?""<>|]", "") + ".pdf"
+END FUNCTION
+
+SUB druckLos()
+    IF druckSatz = NIL THEN RETURN
+    DIM drucker AS STRING = ""
+    IF LEN(druckDrucker) > 0 THEN drucker = druckDrucker[MAX(0, GTK_GET_SELECTED(dDrucker))]
+    DIM kopien AS INTEGER = INT(GTK_GET_VALUE(dKopien))
+    DIM seiten AS STRING = IIF(druckSatz.seiten = 1, "1 Seite", STR$(druckSatz.seiten) + " Seiten")
+    TRY
+        IF druckNach <> "" THEN
+            PDF_SAVE(druckSatz.p, druckNach)
+            melden(seiten + " gedruckt in " + BASENAME(druckNach))
+        ELSE
+            PDF_PRINT(druckSatz.p, drucker, kopien)
+            einstSetzen("drucken.drucker", drucker)
+            einstSpeichern()
+            melden(seiten + IIF(kopien > 1, " in " + STR$(kopien) + " Exemplaren", "") + " an „" + drucker + "“ geschickt")
+        END IF
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + drucker + "“ hat den Bericht nicht angenommen:" + LF + e, "error")
+    END TRY
+END SUB
+
+SUB druckPdfFragen()
+    IF druckSatz = NIL THEN RETURN
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Bericht als PDF sichern", druckDateiName$(), "PDF|*.pdf", einstText$("drucken.ordner", IIF(pfad = "", "", PATH_DIR(pfad))))
+    IF ziel = "" THEN RETURN
+    IF LOWER$(RIGHT$(ziel, 4)) <> ".pdf" THEN ziel = ziel + ".pdf"
+    druckPdfNach(ziel)
+END SUB
+
+FUNCTION druckPdfNach(ziel AS STRING) AS BOOLEAN
+    TRY
+        PDF_SAVE(druckSatz.p, ziel)
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht sichern:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    einstSetzen("drucken.ordner", PATH_DIR(ziel))
+    einstSpeichern()
+    melden("Gesichert: " + BASENAME(ziel))
+    RETURN TRUE
+END FUNCTION
+
+SUB druckTun(auftrag AS STRING)
+    SELECT CASE auftrag
+        CASE "druck:los"
+            druckLos()
+        CASE "druck:pdf"
+            druckPdfFragen()
+    END SELECT
+END SUB
+
+' --- Was die Knoepfe tun ---
+
+SUB druckWahlMerken()
+    einstSetzen("drucken.art", druckArt)
+    einstSetzen("drucken.generationen", STR$(druckGen))
+    einstSetzenJa("drucken.quellen", GTK_GET_CHECKED(dQuellen))
+    einstSetzenJa("drucken.bilder", GTK_GET_CHECKED(dBilder))
+    einstSetzenJa("drucken.register", GTK_GET_CHECKED(dRegister))
+END SUB
+
+FUNCTION dArtGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    druckArt = DRUCK_ARTEN[MAX(0, GTK_GET_SELECTED(dArt))]
+    druckWahlMerken()
+    druckNachziehen()
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION dWahlGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    druckGen = INT(GTK_GET_VALUE(dGen))
+    druckWahlMerken()
+    druckNachziehen()
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION dDruckerGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend OR LEN(druckDrucker) = 0 THEN RETURN FALSE
+    einstSetzen("drucken.drucker", druckDrucker[MAX(0, GTK_GET_SELECTED(dDrucker))])
+    RETURN FALSE
+END FUNCTION
+
+GTK_CONNECT(dArt, "changed", dArtGeaendert)
+GTK_CONNECT(dGen, "value-changed", dWahlGeaendert)
+GTK_CONNECT(dQuellen, "toggled", dWahlGeaendert)
+GTK_CONNECT(dBilder, "toggled", dWahlGeaendert)
+GTK_CONNECT(dRegister, "toggled", dWahlGeaendert)
+GTK_CONNECT(dDrucker, "changed", dDruckerGeaendert)

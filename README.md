@@ -88,6 +88,15 @@ als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
 - Ohne eigene Datei arbeitet man im **Entwurf**; *Speichern unter* macht eine
   daraus.
 - **Baum als Bild oder PDF** (`Strg+E`): PDF zum Drucken, PNG, oder SVG.
+- **Berichte zum Drucken** (`Strg+P`, der Drucker-Knopf über dem Baum oder
+  der auf der Karte): die **Ahnenliste** nach Kekulé (Generation für
+  Generation, wer zweimal vorkommt, steht beim zweiten Mal als „siehe Nr. 8“),
+  die **Nachfahrenliste** mit Nummern wie 1.2.1 samt Ehepartnern und deren
+  Eltern, und das **Personenblatt** – alles über eine Person auf einer Seite,
+  mit Bild. Links wählt man Bericht, Generationen, Quellen, Bilder und das
+  Namensverzeichnis; in der Mitte steht die Vorschau, die jeder Änderung im
+  Stammbaum folgt. *Drucken* geht an den gewählten Drucker, *Als PDF …*
+  sichert die Datei.
 - Im Menü liegt eine **Beispielfamilie** zum Ausprobieren – die Familie
   Brenner aus Thüringen, vollständig erfunden.
 
@@ -109,7 +118,7 @@ dhrt test tests/pruef
 ```
 
 Die Rechenkerne (Daten, GEDCOM, Verwandtschaft, Verbinden, Quellen, Orte,
-Bilder, Lage des Baums, Farben) sind
+Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es
 sieht.

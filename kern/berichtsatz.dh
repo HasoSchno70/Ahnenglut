@@ -1,0 +1,617 @@
+' Ahnenglut -- einen Bericht auf Seiten setzen (A4, PDF)
+'
+' Zwei Gaenge: erst wird jeder Teil des Berichts in Bloecke zerlegt und auf
+' Seiten verteilt (`Stueck`e mit Seite und Lage), dann -- wenn feststeht, wie
+' viele Seiten es sind -- alles in ein PDF gezeichnet, samt "Seite 2 von 5".
+' Ein Eintrag wird nicht ueber zwei Seiten gerissen, eine Ueberschrift bleibt
+' bei dem, was darunter steht; das Namensverzeichnis steht in zwei Spalten.
+'
+' Ein Zeichen, das keine Schrift hat (ein chinesischer Name, ein Emoji), wird
+' als "?" gesetzt statt den ganzen Bericht scheitern zu lassen.
+'
+' Ohne Oberflaeche; braucht pdf und bericht.
+
+CONST SEITE_B = 210.0
+CONST SEITE_H = 297.0
+CONST RAND_LINKS = 22.0
+CONST RAND_RECHTS = 20.0
+CONST RAND_OBEN = 20.0
+CONST RAND_UNTEN = 22.0
+CONST NR_BREIT = 15.0               ' die Spalte fuer die Nummer vor dem Namen
+CONST EINZUG_MM = 6.0               ' je Generation in der Nachfahrenliste
+CONST EINZUG_HOECHSTENS = 8         ' tiefer rueckt nichts mehr ein
+CONST LISTENBILD_B = 13.0           ' das Porträt in einer Liste
+CONST BLATTBILD_B = 42.0            ' das Porträt auf dem Personenblatt
+CONST REIHENBILD_H = 40.0           ' Bilder in einer Reihe
+CONST BEZEICHNUNG_B = 32.0          ' links in einer Zeile mit Bezeichnung
+CONST SPALTEN_LUECKE = 8.0
+CONST DRUCK_DPI = 240               ' so fein werden Bilder eingesetzt
+
+' Farben auf dem Papier (wie das helle Thema)
+FUNCTION druckFarbe(name AS STRING) AS INTEGER
+    SELECT CASE name
+        CASE "tinte"
+            RETURN RGB(43, 40, 36)
+        CASE "leise"
+            RETURN RGB(106, 97, 85)
+        CASE "akzent"
+            RETURN RGB(168, 65, 15)
+        CASE "linie"
+            RETURN RGB(206, 196, 180)
+        CASE "rahmen"
+            RETURN RGB(150, 140, 125)
+    END SELECT
+    RETURN RGB(0, 0, 0)
+END FUNCTION
+
+' Etwas, das auf einer Seite steht
+CLASS Stueck
+    DIM seite AS INTEGER
+    DIM teil AS INTEGER             ' zu welchem Teil des Berichts (-1 = Rahmen der Seite)
+    DIM art AS STRING               ' "text", "linie", "bild", "rahmen"
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM w AS FLOAT
+    DIM h AS FLOAT
+    DIM text AS STRING              ' bei "bild" der Pfad
+    DIM schrift AS STRING
+    DIM groesse AS FLOAT
+    DIM farbe AS STRING
+END CLASS
+
+' Was zusammen gesetzt wird: die Stuecke liegen ab y = 0
+CLASS Block
+    DIM stuecke AS ARRAY OF Stueck
+    DIM hoehe AS FLOAT
+    DIM vor AS FLOAT                ' Abstand davor (faellt oben auf einer Seite weg)
+    DIM mitNaechstem AS BOOLEAN     ' nicht von dem trennen, was folgt
+    DIM spalten AS INTEGER          ' 1 oder 2 (Namensverzeichnis)
+    DIM teil AS INTEGER
+END CLASS
+
+CLASS Satz
+    DIM p AS PDF
+    DIM stuecke AS ARRAY OF Stueck
+    DIM seiten AS INTEGER
+    DIM seite AS INTEGER
+    DIM y AS FLOAT
+    DIM spalten AS INTEGER
+    DIM spalte AS INTEGER
+    DIM spaltenOben AS FLOAT
+    DIM kurz AS STRING
+    DIM stand AS STRING
+    DIM schrift AS STRING
+    DIM groesse AS FLOAT
+    DIM bilder AS MAP OF IMAGE      ' Pfad -> das geladene Bild
+    DIM kaputt AS ARRAY OF STRING   ' Bilder, die sich nicht laden liessen
+    DIM ersetzt AS INTEGER          ' Zeichen, die keine Schrift hat
+    DIM nameX AS FLOAT              ' wo der Name des letzten Eintrags steht (fuer seine Partner)
+END CLASS
+
+FUNCTION textBreite() AS FLOAT
+    RETURN SEITE_B - RAND_LINKS - RAND_RECHTS
+END FUNCTION
+
+FUNCTION zeilenHoehe(groesse AS FLOAT) AS FLOAT
+    RETURN groesse * 0.3528 * 1.32
+END FUNCTION
+
+' --- Schrift und Breite -----------------------------------------------------------
+
+SUB schriftSetzen(s AS Satz, schrift AS STRING, groesse AS FLOAT)
+    IF s.schrift = schrift AND s.groesse = groesse THEN RETURN
+    PDF_SET_FONT(s.p, schrift, groesse)
+    s.schrift = schrift
+    s.groesse = groesse
+END SUB
+
+FUNCTION breite(s AS Satz, text AS STRING, schrift AS STRING, groesse AS FLOAT) AS FLOAT
+    schriftSetzen(s, schrift, groesse)
+    RETURN PDF_TEXT_WIDTH(s.p, text)
+END FUNCTION
+
+' Der Text, wie die Schrift ihn setzen kann: was ihr fehlt, wird "?"
+FUNCTION druckbar$(s AS Satz, text AS STRING, schrift AS STRING) AS STRING
+    schriftSetzen(s, schrift, IIF(s.groesse > 0, s.groesse, 10.0))
+    TRY
+        PDF_TEXT_WIDTH(s.p, text)
+        RETURN text
+    CATCH e
+    END TRY
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(text) - 1
+        DIM c AS STRING = MID$(text, i, 1)
+        TRY
+            PDF_TEXT_WIDTH(s.p, c)
+            aus = aus + c
+        CATCH e
+            aus = aus + "?"
+            s.ersetzt = s.ersetzt + 1
+        END TRY
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' In Zeilen, die nicht breiter als `breit` sind; ein Wort, das allein zu
+' lang ist, wird geteilt
+FUNCTION umbrechen(s AS Satz, text AS STRING, schrift AS STRING, groesse AS FLOAT, breit AS FLOAT) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    text = druckbar$(s, text, schrift)
+    schriftSetzen(s, schrift, groesse)
+    DIM absatz AS STRING
+    FOR EACH absatz IN SPLIT$(nurLF$(text), LF)
+        DIM zeile AS STRING = ""
+        DIM wort AS STRING
+        FOR EACH wort IN SPLIT$(absatz, " ")
+            IF wort = "" THEN CONTINUE
+            DIM probe AS STRING = IIF(zeile = "", wort, zeile + " " + wort)
+            IF PDF_TEXT_WIDTH(s.p, probe) <= breit THEN
+                zeile = probe
+            ELSE
+                IF zeile <> "" THEN ARRAY_PUSH(aus, zeile)
+                WHILE LEN(wort) > 1 AND PDF_TEXT_WIDTH(s.p, wort) > breit
+                    DIM n AS INTEGER = LEN(wort) - 1
+                    WHILE n > 1 AND PDF_TEXT_WIDTH(s.p, LEFT$(wort, n)) > breit
+                        n = n - 1
+                    WEND
+                    ARRAY_PUSH(aus, LEFT$(wort, n))
+                    wort = MID$(wort, n)
+                WEND
+                zeile = wort
+            END IF
+        NEXT
+        ARRAY_PUSH(aus, zeile)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Bilder ------------------------------------------------------------------------
+
+' Das Bild, verkleinert auf das, was gedruckt gebraucht wird; NIL = laesst sich nicht laden
+FUNCTION druckBild(s AS Satz, pfad AS STRING) AS IMAGE
+    IF MAPHAS(s.bilder, pfad) THEN RETURN s.bilder[pfad]
+    IF ARRAY_INDEXOF(s.kaputt, pfad) >= 0 THEN RETURN NIL
+    TRY
+        DIM b AS IMAGE = LOADIMAGE(pfad)
+        DIM w AS INTEGER = IMAGE_WIDTH(b)
+        DIM h AS INTEGER = IMAGE_HEIGHT(b)
+        ' kein Bild wird breiter als das Blatt gebraucht
+        DIM ziel AS INTEGER = INT(textBreite() / 25.4 * DRUCK_DPI)
+        IF w > ziel THEN
+            DIM klein AS IMAGE = IMAGE_SCALE(b, ziel, MAX(1, h * ziel \ w))
+            IMAGE_FREE(b)
+            b = klein
+        END IF
+        s.bilder[pfad] = b
+        RETURN b
+    CATCH e
+        ARRAY_PUSH(s.kaputt, pfad)
+    END TRY
+    RETURN NIL
+END FUNCTION
+
+' Hoehe zu einer Breite, nach dem Seitenverhaeltnis; 0 = kein Bild
+FUNCTION bildHoehe(s AS Satz, pfad AS STRING, breit AS FLOAT) AS FLOAT
+    IF pfad = "" THEN RETURN 0
+    DIM b AS IMAGE = druckBild(s, pfad)
+    IF b = NIL THEN RETURN 0
+    RETURN breit * IMAGE_HEIGHT(b) / MAX(1, IMAGE_WIDTH(b))
+END FUNCTION
+
+SUB satzBilderFrei(s AS Satz)
+    DIM k AS STRING
+    FOR EACH k IN MAPKEYS(s.bilder)
+        IMAGE_FREE(s.bilder[k])
+    NEXT
+    DIM leer AS MAP OF IMAGE
+    s.bilder = leer
+END SUB
+
+' --- Stuecke -------------------------------------------------------------------------
+
+FUNCTION stueck(bl AS Block, art AS STRING, x AS FLOAT, y AS FLOAT, w AS FLOAT, h AS FLOAT) AS Stueck
+    DIM st AS Stueck = NEW Stueck()
+    st.art = art
+    st.x = x
+    st.y = y
+    st.w = w
+    st.h = h
+    st.teil = bl.teil
+    ARRAY_PUSH(bl.stuecke, st)
+    RETURN st
+END FUNCTION
+
+' Eine Zeile Text; liefert ihre Breite
+FUNCTION textStueck(s AS Satz, bl AS Block, text AS STRING, x AS FLOAT, y AS FLOAT, schrift AS STRING, groesse AS FLOAT, farbe AS STRING) AS FLOAT
+    DIM t AS STRING = druckbar$(s, text, schrift)
+    DIM w AS FLOAT = breite(s, t, schrift, groesse)
+    DIM st AS Stueck = stueck(bl, "text", x, y, w, zeilenHoehe(groesse))
+    st.text = t
+    st.schrift = schrift
+    st.groesse = groesse
+    st.farbe = farbe
+    RETURN w
+END FUNCTION
+
+' Umbrochene Zeilen ab y; liefert das y darunter
+FUNCTION zeilenStuecke(s AS Satz, bl AS Block, text AS STRING, x AS FLOAT, y AS FLOAT, breit AS FLOAT, schrift AS STRING, groesse AS FLOAT, farbe AS STRING) AS FLOAT
+    DIM z AS STRING
+    FOR EACH z IN umbrechen(s, text, schrift, groesse, breit)
+        textStueck(s, bl, z, x, y, schrift, groesse, farbe)
+        y = y + zeilenHoehe(groesse)
+    NEXT
+    RETURN y
+END FUNCTION
+
+FUNCTION blockNeu(teil AS INTEGER, vor AS FLOAT) AS Block
+    DIM bl AS Block = NEW Block()
+    bl.teil = teil
+    bl.vor = vor
+    bl.spalten = 1
+    RETURN bl
+END FUNCTION
+
+' --- Teile in Bloecke ------------------------------------------------------------------
+
+FUNCTION teilBloecke(s AS Satz, t AS BerichtTeil, nr AS INTEGER, voriger AS STRING) AS ARRAY OF Block
+    DIM aus AS ARRAY OF Block
+    DIM voll AS FLOAT = textBreite()
+    DIM bl AS Block
+    DIM y AS FLOAT
+    SELECT CASE t.art
+        CASE "ueber"
+            bl = blockNeu(nr, IIF(voriger = "", 0.0, 5.5))
+            y = zeilenStuecke(s, bl, t.name, 0, 0, voll, "serif-fett", 13, "akzent")
+            DIM li AS Stueck = stueck(bl, "linie", 0, y + 0.8, voll, 0)
+            li.farbe = "linie"
+            bl.hoehe = y + 2.8
+            bl.mitNaechstem = TRUE
+            ARRAY_PUSH(aus, bl)
+        CASE "eintrag"
+            bl = blockNeu(nr, IIF(voriger = "ueber" OR voriger = "", 0.0, 2.6))
+            DIM ein AS FLOAT = MIN(t.einzug, EINZUG_HOECHSTENS) * EINZUG_MM
+            ' die Nummer rechtsbuendig vor dem Namen; eine lange (1.2.1.3) schiebt ihn weiter
+            DIM nt AS STRING = druckbar$(s, t.nr, "sans-fett")
+            DIM nw AS FLOAT = breite(s, nt, "sans-fett", 9)
+            DIM x AS FLOAT = ein + MAX(NR_BREIT, nw + 2.5)
+            s.nameX = x
+            textStueck(s, bl, nt, x - 2.5 - nw, 0.55, "sans-fett", 9, "leise")
+            DIM rechts AS FLOAT = voll
+            DIM bh AS FLOAT = bildHoehe(s, t.bild, LISTENBILD_B)
+            IF bh > 0 THEN
+                DIM bs AS Stueck = stueck(bl, "bild", voll - LISTENBILD_B, 0.6, LISTENBILD_B, bh)
+                bs.text = t.bild
+                rechts = voll - LISTENBILD_B - 4
+            END IF
+            DIM namenZeilen AS ARRAY OF STRING = umbrechen(s, t.name, "serif-fett", 11, rechts - x)
+            y = 0
+            DIM i AS INTEGER
+            FOR i = 0 TO LEN(namenZeilen) - 1
+                DIM w AS FLOAT = textStueck(s, bl, namenZeilen[i], x, y, "serif-fett", 11, "tinte")
+                ' der Zusatz ("siehe Nr. 12") hinter dem Namen, wenn er passt
+                IF i = LEN(namenZeilen) - 1 AND t.zusatz <> "" THEN
+                    DIM zw AS FLOAT = breite(s, druckbar$(s, t.zusatz, "sans-kursiv"), "sans-kursiv", 9)
+                    IF x + w + 3 + zw <= rechts THEN
+                        textStueck(s, bl, t.zusatz, x + w + 3, y + 0.55, "sans-kursiv", 9, "leise")
+                    ELSE
+                        y = y + zeilenHoehe(11)
+                        textStueck(s, bl, t.zusatz, x, y, "sans-kursiv", 9, "leise")
+                        y = y - zeilenHoehe(11) + zeilenHoehe(9)
+                    END IF
+                END IF
+                y = y + zeilenHoehe(11)
+            NEXT
+            DIM z AS STRING
+            FOR EACH z IN t.zeilen
+                y = zeilenStuecke(s, bl, z, x, y, rechts - x, "sans", 9.5, "tinte")
+            NEXT
+            IF LEN(t.klein) > 0 THEN y = y + 0.6
+            FOR EACH z IN t.klein
+                y = zeilenStuecke(s, bl, z, x, y, rechts - x, "sans-kursiv", 8, "leise")
+            NEXT
+            bl.hoehe = MAX(y, bh + 0.6)
+            ARRAY_PUSH(aus, bl)
+        CASE "partner"
+            bl = blockNeu(nr, 1.2)
+            DIM px AS FLOAT = IIF(s.nameX > 0, s.nameX, MIN(t.einzug, EINZUG_HOECHSTENS) * EINZUG_MM + NR_BREIT) + 4
+            DIM kopf AS STRING = "⚭" + IIF(t.zusatz = "", "", " " + t.zusatz)
+            DIM kw AS FLOAT = textStueck(s, bl, kopf, px, 0.4, "sans", 9.5, "akzent")
+            DIM pz AS ARRAY OF STRING = umbrechen(s, t.name, "serif-fett", 10.5, voll - px - kw - 2.5)
+            y = 0
+            DIM pz1 AS STRING
+            FOR EACH pz1 IN pz
+                textStueck(s, bl, pz1, px + kw + 2.5, y, "serif-fett", 10.5, "tinte")
+                y = y + zeilenHoehe(10.5)
+            NEXT
+            DIM z2 AS STRING
+            FOR EACH z2 IN t.zeilen
+                y = zeilenStuecke(s, bl, z2, px + kw + 2.5, y, voll - px - kw - 2.5, "sans", 9, "leise")
+            NEXT
+            bl.hoehe = y
+            ARRAY_PUSH(aus, bl)
+        CASE "daten"
+            DIM db AS FLOAT = bildHoehe(s, t.bild, BLATTBILD_B)
+            DIM wertBreit AS FLOAT = voll - BEZEICHNUNG_B - IIF(db > 0, BLATTBILD_B + 6, 0)
+            IF db > 0 THEN
+                ' mit Bild: alles ein Block, das Bild rechts
+                bl = blockNeu(nr, IIF(voriger = "", 2.0, 0.0))
+                DIM ds AS Stueck = stueck(bl, "bild", voll - BLATTBILD_B, 0, BLATTBILD_B, db)
+                ds.text = t.bild
+                DIM dr AS Stueck = stueck(bl, "rahmen", voll - BLATTBILD_B, 0, BLATTBILD_B, db)
+                dr.farbe = "rahmen"
+                y = 0
+                DIM dz AS STRING
+                FOR EACH dz IN t.zeilen
+                    y = datenZeileSetzen(s, bl, dz, y, wertBreit)
+                NEXT
+                bl.hoehe = MAX(y, db) + 1.5
+                ARRAY_PUSH(aus, bl)
+            ELSE
+                DIM k AS INTEGER
+                FOR k = 0 TO LEN(t.zeilen) - 1
+                    bl = blockNeu(nr, IIF(k = 0 AND voriger <> "ueber" AND voriger <> "", 2.0, 0.0))
+                    bl.hoehe = datenZeileSetzen(s, bl, t.zeilen[k], 0, wertBreit)
+                    ' die ersten zwei Zeilen bleiben zusammen
+                    bl.mitNaechstem = k = 0 AND LEN(t.zeilen) > 1
+                    ARRAY_PUSH(aus, bl)
+                NEXT
+            END IF
+        CASE "absatz"
+            DIM az AS ARRAY OF STRING = umbrechen(s, t.name, "sans", 10, voll)
+            DIM j AS INTEGER
+            FOR j = 0 TO LEN(az) - 1
+                bl = blockNeu(nr, 0.0)
+                textStueck(s, bl, az[j], 0, 0, "sans", 10, "tinte")
+                bl.hoehe = zeilenHoehe(10)
+                bl.mitNaechstem = j = 0 AND LEN(az) > 1
+                ARRAY_PUSH(aus, bl)
+            NEXT
+        CASE "bilder"
+            ' Reihen von Bildern gleicher Hoehe, darunter die Unterschrift
+            DIM reihe AS ARRAY OF INTEGER
+            DIM rb AS FLOAT = 0
+            DIM m AS INTEGER
+            FOR m = 0 TO LEN(t.bilder) - 1
+                DIM h0 AS FLOAT = bildHoehe(s, t.bilder[m], 100)
+                IF h0 <= 0 THEN CONTINUE
+                DIM bw AS FLOAT = REIHENBILD_H * 100 / h0
+                IF bw > voll THEN bw = voll
+                IF LEN(reihe) > 0 AND rb + 5 + bw > voll THEN
+                    ARRAY_PUSH(aus, bildReihe(s, t, nr, reihe))
+                    reihe = []
+                    rb = 0
+                END IF
+                ARRAY_PUSH(reihe, m)
+                rb = rb + IIF(rb > 0, 5.0, 0.0) + bw
+            NEXT
+            IF LEN(reihe) > 0 THEN ARRAY_PUSH(aus, bildReihe(s, t, nr, reihe))
+        CASE "register"
+            DIM sp AS FLOAT = (voll - SPALTEN_LUECKE) / 2
+            bl = blockNeu(nr, 0.0)
+            bl.spalten = 2
+            DIM rn AS STRING = druckbar$(s, t.nr, "sans")
+            DIM rnw AS FLOAT = breite(s, rn, "sans", 8.5)
+            DIM name AS STRING = t.name + IIF(t.zusatz = "", "", " (" + t.zusatz + ")")
+            DIM rz AS ARRAY OF STRING = umbrechen(s, name, "sans", 8.5, sp - rnw - 3)
+            y = 0
+            DIM r1 AS STRING
+            FOR EACH r1 IN rz
+                textStueck(s, bl, r1, 0, y, "sans", 8.5, "tinte")
+                y = y + zeilenHoehe(8.5)
+            NEXT
+            textStueck(s, bl, rn, sp - rnw, y - zeilenHoehe(8.5), "sans", 8.5, "akzent")
+            bl.hoehe = y + 0.4
+            ' die Ueberschrift steht nicht mit nur einem Namen unten auf einer Seite
+            bl.mitNaechstem = voriger = "ueber"
+            ARRAY_PUSH(aus, bl)
+    END SELECT
+    RETURN aus
+END FUNCTION
+
+' "Bezeichnung<TAB>Wert": links leise, rechts umbrochen; liefert das y darunter
+FUNCTION datenZeileSetzen(s AS Satz, bl AS Block, zeile AS STRING, y AS FLOAT, wertBreit AS FLOAT) AS FLOAT
+    DIM tab AS INTEGER = INSTR(zeile, CHR$(9))
+    DIM was AS STRING = IIF(tab >= 0, LEFT$(zeile, MAX(0, tab)), "")
+    DIM wert AS STRING = IIF(tab >= 0, MID$(zeile, tab + 1), zeile)
+    IF was <> "" THEN zeilenStuecke(s, bl, was, 0, y + 0.3, BEZEICHNUNG_B - 2, "sans", 8.5, "leise")
+    RETURN zeilenStuecke(s, bl, wert, BEZEICHNUNG_B, y, wertBreit, "sans", 10, "tinte") + 0.5
+END FUNCTION
+
+FUNCTION bildReihe(s AS Satz, t AS BerichtTeil, nr AS INTEGER, reihe AS ARRAY OF INTEGER) AS Block
+    DIM bl AS Block = blockNeu(nr, 2.0)
+    DIM x AS FLOAT = 0
+    DIM unten AS FLOAT = REIHENBILD_H
+    DIM m AS INTEGER
+    FOR EACH m IN reihe
+        DIM bw AS FLOAT = MIN(textBreite(), REIHENBILD_H * 100 / bildHoehe(s, t.bilder[m], 100))
+        DIM bh AS FLOAT = bildHoehe(s, t.bilder[m], bw)
+        DIM st AS Stueck = stueck(bl, "bild", x, 0, bw, bh)
+        st.text = t.bilder[m]
+        DIM ra AS Stueck = stueck(bl, "rahmen", x, 0, bw, bh)
+        ra.farbe = "rahmen"
+        DIM unter AS FLOAT = zeilenStuecke(s, bl, t.zeilen[m], x, bh + 1.2, MAX(bw, 30.0), "sans-kursiv", 8, "leise")
+        unten = MAX(unten, unter)
+        x = x + MAX(bw, 30.0) + 5
+    NEXT
+    bl.hoehe = unten + 1
+    RETURN bl
+END FUNCTION
+
+' --- Auf die Seiten ---------------------------------------------------------------------
+
+FUNCTION inhaltOben(seite AS INTEGER) AS FLOAT
+    RETURN RAND_OBEN + IIF(seite > 1, 2.0, 0.0)
+END FUNCTION
+
+FUNCTION inhaltUnten() AS FLOAT
+    RETURN SEITE_H - RAND_UNTEN
+END FUNCTION
+
+FUNCTION spaltenBreit(s AS Satz) AS FLOAT
+    IF s.spalten = 2 THEN RETURN (textBreite() - SPALTEN_LUECKE) / 2
+    RETURN textBreite()
+END FUNCTION
+
+SUB umbruch(s AS Satz)
+    IF s.spalten = 2 AND s.spalte = 0 THEN
+        s.spalte = 1
+        s.y = s.spaltenOben
+        RETURN
+    END IF
+    s.seite = s.seite + 1
+    s.y = inhaltOben(s.seite)
+    s.spalte = 0
+    s.spaltenOben = s.y
+END SUB
+
+FUNCTION obenAufSeite(s AS Satz) AS BOOLEAN
+    RETURN s.y <= IIF(s.spalte = 1, s.spaltenOben, inhaltOben(s.seite)) + 0.01
+END FUNCTION
+
+SUB blockSetzen(s AS Satz, bl AS Block)
+    IF bl.spalten <> s.spalten THEN
+        s.spalten = bl.spalten
+        s.spalte = 0
+        s.spaltenOben = s.y
+    END IF
+    DIM vor AS FLOAT = IIF(obenAufSeite(s), 0.0, bl.vor)
+    IF s.y + vor + bl.hoehe > inhaltUnten() AND NOT obenAufSeite(s) THEN
+        umbruch(s)
+        vor = 0
+    END IF
+    s.y = s.y + vor
+    DIM x0 AS FLOAT = RAND_LINKS + s.spalte * (spaltenBreit(s) + SPALTEN_LUECKE)
+    DIM st AS Stueck
+    FOR EACH st IN bl.stuecke
+        st.seite = s.seite
+        st.x = st.x + x0
+        st.y = st.y + s.y
+        ARRAY_PUSH(s.stuecke, st)
+    NEXT
+    s.y = s.y + bl.hoehe
+END SUB
+
+' Bloecke, die zusammengehoeren, kommen auf eine Seite, wenn sie zusammen
+' auf eine passen
+SUB bloeckeSetzen(s AS Satz, bloecke AS ARRAY OF Block)
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(bloecke)
+        DIM j AS INTEGER = i
+        DIM summe AS FLOAT = bloecke[i].hoehe + IIF(obenAufSeite(s), 0.0, bloecke[i].vor)
+        WHILE bloecke[j].mitNaechstem AND j + 1 < LEN(bloecke)
+            j = j + 1
+            summe = summe + bloecke[j].vor + bloecke[j].hoehe
+        WEND
+        IF bloecke[i].spalten = s.spalten AND s.y + summe > inhaltUnten() AND NOT obenAufSeite(s) THEN
+            IF summe <= inhaltUnten() - inhaltOben(2) THEN umbruch(s)
+        END IF
+        DIM k AS INTEGER
+        FOR k = i TO j
+            blockSetzen(s, bloecke[k])
+        NEXT
+        i = j + 1
+    WEND
+END SUB
+
+' Der ganze Bericht als PDF; liefert den Satz (s.p ist das PDF, s.seiten die Zahl)
+FUNCTION berichtSetzen(r AS Bericht) AS Satz
+    DIM s AS Satz = NEW Satz()
+    s.p = PDF_NEW("a4")
+    PDF_TITLE(s.p, r.titel + " – " + r.untertitel)
+    s.seite = 1
+    s.spalten = 1
+    s.kurz = r.kurz
+    s.stand = r.stand
+
+    ' der Kopf der ersten Seite
+    DIM kopf AS Block = blockNeu(-1, 0)
+    DIM y AS FLOAT = zeilenStuecke(s, kopf, r.titel, 0, 0, textBreite(), "serif-fett", 22, "tinte")
+    y = zeilenStuecke(s, kopf, r.untertitel, 0, y + 1, textBreite(), "sans", 10.5, "leise")
+    DIM li AS Stueck = stueck(kopf, "linie", 0, y + 2.5, textBreite(), 0)
+    li.farbe = "akzent"
+    kopf.hoehe = y + 8
+    s.y = inhaltOben(1)
+    blockSetzen(s, kopf)
+
+    DIM bloecke AS ARRAY OF Block
+    DIM voriger AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(r.teile) - 1
+        DIM t AS BerichtTeil = r.teile[i]
+        DIM neu AS ARRAY OF Block = teilBloecke(s, t, i, voriger)
+        ' ein Ehepartner bleibt bei dem Eintrag davor
+        IF LEN(neu) > 0 AND i + 1 < LEN(r.teile) THEN
+            IF r.teile[i + 1].art = "partner" THEN neu[LEN(neu) - 1].mitNaechstem = TRUE
+        END IF
+        DIM bl AS Block
+        FOR EACH bl IN neu
+            ARRAY_PUSH(bloecke, bl)
+        NEXT
+        voriger = t.art
+    NEXT
+    bloeckeSetzen(s, bloecke)
+    s.seiten = s.seite
+    satzZeichnen(s)
+    RETURN s
+END FUNCTION
+
+' Zweiter Gang: Seite fuer Seite ins PDF, mit Kopf und Fuss
+SUB satzZeichnen(s AS Satz)
+    s.schrift = ""
+    DIM n AS INTEGER
+    FOR n = 1 TO s.seiten
+        IF n > 1 THEN PDF_PAGE(s.p)
+        seitenRahmen(s, n)
+        DIM st AS Stueck
+        FOR EACH st IN s.stuecke
+            IF st.seite = n THEN stueckZeichnen(s, st)
+        NEXT
+    NEXT
+END SUB
+
+SUB seitenRahmen(s AS Satz, n AS INTEGER)
+    DIM fuss AS FLOAT = SEITE_H - RAND_UNTEN + 7
+    PDF_LINE_WIDTH(s.p, 0.2)
+    PDF_SET_COLOR(s.p, druckFarbe("linie"))
+    PDF_LINE(s.p, RAND_LINKS, fuss - 1.5, SEITE_B - RAND_RECHTS, fuss - 1.5)
+    schriftSetzen(s, "sans", 8)
+    PDF_SET_COLOR(s.p, druckFarbe("leise"))
+    PDF_TEXT(s.p, RAND_LINKS, fuss, druckbar$(s, "Ahnenglut" + IIF(s.stand = "", "", " · Stand " + s.stand), "sans"))
+    DIM sz AS STRING = "Seite " + STR$(n) + " von " + STR$(s.seiten)
+    schriftSetzen(s, "sans", 8)
+    PDF_TEXT(s.p, SEITE_B - RAND_RECHTS - PDF_TEXT_WIDTH(s.p, sz), fuss, sz)
+    IF n > 1 THEN
+        DIM k AS STRING = druckbar$(s, s.kurz, "sans")
+        schriftSetzen(s, "sans", 8)
+        PDF_TEXT(s.p, RAND_LINKS, RAND_OBEN - 9, k)
+        PDF_SET_COLOR(s.p, druckFarbe("linie"))
+        PDF_LINE(s.p, RAND_LINKS, RAND_OBEN - 4.5, SEITE_B - RAND_RECHTS, RAND_OBEN - 4.5)
+    END IF
+END SUB
+
+SUB stueckZeichnen(s AS Satz, st AS Stueck)
+    SELECT CASE st.art
+        CASE "text"
+            schriftSetzen(s, st.schrift, st.groesse)
+            PDF_SET_COLOR(s.p, druckFarbe(st.farbe))
+            PDF_TEXT(s.p, st.x, st.y, st.text)
+        CASE "linie"
+            PDF_LINE_WIDTH(s.p, IIF(st.farbe = "akzent", 0.5, 0.25))
+            PDF_SET_COLOR(s.p, druckFarbe(st.farbe))
+            PDF_LINE(s.p, st.x, st.y, st.x + st.w, st.y + st.h)
+        CASE "rahmen"
+            PDF_LINE_WIDTH(s.p, 0.2)
+            PDF_SET_COLOR(s.p, druckFarbe(st.farbe))
+            PDF_RECT(s.p, st.x, st.y, st.w, st.h)
+        CASE "bild"
+            DIM b AS IMAGE = druckBild(s, st.text)
+            IF b <> NIL THEN PDF_IMAGE(s.p, b, st.x, st.y, st.w, st.h)
+    END SELECT
+END SUB
+
+' Fertig: die Bilder sind im PDF, der Satz braucht sie nicht mehr
+SUB satzFrei(s AS Satz)
+    satzBilderFrei(s)
+    PDF_FREE(s.p)
+END SUB

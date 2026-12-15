@@ -248,6 +248,7 @@ END FUNCTION
 GTK_ADD(tatenBox, auftragKnopf("In die Mitte", "find-location-symbolic", "mitte", "Den Baum um diese Person stellen", ""))
 DIM kStamm AS GTKWIDGET = auftragKnopf("Stammperson", "starred-symbolic", "stamm", "Von dieser Person aus wird die Verwandtschaft gerechnet", "")
 GTK_ADD(tatenBox, kStamm)
+GTK_ADD(tatenBox, auftragKnopf("", "document-print-symbolic", "personenblatt", "Ein Personenblatt drucken: alles über diese Person auf einem Blatt", ""))
 GTK_ADD(tatenBox, GTK_BOX(FALSE, 0), expand: TRUE)
 GTK_ADD(tatenBox, auftragKnopf("", "user-trash-symbolic", "loeschen", "Diese Person löschen …", "gefahr"))
 
@@ -312,6 +313,7 @@ END SUB
 
 SUB personZeigen()
     DIM p AS Person = gewaehlte()
+    druckNachziehen()
     GTK_SET_PROPERTY(pLeer, "visible", p = NIL)
     GTK_SET_PROPERTY(karte, "visible", p <> NIL)
     IF p = NIL THEN
@@ -900,6 +902,10 @@ SUB karteTun(auftrag AS STRING)
     SELECT CASE was
         CASE "m"
             medienTun(auftrag)
+        CASE "druck"
+            druckTun(auftrag)
+        CASE "personenblatt"
+            druckZeigen("person")
         CASE "verbinden"
             ' "verbinden:vater", "verbinden:kind:F3", "verbinden:ehe" ...
             IF LEN(t) > 1 THEN wahlOeffnen(IIF(t[1] = "ehe", "partner", t[1]), IIF(LEN(t) > 2, t[2], ""))
