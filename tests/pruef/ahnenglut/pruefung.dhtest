@@ -1,0 +1,154 @@
+' Angaben pruefen (kern/pruefung.dh) und Rechnen mit Tagen (kern/kalender.dh):
+' was ein Fehler ist, was ein Hinweis, was ungenaue Daten offen lassen, und
+' dass "Stimmt so" in der Datei bleibt.
+
+=== kalender
+IMPORT "ag.dh"
+' der Tag der Umstellung: auf Donnerstag, den 4. Oktober folgte Freitag, der 15.
+PRINT tagJulian(4, 10, 1582) + 1 = tagGregor(15, 10, 1582); " "; WOCHENTAGE[wochentag(tagGregor(15, 10, 1582))]
+PRINT WOCHENTAGE[wochentag(tagGregor(15, 12, 2026))]; " "; WOCHENTAGE[wochentag(tagGregor(1, 1, 1800))]
+DIM j AS ARRAY OF INTEGER = ausTagJulian(tagGregor(15, 12, 2026))
+PRINT "julianisch "; j[0]; "."; j[1]; "."; j[2]; ", Abstand "; kalenderAbstand(1582); " "; kalenderAbstand(1700); " "; kalenderAbstand(1900); " "; kalenderAbstand(2026)
+DIM g AS ARRAY OF INTEGER = ausTagGregor(tagJulian(29, 2, 1700))
+PRINT "29.2.1700 julianisch = "; g[0]; "."; g[1]; "."; g[2]
+DIM s AS STRING
+FOR EACH s IN ["12 MAR 1850", "MAR 1850", "1850", "ABT 1850", "CAL 1850", "BEF 1900", "AFT 1900", "BET 1850 AND 1855", "FROM 1916 TO 1918", "FROM 1916", "TO 1918", "INT 1850 (um Ostern)", "@#DJULIAN@ 1 JAN 1700", "(Michaelis 1790)", ""]
+    DIM sp AS ARRAY OF INTEGER = datumSpanne(s)
+    IF LEN(sp) = 0 THEN
+        PRINT "["; s; "] -> nichts"
+    ELSE
+        PRINT "["; s; "] -> "; zeigen$(sp[0]); " bis "; zeigen$(sp[1])
+    END IF
+NEXT
+
+FUNCTION zeigen$(n AS INTEGER) AS STRING
+    IF n = TAG_FRUEHESTENS THEN RETURN "jeher"
+    IF n = TAG_SPAETESTENS THEN RETURN "immer"
+    DIM d AS ARRAY OF INTEGER = ausTagGregor(n)
+    RETURN STR$(d[0]) + "." + STR$(d[1]) + "." + STR$(d[2])
+END FUNCTION
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+TRUE Freitag
+Dienstag Mittwoch
+julianisch 2.12.2026, Abstand 10 11 13 13
+29.2.1700 julianisch = 11.3.1700
+[12 MAR 1850] -> 12.3.1850 bis 12.3.1850
+[MAR 1850] -> 1.3.1850 bis 31.3.1850
+[1850] -> 1.1.1850 bis 31.12.1850
+[ABT 1850] -> 1.1.1845 bis 31.12.1855
+[CAL 1850] -> 1.1.1849 bis 31.12.1851
+[BEF 1900] -> jeher bis 31.12.1899
+[AFT 1900] -> 1.1.1901 bis immer
+[BET 1850 AND 1855] -> 1.1.1850 bis 31.12.1855
+[FROM 1916 TO 1918] -> 1.1.1916 bis 31.12.1918
+[FROM 1916] -> 1.1.1916 bis immer
+[TO 1918] -> jeher bis 31.12.1918
+[INT 1850 (um Ostern)] -> 1.1.1850 bis 31.12.1850
+[@#DJULIAN@ 1 JAN 1700] -> 11.1.1700 bis 11.1.1700
+[(Michaelis 1790)] -> nichts
+[] -> nichts
+
+=== fehler und hinweise
+IMPORT "ag.dh"
+DIM b AS Stammbaum = gedcomLesen(familie$())
+DIM f AS Befund
+FOR EACH f IN angabenPruefen(b, tagGregor(15, 12, 2026))
+    PRINT IIF(f.fehler, "F ", "H "); f.text; "  ["; f.schluessel; "]"
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_familie.dh"
+--- erwartet
+F Johann Georg Alt: wäre über 112 Jahre alt geworden  [zualt:I9]
+F Friedrich Alt: Taufe vor der Geburt (* 12.05.1760, getauft 10.05.1760)  [taufevorgeburt:I10]
+F Friedrich Alt: Begräbnis vor dem Tod († 1820, begraben 1819)  [grabvortod:I10]
+F Wilhelm Alt: Tod vor der Geburt (* 1790, † 1780)  [todvorgeburt:I11]
+F Wilhelm Alt: Wohnort vor der Geburt (1770)  [vorgeburt:RESI:I11]
+F Ernst Alt: Auswanderung nach dem Tod (1855)  [nachtod:EMIG:I12]
+F Peter Probst: geboren nach dem Tod der Mutter Anna Kehr  [nachtodmutter:I4]
+F Anna Maria Probst: die Mutter Anna Kehr war bei der Geburt höchstens 10 Jahre alt  [mutterjung:I5]
+F Anna Maria Probst: der Vater Georg Probst war bei der Geburt höchstens 10 Jahre alt  [vaterjung:I5]
+F Christian Probst: geboren nach dem Tod der Mutter Anna Kehr  [nachtodmutter:I6]
+F Christian Probst: geboren mehr als zehn Monate nach dem Tod des Vaters Georg Probst  [nachtodvater:I6]
+F Maria Probst: nur 90 Tage nach Johann Probst geboren – Geschwister?  [dicht:I3:I7]
+F Luise Rand: bei der Heirat höchstens 10 Jahre alt  [heiratjung:I14:F2]
+F Karl Rand: Heirat nach dem eigenen Tod (1810)  [heiratnachtod:I15:F2]
+F Luise Rand: Scheidung vor der Heirat  [scheidungvorheirat:F2]
+H Ernst Alt: Taufe erst mit 4 Jahren – als Erwachsener getauft, oder ist es ein anderes Kind?  [spaetgetauft:I12]
+H Ernst Alt: Begräbnis erst 80 Tage nach dem Tod  [spaetbegraben:I12]
+H Heinrich Alt: Geburt: „Michaelis 1790“ ist kein Datum, das sich rechnen lässt  [textdatum:BIRT:I13]
+H Petra Einsam: kein Tod eingetragen – wäre heute 125 Jahre alt  [ohnetod:I17]
+H Petra Einsam: mit niemandem verbunden  [allein:I17]
+H Christian Probst: die Mutter Anna Kehr war bei der Geburt 51 Jahre alt  [mutteralt:I6]
+H Johann Friedrich Probst: ein Geschwister heißt auch Johann – starb Johann Probst vorher?  [gleichername:I3:I8]
+H Luise Rand: steht in einer Ehe als Mann, ist aber weiblich eingetragen  [geschlecht:I14:F2]
+H Karl Rand: steht in einer Ehe als Frau, ist aber männlich eingetragen  [geschlecht:I15:F2]
+
+=== ungenau ist kein fehler
+IMPORT "ag.dh"
+' dieselbe Familie, die Fehler mit "um", "vor", "zwischen" entschaerft
+DIM text AS STRING = familie$()
+text = REPLACE$(text, "2 DATE 1810" + LF + "0 @I6@", "2 DATE ABT 1812" + LF + "0 @I6@")
+text = REPLACE$(text, "2 DATE 1841", "2 DATE BEF 1841")
+text = REPLACE$(text, "2 DATE 1 JUN 1830", "2 DATE BET 1830 AND 1832")
+text = REPLACE$(text, "2 DATE 1702", "2 DATE ABT 1712")
+DIM b AS Stammbaum = gedcomLesen(text)
+DIM f AS Befund
+FOR EACH f IN angabenPruefen(b, tagGregor(15, 12, 2026))
+    IF f.fehler THEN PRINT "F "; f.text
+NEXT
+' die Beispielfamilie hat keine Fehler
+DIM n AS INTEGER = 0
+FOR EACH f IN angabenPruefen(beispiel(), tagGregor(15, 12, 2026))
+    IF f.fehler THEN n = n + 1
+NEXT
+PRINT "Fehler in der Beispielfamilie: "; n
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_familie.dh"
+--- erwartet
+F Friedrich Alt: Taufe vor der Geburt (* 12.05.1760, getauft 10.05.1760)
+F Friedrich Alt: Begräbnis vor dem Tod († 1820, begraben 1819)
+F Wilhelm Alt: Tod vor der Geburt (* 1790, † 1780)
+F Wilhelm Alt: Wohnort vor der Geburt (1770)
+F Ernst Alt: Auswanderung nach dem Tod (1855)
+F Christian Probst: geboren nach dem Tod der Mutter Anna Kehr
+F Christian Probst: geboren mehr als zehn Monate nach dem Tod des Vaters Georg Probst
+F Luise Rand: bei der Heirat höchstens 10 Jahre alt
+F Karl Rand: Heirat nach dem eigenen Tod (1810)
+F Luise Rand: Scheidung vor der Heirat
+Fehler in der Beispielfamilie: 0
+
+=== stimmt so bleibt in der datei
+IMPORT "ag.dh"
+DIM b AS Stammbaum = gedcomLesen(familie$())
+DIM heute AS INTEGER = tagGregor(15, 12, 2026)
+DIM vorher AS ARRAY OF Befund = angabenPruefen(b, heute)
+befundBestaetigen(b, vorher[0])
+befundBestaetigen(b, vorher[0])
+befundBestaetigen(b, vorher[LEN(vorher) - 1])
+PRINT LEN(vorher); " -> "; LEN(angabenPruefen(b, heute)); ", bestaetigt "; bestaetigtZahl(b)
+' gesichert und wieder gelesen: dieselben fehlen noch immer
+DIM text AS STRING = gedcomText$(b, "15 DEC 2026", "")
+DIM z AS STRING
+FOR EACH z IN SPLIT$(REPLACE$(text, CR, ""), LF)
+    IF INSTR(z, "_AG_GEPRUEFT") >= 0 THEN PRINT z
+NEXT
+DIM c AS Stammbaum = gedcomLesen(text)
+PRINT "wieder gelesen: "; LEN(angabenPruefen(c, heute)); ", bestaetigt "; bestaetigtZahl(c)
+PRINT "zurueck: "; bestaetigungenZurueck(c); " -> "; LEN(angabenPruefen(c, heute))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_familie.dh"
+--- erwartet
+24 -> 22, bestaetigt 2
+1 _AG_GEPRUEFT zualt:I9
+1 _AG_GEPRUEFT geschlecht:I15:F2
+wieder gelesen: 22, bestaetigt 2
+zurueck: 2 -> 24

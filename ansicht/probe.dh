@@ -400,6 +400,33 @@ FUNCTION probeWeiter() AS BOOLEAN
             karteTun("beteiligtweg:0")
             pz("wieder weg: " + STR$(LEN(bearbeitet.beteiligte)))
             karteTun("ereigniszu")
+        CASE 29
+            ' Pruefen: die Beispielfamilie hat nur Hinweise
+            pruefHeute = tagGregor(15, 12, 2026)
+            GTK_SET_CHECKED(kPruefen, TRUE)
+            pz("prüfen: " + mitte + " | " + GTK_GET_TEXT$(pruefSumme) + " | " + probeBefunde$())
+            ' Lena stirbt vor ihrer Geburt, ihr Sohn Emil kommt vor ihr zur Welt
+            personWaehlen(werHeisst$("Lena Brenner"), "liste")
+            GTK_SET_TEXT(eDatum[2], "1980")
+            personWaehlen(werHeisst$("Emil Wagner"), "liste")
+            GTK_SET_TEXT(eDatum[0], "1.4.1985")
+        CASE 30
+            pz("nachgezogen: " + GTK_GET_TEXT$(pruefSumme) + " | " + GTK_GET_TEXT$(pruefKopf) + " | " + probeBefunde$())
+            GTK_SNAPSHOT(pruefSeite, datenOrdner + "/pruefen.png")
+            karteTun("befund:0")
+            pz("ein Klick: " + vollerName$(gewaehlte()))
+            karteTun("befundok:0")
+            pz("stimmt so: " + GTK_GET_TEXT$(pruefSumme) + " | " + GTK_GET_TEXT$(statusLinks))
+            DIM inDatei AS STRING = REPLACE$(gedcomText$(b, "15 DEC 2026", ""), CR, "")
+            pz("vermerkt: " + STR$(INSTR(inDatei, "1 _AG_GEPRUEFT todvorgeburt:") >= 0))
+            karteTun("befundealle")
+            pz("wieder alle: " + GTK_GET_TEXT$(pruefSumme) + " | " + GTK_GET_TEXT$(statusLinks))
+            ' zu den Orten: die Pruefseite geht
+            mitteZeigen("orte")
+            pz("zu den Orten: Prüfseite zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(pruefSeite, "visible")) + ", Knopf gedrückt " + STR$(GTK_GET_CHECKED(kPruefen)))
+            ' F5 fuehrt zum Baum zurueck
+            artSetzen("ahnen")
+            pz("zurück: " + mitte + " | Seite zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(pruefSeite, "visible")))
         CASE ELSE
             pz("ende")
             beenden()
@@ -407,6 +434,17 @@ FUNCTION probeWeiter() AS BOOLEAN
     END SELECT
     GTK_TIMEOUT(250, probeWeiter)
     RETURN FALSE
+END FUNCTION
+
+' Die Befunde der Pruefseite: F fuer Fehler, H fuer Hinweise
+FUNCTION probeBefunde$() AS STRING
+    DIM teile AS ARRAY OF STRING
+    DIM f AS Befund
+    FOR EACH f IN befunde
+        ARRAY_PUSH(teile, IIF(f.fehler, "F ", "H ") + f.text)
+    NEXT
+    IF LEN(teile) = 0 THEN RETURN "(keine)"
+    RETURN JOIN$(teile, " / ")
 END FUNCTION
 
 ' Was die Karte unter "Weitere Ereignisse" zeigt

@@ -113,4 +113,12 @@ probe: geloescht: ≈ Taufe · Paten: Heinz Kühn, Ursula Lindner | „Wohnort�
 probe: Trauzeugen: Heirat – Felix Wagner und Lena Brenner | Rolle Trauzeuge | Löschen zu sehen FALSE
 probe: dazu: Trauzeugin Sabine Kühn
 probe: wieder weg: 0
+probe: prüfen: pruefen | keine Fehler und 5 Hinweise | H Karl Kühn: kein Tod eingetragen – wäre heute 125 Jahre alt / H Frieda Ritter: kein Tod eingetragen – wäre heute 126 Jahre alt / H Elisabeth Vogel: kein Tod eingetragen – wäre heute 113 Jahre alt / H Karl Brenner: kein Tod eingetragen – wäre heute 141 Jahre alt / H Petra: mit niemandem verbunden
+probe: nachgezogen: 6 Fehler und 5 Hinweise | Prüfen (11) | F Lena Brenner: Tod vor der Geburt (* 04.06.1988, † 1980) / F Lena Brenner: Heirat nach dem eigenen Tod (22.08.2015) / F Emil Wagner: die Mutter Lena Brenner war bei der Geburt noch nicht geboren / F Emil Wagner: geboren nach dem Tod der Mutter Lena Brenner / F Emil Wagner: der Vater Felix Wagner war bei der Geburt noch nicht geboren / F Mia Wagner: geboren nach dem Tod der Mutter Lena Brenner / H Karl Kühn: kein Tod eingetragen – wäre heute 125 Jahre alt / H Frieda Ritter: kein Tod eingetragen – wäre heute 126 Jahre alt / H Elisabeth Vogel: kein Tod eingetragen – wäre heute 113 Jahre alt / H Karl Brenner: kein Tod eingetragen – wäre heute 141 Jahre alt / H Petra: mit niemandem verbunden
+probe: ein Klick: Lena Brenner
+probe: stimmt so: 5 Fehler und 5 Hinweise | Wird nicht mehr gemeldet
+probe: vermerkt: TRUE
+probe: wieder alle: 6 Fehler und 5 Hinweise | Eine Bestätigung zurückgenommen
+probe: zu den Orten: Prüfseite zu sehen FALSE, Knopf gedrückt FALSE
+probe: zurück: baum | Seite zu sehen FALSE
 probe: ende

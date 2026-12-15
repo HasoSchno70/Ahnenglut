@@ -1,0 +1,64 @@
+' Eine erfundene Familie voller Fehler, fuer pruefung.dhtest: jeder Befund
+' kommt mindestens einmal vor.
+
+FUNCTION familie$() AS STRING
+    DIM z AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8"]
+    ' Familie Probst: die Kinder
+    person(z, "I1", "Georg /Probst/", "M", ["BIRT 1800", "DEAT 1850"])
+    person(z, "I2", "Anna /Kehr/", "F", ["BIRT 1800", "DEAT 1840"])
+    person(z, "I3", "Johann /Probst/", "M", ["BIRT 3 MAR 1830", "CHR 7 MAR 1830"])
+    person(z, "I7", "Maria /Probst/", "F", ["BIRT 1 JUN 1830"])
+    person(z, "I4", "Peter /Probst/", "M", ["BIRT 1841"])
+    person(z, "I5", "Anna Maria /Probst/", "F", ["BIRT 1810"])
+    person(z, "I6", "Christian /Probst/", "M", ["BIRT 1852"])
+    person(z, "I8", "Johann Friedrich /Probst/", "M", ["BIRT 1835"])
+    ' einzelne Daten, die nicht zusammenpassen
+    person(z, "I9", "Johann Georg /Alt/", "M", ["BIRT 1702", "DEAT 1815"])
+    person(z, "I10", "Friedrich /Alt/", "M", ["BIRT 12 MAY 1760", "CHR 10 MAY 1760", "DEAT 1820", "BURI 1819"])
+    person(z, "I11", "Wilhelm /Alt/", "M", ["BIRT 1790", "DEAT 1780", "RESI 1770"])
+    person(z, "I12", "Ernst /Alt/", "M", ["BIRT 1800", "CHR 1805", "DEAT 1 MAR 1850", "BURI 20 MAY 1850", "EMIG 1855"])
+    person(z, "I13", "Heinrich /Alt/", "M", ["BIRT (Michaelis 1790)"])
+    person(z, "I16", "Gottlieb /Alt/", "M", [])
+    ' ein vertauschtes Paar, zu jung verheiratet, nach dem Tod
+    person(z, "I14", "Luise /Rand/", "F", ["BIRT 1800"])
+    person(z, "I15", "Karl /Rand/", "M", ["BIRT 1770", "DEAT 1805"])
+    ' allein, ohne Tod
+    person(z, "I17", "Petra /Einsam/", "F", ["BIRT 1900"])
+    ARRAY_PUSH(z, "0 @F1@ FAM")
+    ARRAY_PUSH(z, "1 HUSB @I1@")
+    ARRAY_PUSH(z, "1 WIFE @I2@")
+    ARRAY_PUSH(z, "1 MARR")
+    ARRAY_PUSH(z, "2 DATE 1825")
+    DIM k AS STRING
+    FOR EACH k IN ["I3", "I7", "I4", "I5", "I6", "I8"]
+        ARRAY_PUSH(z, "1 CHIL @" + k + "@")
+    NEXT
+    ARRAY_PUSH(z, "0 @F2@ FAM")
+    ARRAY_PUSH(z, "1 HUSB @I14@")
+    ARRAY_PUSH(z, "1 WIFE @I15@")
+    ARRAY_PUSH(z, "1 MARR")
+    ARRAY_PUSH(z, "2 DATE 1810")
+    ARRAY_PUSH(z, "1 DIV")
+    ARRAY_PUSH(z, "2 DATE 1808")
+    ARRAY_PUSH(z, "0 @F3@ FAM")
+    ARRAY_PUSH(z, "1 HUSB @I16@")
+    FOR EACH k IN ["I9", "I10", "I11", "I12", "I13"]
+        ARRAY_PUSH(z, "1 CHIL @" + k + "@")
+    NEXT
+    ARRAY_PUSH(z, "0 TRLR")
+    RETURN JOIN$(z, LF) + LF
+END FUNCTION
+
+' Eine Person: Ereignisse als "ART DATUM"
+SUB person(z AS ARRAY OF STRING, id AS STRING, name AS STRING, geschlecht AS STRING, ereignisse AS ARRAY OF STRING)
+    ARRAY_PUSH(z, "0 @" + id + "@ INDI")
+    ARRAY_PUSH(z, "1 NAME " + name)
+    ARRAY_PUSH(z, "1 SEX " + geschlecht)
+    DIM e AS STRING
+    FOR EACH e IN ereignisse
+        DIM leer AS INTEGER = INSTR(e, " ")
+        ARRAY_PUSH(z, "1 " + LEFT$(e, leer))
+        ARRAY_PUSH(z, "2 DATE " + MID$(e, leer + 1))
+    NEXT
+    ' (FAMS/FAMC schreibt gedcomLesen aus den Familien nach)
+END SUB

@@ -1,0 +1,132 @@
+' Ahnenglut -- Angaben pruefen (in der Mitte statt des Baums)
+'
+' Eine Liste: erst was nicht sein kann, dann was auffaellt. Ein Klick
+' zeigt die Person; "Stimmt so" nimmt einen Befund aus der Liste und merkt
+' es sich in der Datei. Die Liste zieht nach, wenn sich etwas aendert.
+
+DIM befunde AS ARRAY OF Befund
+DIM pruefGeplant AS BOOLEAN = FALSE
+DIM pruefHeute AS INTEGER = 0           ' 0 = heute; die Probe rechnet mit einem festen Tag
+
+FUNCTION pruefZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM pruefSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(pruefSeite, "seite")
+GTK_SET_PROPERTY(pruefSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, pruefSeite, expand: TRUE)
+DIM pruefKopf AS GTKWIDGET = feldKopf("Prüfen", pruefSeite, "pruefen", pruefZuGeklickt)
+DIM pruefRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(pruefRoll, "hscrollbar-policy", "never")
+DIM pruefBlatt AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(pruefBlatt, "innen")
+GTK_ADD_CLASS(pruefBlatt, "blatt")
+GTK_ADD(pruefRoll, pruefBlatt)
+GTK_ADD(pruefSeite, pruefRoll, expand: TRUE)
+
+DIM pruefSumme AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(pruefSumme, "personname")
+GTK_SET_PROPERTY(pruefSumme, "xalign", 0.0)
+GTK_SET_PROPERTY(pruefSumme, "wrap", TRUE)
+GTK_ADD(pruefBlatt, pruefSumme)
+DIM pruefErklaerung AS GTKWIDGET = GTK_LABEL("Ahnenglut vergleicht die Daten miteinander: Geburt, Taufe, Heirat und Tod, das Alter der Eltern, die Abstände der Geschwister. Ungenaue Angaben wie „um 1850“ gelten erst als Fehler, wenn sie in keiner Deutung passen.")
+GTK_ADD_CLASS(pruefErklaerung, "leise")
+GTK_SET_PROPERTY(pruefErklaerung, "xalign", 0.0)
+GTK_SET_PROPERTY(pruefErklaerung, "wrap", TRUE)
+GTK_ADD(pruefBlatt, pruefErklaerung)
+DIM pruefHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(pruefBlatt, pruefHalter)
+DIM pruefInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(pruefHalter, pruefInnen)
+
+' --- Fuellen ---
+
+SUB pruefFuellen()
+    befunde = angabenPruefen(b, IIF(pruefHeute > 0, pruefHeute, heuteTag()))
+    DIM fehler AS INTEGER = 0
+    DIM f AS Befund
+    FOR EACH f IN befunde
+        IF f.fehler THEN fehler = fehler + 1
+    NEXT
+    DIM hinweise AS INTEGER = LEN(befunde) - fehler
+    GTK_SET_TEXT(pruefKopf, IIF(LEN(befunde) = 0, "Prüfen", "Prüfen (" + STR$(LEN(befunde)) + ")"))
+    IF LEN(befunde) = 0 THEN
+        GTK_SET_TEXT(pruefSumme, IIF(LEN(b.personen) = 0, "Noch niemand im Stammbaum.", "Nichts gefunden – die Angaben passen zusammen."))
+    ELSE
+        GTK_SET_TEXT(pruefSumme, anzahl$(fehler, "Fehler", "Fehler") + " und " + anzahl$(hinweise, "Hinweis", "Hinweise"))
+    END IF
+    GTK_FREE(pruefInnen)
+    pruefInnen = GTK_BOX(TRUE, 2)
+    GTK_ADD(pruefHalter, pruefInnen)
+    IF fehler > 0 THEN GTK_ADD(pruefInnen, zwischentitel("Das kann nicht sein"))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(befunde) - 1
+        IF i = fehler THEN GTK_ADD(pruefInnen, zwischentitel("Möglich, aber besser nachsehen"))
+        DIM z AS GTKWIDGET = GTK_BOX(FALSE, 4)
+        DIM k AS GTKWIDGET = auftragKnopf(befunde[i].text, IIF(befunde[i].fehler, "dialog-error-symbolic", "dialog-information-symbolic"), "befund:" + STR$(i), "Die Person zeigen", "verwandter")
+        GTK_ADD_CLASS(k, IIF(befunde[i].fehler, "befundfehler", "befundhinweis"))
+        GTK_SET_PROPERTY(k, "xalign", 0.0)
+        GTK_ADD(z, k, expand: TRUE)
+        GTK_ADD(z, auftragKnopf("Stimmt so", "", "befundok:" + STR$(i), "Nicht mehr melden – wird in der Datei vermerkt", "loesen"))
+        GTK_ADD(pruefInnen, z)
+    NEXT
+    DIM ok AS INTEGER = bestaetigtZahl(b)
+    IF ok > 0 THEN
+        DIM zo AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        GTK_SET_PROPERTY(zo, "margin-top", 14)
+        DIM lo AS GTKWIDGET = GTK_LABEL(IIF(ok = 1, "Eine Angabe ist als richtig bestätigt.", STR$(ok) + " Angaben sind als richtig bestätigt."))
+        GTK_ADD_CLASS(lo, "leise")
+        GTK_SET_PROPERTY(lo, "xalign", 0.0)
+        GTK_ADD(zo, lo, expand: TRUE)
+        GTK_ADD(zo, auftragKnopf("Wieder melden", "", "befundealle", "Auch die bestätigten wieder in die Liste", "loesen"))
+        GTK_ADD(pruefInnen, zo)
+    END IF
+    GTK_SHOW(pruefInnen)
+END SUB
+
+' "1 Fehler", "3 Hinweise", "keine Fehler"
+FUNCTION anzahl$(n AS INTEGER, eins AS STRING, mehr AS STRING) AS STRING
+    IF n = 0 THEN RETURN "keine " + mehr
+    IF n = 1 THEN RETURN "1 " + eins
+    RETURN STR$(n) + " " + mehr
+END FUNCTION
+
+FUNCTION pruefJetzt() AS BOOLEAN
+    pruefGeplant = FALSE
+    IF NOT beendet AND mitte = "pruefen" THEN pruefFuellen()
+    RETURN FALSE
+END FUNCTION
+
+' Nach einer Aenderung: die Liste etwas spaeter neu (nicht bei jedem Tastendruck)
+SUB pruefNachziehen()
+    IF mitte <> "pruefen" OR pruefGeplant THEN RETURN
+    pruefGeplant = TRUE
+    GTK_TIMEOUT(250, pruefJetzt)
+END SUB
+
+' --- Bedienen ---
+
+SUB pruefTun(auftrag AS STRING)
+    DIM t AS ARRAY OF STRING = SPLIT$(auftrag, ":")
+    SELECT CASE t[0]
+        CASE "befund"
+            DIM i AS INTEGER = INT(VAL(t[1]))
+            IF i < 0 OR i >= LEN(befunde) THEN RETURN
+            IF NOT personAn THEN personFeldZeigen(TRUE)
+            personWaehlen(befunde[i].person, "pruefen")
+        CASE "befundok"
+            DIM j AS INTEGER = INT(VAL(t[1]))
+            IF j < 0 OR j >= LEN(befunde) THEN RETURN
+            befundBestaetigen(b, befunde[j])
+            aenderung()
+            pruefFuellen()
+            melden("Wird nicht mehr gemeldet")
+        CASE "befundealle"
+            DIM n AS INTEGER = bestaetigungenZurueck(b)
+            aenderung()
+            pruefFuellen()
+            melden(IIF(n = 1, "Eine Bestätigung", STR$(n) + " Bestätigungen") + " zurückgenommen")
+    END SELECT
+END SUB

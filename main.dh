@@ -27,8 +27,10 @@ IMPORT "imgfx"
 IMPORT "kern/text.dh"
 IMPORT "kern/einstellungen.dh"
 IMPORT "kern/datum.dh"
+IMPORT "kern/kalender.dh"
 IMPORT "kern/stammbaum.dh"
 IMPORT "kern/ereignisse.dh"
+IMPORT "kern/pruefung.dh"
 IMPORT "kern/quellen.dh"
 IMPORT "kern/medien.dh"
 IMPORT "kern/orte.dh"
@@ -101,7 +103,7 @@ DIM zuletztGeaendert AS INTEGER = 0
 DIM gesichertUm AS STRING = ""
 DIM fokusId AS STRING = ""          ' um wen der Baum steht
 DIM wahlId AS STRING = ""           ' wessen Karte rechts steht
-DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte"
+DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "pruefen"
 DIM setzend AS BOOLEAN = FALSE      ' das Programm fuellt gerade Felder
 DIM beendet AS BOOLEAN = FALSE
 
@@ -137,6 +139,7 @@ IMPORT "ansicht/person.dh"
 IMPORT "ansicht/ereignisse.dh"
 IMPORT "ansicht/quellen.dh"
 IMPORT "ansicht/orte.dh"
+IMPORT "ansicht/pruefung.dh"
 IMPORT "ansicht/drucken.dh"
 IMPORT "ansicht/probe.dh"
 
@@ -174,6 +177,7 @@ SUB aenderung()
     zuletztGeaendert = MILLIS()
     titelAktualisieren()
     druckNachziehen()
+    pruefNachziehen()
     IF NOT sichernGeplant THEN
         sichernGeplant = TRUE
         GTK_TIMEOUT(ruheMs, sichernWennRuhig)
@@ -235,6 +239,7 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     quellenNachziehen()
     orteNachziehen()
     druckNachziehen()
+    pruefNachziehen()
     titelAktualisieren()
     IF pfad <> "" THEN
         einstSetzen("datei.zuletzt", pfad)
@@ -515,7 +520,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 GTK_REDRAW(flaeche)
                 melden(IIF(bilderImBaum, "Bilder im Baum", "Der Baum ohne Bilder"))
             END IF
-        CASE "quellen", "orte"
+        CASE "quellen", "orte", "pruefen"
             mitteZeigen(tag)
         CASE "suchen"
             IF NOT listeAn THEN listeZeigen(TRUE)

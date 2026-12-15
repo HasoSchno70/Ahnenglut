@@ -1,0 +1,126 @@
+' Ahnenglut -- Rechnen mit Tagen: julianischer und gregorianischer Kalender
+'
+' Jeder Tag hat eine Nummer (der julianische Tag der Astronomen): so laesst
+' sich zaehlen, wie weit zwei Daten auseinander liegen, welcher Wochentag es
+' war und was ein Datum im anderen Kalender heisst. Dazu die Spanne, die
+' eine Angabe wie "um 1850" oder "vor 1900" offen laesst.
+'
+' Ohne Oberflaeche; braucht datum.
+
+CONST TAG_FRUEHESTENS = 0           ' "seit jeher": vor jedem Datum
+CONST TAG_SPAETESTENS = 99999999    ' "bis heute und weiter"
+DIM WOCHENTAGE AS ARRAY OF STRING = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"]
+
+' Die Nummer eines Tages im gregorianischen Kalender
+FUNCTION tagGregor(t AS INTEGER, m AS INTEGER, j AS INTEGER) AS INTEGER
+    DIM a AS INTEGER = (14 - m) \ 12
+    DIM y AS INTEGER = j + 4800 - a
+    DIM mm AS INTEGER = m + 12 * a - 3
+    RETURN t + (153 * mm + 2) \ 5 + 365 * y + y \ 4 - y \ 100 + y \ 400 - 32045
+END FUNCTION
+
+' ... im julianischen
+FUNCTION tagJulian(t AS INTEGER, m AS INTEGER, j AS INTEGER) AS INTEGER
+    DIM a AS INTEGER = (14 - m) \ 12
+    DIM y AS INTEGER = j + 4800 - a
+    DIM mm AS INTEGER = m + 12 * a - 3
+    RETURN t + (153 * mm + 2) \ 5 + 365 * y + y \ 4 - 32083
+END FUNCTION
+
+' Nummer -> [tag, monat, jahr]
+FUNCTION ausTagGregor(n AS INTEGER) AS ARRAY OF INTEGER
+    DIM a AS INTEGER = n + 32044
+    DIM b AS INTEGER = (4 * a + 3) \ 146097
+    DIM c AS INTEGER = a - (146097 * b) \ 4
+    RETURN ausTagRest(b, c)
+END FUNCTION
+
+FUNCTION ausTagJulian(n AS INTEGER) AS ARRAY OF INTEGER
+    RETURN ausTagRest(0, n + 32082)
+END FUNCTION
+
+FUNCTION ausTagRest(b AS INTEGER, c AS INTEGER) AS ARRAY OF INTEGER
+    DIM d AS INTEGER = (4 * c + 3) \ 1461
+    DIM e AS INTEGER = c - (1461 * d) \ 4
+    DIM m AS INTEGER = (5 * e + 2) \ 153
+    DIM tag AS INTEGER = e - (153 * m + 2) \ 5 + 1
+    DIM monat AS INTEGER = m + 3 - 12 * (m \ 10)
+    DIM jahr AS INTEGER = 100 * b + d - 4800 + m \ 10
+    RETURN [tag, monat, jahr]
+END FUNCTION
+
+' 0 = Sonntag ... 6 = Samstag
+FUNCTION wochentag(n AS INTEGER) AS INTEGER
+    RETURN (n + 1) MOD 7
+END FUNCTION
+
+' Wie viele Tage der julianische Kalender hinter dem gregorianischen liegt
+FUNCTION kalenderAbstand(jahr AS INTEGER) AS INTEGER
+    RETURN jahr \ 100 - jahr \ 400 - 2
+END FUNCTION
+
+' --- Die Spanne einer Angabe --------------------------------------------------
+
+' Erster und letzter Tag eines einfachen Datums (nur Jahr: das ganze Jahr)
+FUNCTION einfacheSpanne(d AS ARRAY OF INTEGER, julianisch AS BOOLEAN) AS ARRAY OF INTEGER
+    DIM m1 AS INTEGER = IIF(d[1] > 0, d[1], 1)
+    DIM m2 AS INTEGER = IIF(d[1] > 0, d[1], 12)
+    DIM t1 AS INTEGER = IIF(d[0] > 0, d[0], 1)
+    DIM t2 AS INTEGER = IIF(d[0] > 0, d[0], tageImMonat(m2, d[2]))
+    IF julianisch THEN RETURN [tagJulian(t1, m1, d[2]), tagJulian(t2, m2, d[2])]
+    RETURN [tagGregor(t1, m1, d[2]), tagGregor(t2, m2, d[2])]
+END FUNCTION
+
+' Wann es fruehestens und spaetestens war: [frueh, spaet]; leer = nicht zu
+' sagen. "um 1850" laesst 1845 bis 1855 offen, "errechnet 1850" 1849 bis 1851.
+FUNCTION datumSpanne(ged AS STRING) AS ARRAY OF INTEGER
+    DIM leer AS ARRAY OF INTEGER
+    DIM s AS STRING = einfach$(ged)
+    IF s = "" OR LEFT$(s, 1) = "(" THEN RETURN leer
+    DIM jul AS BOOLEAN = INSTR(s, JULIANISCH) >= 0
+    s = einfach$(REPLACE$(s, JULIANISCH, ""))
+    DIM w AS ARRAY OF STRING = SPLIT$(s, " ")
+    DIM z AS STRING = w[0]
+    DIM rest AS STRING = TRIM$(MID$(s, LEN(z)))
+    IF z = "INT" THEN
+        DIM auf AS INTEGER = INSTR(rest, "(")
+        IF auf > 0 THEN rest = TRIM$(LEFT$(rest, auf))
+    END IF
+    IF z = "BET" OR z = "FROM" THEN
+        DIM trenner AS STRING = IIF(z = "BET", " AND ", " TO ")
+        DIM pos AS INTEGER = INSTR(rest, trenner)
+        IF pos > 0 THEN
+            DIM a AS ARRAY OF INTEGER = einfachesDatum(LEFT$(rest, pos))
+            DIM bb AS ARRAY OF INTEGER = einfachesDatum(MID$(rest, pos + LEN(trenner)))
+            IF LEN(a) = 0 OR LEN(bb) = 0 THEN RETURN leer
+            RETURN [einfacheSpanne(a, jul)[0], einfacheSpanne(bb, jul)[1]]
+        END IF
+        IF z = "BET" THEN RETURN leer
+    END IF
+    IF ARRAY_INDEXOF(["ABT", "CAL", "EST", "BEF", "AFT", "TO", "FROM", "INT"], z) < 0 THEN rest = s
+    DIM d AS ARRAY OF INTEGER = einfachesDatum(rest)
+    IF LEN(d) = 0 THEN RETURN leer
+    DIM sp AS ARRAY OF INTEGER = einfacheSpanne(d, jul)
+    SELECT CASE z
+        CASE "ABT", "EST"
+            RETURN [tagGregor(1, 1, d[2] - 5), tagGregor(31, 12, d[2] + 5)]
+        CASE "CAL"
+            RETURN [tagGregor(1, 1, d[2] - 1), tagGregor(31, 12, d[2] + 1)]
+        CASE "BEF"
+            RETURN [TAG_FRUEHESTENS, sp[0] - 1]
+        CASE "TO"
+            RETURN [TAG_FRUEHESTENS, sp[1]]
+        CASE "AFT"
+            RETURN [sp[1] + 1, TAG_SPAETESTENS]
+        CASE "FROM"
+            RETURN [sp[0], TAG_SPAETESTENS]
+    END SELECT
+    RETURN sp
+END FUNCTION
+
+' Heute als Tagesnummer
+FUNCTION heuteTag() AS INTEGER
+    DIM h AS ARRAY OF INTEGER = einfachesDatum(DATE$())
+    IF LEN(h) = 0 THEN RETURN tagGregor(1, 1, 2026)
+    RETURN tagGregor(h[0], h[1], h[2])
+END FUNCTION

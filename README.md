@@ -74,6 +74,16 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   so, sind beide danach einer. Ähnliche Schreibweisen stehen dabei
   („Gotha“, „gotha“, „Gotha, Hauptfriedhof“). Wer in der Karte einen Ort
   tippt, bekommt die passenden, die schon da sind, zum Anklicken.
+- **Prüfen** (F12): was nicht stimmen kann – Tod vor der Geburt, Taufe vor
+  der Geburt, eine Mutter unter zwölf, ein Kind nach dem Tod der Mutter oder
+  mehr als zehn Monate nach dem Tod des Vaters, Heirat vor dem vierzehnten
+  Jahr, Geschwister im Abstand von wenigen Monaten – und was auffällt: eine
+  Mutter über 48, eine späte Taufe, zwei Geschwister mit demselben Namen,
+  jemand ohne Tod, der heute über 105 wäre, jemand, der mit niemandem
+  verbunden ist. Ungenaue Angaben („um 1850“ = 1845 bis 1855, „vor 1900“)
+  gelten erst als Fehler, wenn sie in keiner Deutung passen; julianische
+  Daten werden umgerechnet. Ein Klick zeigt die Person, *Stimmt so* nimmt
+  den Befund aus der Liste (gemerkt in der Datei als `1 _AG_GEPRUEFT`).
 
 ## Dateien
 
@@ -125,7 +135,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, GEDCOM, Ereignisse, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, GEDCOM, Ereignisse, Prüfen, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

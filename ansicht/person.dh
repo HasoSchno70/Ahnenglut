@@ -941,6 +941,8 @@ SUB karteTun(auftrag AS STRING)
             ortKarte()
         CASE "ortum"
             ortUmbenennenJetzt()
+        CASE "befund", "befundok", "befundealle"
+            pruefTun(auftrag)
         CASE "ortstelle"
             ortStelleZeigen(INT(VAL(t[1])))
         CASE "ortwahl"

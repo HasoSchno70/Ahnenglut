@@ -1,0 +1,301 @@
+' Ahnenglut -- Angaben pruefen: was nicht stimmen kann und was auffaellt
+'
+' Fehler: das kann nicht sein (Tod vor der Geburt, ein Kind nach dem Tod der
+' Mutter, Heirat mit acht Jahren). Hinweise: das ist moeglich, aber selten --
+' besser nachsehen (Mutter mit 52, Taufe erst mit drei Jahren, zwei
+' Geschwister mit demselben Namen). Ungenaue Angaben ("um 1850", "vor 1900")
+' gelten erst als Fehler, wenn sie in keiner Deutung passen.
+'
+' Was jemand als richtig bestaetigt, kommt nicht wieder: der Schluessel steht
+' als "1 _AG_GEPRUEFT ..." bei der Person in der Datei.
+'
+' Ohne Oberflaeche; braucht stammbaum, datum und kalender.
+
+CONST TAGE_JAHR = 365.25
+CONST GEPRUEFT_TAG = "_AG_GEPRUEFT"
+
+CLASS Befund
+    DIM fehler AS BOOLEAN           ' TRUE = kann nicht sein, FALSE = auffaellig
+    DIM person AS STRING            ' wen es betrifft (zum Hinspringen)
+    DIM text AS STRING              ' "Tod vor der Geburt (1850 / 1852)"
+    DIM schluessel AS STRING        ' zum Bestaetigen: "todvorgeburt:I3"
+END CLASS
+
+' Die Spanne eines Ereignisses der Liste; leer = keins oder kein Datum
+FUNCTION spanneVon(liste AS ARRAY OF Ereignis, art AS STRING) AS ARRAY OF INTEGER
+    DIM leer AS ARRAY OF INTEGER
+    DIM e AS Ereignis = ereignisVon(liste, art)
+    IF e = NIL THEN RETURN leer
+    RETURN datumSpanne(e.datum)
+END FUNCTION
+
+' Wann jemand geboren wurde: die Geburt, sonst die Taufe
+FUNCTION geburtSpanne(p AS Person) AS ARRAY OF INTEGER
+    DIM s AS ARRAY OF INTEGER = spanneVon(p.ereignisse, "BIRT")
+    IF LEN(s) = 0 THEN s = spanneVon(p.ereignisse, "CHR")
+    RETURN s
+END FUNCTION
+
+' ... und wann sie starb: der Tod, sonst das Begraebnis
+FUNCTION todSpanne(p AS Person) AS ARRAY OF INTEGER
+    DIM s AS ARRAY OF INTEGER = spanneVon(p.ereignisse, "DEAT")
+    IF LEN(s) = 0 THEN s = spanneVon(p.ereignisse, "BURI")
+    RETURN s
+END FUNCTION
+
+' Sicher vorher: a endet, bevor b beginnt
+FUNCTION sicherVor(a AS ARRAY OF INTEGER, b AS ARRAY OF INTEGER) AS BOOLEAN
+    IF LEN(a) = 0 OR LEN(b) = 0 THEN RETURN FALSE
+    RETURN a[1] < b[0]
+END FUNCTION
+
+' Wie viele Jahre zwischen a und b hoechstens und mindestens liegen
+FUNCTION jahreHoechstens(a AS ARRAY OF INTEGER, b AS ARRAY OF INTEGER) AS FLOAT
+    IF a[0] = TAG_FRUEHESTENS OR b[1] = TAG_SPAETESTENS THEN RETURN 1000
+    RETURN (b[1] - a[0]) / TAGE_JAHR
+END FUNCTION
+
+FUNCTION jahreMindestens(a AS ARRAY OF INTEGER, b AS ARRAY OF INTEGER) AS FLOAT
+    IF a[1] = TAG_SPAETESTENS OR b[0] = TAG_FRUEHESTENS THEN RETURN -1000
+    RETURN (b[0] - a[1]) / TAGE_JAHR
+END FUNCTION
+
+' "1850", "um 1850" -- wie das Datum dasteht
+FUNCTION wann$(liste AS ARRAY OF Ereignis, art AS STRING) AS STRING
+    RETURN datumAnzeige$(ereignisDatum$(liste, art))
+END FUNCTION
+
+' Was schon als richtig bestaetigt ist
+FUNCTION geprueft(b AS Stammbaum) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM p AS Person
+    DIM k AS Knoten
+    FOR EACH p IN b.personen
+        FOR EACH k IN p.fremd
+            IF k.tag = GEPRUEFT_TAG THEN ARRAY_PUSH(aus, TRIM$(k.wert))
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Ein Befund stimmt so: kommt nicht wieder
+SUB befundBestaetigen(b AS Stammbaum, f AS Befund)
+    DIM p AS Person = personVon(b, f.person)
+    IF p = NIL THEN RETURN
+    IF ARRAY_INDEXOF(geprueft(b), f.schluessel) >= 0 THEN RETURN
+    ARRAY_PUSH(p.fremd, NEW Knoten(1, GEPRUEFT_TAG, f.schluessel))
+END SUB
+
+' Alle Bestaetigungen zurueck: jeder Befund kommt wieder; wie viele es waren
+FUNCTION bestaetigungenZurueck(b AS Stammbaum) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        DIM i AS INTEGER
+        FOR i = LEN(p.fremd) - 1 TO 0 STEP -1
+            IF p.fremd[i].tag = GEPRUEFT_TAG THEN
+                ARRAY_REMOVE_AT(p.fremd, i)
+                n = n + 1
+            END IF
+        NEXT
+    NEXT
+    RETURN n
+END FUNCTION
+
+SUB befundDazu(aus AS ARRAY OF Befund, fehler AS BOOLEAN, person AS Person, text AS STRING, schluessel AS STRING)
+    DIM f AS Befund = NEW Befund()
+    f.fehler = fehler
+    f.person = person.id
+    f.text = vollerName$(person) + ": " + text
+    f.schluessel = schluessel
+    ARRAY_PUSH(aus, f)
+END SUB
+
+' --- Pruefen -------------------------------------------------------------------
+
+' Alle Befunde, Fehler zuerst, ohne die bestaetigten; heute = Tagesnummer
+FUNCTION angabenPruefen(b AS Stammbaum, heute AS INTEGER) AS ARRAY OF Befund
+    DIM alle AS ARRAY OF Befund
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        personPruefen(b, p, heute, alle)
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        familiePruefen(b, f, alle)
+    NEXT
+    DIM ok AS ARRAY OF STRING = geprueft(b)
+    DIM aus AS ARRAY OF Befund
+    DIM bf AS Befund
+    FOR EACH bf IN alle
+        IF bf.fehler AND ARRAY_INDEXOF(ok, bf.schluessel) < 0 THEN ARRAY_PUSH(aus, bf)
+    NEXT
+    FOR EACH bf IN alle
+        IF NOT bf.fehler AND ARRAY_INDEXOF(ok, bf.schluessel) < 0 THEN ARRAY_PUSH(aus, bf)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wie viele davon bestaetigt sind und deshalb fehlen
+FUNCTION bestaetigtZahl(b AS Stammbaum) AS INTEGER
+    RETURN LEN(geprueft(b))
+END FUNCTION
+
+SUB personPruefen(b AS Stammbaum, p AS Person, heute AS INTEGER, aus AS ARRAY OF Befund)
+    DIM geb AS ARRAY OF INTEGER = spanneVon(p.ereignisse, "BIRT")
+    DIM taufe AS ARRAY OF INTEGER = spanneVon(p.ereignisse, "CHR")
+    DIM tod AS ARRAY OF INTEGER = spanneVon(p.ereignisse, "DEAT")
+    DIM grab AS ARRAY OF INTEGER = spanneVon(p.ereignisse, "BURI")
+    DIM anfang AS ARRAY OF INTEGER = geburtSpanne(p)
+    DIM ende AS ARRAY OF INTEGER = todSpanne(p)
+
+    IF sicherVor(tod, geb) THEN befundDazu(aus, TRUE, p, "Tod vor der Geburt (* " + wann$(p.ereignisse, "BIRT") + ", † " + wann$(p.ereignisse, "DEAT") + ")", "todvorgeburt:" + p.id)
+    IF sicherVor(taufe, geb) THEN befundDazu(aus, TRUE, p, "Taufe vor der Geburt (* " + wann$(p.ereignisse, "BIRT") + ", getauft " + wann$(p.ereignisse, "CHR") + ")", "taufevorgeburt:" + p.id)
+    IF sicherVor(grab, tod) THEN befundDazu(aus, TRUE, p, "Begräbnis vor dem Tod († " + wann$(p.ereignisse, "DEAT") + ", begraben " + wann$(p.ereignisse, "BURI") + ")", "grabvortod:" + p.id)
+    IF sicherVor(grab, geb) AND LEN(tod) = 0 THEN befundDazu(aus, TRUE, p, "Begräbnis vor der Geburt", "grabvorgeburt:" + p.id)
+
+    ' spaet getauft, spaet begraben
+    IF LEN(geb) > 0 AND LEN(taufe) > 0 THEN
+        DIM tj AS FLOAT = jahreMindestens(geb, taufe)
+        IF tj >= 1 THEN befundDazu(aus, FALSE, p, "Taufe erst mit " + STR$(INT(tj)) + IIF(INT(tj) = 1, " Jahr", " Jahren") + " – als Erwachsener getauft, oder ist es ein anderes Kind?", "spaetgetauft:" + p.id)
+    END IF
+    IF LEN(tod) > 0 AND LEN(grab) > 0 THEN
+        IF grab[0] - tod[1] > 30 THEN befundDazu(aus, FALSE, p, "Begräbnis erst " + STR$(grab[0] - tod[1]) + " Tage nach dem Tod", "spaetbegraben:" + p.id)
+    END IF
+
+    ' sehr alt
+    IF LEN(anfang) > 0 AND LEN(ende) > 0 THEN
+        DIM alt AS FLOAT = jahreMindestens(anfang, ende)
+        IF alt > 110 THEN befundDazu(aus, TRUE, p, "wäre über " + STR$(INT(alt)) + " Jahre alt geworden", "zualt:" + p.id)
+    ELSEIF LEN(anfang) > 0 AND LEN(ende) = 0 AND ereignisVon(p.ereignisse, "DEAT") = NIL AND ereignisVon(p.ereignisse, "BURI") = NIL THEN
+        ' (wer vor 150 Jahren geboren ist, lebt sicher nicht mehr: dass sein Tod
+        ' fehlt, ist in alten Linien die Regel und kein Befund)
+        IF anfang[1] < TAG_SPAETESTENS THEN
+            DIM heuteAlt AS FLOAT = (heute - anfang[1]) / TAGE_JAHR
+            IF heuteAlt > 105 AND heuteAlt < 150 THEN befundDazu(aus, FALSE, p, "kein Tod eingetragen – wäre heute " + STR$(INT(heuteAlt)) + " Jahre alt", "ohnetod:" + p.id)
+        END IF
+    END IF
+
+    ' weitere Ereignisse vor der Geburt oder lange nach dem Tod
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        IF ARRAY_INDEXOF(["BIRT", "CHR", "BAPM", "DEAT", "BURI", "CREM", "PROB", "OCCU"], e.art) >= 0 THEN CONTINUE
+        DIM es AS ARRAY OF INTEGER = datumSpanne(e.datum)
+        IF sicherVor(es, anfang) THEN befundDazu(aus, TRUE, p, ereignisTitel$(e) + " vor der Geburt (" + datumAnzeige$(e.datum) + ")", "vorgeburt:" + e.art + ":" + p.id)
+        IF LEN(ende) > 0 AND LEN(es) > 0 THEN
+            IF es[0] - ende[1] > 365 THEN befundDazu(aus, TRUE, p, ereignisTitel$(e) + " nach dem Tod (" + datumAnzeige$(e.datum) + ")", "nachtod:" + e.art + ":" + p.id)
+        END IF
+    NEXT
+
+    ' ein Datum, das als Text dasteht
+    FOR EACH e IN p.ereignisse
+        IF LEFT$(TRIM$(e.datum), 1) = "(" THEN befundDazu(aus, FALSE, p, ereignisTitel$(e) + ": „" + datumAnzeige$(e.datum) + "“ ist kein Datum, das sich rechnen lässt", "textdatum:" + e.art + ":" + p.id)
+    NEXT
+
+    ' allein im Stammbaum
+    IF LEN(b.personen) > 1 AND LEN(p.elternFam) = 0 AND LEN(p.eigeneFam) = 0 AND LEN(beteiligtBei(b, p.id)) = 0 THEN befundDazu(aus, FALSE, p, "mit niemandem verbunden", "allein:" + p.id)
+END SUB
+
+SUB familiePruefen(b AS Stammbaum, f AS Familie, aus AS ARRAY OF Befund)
+    DIM mann AS Person = personVon(b, f.mann)
+    DIM frau AS Person = personVon(b, f.frau)
+    IF mann <> NIL AND mann.geschlecht = "F" THEN befundDazu(aus, FALSE, mann, "steht in einer Ehe als Mann, ist aber weiblich eingetragen", "geschlecht:" + mann.id + ":" + f.id)
+    IF frau <> NIL AND frau.geschlecht = "M" THEN befundDazu(aus, FALSE, frau, "steht in einer Ehe als Frau, ist aber männlich eingetragen", "geschlecht:" + frau.id + ":" + f.id)
+
+    ' die Heirat
+    DIM heirat AS ARRAY OF INTEGER = spanneVon(f.ereignisse, "MARR")
+    DIM paar AS ARRAY OF Person
+    IF mann <> NIL THEN ARRAY_PUSH(paar, mann)
+    IF frau <> NIL THEN ARRAY_PUSH(paar, frau)
+    DIM partner AS Person
+    FOR EACH partner IN paar
+        IF LEN(heirat) = 0 THEN CONTINUE
+        DIM geb AS ARRAY OF INTEGER = geburtSpanne(partner)
+        DIM tod AS ARRAY OF INTEGER = todSpanne(partner)
+        IF sicherVor(heirat, geb) THEN
+            befundDazu(aus, TRUE, partner, "Heirat vor der eigenen Geburt (" + wann$(f.ereignisse, "MARR") + ")", "heiratvorgeburt:" + partner.id + ":" + f.id)
+        ELSEIF LEN(geb) > 0 THEN
+            DIM alt AS FLOAT = jahreHoechstens(geb, heirat)
+            IF alt < 14 THEN befundDazu(aus, TRUE, partner, "bei der Heirat höchstens " + STR$(INT(alt)) + " Jahre alt", "heiratjung:" + partner.id + ":" + f.id)
+        END IF
+        IF sicherVor(tod, heirat) THEN befundDazu(aus, TRUE, partner, "Heirat nach dem eigenen Tod (" + wann$(f.ereignisse, "MARR") + ")", "heiratnachtod:" + partner.id + ":" + f.id)
+    NEXT
+    IF sicherVor(spanneVon(f.ereignisse, "DIV"), heirat) THEN
+        DIM wer AS Person = IIF(mann <> NIL, mann, frau)
+        IF wer <> NIL THEN befundDazu(aus, TRUE, wer, "Scheidung vor der Heirat", "scheidungvorheirat:" + f.id)
+    END IF
+
+    ' die Kinder
+    DIM kinder AS ARRAY OF Person = kinderVon(b, f)
+    DIM k AS Person
+    FOR EACH k IN kinder
+        DIM kg AS ARRAY OF INTEGER = geburtSpanne(k)
+        IF LEN(kg) = 0 THEN CONTINUE
+        IF frau <> NIL THEN
+            DIM mg AS ARRAY OF INTEGER = geburtSpanne(frau)
+            IF LEN(mg) > 0 THEN
+                DIM hoch AS FLOAT = jahreHoechstens(mg, kg)
+                DIM tief AS FLOAT = jahreMindestens(mg, kg)
+                IF hoch < 12 THEN
+                    befundDazu(aus, TRUE, k, "die Mutter " + vollerName$(frau) + " war bei der Geburt " + IIF(hoch < 0, "noch nicht geboren", "höchstens " + STR$(INT(hoch)) + " Jahre alt"), "mutterjung:" + k.id)
+                ELSEIF tief > 55 THEN
+                    befundDazu(aus, TRUE, k, "die Mutter " + vollerName$(frau) + " war bei der Geburt mindestens " + STR$(INT(tief)) + " Jahre alt", "mutteralt:" + k.id)
+                ELSEIF tief > 48 THEN
+                    befundDazu(aus, FALSE, k, "die Mutter " + vollerName$(frau) + " war bei der Geburt " + STR$(INT(tief)) + " Jahre alt", "mutteralt:" + k.id)
+                END IF
+            END IF
+            IF sicherVor(todSpanne(frau), kg) THEN befundDazu(aus, TRUE, k, "geboren nach dem Tod der Mutter " + vollerName$(frau), "nachtodmutter:" + k.id)
+        END IF
+        IF mann <> NIL THEN
+            DIM vg AS ARRAY OF INTEGER = geburtSpanne(mann)
+            IF LEN(vg) > 0 THEN
+                DIM vhoch AS FLOAT = jahreHoechstens(vg, kg)
+                DIM vtief AS FLOAT = jahreMindestens(vg, kg)
+                IF vhoch < 13 THEN
+                    befundDazu(aus, TRUE, k, "der Vater " + vollerName$(mann) + " war bei der Geburt " + IIF(vhoch < 0, "noch nicht geboren", "höchstens " + STR$(INT(vhoch)) + " Jahre alt"), "vaterjung:" + k.id)
+                ELSEIF vtief > 75 THEN
+                    befundDazu(aus, FALSE, k, "der Vater " + vollerName$(mann) + " war bei der Geburt " + STR$(INT(vtief)) + " Jahre alt", "vateralt:" + k.id)
+                END IF
+            END IF
+            ' ein Kind kann bis zu zehn Monate nach dem Tod des Vaters kommen
+            DIM vt AS ARRAY OF INTEGER = todSpanne(mann)
+            IF LEN(vt) > 0 THEN
+                IF kg[0] - vt[1] > 300 THEN befundDazu(aus, TRUE, k, "geboren mehr als zehn Monate nach dem Tod des Vaters " + vollerName$(mann), "nachtodvater:" + k.id)
+            END IF
+        END IF
+    NEXT
+
+    ' Geschwister: zu dicht nacheinander, derselbe Name zweimal
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    FOR i = 0 TO LEN(kinder) - 1
+        FOR j = i + 1 TO LEN(kinder) - 1
+            DIM a AS Person = kinder[i]
+            DIM c AS Person = kinder[j]
+            DIM ga AS ARRAY OF INTEGER = spanneVon(a.ereignisse, "BIRT")
+            DIM gc AS ARRAY OF INTEGER = spanneVon(c.ereignisse, "BIRT")
+            IF LEN(ga) > 0 AND LEN(gc) > 0 THEN
+                IF ga[0] = ga[1] AND gc[0] = gc[1] THEN
+                    DIM abstand AS INTEGER = ABS(gc[0] - ga[0])
+                    IF abstand > 2 AND abstand < 240 THEN befundDazu(aus, TRUE, c, "nur " + STR$(abstand) + " Tage nach " + vollerName$(a) + " geboren – Geschwister?", "dicht:" + a.id + ":" + c.id)
+                END IF
+            END IF
+            DIM va AS STRING = rufname$(a)
+            IF va <> "" AND va = rufname$(c) THEN
+                ' das aeltere Kind starb oft frueh, das juengere bekam seinen Namen
+                DIM erst AS Person = IIF(datumSchluessel(ereignisDatum$(c.ereignisse, "BIRT")) > 0 AND datumSchluessel(ereignisDatum$(c.ereignisse, "BIRT")) < datumSchluessel(ereignisDatum$(a.ereignisse, "BIRT")), c, a)
+                DIM dann AS Person = IIF(erst = a, c, a)
+                IF NOT sicherVor(todSpanne(erst), geburtSpanne(dann)) THEN
+                    befundDazu(aus, FALSE, dann, "ein Geschwister heißt auch " + SPLIT$(einfach$(erst.vornamen), " ")[0] + " – starb " + vollerName$(erst) + " vorher?", "gleichername:" + erst.id + ":" + dann.id)
+                END IF
+            END IF
+        NEXT
+    NEXT
+END SUB
+
+' Der erste Vorname, klein; "" = keiner
+FUNCTION rufname$(p AS Person) AS STRING
+    DIM v AS STRING = einfach$(p.vornamen)
+    IF v = "" THEN RETURN ""
+    RETURN LOWER$(SPLIT$(v, " ")[0])
+END FUNCTION
