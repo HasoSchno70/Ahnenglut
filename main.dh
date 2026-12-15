@@ -459,12 +459,17 @@ SUB beenden()
     GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
 END SUB
 
-SUB ueberZeigen()
-    DIM t AS STRING = "Ahnenglut " + AHNENGLUT_FASSUNG + LF + LF
+FUNCTION ueberText$() AS STRING
+    DIM t AS STRING = "Ahnenglut " + AHNENGLUT_FASSUNG + LF
+    t = t + "geschrieben von Hans Schnorrenberger" + LF + LF
     t = t + "Ahnenforschung in Drachenhauch, mit GTK 3." + LF
     t = t + "Gespeichert wird in GEDCOM 5.5.1 – jedes andere Programm der Ahnenforschung kann die Datei öffnen." + LF + LF
     t = t + "Daten: " + datenOrdner
-    GTK_MESSAGE$(fenster, t, "info")
+    RETURN t
+END FUNCTION
+
+SUB ueberZeigen()
+    GTK_MESSAGE$(fenster, ueberText$(), "info")
 END SUB
 
 ' --- Signale mit Kennwort (Menue) --------------------------------------------------

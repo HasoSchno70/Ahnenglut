@@ -15,6 +15,7 @@ AHNENGLUT_RUHE_MS=200
 {sammlung}/../../../beispiel/familie-brenner.ged
 --- erwartet
 probe: datei probe.ged
+probe: ueber: geschrieben von Hans Schnorrenberger
 probe: 29 Personen · 13 Familien
 probe: stammperson Lena Brenner
 probe: liste Personen (29)

@@ -55,6 +55,7 @@ FUNCTION probeWeiter() AS BOOLEAN
     SELECT CASE probeSchritt
         CASE 1
             pz("datei " + dateiName$())
+            pz("ueber: " + SPLIT$(ueberText$(), LF)[1])
             pz(zahlText$())
             pz("stammperson " + vollerName$(personVon(b, b.stammperson)))
             pz("liste " + GTK_GET_TEXT$(listenKopf))

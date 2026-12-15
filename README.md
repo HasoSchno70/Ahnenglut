@@ -5,7 +5,8 @@ und Familien eintragen, den Stammbaum zeichnen lassen, als Bild oder PDF
 sichern. Der Name kommt von der Glut, die von Generation zu Generation
 weitergegeben wird.
 
-Geschrieben in [Drachenhauch](https://github.com/HasoSchno70/Drachenhauch),
+Geschrieben von **Hans Schnorrenberger**, in
+[Drachenhauch](https://github.com/HasoSchno70/Drachenhauch),
 einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`. Gestaltet wie
 das Schreibprogramm [Rauchzeichen](https://github.com/HasoSchno70/Rauchzeichen).
 
