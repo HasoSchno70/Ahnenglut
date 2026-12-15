@@ -1,0 +1,524 @@
+' Ahnenglut -- GEDCOM 5.5.1 lesen und schreiben
+'
+' GEDCOM ist das Austauschformat der Ahnenforschung; jedes Programm (Ahnenblatt,
+' Gramps, Ancestry, MyHeritage, FamilySearch ...) liest und schreibt es.
+' Ahnenglut speichert gleich darin: was man sichert, kann jedes andere
+' Programm oeffnen.
+'
+'   0 @I1@ INDI
+'   1 NAME Johann Georg /Brenner/
+'   1 BIRT
+'   2 DATE 12 MAR 1850
+'   2 PLAC Eisenach
+'
+' Gelesen wird UTF-8 (mit und ohne BOM), ANSI (Windows-1252) und ANSEL, das
+' aeltere Programme schreiben; geschrieben wird UTF-8. Was Ahnenglut nicht
+' bearbeitet (Quellen, Bilder, eigene Angaben anderer Programme), bleibt als
+' Knoten stehen und geht unveraendert wieder hinaus.
+'
+' Ohne Oberflaeche; braucht text, datum und stammbaum.
+
+CONST AHNENGLUT_FASSUNG = "0.1"
+
+' Was beim letzten Lesen auffiel (Kodierung, kaputte Zeilen)
+DIM gedcomHinweise AS ARRAY OF STRING
+
+' Was als Ereignis einer Person gelesen wird (mit Datum, Ort, Wert)
+DIM PERSON_TAGS AS ARRAY OF STRING = ["BIRT", "CHR", "BAPM", "DEAT", "BURI", "CREM", "ADOP", "BARM", "BASM", "BLES", "CHRA", "CONF", "FCOM", "ORDN", "NATU", "EMIG", "IMMI", "CENS", "PROB", "WILL", "GRAD", "RETI", "EVEN", "CAST", "DSCR", "EDUC", "IDNO", "NATI", "NCHI", "NMR", "OCCU", "PROP", "RELI", "RESI", "SSN", "TITL", "FACT"]
+DIM FAMILIEN_TAGS AS ARRAY OF STRING = ["MARR", "DIV", "ENGA", "MARB", "MARC", "MARL", "MARS", "DIVF", "ANUL", "CENS", "EVEN", "RESI"]
+
+' --- Zeilen -> Knoten -------------------------------------------------------------
+
+FUNCTION ohneKlammeraffen$(x AS STRING) AS STRING
+    DIM s AS STRING = TRIM$(x)
+    IF LEFT$(s, 1) = "@" AND RIGHT$(s, 1) = "@" AND LEN(s) > 2 THEN RETURN MID$(s, 1, LEN(s) - 2)
+    RETURN s
+END FUNCTION
+
+' Text in GEDCOM: ein einzelnes @ wird verdoppelt
+FUNCTION gedText$(t AS STRING) AS STRING
+    RETURN REPLACE$(t, "@", "@@")
+END FUNCTION
+
+FUNCTION ausGedText$(t AS STRING) AS STRING
+    RETURN REPLACE$(t, "@@", "@")
+END FUNCTION
+
+' Die Zeilen einer Datei als Baum: jeder Knoten der Ebene 0 ist ein Datensatz.
+' CONT und CONC haengen an der Zeile darueber.
+FUNCTION gedcomKnoten(zeilen AS ARRAY OF STRING) AS ARRAY OF Knoten
+    DIM wurzeln AS ARRAY OF Knoten
+    DIM stapel AS ARRAY OF Knoten
+    DIM nr AS INTEGER = 0
+    DIM z AS STRING
+    FOR EACH z IN zeilen
+        nr = nr + 1
+        DIM s AS STRING = LTRIM$(REPLACE$(z, CR, ""))
+        IF s = "" THEN CONTINUE
+        DIM sp AS INTEGER = INSTR(s, " ")
+        IF sp < 1 OR NOT nurZiffern(LEFT$(s, sp)) THEN
+            ARRAY_PUSH(gedcomHinweise, "Zeile " + STR$(nr) + " ist keine GEDCOM-Zeile und wurde übergangen.")
+            CONTINUE
+        END IF
+        DIM ebene AS INTEGER = INT(VAL(LEFT$(s, sp)))
+        DIM rest AS STRING = MID$(s, sp + 1)
+        DIM xref AS STRING = ""
+        IF LEFT$(rest, 1) = "@" THEN
+            DIM sx AS INTEGER = INSTR(rest, " ")
+            IF sx > 0 THEN
+                xref = LEFT$(rest, sx)
+                rest = MID$(rest, sx + 1)
+            END IF
+        END IF
+        DIM tag AS STRING = rest
+        DIM wert AS STRING = ""
+        DIM st AS INTEGER = INSTR(rest, " ")
+        IF st >= 0 THEN
+            tag = LEFT$(rest, st)
+            wert = MID$(rest, st + 1)
+        END IF
+        tag = UPPER$(tag)
+        ' der Stapel haelt je Ebene den letzten Knoten
+        WHILE LEN(stapel) > ebene
+            ARRAY_POP(stapel)
+        WEND
+        IF (tag = "CONT" OR tag = "CONC") AND LEN(stapel) > 0 AND ebene > 0 THEN
+            DIM oben AS Knoten = stapel[LEN(stapel) - 1]
+            oben.wert = oben.wert + IIF(tag = "CONT", LF, "") + wert
+            CONTINUE
+        END IF
+        IF ebene > LEN(stapel) THEN
+            ARRAY_PUSH(gedcomHinweise, "Zeile " + STR$(nr) + " springt eine Ebene zu tief und wurde eine Ebene höher eingeordnet.")
+            ebene = LEN(stapel)
+        END IF
+        DIM k AS Knoten = NEW Knoten(ebene, tag, wert)
+        k.xref = xref
+        IF ebene = 0 THEN
+            ARRAY_PUSH(wurzeln, k)
+        ELSE
+            ARRAY_PUSH(stapel[ebene - 1].kinder, k)
+        END IF
+        ARRAY_PUSH(stapel, k)
+    NEXT
+    RETURN wurzeln
+END FUNCTION
+
+' --- ANSEL ----------------------------------------------------------------------
+' Aeltere Programme schreiben ANSEL: ein Akzent steht als eigenes Byte VOR dem
+' Buchstaben. Gelesen als Windows-1252 steht dort "è" + "a" fuer "ä".
+
+FUNCTION anselZusammen$(zeichen AS STRING, basis AS STRING) AS STRING
+    DIM von AS STRING = ""
+    DIM nach AS STRING = ""
+    SELECT CASE zeichen
+        CASE "è"           ' 0xE8 Trema
+            von = "aeiouyAEIOU"
+            nach = "äëïöüÿÄËÏÖÜ"
+        CASE "â"           ' 0xE2 Akut
+            von = "aeiouyAEIOUYcnszCNSZ"
+            nach = "áéíóúýÁÉÍÓÚÝćńśźĆŃŚŹ"
+        CASE "á"           ' 0xE1 Gravis
+            von = "aeiouAEIOU"
+            nach = "àèìòùÀÈÌÒÙ"
+        CASE "ã"           ' 0xE3 Zirkumflex
+            von = "aeiouAEIOU"
+            nach = "âêîôûÂÊÎÔÛ"
+        CASE "ä"           ' 0xE4 Tilde
+            von = "anoANO"
+            nach = "ãñõÃÑÕ"
+        CASE "ê"           ' 0xEA Kringel
+            von = "auAU"
+            nach = "åůÅŮ"
+        CASE "é"           ' 0xE9 Haken
+            von = "cszerCSZER"
+            nach = "čšžěřČŠŽĚŘ"
+        CASE "ð"           ' 0xF0 Cedille
+            von = "cC"
+            nach = "çÇ"
+    END SELECT
+    DIM i AS INTEGER = INSTR(von, basis)
+    IF i < 0 THEN RETURN basis
+    RETURN MID$(nach, i, 1)
+END FUNCTION
+
+FUNCTION anselLesen$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER = 0
+    DIM n AS INTEGER = LEN(t)
+    WHILE i < n
+        DIM c AS STRING = MID$(t, i, 1)
+        IF INSTR("èâáãäêéð", c) >= 0 AND i + 1 < n THEN
+            aus = aus + anselZusammen$(c, MID$(t, i + 1, 1))
+            i = i + 2
+        ELSE
+            SELECT CASE c
+                CASE "Ï"
+                    c = "ß"
+                CASE "¡"
+                    c = "Ł"
+                CASE "±"
+                    c = "ł"
+                CASE "¢"
+                    c = "Ø"
+                CASE "²"
+                    c = "ø"
+                CASE "¥"
+                    c = "Æ"
+                CASE "µ"
+                    c = "æ"
+                CASE "¦"
+                    c = "Œ"
+                CASE "¶"
+                    c = "œ"
+            END SELECT
+            aus = aus + c
+            i = i + 1
+        END IF
+    WEND
+    RETURN aus
+END FUNCTION
+
+' --- Knoten -> Stammbaum -------------------------------------------------------------
+
+' Ein Text aus einer Zeile, deren Wert Text ist (Notiz, Ort, Name)
+FUNCTION knotenText$(k AS Knoten) AS STRING
+    RETURN ausGedText$(k.wert)
+END FUNCTION
+
+FUNCTION ereignisAus(k AS Knoten) AS Ereignis
+    DIM e AS Ereignis = NEW Ereignis(k.tag)
+    e.wert = knotenText$(k)
+    DIM c AS Knoten
+    FOR EACH c IN k.kinder
+        IF c.tag = "DATE" AND e.datum = "" THEN
+            e.datum = einfach$(UPPER$(c.wert))
+            ' eine Angabe in Klammern bleibt, wie sie ist
+            IF INSTR(c.wert, "(") >= 0 THEN e.datum = einfach$(c.wert)
+            IF LEN(c.kinder) > 0 THEN
+                ' TIME unter DATE: bleibt erhalten
+                DIM d AS Knoten = NEW Knoten(0, "DATE", c.wert)
+                d.kinder = c.kinder
+                ARRAY_PUSH(e.fremd, d)
+                e.datum = ""
+            END IF
+        ELSEIF c.tag = "PLAC" AND e.ort = "" AND LEN(c.kinder) = 0 THEN
+            e.ort = knotenText$(c)
+        ELSEIF c.tag = "TYPE" AND e.typ = "" THEN
+            e.typ = knotenText$(c)
+        ELSEIF c.tag = "NOTE" AND e.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
+            e.notiz = knotenText$(c)
+        ELSE
+            ARRAY_PUSH(e.fremd, c)
+        END IF
+    NEXT
+    RETURN e
+END FUNCTION
+
+SUB nameLesen(p AS Person, k AS Knoten)
+    DIM w AS STRING = knotenText$(k)
+    DIM a AS INTEGER = INSTR(w, "/")
+    IF a >= 0 THEN
+        p.vornamen = einfach$(LEFT$(w, a))
+        DIM rest AS STRING = MID$(w, a + 1)
+        DIM b AS INTEGER = INSTR(rest, "/")
+        IF b >= 0 THEN
+            p.nachname = einfach$(LEFT$(rest, b))
+            DIM danach AS STRING = einfach$(MID$(rest, b + 1))
+            ' ein Zusatz hinter dem Namen ("jun.") bleibt als NSFX
+            IF danach <> "" THEN ARRAY_PUSH(p.nameFremd, NEW Knoten(2, "NSFX", gedText$(danach)))
+        ELSE
+            p.nachname = einfach$(rest)
+        END IF
+    ELSE
+        p.vornamen = einfach$(w)
+    END IF
+    DIM c AS Knoten
+    DIM hatZusatz AS BOOLEAN = LEN(p.nameFremd) > 0
+    FOR EACH c IN k.kinder
+        IF c.tag = "GIVN" THEN
+            p.vornamen = einfach$(knotenText$(c))
+        ELSEIF c.tag = "SURN" THEN
+            p.nachname = einfach$(knotenText$(c))
+        ELSEIF c.tag = "NSFX" AND hatZusatz THEN
+            ' steht schon aus dem Namen da
+        ELSE
+            ARRAY_PUSH(p.nameFremd, c)
+        END IF
+    NEXT
+END SUB
+
+FUNCTION personAus(r AS Knoten) AS Person
+    DIM p AS Person = NEW Person(ohneKlammeraffen$(r.xref))
+    DIM hatName AS BOOLEAN = FALSE
+    DIM c AS Knoten
+    FOR EACH c IN r.kinder
+        IF c.tag = "NAME" AND NOT hatName THEN
+            nameLesen(p, c)
+            hatName = TRUE
+        ELSEIF c.tag = "SEX" THEN
+            DIM g AS STRING = UPPER$(LEFT$(TRIM$(c.wert), 1))
+            p.geschlecht = IIF(g = "M" OR g = "F", g, "U")
+        ELSEIF c.tag = "FAMC" AND LEN(c.kinder) = 0 THEN
+            nichtDoppelt(p.elternFam, ohneKlammeraffen$(c.wert))
+        ELSEIF c.tag = "FAMS" AND LEN(c.kinder) = 0 THEN
+            nichtDoppelt(p.eigeneFam, ohneKlammeraffen$(c.wert))
+        ELSEIF c.tag = "NOTE" AND p.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
+            p.notiz = knotenText$(c)
+        ELSEIF c.tag = "CHAN" THEN
+            ' wann zuletzt geaendert: schreibt das naechste Programm neu
+        ELSEIF ARRAY_INDEXOF(PERSON_TAGS, c.tag) >= 0 THEN
+            ARRAY_PUSH(p.ereignisse, ereignisAus(c))
+        ELSE
+            ' FAMC mit Angaben darunter (PEDI: Adoption) bleibt, wie es war
+            IF c.tag = "FAMC" THEN nichtDoppelt(p.elternFam, ohneKlammeraffen$(c.wert))
+            IF c.tag = "FAMS" THEN nichtDoppelt(p.eigeneFam, ohneKlammeraffen$(c.wert))
+            ARRAY_PUSH(p.fremd, c)
+        END IF
+    NEXT
+    RETURN p
+END FUNCTION
+
+FUNCTION familieAus(r AS Knoten) AS Familie
+    DIM f AS Familie = NEW Familie(ohneKlammeraffen$(r.xref))
+    DIM c AS Knoten
+    FOR EACH c IN r.kinder
+        IF c.tag = "HUSB" AND f.mann = "" AND LEN(c.kinder) = 0 THEN
+            f.mann = ohneKlammeraffen$(c.wert)
+        ELSEIF c.tag = "WIFE" AND f.frau = "" AND LEN(c.kinder) = 0 THEN
+            f.frau = ohneKlammeraffen$(c.wert)
+        ELSEIF c.tag = "CHIL" AND LEN(c.kinder) = 0 THEN
+            nichtDoppelt(f.kinder, ohneKlammeraffen$(c.wert))
+        ELSEIF c.tag = "NOTE" AND f.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
+            f.notiz = knotenText$(c)
+        ELSEIF c.tag = "CHAN" THEN
+        ELSEIF ARRAY_INDEXOF(FAMILIEN_TAGS, c.tag) >= 0 THEN
+            ARRAY_PUSH(f.ereignisse, ereignisAus(c))
+        ELSE
+            ARRAY_PUSH(f.fremd, c)
+        END IF
+    NEXT
+    RETURN f
+END FUNCTION
+
+' Aus dem Text einer GEDCOM-Datei; Hinweise in gedcomHinweise
+FUNCTION gedcomLesen(text AS STRING) AS Stammbaum
+    RETURN gedcomAusZeilen(SPLIT$(nurLF$(text), LF))
+END FUNCTION
+
+FUNCTION gedcomAusZeilen(zeilen AS ARRAY OF STRING) AS Stammbaum
+    DIM b AS Stammbaum = neuerStammbaum()
+    DIM wurzeln AS ARRAY OF Knoten = gedcomKnoten(zeilen)
+    DIM r AS Knoten
+    DIM hatKopf AS BOOLEAN = FALSE
+    FOR EACH r IN wurzeln
+        IF r.tag = "HEAD" THEN
+            hatKopf = TRUE
+            DIM c AS Knoten
+            FOR EACH c IN r.kinder
+                IF c.tag = "SUBM" THEN b.einsender = TRIM$(c.wert)
+                IF c.tag = "SOUR" THEN b.quelleProgramm = TRIM$(c.wert)
+                IF c.tag = "_HOME" THEN b.stammperson = ohneKlammeraffen$(c.wert)
+            NEXT
+        ELSEIF r.tag = "TRLR" THEN
+            ' das Ende
+        ELSEIF r.tag = "INDI" AND r.xref <> "" THEN
+            DIM p AS Person = personAus(r)
+            IF MAPHAS(b.pNr, p.id) THEN
+                ARRAY_PUSH(gedcomHinweise, "Die Person @" + p.id + "@ steht zweimal in der Datei; die zweite wurde übergangen.")
+            ELSE
+                personAufnehmen(b, p)
+            END IF
+        ELSEIF r.tag = "FAM" AND r.xref <> "" THEN
+            DIM f AS Familie = familieAus(r)
+            IF MAPHAS(b.fNr, f.id) THEN
+                ARRAY_PUSH(gedcomHinweise, "Die Familie @" + f.id + "@ steht zweimal in der Datei; die zweite wurde übergangen.")
+            ELSE
+                familieAufnehmen(b, f)
+            END IF
+        ELSE
+            ARRAY_PUSH(b.sonst, r)
+        END IF
+    NEXT
+    IF NOT hatKopf AND LEN(wurzeln) > 0 THEN ARRAY_PUSH(gedcomHinweise, "Der Datei fehlt der Kopf (0 HEAD) -- vielleicht ist sie keine GEDCOM-Datei.")
+    verweiseAbgleichen(b)
+    RETURN b
+END FUNCTION
+
+' Eine Datei von der Platte, in welcher Kodierung auch immer
+FUNCTION gedcomLaden(pfad AS STRING) AS Stammbaum
+    gedcomHinweise = []
+    DIM kod AS STRING = FILE_ENCODING$(pfad)
+    IF kod = "binaer" THEN THROW "„" + BASENAME(pfad) + "“ lässt sich nicht lesen: UTF-16 oder keine Textdatei. Bitte im anderen Programm als GEDCOM mit UTF-8 oder ANSI ausgeben."
+    DIM zeilen AS ARRAY OF STRING = READLINES(pfad, "auto")
+    ' ANSEL steht im Kopf; dann sind die Akzente noch zu setzen
+    DIM i AS INTEGER
+    DIM ansel AS BOOLEAN = FALSE
+    FOR i = 0 TO MIN(LEN(zeilen), 60) - 1
+        IF REGEX_TEST(UPPER$(zeilen[i]), "^\s*1\s+CHAR\s+ANSEL") THEN ansel = TRUE
+    NEXT
+    IF ansel AND kod = "cp1252" THEN
+        FOR i = 0 TO LEN(zeilen) - 1
+            zeilen[i] = anselLesen$(zeilen[i])
+        NEXT
+        ARRAY_PUSH(gedcomHinweise, "Die Datei war in ANSEL geschrieben; Ahnenglut speichert sie in UTF-8.")
+    END IF
+    RETURN gedcomAusZeilen(zeilen)
+END FUNCTION
+
+' --- Stammbaum -> Text ----------------------------------------------------------------
+
+' Ein Wert, der laenger ist als eine Zeile sein darf oder mehrere Zeilen hat:
+' CONT fuer jede neue Zeile, CONC fuer die Fortsetzung
+SUB zeileSchreiben(aus AS ARRAY OF STRING, ebene AS INTEGER, xref AS STRING, tag AS STRING, wert AS STRING)
+    DIM kopf AS STRING = STR$(ebene) + " " + IIF(xref <> "", xref + " ", "") + tag
+    DIM teile AS ARRAY OF STRING = SPLIT$(nurLF$(wert), LF)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(teile) - 1
+        DIM z AS STRING = teile[i]
+        DIM vorn AS STRING = IIF(i = 0, kopf, STR$(ebene + 1) + " CONT")
+        DIM erste AS BOOLEAN = TRUE
+        WHILE LEN(z) > 200
+            ' nicht an einem Leerzeichen trennen: manche Programme verlieren es
+            DIM schnitt AS INTEGER = 200
+            WHILE schnitt > 100 AND (MID$(z, schnitt, 1) = " " OR MID$(z, schnitt - 1, 1) = " ")
+                schnitt = schnitt - 1
+            WEND
+            ARRAY_PUSH(aus, IIF(erste, vorn, STR$(ebene + 1) + " CONC") + " " + LEFT$(z, schnitt))
+            z = MID$(z, schnitt)
+            erste = FALSE
+        WEND
+        DIM zeile AS STRING = IIF(erste, vorn, STR$(ebene + 1) + " CONC")
+        IF z <> "" THEN zeile = zeile + " " + z
+        ARRAY_PUSH(aus, zeile)
+    NEXT
+END SUB
+
+SUB knotenSchreiben(aus AS ARRAY OF STRING, k AS Knoten, ebene AS INTEGER)
+    zeileSchreiben(aus, ebene, k.xref, k.tag, k.wert)
+    DIM c AS Knoten
+    FOR EACH c IN k.kinder
+        knotenSchreiben(aus, c, ebene + 1)
+    NEXT
+END SUB
+
+SUB ereignisSchreiben(aus AS ARRAY OF STRING, e AS Ereignis, ebene AS INTEGER)
+    DIM wert AS STRING = gedText$(e.wert)
+    ' ein Ereignis ohne Angaben sagt mit Y, dass es geschah
+    IF wert = "" AND e.datum = "" AND e.ort = "" AND ARRAY_INDEXOF(["BIRT", "CHR", "DEAT", "BURI", "CREM", "MARR", "DIV"], e.art) >= 0 AND LEN(e.fremd) = 0 AND e.notiz = "" THEN wert = "Y"
+    zeileSchreiben(aus, ebene, "", e.art, wert)
+    IF e.typ <> "" THEN zeileSchreiben(aus, ebene + 1, "", "TYPE", gedText$(e.typ))
+    IF e.datum <> "" THEN zeileSchreiben(aus, ebene + 1, "", "DATE", e.datum)
+    IF e.ort <> "" THEN zeileSchreiben(aus, ebene + 1, "", "PLAC", gedText$(e.ort))
+    IF e.notiz <> "" THEN zeileSchreiben(aus, ebene + 1, "", "NOTE", gedText$(e.notiz))
+    DIM c AS Knoten
+    FOR EACH c IN e.fremd
+        knotenSchreiben(aus, c, ebene + 1)
+    NEXT
+END SUB
+
+SUB personSchreiben(aus AS ARRAY OF STRING, p AS Person)
+    zeileSchreiben(aus, 0, "@" + p.id + "@", "INDI", "")
+    zeileSchreiben(aus, 1, "", "NAME", einfach$(gedText$(p.vornamen) + " /" + gedText$(p.nachname) + "/"))
+    IF p.vornamen <> "" THEN zeileSchreiben(aus, 2, "", "GIVN", gedText$(p.vornamen))
+    IF p.nachname <> "" THEN zeileSchreiben(aus, 2, "", "SURN", gedText$(p.nachname))
+    DIM c AS Knoten
+    FOR EACH c IN p.nameFremd
+        knotenSchreiben(aus, c, 2)
+    NEXT
+    zeileSchreiben(aus, 1, "", "SEX", p.geschlecht)
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        ereignisSchreiben(aus, e, 1)
+    NEXT
+    IF p.notiz <> "" THEN zeileSchreiben(aus, 1, "", "NOTE", gedText$(p.notiz))
+    FOR EACH c IN p.fremd
+        knotenSchreiben(aus, c, 1)
+    NEXT
+    ' FAMC/FAMS mit Angaben darunter stehen schon bei den fremden Knoten
+    DIM schon AS ARRAY OF STRING
+    FOR EACH c IN p.fremd
+        IF c.tag = "FAMC" OR c.tag = "FAMS" THEN ARRAY_PUSH(schon, c.tag + ohneKlammeraffen$(c.wert))
+    NEXT
+    DIM id AS STRING
+    FOR EACH id IN p.elternFam
+        IF ARRAY_INDEXOF(schon, "FAMC" + id) < 0 THEN zeileSchreiben(aus, 1, "", "FAMC", "@" + id + "@")
+    NEXT
+    FOR EACH id IN p.eigeneFam
+        IF ARRAY_INDEXOF(schon, "FAMS" + id) < 0 THEN zeileSchreiben(aus, 1, "", "FAMS", "@" + id + "@")
+    NEXT
+END SUB
+
+SUB familieSchreiben(aus AS ARRAY OF STRING, f AS Familie)
+    zeileSchreiben(aus, 0, "@" + f.id + "@", "FAM", "")
+    IF f.mann <> "" THEN zeileSchreiben(aus, 1, "", "HUSB", "@" + f.mann + "@")
+    IF f.frau <> "" THEN zeileSchreiben(aus, 1, "", "WIFE", "@" + f.frau + "@")
+    DIM e AS Ereignis
+    FOR EACH e IN f.ereignisse
+        ereignisSchreiben(aus, e, 1)
+    NEXT
+    DIM id AS STRING
+    FOR EACH id IN f.kinder
+        zeileSchreiben(aus, 1, "", "CHIL", "@" + id + "@")
+    NEXT
+    IF f.notiz <> "" THEN zeileSchreiben(aus, 1, "", "NOTE", gedText$(f.notiz))
+    DIM c AS Knoten
+    FOR EACH c IN f.fremd
+        knotenSchreiben(aus, c, 1)
+    NEXT
+END SUB
+
+' Heute in GEDCOM-Form, aus "2026-12-15"
+FUNCTION gedHeute$() AS STRING
+    DIM d AS ARRAY OF STRING = SPLIT$(DATE$(), "-")
+    RETURN gedEinfach$([INT(VAL(d[2])), INT(VAL(d[1])), INT(VAL(d[0]))])
+END FUNCTION
+
+' Die ganze Datei; `heute` steht im Kopf (GEDCOM-Form), `einsenderName` im
+' Datensatz des Einsenders, wenn die Datei noch keinen hat
+FUNCTION gedcomText$(b AS Stammbaum, heute AS STRING, einsenderName AS STRING) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM einsender AS STRING = b.einsender
+    DIM hatEinsender AS BOOLEAN = FALSE
+    DIM k AS Knoten
+    FOR EACH k IN b.sonst
+        IF k.tag = "SUBM" AND (einsender = "" OR k.xref = einsender) THEN
+            einsender = k.xref
+            hatEinsender = TRUE
+        END IF
+    NEXT
+    IF einsender = "" OR NOT hatEinsender THEN einsender = "@U1@"
+    ARRAY_PUSH(aus, "0 HEAD")
+    ARRAY_PUSH(aus, "1 SOUR AHNENGLUT")
+    ARRAY_PUSH(aus, "2 VERS " + AHNENGLUT_FASSUNG)
+    ARRAY_PUSH(aus, "2 NAME Ahnenglut")
+    IF heute <> "" THEN ARRAY_PUSH(aus, "1 DATE " + heute)
+    ARRAY_PUSH(aus, "1 SUBM " + einsender)
+    ARRAY_PUSH(aus, "1 GEDC")
+    ARRAY_PUSH(aus, "2 VERS 5.5.1")
+    ARRAY_PUSH(aus, "2 FORM LINEAGE-LINKED")
+    ARRAY_PUSH(aus, "1 CHAR UTF-8")
+    ARRAY_PUSH(aus, "1 LANG German")
+    IF b.stammperson <> "" THEN ARRAY_PUSH(aus, "1 _HOME @" + b.stammperson + "@")
+    IF NOT hatEinsender THEN
+        ARRAY_PUSH(aus, "0 " + einsender + " SUBM")
+        zeileSchreiben(aus, 1, "", "NAME", gedText$(IIF(einfach$(einsenderName) = "", "Unbekannt", einfach$(einsenderName))))
+    END IF
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        personSchreiben(aus, p)
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        familieSchreiben(aus, f)
+    NEXT
+    FOR EACH k IN b.sonst
+        knotenSchreiben(aus, k, 0)
+    NEXT
+    ARRAY_PUSH(aus, "0 TRLR")
+    ' CR LF: so lesen es auch die aeltesten Programme unter Windows
+    RETURN JOIN$(aus, CR + LF) + CR + LF
+END FUNCTION
+
+SUB gedcomSichern(b AS Stammbaum, pfad AS STRING, einsenderName AS STRING)
+    sicherSchreiben(pfad, gedcomText$(b, gedHeute$(), einsenderName))
+END SUB

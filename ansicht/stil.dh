@@ -1,0 +1,114 @@
+' Ahnenglut -- das Aussehen
+'
+' Wie Rauchzeichen: ein dunkler Rahmen (Kopf, Bereichsleiste, Fuss), darin der
+' Tisch, auf dem der Stammbaum liegt, links die Liste der Personen, rechts die
+' Karte der gewaehlten Person. Das Thema ist eine Klasse am Fenster ("papier"
+' oder "nacht"); die CSS fuer beide wird einmal geladen.
+
+IMPORT "farben.dh"
+
+CONST SERIF = "Georgia, " + CHR$(34) + "Noto Serif" + CHR$(34) + ", " + CHR$(34) + "DejaVu Serif" + CHR$(34) + ", serif"
+CONST SANS = CHR$(34) + "Segoe UI" + CHR$(34) + ", " + CHR$(34) + "Noto Sans" + CHR$(34) + ", Cantarell, sans-serif"
+' fuer GTK_DRAW_TEXT: Familien mit Komma, dann Stil und Groesse
+CONST ZEICHEN_SERIF = "Georgia,Noto Serif,DejaVu Serif,serif "
+CONST ZEICHEN_SANS = "Segoe UI,Noto Sans,Cantarell,sans-serif "
+
+FUNCTION themaCss$(t AS STRING) AS STRING
+    DIM k AS STRING = "window." + t
+    DIM c AS STRING = ""
+    DIM nl AS STRING = CHR$(10)
+    c = c + k + " { background-color: " + farbe$(t, "tisch") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    ' Kopfleiste
+    c = c + k + " headerbar { background-image: none; background-color: " + farbe$(t, "rahmen") + "; border-bottom: none; box-shadow: none; }" + nl
+    c = c + k + " headerbar .title { color: " + farbe$(t, "rahmentext") + "; font-family: " + SERIF + "; font-size: 15px; }" + nl
+    c = c + k + " headerbar .subtitle { color: " + farbe$(t, "rahmenleise") + "; }" + nl
+    ' Kopf, Bereichsleiste und Fuss: der dunkle Rahmen mit flachen Knoepfen
+    DIM l AS STRING
+    FOR EACH l IN [k + " headerbar", k + " .statusleiste", k + " .schiene"]
+        c = c + l + " button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; color: " + farbe$(t, "rahmenleise") + "; }" + nl
+        c = c + l + " button:hover { background-color: " + farbe$(t, "rahmenhell") + "; color: " + farbe$(t, "rahmentext") + "; }" + nl
+        c = c + l + " button:checked, " + l + " button:active { background-color: " + farbe$(t, "rahmenhell") + "; color: " + farbe$(t, "rahmentext") + "; }" + nl
+        c = c + l + " button:disabled { opacity: 0.35; }" + nl
+    NEXT
+    c = c + k + " .statusleiste { background-color: " + farbe$(t, "rahmen") + "; padding: 3px 12px; }" + nl
+    c = c + k + " .statusleiste label { color: " + farbe$(t, "rahmenleise") + "; }" + nl
+    c = c + k + " .schiene { background-color: " + farbe$(t, "leistenrand") + "; padding: 6px 0; }" + nl
+    c = c + k + " .schiene button { border-left: 4px solid transparent; border-radius: 0; padding: 8px 6px; font-size: 11px; }" + nl
+    DIM bereich AS STRING
+    FOR EACH bereich IN SPLIT$(BEREICHE, " ")
+        ' die Leiste ist auch am Tag dunkel, also die hellen Farben der Nacht
+        c = c + k + " .schiene button.b_" + bereich + " image { color: " + farbe$("nacht", "b_" + bereich) + "; }" + nl
+        c = c + k + " .schiene button.b_" + bereich + ":checked { border-left-color: " + farbe$("nacht", "b_" + bereich) + "; background-color: " + misch$(farbe$(t, "leistenrand"), farbe$("nacht", "b_" + bereich), 0.24) + "; }" + nl
+        ' die Felder: ein Hauch ihrer Farbe, der Kopf voll
+        DIM f AS STRING = k + " .f_" + bereich
+        c = c + f + ", " + f + " list, " + f + " scrolledwindow, " + f + " viewport { background-color: " + feldGrund$(t, bereich) + "; }" + nl
+        c = c + f + " .feldkopf { background-color: " + kopfGrund$(t, bereich) + "; padding: 4px 4px 4px 12px; }" + nl
+        c = c + f + " .feldkopf label, " + f + " .feldkopf button { color: " + kopfSchrift$(t, bereich) + "; }" + nl
+        c = c + f + " .feldkopf button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; }" + nl
+        c = c + f + " .feldkopf button:hover { background-color: " + misch$(kopfGrund$(t, bereich), "#000000", 0.18) + "; }" + nl
+        c = c + f + " .zwischentitel { color: " + farbe$(t, "b_" + bereich) + "; font-weight: bold; font-size: 12px; margin-top: 10px; }" + nl
+    NEXT
+    ' die Liste der Personen
+    c = c + k + " .navigator { border-right: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .navigator row { color: " + farbe$(t, "navtext") + "; border-left: 3px solid transparent; padding: 3px 8px 3px 10px; }" + nl
+    c = c + k + " .navigator row:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
+    c = c + k + " .navigator row:selected { background-color: " + farbe$(t, "schweben") + "; color: " + farbe$(t, "tinte") + "; border-left-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .navigator row label { color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .navigator row:selected label.name { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .navigator label.jahre, " + k + " .navigator label.leer { color: " + farbe$(t, "leise") + "; font-size: 11px; }" + nl
+    c = c + k + " .navigator label.buchstabe { color: " + farbe$(t, "b_personen") + "; font-weight: bold; font-family: " + SERIF + "; }" + nl
+    c = c + k + " .navigator box.zeile { border-left: 3px solid transparent; padding-left: 7px; }" + nl
+    c = c + k + " .navigator .g_M { border-left-color: " + misch$(farbe$(t, "nav"), farbe$(t, "g_m"), 0.45) + "; }" + nl
+    c = c + k + " .navigator .g_F { border-left-color: " + misch$(farbe$(t, "nav"), farbe$(t, "g_f"), 0.45) + "; }" + nl
+    ' Eingaben in Liste und Karte
+    DIM feld AS STRING
+    FOR EACH feld IN [k + " .navigator", k + " .personfeld"]
+        c = c + feld + " entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+        c = c + feld + " entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
+        c = c + feld + " entry.unklar { border-color: " + farbe$(t, "fehler") + "; }" + nl
+        c = c + feld + " combobox button { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+        c = c + feld + " textview, " + feld + " textview text { background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; caret-color: " + farbe$(t, "akzent") + "; }" + nl
+        c = c + feld + " .notizrahmen { border: 1px solid " + farbe$(t, "linie") + "; }" + nl
+        c = c + feld + " button { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+        c = c + feld + " button:hover { border-color: " + farbe$(t, "akzent") + "; }" + nl
+        c = c + feld + " button.flat { background-color: transparent; border-color: transparent; }" + nl
+        c = c + feld + " button.flat:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
+        c = c + feld + " label { color: " + farbe$(t, "navtext") + "; }" + nl
+        c = c + feld + " label.leise { color: " + farbe$(t, "leise") + "; font-size: 11px; }" + nl
+        c = c + feld + " label.warnung { color: " + farbe$(t, "fehler") + "; font-size: 11px; }" + nl
+    NEXT
+    ' die Karte rechts
+    c = c + k + " .personfeld { border-left: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .personfeld .personname { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-size: 20px; }" + nl
+    c = c + k + " .personfeld .verwandt { color: " + farbe$(t, "akzent") + "; font-style: italic; }" + nl
+    c = c + k + " .personfeld button.verwandter { padding: 2px 8px; border-left-width: 3px; }" + nl
+    c = c + k + " .personfeld button.verwandter.g_M { border-left-color: " + farbe$(t, "g_m") + "; }" + nl
+    c = c + k + " .personfeld button.verwandter.g_F { border-left-color: " + farbe$(t, "g_f") + "; }" + nl
+    c = c + k + " .personfeld button.loesen { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .personfeld button.neu { color: " + farbe$(t, "b_person") + "; border-style: dashed; }" + nl
+    c = c + k + " .personfeld button.gefahr:hover { border-color: " + farbe$(t, "fehler") + "; color: " + farbe$(t, "fehler") + "; }" + nl
+    c = c + k + " .personfeld .familie { border-top: 1px solid " + farbe$(t, "linie") + "; padding-top: 6px; margin-top: 4px; }" + nl
+    ' die Leiste ueber dem Baum
+    c = c + k + " .baumleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; padding: 3px 8px; }" + nl
+    c = c + k + " .baumleiste label { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .baumleiste button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .baumleiste button:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
+    c = c + k + " .baumleiste button:checked { background-color: " + misch$(farbe$(t, "leiste"), farbe$(t, "b_baum"), 0.16) + "; color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .baumleiste spinbutton, " + k + " .baumleiste spinbutton entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+    c = c + k + " .baumleiste spinbutton button { border-color: transparent; }" + nl
+    c = c + k + " .baumleiste separator { background-color: " + farbe$(t, "linie") + "; }" + nl
+    RETURN c
+END FUNCTION
+
+FUNCTION stilCss$() AS STRING
+    DIM c AS STRING = ""
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(THEMEN, " ")
+        c = c + themaCss$(t)
+    NEXT
+    ' Abstaende, fuer beide Themen
+    c = c + ".personfeld .innen { padding: 10px 14px 14px 14px; }" + CHR$(10)
+    c = c + ".navigator .suche { margin: 8px; }" + CHR$(10)
+    c = c + ".schiene button label { font-size: 11px; }" + CHR$(10)
+    RETURN c
+END FUNCTION

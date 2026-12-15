@@ -1,0 +1,525 @@
+' Ahnenglut -- Ahnenforschung in Drachenhauch mit GTK 3
+'
+'   dhrt run main.dh                     der Stammbaum vom letzten Mal (oder der Entwurf)
+'   dhrt run main.dh -- familie.ged      eine GEDCOM-Datei oeffnen
+'   dhrt run main.dh -- --probe datei.ged   bedient sich selbst an einer KOPIE der
+'                                        Datei, schreibt ein Protokoll und endet
+'   dhrt run main.dh -- --foto ziel.png [datei.ged]   ein Bildschirmfoto und Ende
+'
+' Personen, Familien und was ihnen geschah (Geburt, Taufe, Tod, Begraebnis,
+' Heirat, Beruf); gespeichert wird in GEDCOM 5.5.1, das jedes andere Programm
+' der Ahnenforschung liest. Der Stammbaum steht als Ahnentafel, als
+' Nachfahrentafel oder als Sanduhr (beides) auf dem Tisch, stehend oder
+' liegend, und laesst sich als PNG, SVG oder PDF sichern.
+'
+' Stufe 1: Personen und Familien, GEDCOM, der Baum in drei Arten,
+' Verwandtschaft zur Stammperson, Bild und PDF, automatisch sichern mit
+' Sicherungskopie.
+'
+' AHNENGLUT_DATEN     anderer Ordner fuer Einstellungen, Entwurf und Sicherungen (Pruefungen)
+' AHNENGLUT_HINTEN    1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
+' AHNENGLUT_RUHE_MS   so lange nach der letzten Aenderung wird gesichert (Vorgabe 1500)
+
+IMPORT "gtk"
+IMPORT "regex"
+IMPORT "kern/text.dh"
+IMPORT "kern/einstellungen.dh"
+IMPORT "kern/datum.dh"
+IMPORT "kern/stammbaum.dh"
+IMPORT "kern/gedcom.dh"
+IMPORT "kern/verwandt.dh"
+IMPORT "kern/baumlage.dh"
+IMPORT "kern/sicherung.dh"
+IMPORT "ansicht/stil.dh"
+
+CONST PROGRAMM = "Ahnenglut"
+CONST FILTER_GED = "GEDCOM-Stammbäume|*.ged;*.GED;*.gedcom"
+CONST BEISPIEL = "beispiel/familie-brenner.ged"
+DIM BAUMARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "sanduhr"]
+
+' --- Aufruf ------------------------------------------------------------
+DIM probe AS BOOLEAN = FALSE
+DIM fotoZiel AS STRING = ""
+DIM startDatei AS STRING = ""
+DIM ai AS INTEGER = 0
+WHILE ai < ARGC()
+    IF ARG$(ai) = "--probe" THEN
+        probe = TRUE
+    ELSEIF ARG$(ai) = "--foto" AND ai + 1 < ARGC() THEN
+        ai = ai + 1
+        fotoZiel = ARGPATH$(ai)
+    ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
+        startDatei = ARGPATH$(ai)
+    END IF
+    ai = ai + 1
+WEND
+
+DIM datenOrdner AS STRING = ENV_GET$("AHNENGLUT_DATEN", "")
+IF datenOrdner = "" THEN datenOrdner = DIR_USER_DATA$(PROGRAMM)
+IF NOT DIR_EXISTS(datenOrdner) THEN DIR_CREATE(datenOrdner)
+DIM entwurfDatei AS STRING = datenOrdner + "/entwurf.ged"
+DIM ruheMs AS INTEGER = INT(VAL(ENV_GET$("AHNENGLUT_RUHE_MS", "1500")))
+einstLaden(datenOrdner + "/einstellungen.ini")
+
+' Eine Probe arbeitet an einer Kopie: die Datei selbst bleibt, wie sie ist
+IF probe AND startDatei <> "" THEN
+    DIM kopie AS STRING = datenOrdner + "/probe.ged"
+    FILE_COPY(startDatei, kopie)
+    startDatei = kopie
+END IF
+
+' --- Zustand der Ansicht -------------------------------------------------
+DIM thema AS STRING = einstText$("ansicht.thema", "papier")
+IF thema <> "papier" AND thema <> "nacht" THEN thema = "papier"
+DIM baumArt AS STRING = einstText$("ansicht.art", "sanduhr")
+IF ARRAY_INDEXOF(BAUMARTEN, baumArt) < 0 THEN baumArt = "sanduhr"
+DIM baumHoch AS BOOLEAN = einstJa("ansicht.hoch", TRUE)
+DIM ahnenGen AS INTEGER = CLAMP(einstZahl("ansicht.ahnen", 4), 1, 12)
+DIM nachGen AS INTEGER = CLAMP(einstZahl("ansicht.nachfahren", 2), 0, 12)
+DIM listeAn AS BOOLEAN = einstJa("ansicht.liste", TRUE)
+DIM personAn AS BOOLEAN = einstJa("ansicht.person", TRUE)
+
+' --- Zustand des Stammbaums ------------------------------------------------
+DIM b AS Stammbaum = neuerStammbaum()
+DIM pfad AS STRING = ""             ' "" = der Entwurf im Datenordner
+DIM geaendert AS BOOLEAN = FALSE    ' noch nicht gesichert
+DIM sichernGeplant AS BOOLEAN = FALSE
+DIM zuletztGeaendert AS INTEGER = 0
+DIM gesichertUm AS STRING = ""
+DIM fokusId AS STRING = ""          ' um wen der Baum steht
+DIM wahlId AS STRING = ""           ' wessen Karte rechts steht
+DIM setzend AS BOOLEAN = FALSE      ' das Programm fuellt gerade Felder
+DIM beendet AS BOOLEAN = FALSE
+
+' --- GTK finden ----------------------------------------------------------
+' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),
+' unter Windows dann Programme, die GTK 3 mitbringen.
+FUNCTION gtkStarten() AS BOOLEAN
+    DIM orte AS ARRAY OF STRING = ["", "C:/Program Files/Inkscape/bin", "C:/Program Files/GIMP 3/bin", "C:/Program Files/GIMP 2/bin", "C:/msys64/ucrt64/bin", "C:/msys64/mingw64/bin"]
+    DIM fehler AS STRING = ""
+    DIM ort AS STRING
+    FOR EACH ort IN orte
+        IF ort = "" OR DIR_EXISTS(ort) THEN
+            TRY
+                IF GTK_INIT(ort) THEN RETURN TRUE
+                PRINT "GTK ist da, findet aber keinen Bildschirm."
+                RETURN FALSE
+            CATCH e
+                IF fehler = "" THEN fehler = e
+            END TRY
+        END IF
+    NEXT
+    THROW "Ahnenglut braucht GTK 3. " + fehler
+END FUNCTION
+
+IF NOT gtkStarten() THEN END
+GTK_CSS(stilCss$())
+
+IMPORT "ansicht/fenster.dh"
+IMPORT "ansicht/baum.dh"
+IMPORT "ansicht/liste.dh"
+IMPORT "ansicht/person.dh"
+IMPORT "ansicht/probe.dh"
+
+' --- Anzeige -------------------------------------------------------------
+
+SUB melden(t AS STRING)
+    GTK_SET_TEXT(statusLinks, t)
+END SUB
+
+FUNCTION dateiName$() AS STRING
+    IF pfad = "" THEN RETURN "Entwurf"
+    RETURN BASENAME(pfad)
+END FUNCTION
+
+SUB titelAktualisieren()
+    DIM unter AS STRING = dateiName$()
+    IF pfad = "" THEN unter = "Entwurf – noch ohne eigene Datei"
+    IF geaendert THEN unter = "• " + unter
+    GTK_SET_TEXT(kopf, PROGRAMM)
+    GTK_SET_PROPERTY(kopf, "subtitle", unter)
+    GTK_SET_TEXT(statusRechts, zahlText$())
+END SUB
+
+FUNCTION zahlText$() AS STRING
+    DIM n AS INTEGER = LEN(b.personen)
+    DIM f AS INTEGER = LEN(b.familien)
+    RETURN STR$(n) + IIF(n = 1, " Person", " Personen") + " · " + STR$(f) + IIF(f = 1, " Familie", " Familien")
+END FUNCTION
+
+' --- Sichern ---------------------------------------------------------------
+
+' Jede Aenderung: gleich zeigen, bald sichern
+SUB aenderung()
+    geaendert = TRUE
+    zuletztGeaendert = MILLIS()
+    titelAktualisieren()
+    IF NOT sichernGeplant THEN
+        sichernGeplant = TRUE
+        GTK_TIMEOUT(ruheMs, sichernWennRuhig)
+    END IF
+END SUB
+
+' Gesichert wird, wenn eine Weile nichts geaendert wurde
+FUNCTION sichernWennRuhig() AS BOOLEAN
+    sichernGeplant = FALSE
+    IF beendet OR NOT geaendert THEN RETURN FALSE
+    DIM rest AS INTEGER = ruheMs - (MILLIS() - zuletztGeaendert)
+    IF rest > 20 THEN
+        sichernGeplant = TRUE
+        GTK_TIMEOUT(rest, sichernWennRuhig)
+        RETURN FALSE
+    END IF
+    jetztSichern()
+    RETURN FALSE
+END FUNCTION
+
+SUB jetztSichern()
+    IF NOT geaendert THEN RETURN
+    TRY
+        IF pfad = "" THEN
+            IF LEN(b.personen) = 0 THEN
+                IF FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
+            ELSE
+                gedcomSichern(b, entwurfDatei, "")
+            END IF
+        ELSE
+            ' die Fassung, wie sie vor dem Oeffnen war, bleibt als Sicherung
+            sicherungVorErstemSchreiben(pfad, datenOrdner + "/sicherungen")
+            gedcomSichern(b, pfad, "")
+        END IF
+        geaendert = FALSE
+        gesichertUm = LEFT$(TIME$(), 5)
+        melden(IIF(pfad = "", "Entwurf gesichert ", "Gesichert ") + gesichertUm)
+    CATCH e
+        melden("Nicht gesichert: " + e)
+        GTK_MESSAGE$(fenster, "Ahnenglut konnte nicht sichern:" + LF + e, "error")
+    END TRY
+    titelAktualisieren()
+END SUB
+
+' --- Laden -------------------------------------------------------------------
+
+' Ein Stammbaum ist geladen: alles neu zeigen
+SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
+    b = neu
+    pfad = datei
+    geaendert = FALSE
+    sicherungVergessen()
+    fokusId = b.stammperson
+    IF personVon(b, fokusId) = NIL AND LEN(b.personen) > 0 THEN fokusId = b.personen[0].id
+    wahlId = fokusId
+    listeFuellen()
+    personZeigen()
+    baumNeu("fokus")
+    titelAktualisieren()
+    IF pfad <> "" THEN
+        einstSetzen("datei.zuletzt", pfad)
+        einstSpeichern()
+    END IF
+END SUB
+
+FUNCTION ladenAus(datei AS STRING) AS BOOLEAN
+    TRY
+        DIM neu AS Stammbaum = gedcomLaden(datei)
+        jetztSichern()
+        stammbaumZeigen(neu, datei)
+        DIM was AS STRING = STR$(LEN(neu.personen)) + " Personen geladen"
+        IF LEN(gedcomHinweise) > 0 THEN was = was + " · " + gedcomHinweise[0] + IIF(LEN(gedcomHinweise) > 1, " (und " + STR$(LEN(gedcomHinweise) - 1) + " weitere Hinweise)", "")
+        melden(was)
+        RETURN TRUE
+    CATCH e
+        melden("Nicht geöffnet: " + e)
+        IF NOT probe THEN GTK_MESSAGE$(fenster, "„" + BASENAME(datei) + "“ ließ sich nicht öffnen:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+END FUNCTION
+
+FUNCTION beispielPfad$() AS STRING
+    DIM ort AS STRING
+    FOR EACH ort IN [DIR_CURRENT$(), PATH_DIR(EXEPATH$()), PATH_DIR(EXEPATH$()) + "/.."]
+        IF FILE_EXISTS(ort + "/" + BEISPIEL) THEN RETURN ort + "/" + BEISPIEL
+    NEXT
+    RETURN ""
+END FUNCTION
+
+SUB neuAnfangen()
+    jetztSichern()
+    stammbaumZeigen(neuerStammbaum(), "")
+    IF FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
+    melden("Ein neuer, leerer Stammbaum")
+END SUB
+
+SUB oeffnenFragen()
+    DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, "Stammbaum öffnen", FILTER_GED, IIF(pfad = "", "", PATH_DIR(pfad)))
+    IF wahl <> "" THEN ladenAus(wahl)
+END SUB
+
+' Speichern unter: aus dem Entwurf (oder einer anderen Datei) wird eine eigene
+FUNCTION speichernUnter() AS BOOLEAN
+    DIM vorschlag AS STRING = dateiName$()
+    IF pfad = "" THEN
+        DIM st AS Person = personVon(b, b.stammperson)
+        vorschlag = "Stammbaum" + IIF(st = NIL, "", " " + st.nachname) + ".ged"
+    END IF
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Stammbaum speichern", vorschlag, FILTER_GED, IIF(pfad = "", "", PATH_DIR(pfad)))
+    IF ziel = "" THEN RETURN FALSE
+    IF LOWER$(RIGHT$(ziel, 4)) <> ".ged" THEN ziel = ziel + ".ged"
+    nachDateiSichern(ziel)
+    RETURN TRUE
+END FUNCTION
+
+SUB nachDateiSichern(ziel AS STRING)
+    DIM warEntwurf AS BOOLEAN = pfad = ""
+    pfad = ziel
+    sicherungVergessen()
+    geaendert = TRUE
+    jetztSichern()
+    IF warEntwurf AND FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
+    einstSetzen("datei.zuletzt", pfad)
+    einstSpeichern()
+END SUB
+
+SUB speichern()
+    IF pfad = "" THEN
+        speichernUnter()
+    ELSE
+        geaendert = TRUE
+        jetztSichern()
+    END IF
+END SUB
+
+' --- Waehlen -------------------------------------------------------------------
+
+' Die Karte rechts zeigt p; `woher` "liste", "baum", "karte" -- wer nicht der
+' Baum ist, holt die Person auch in den Baum, wenn sie dort fehlt
+SUB personWaehlen(id AS STRING, woher AS STRING)
+    IF personVon(b, id) = NIL THEN RETURN
+    wahlId = id
+    personZeigen()
+    IF woher <> "liste" THEN listeWahlSetzen()
+    IF woher <> "baum" AND kastenVon(bild, id) = NIL THEN
+        fokusId = id
+        baumNeu("fokus")
+    ELSE
+        IF woher <> "baum" THEN baumZiel = "wahl"
+        GTK_REDRAW(flaeche)
+    END IF
+END SUB
+
+' Der Baum steht um p
+SUB fokusSetzen(id AS STRING)
+    IF personVon(b, id) = NIL THEN RETURN
+    fokusId = id
+    wahlId = id
+    personZeigen()
+    listeWahlSetzen()
+    baumNeu("fokus")
+END SUB
+
+SUB stammpersonSetzen(id AS STRING)
+    IF personVon(b, id) = NIL THEN RETURN
+    b.stammperson = id
+    aenderung()
+    personZeigen()
+    GTK_REDRAW(flaeche)
+    melden(vollerName$(personVon(b, id)) + " ist jetzt die Stammperson")
+END SUB
+
+' Nach dem Anlegen: waehlen, in den Baum holen, den Namen tippen lassen
+SUB neuAngelegt(p AS Person)
+    aenderung()
+    listeFuellen()
+    IF fokusId = "" THEN fokusId = p.id
+    wahlId = p.id
+    baumNeu("")
+    IF kastenVon(bild, p.id) = NIL THEN
+        fokusId = p.id
+        baumNeu("fokus")
+    ELSE
+        baumZiel = "wahl"
+    END IF
+    personZeigen()
+    listeWahlSetzen()
+    IF NOT personAn THEN personFeldZeigen(TRUE)
+    GTK_SET_PROPERTY(eVornamen, "has-focus", TRUE)
+END SUB
+
+SUB personNeu()
+    neuAngelegt(personAnlegen(b, "", "", "U"))
+    melden("Neue Person – trag ihren Namen ein")
+END SUB
+
+' Ein Elternteil, wo im Baum der leere Kasten stand
+SUB elternteilNeu(kindId AS STRING, geschlecht AS STRING)
+    DIM k AS Person = personVon(b, kindId)
+    IF k = NIL THEN RETURN
+    DIM e AS Person = elternteilAnlegen(b, k, geschlecht)
+    IF e = NIL THEN RETURN
+    neuAngelegt(e)
+    melden(IIF(geschlecht = "M", "Vater", "Mutter") + " von " + vollerName$(k) + " angelegt")
+END SUB
+
+' Ohne Rueckfrage (die Probe und der Knopf nach der Frage)
+SUB personEntfernen(id AS STRING)
+    DIM p AS Person = personVon(b, id)
+    IF p = NIL THEN RETURN
+    ' danach steht der Baum um einen Verwandten, sonst um die Stammperson
+    DIM naechster AS STRING = ""
+    DIM v AS Person = vaterVon(b, p)
+    IF v = NIL THEN v = mutterVon(b, p)
+    IF v = NIL AND LEN(partnerVon(b, p)) > 0 THEN v = partnerVon(b, p)[0]
+    IF v = NIL AND LEN(alleKinder(b, p)) > 0 THEN v = alleKinder(b, p)[0]
+    IF v <> NIL THEN naechster = v.id
+    DIM name AS STRING = vollerName$(p)
+    personLoeschen(b, p)
+    IF naechster = "" THEN naechster = b.stammperson
+    IF fokusId = id OR personVon(b, fokusId) = NIL THEN fokusId = naechster
+    wahlId = naechster
+    aenderung()
+    listeFuellen()
+    personZeigen()
+    baumNeu("fokus")
+    melden(name + " gelöscht")
+END SUB
+
+SUB personLoeschenFragen()
+    DIM p AS Person = personVon(b, wahlId)
+    IF p = NIL THEN RETURN
+    DIM frage AS STRING = "„" + vollerName$(p) + "“ aus dem Stammbaum löschen?" + LF + LF + "Die Verbindungen zu Eltern, Partnern und Kindern gehen dabei verloren. Die Datei vom Öffnen bleibt als Sicherung im Datenordner."
+    IF GTK_MESSAGE$(fenster, frage, "question") = "yes" THEN personEntfernen(p.id)
+END SUB
+
+' --- Ansicht ---------------------------------------------------------------------
+
+SUB themaSetzen(t AS STRING)
+    GTK_REMOVE_CLASS(fenster, thema)
+    thema = t
+    GTK_ADD_CLASS(fenster, thema)
+    setzend = TRUE
+    GTK_SET_CHECKED(kNacht, thema = "nacht")
+    setzend = FALSE
+    GTK_REDRAW(flaeche)
+END SUB
+
+SUB einstellungenSichern()
+    einstSetzen("ansicht.thema", thema)
+    einstSetzen("ansicht.art", baumArt)
+    einstSetzenJa("ansicht.hoch", baumHoch)
+    einstSetzen("ansicht.ahnen", STR$(ahnenGen))
+    einstSetzen("ansicht.nachfahren", STR$(nachGen))
+    einstSetzenJa("ansicht.liste", listeAn)
+    einstSetzenJa("ansicht.person", personAn)
+    IF NOT probe AND fotoZiel = "" THEN
+        DIM w AS INTEGER = GTK_GET_WIDTH(fenster)
+        DIM h AS INTEGER = GTK_GET_HEIGHT(fenster)
+        IF w > 200 AND h > 200 THEN
+            einstSetzen("fenster.breite", STR$(w))
+            einstSetzen("fenster.hoehe", STR$(h))
+        END IF
+    END IF
+    einstSpeichern()
+END SUB
+
+SUB beenden()
+    IF beendet THEN RETURN
+    jetztSichern()
+    einstellungenSichern()
+    beendet = TRUE
+    GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
+END SUB
+
+SUB ueberZeigen()
+    DIM t AS STRING = "Ahnenglut " + AHNENGLUT_FASSUNG + LF + LF
+    t = t + "Ahnenforschung in Drachenhauch, mit GTK 3." + LF
+    t = t + "Gespeichert wird in GEDCOM 5.5.1 – jedes andere Programm der Ahnenforschung kann die Datei öffnen." + LF + LF
+    t = t + "Daten: " + datenOrdner
+    GTK_MESSAGE$(fenster, t, "info")
+END SUB
+
+' --- Signale mit Kennwort (Menue) --------------------------------------------------
+
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "neu"
+            neuAnfangen()
+        CASE "oeffnen"
+            oeffnenFragen()
+        CASE "speichern"
+            speichern()
+        CASE "speichern_unter"
+            speichernUnter()
+        CASE "beispiel"
+            DIM bp AS STRING = beispielPfad$()
+            IF bp = "" THEN
+                melden("Die Beispielfamilie liegt nicht neben dem Programm.")
+            ELSE
+                ' als Entwurf: die Datei neben dem Programm bleibt unberuehrt
+                jetztSichern()
+                IF ladenAus(bp) THEN
+                    pfad = ""
+                    aenderung()
+                    melden("Die Beispielfamilie Brenner – erfunden, zum Ausprobieren")
+                END IF
+            END IF
+        CASE "person_neu"
+            personNeu()
+        CASE "bild"
+            bildSichernFragen()
+        CASE "nacht"
+            themaSetzen(IIF(thema = "nacht", "papier", "nacht"))
+        CASE "suchen"
+            IF NOT listeAn THEN listeZeigen(TRUE)
+            GTK_SET_PROPERTY(suchFeld, "has-focus", TRUE)
+        CASE "ueber"
+            ueberZeigen()
+        CASE "beenden"
+            beenden()
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION fensterZu(w AS GTKWIDGET) AS BOOLEAN
+    beenden()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(fenster, "delete-event", fensterZu)
+
+' --- Start -----------------------------------------------------------------
+DIM hinten AS BOOLEAN = probe OR fotoZiel <> "" OR ENV_GET$("AHNENGLUT_HINTEN", "") <> ""
+IF hinten THEN
+    GTK_SET_PROPERTY(fenster, "focus-on-map", FALSE)
+    GTK_SET_PROPERTY(fenster, "accept-focus", FALSE)
+END IF
+GTK_SHOW(fenster)
+ansichtAnwenden()
+
+IF startDatei <> "" THEN
+    IF FILE_EXISTS(startDatei) THEN
+        IF NOT ladenAus(startDatei) THEN stammbaumZeigen(neuerStammbaum(), "")
+    ELSE
+        ' eine neue Datei unter diesem Namen
+        stammbaumZeigen(neuerStammbaum(), "")
+        pfad = startDatei
+        titelAktualisieren()
+        melden("Neue Datei")
+    END IF
+ELSEIF einstText$("datei.zuletzt", "") <> "" AND FILE_EXISTS(einstText$("datei.zuletzt", "")) THEN
+    ladenAus(einstText$("datei.zuletzt", ""))
+ELSEIF FILE_EXISTS(entwurfDatei) THEN
+    TRY
+        stammbaumZeigen(gedcomLaden(entwurfDatei), "")
+        melden("Der Entwurf vom letzten Mal")
+    CATCH e
+        stammbaumZeigen(neuerStammbaum(), "")
+        melden("Der Entwurf ließ sich nicht lesen: " + e)
+    END TRY
+ELSE
+    stammbaumZeigen(neuerStammbaum(), "")
+    melden("Willkommen – leg die erste Person an oder öffne einen Stammbaum")
+END IF
+
+IF probe THEN GTK_TIMEOUT(300, probeWeiter)
+IF fotoZiel <> "" THEN GTK_TIMEOUT(900, fotoMachen)
+
+GTK_MAIN(beiSignal)

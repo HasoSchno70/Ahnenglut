@@ -1,0 +1,52 @@
+' Ahnenglut -- die Fassung vom Oeffnen bleibt
+'
+' Ahnenglut sichert von selbst. Bevor es eine Datei zum ersten Mal
+' ueberschreibt, legt es die Fassung, wie sie beim Oeffnen war, in den Ordner
+' der Sicherungen ("familie-brenner 2026-12-15 14-03-22.ged"). Je Datei
+' bleiben die letzten SICHERUNGEN_JE_DATEI.
+'
+' Ohne Oberflaeche; braucht text.
+
+CONST SICHERUNGEN_JE_DATEI = 20
+
+DIM gesichertVorher AS ARRAY OF STRING   ' Dateien, die diesmal schon eine Sicherung haben
+
+' Ein neuer Stammbaum ist offen: seine Datei bekommt wieder eine Sicherung
+SUB sicherungVergessen()
+    gesichertVorher = []
+END SUB
+
+FUNCTION sicherungName$(datei AS STRING) AS STRING
+    DIM name AS STRING = BASENAME(datei)
+    IF LOWER$(RIGHT$(name, 4)) = ".ged" THEN name = LEFT$(name, LEN(name) - 4)
+    RETURN name + " " + DATE$() + " " + REPLACE$(TIME$(), ":", "-") + ".ged"
+END FUNCTION
+
+' Die Sicherungen einer Datei, aelteste zuerst
+FUNCTION sicherungenVon(datei AS STRING, ordner AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    IF NOT DIR_EXISTS(ordner) THEN RETURN aus
+    DIM name AS STRING = BASENAME(datei)
+    IF LOWER$(RIGHT$(name, 4)) = ".ged" THEN name = LEFT$(name, LEN(name) - 4)
+    DIM f AS STRING
+    FOR EACH f IN DIR_LIST(ordner, "*.ged")
+        DIM n AS STRING = BASENAME(f)
+        ' Name, Leerzeichen, Datum (10), Leerzeichen, Uhrzeit (8), ".ged"
+        IF LEN(n) = LEN(name) + 24 AND LEFT$(n, LEN(name) + 1) = name + " " THEN ARRAY_PUSH(aus, n)
+    NEXT
+    SORT(aus)
+    RETURN aus
+END FUNCTION
+
+SUB sicherungVorErstemSchreiben(datei AS STRING, ordner AS STRING)
+    IF ARRAY_INDEXOF(gesichertVorher, datei) >= 0 THEN RETURN
+    ARRAY_PUSH(gesichertVorher, datei)
+    IF NOT FILE_EXISTS(datei) THEN RETURN
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    FILE_COPY(datei, ordner + "/" + sicherungName$(datei))
+    DIM alle AS ARRAY OF STRING = sicherungenVon(datei, ordner)
+    WHILE LEN(alle) > SICHERUNGEN_JE_DATEI
+        FILE_DELETE(ordner + "/" + alle[0])
+        ARRAY_REMOVE_AT(alle, 0)
+    WEND
+END SUB

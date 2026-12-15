@@ -1,0 +1,360 @@
+' Ahnenglut -- das Hauptfenster
+'
+'   Kopfleiste    Neu · Oeffnen · Speichern ...... Ahnenglut / Datei ...... Menue
+'   Bereichsleiste  ganz links: Ahnen, Nachfahren, Sanduhr (die Arten des
+'                 Baums), Personen (die Liste), Person (die Karte), unten Nacht
+'   Personen      die Liste aller Personen mit Suche, darunter "Neue Person"
+'   Tisch         oben die Leiste des Baums (Generationen, liegend, Zoom, Bild),
+'                 darunter der Baum
+'   Person        die Karte der gewaehlten Person: Namen, Lebensdaten, Eltern,
+'                 Partner und Kinder (ansicht/person.dh)
+'   Statusleiste  Meldung ............ Personen und Familien
+'
+' Wird von main.dh nach GTK_INIT eingebunden; die Namen sind global.
+
+' Ein flacher Knopf mit Sinnbild und Hinweis
+FUNCTION knopf(sinnbild AS STRING, hinweis AS STRING, tat AS FUNCREF) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_BUTTON("", sinnbild)
+    GTK_SET_PROPERTY(k, "tooltip-text", hinweis)
+    GTK_SET_PROPERTY(k, "focus-on-click", FALSE)
+    GTK_SET_PROPERTY(k, "relief", "none")
+    GTK_CONNECT(k, "clicked", tat)
+    RETURN k
+END FUNCTION
+
+' Ein Bereich in der Leiste ganz links: Sinnbild, darunter ein Wort
+FUNCTION bereichKnopf(sinnbild AS STRING, wort AS STRING, hinweis AS STRING, bereich AS STRING, an AS BOOLEAN) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_TOGGLE_BUTTON(wort, sinnbild, an)
+    GTK_SET_PROPERTY(k, "always-show-image", TRUE)
+    GTK_SET_PROPERTY(k, "image-position", "top")
+    GTK_SET_PROPERTY(k, "tooltip-text", hinweis)
+    GTK_SET_PROPERTY(k, "focus-on-click", FALSE)
+    GTK_SET_PROPERTY(k, "relief", "none")
+    IF bereich <> "" THEN GTK_ADD_CLASS(k, "b_" + bereich)
+    RETURN k
+END FUNCTION
+
+' Der farbige Kopf eines Feldes, mit einem Kreuz
+FUNCTION feldKopf(titel AS STRING, feld AS GTKWIDGET, bereich AS STRING, zu AS FUNCREF) AS GTKWIDGET
+    GTK_ADD_CLASS(feld, "f_" + bereich)
+    DIM kb AS GTKWIDGET = GTK_BOX(FALSE, 0)
+    GTK_ADD_CLASS(kb, "feldkopf")
+    DIM l AS GTKWIDGET = GTK_LABEL(titel)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
+    GTK_ADD(kb, l, expand: TRUE)
+    GTK_ADD(kb, knopf("window-close-symbolic", "Schließen", zu))
+    GTK_ADD(feld, kb)
+    RETURN l
+END FUNCTION
+
+FUNCTION zwischentitel(text AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_ADD_CLASS(l, "zwischentitel")
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    RETURN l
+END FUNCTION
+
+DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, einstZahl("fenster.breite", 1320), einstZahl("fenster.hoehe", 840))
+GTK_SET_PROPERTY(fenster, "border-width", 0)
+GTK_ADD_CLASS(fenster, thema)
+
+' --- Kopfleiste ----------------------------------------------------------
+FUNCTION kNeuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    neuAnfangen()
+    RETURN FALSE
+END FUNCTION
+FUNCTION kOeffnenGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    oeffnenFragen()
+    RETURN FALSE
+END FUNCTION
+FUNCTION kSpeichernGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    speichern()
+    RETURN FALSE
+END FUNCTION
+DIM kopf AS GTKWIDGET = GTK_HEADERBAR(fenster, PROGRAMM, "")
+GTK_HEADERBAR_ADD(kopf, knopf("document-new-symbolic", "Neuer Stammbaum (Strg+N)", kNeuGeklickt))
+GTK_HEADERBAR_ADD(kopf, knopf("document-open-symbolic", "Öffnen (Strg+O)", kOeffnenGeklickt))
+GTK_HEADERBAR_ADD(kopf, knopf("document-save-symbolic", "Speichern (Strg+S) – Ahnenglut sichert auch von selbst", kSpeichernGeklickt))
+
+DIM kMenue AS GTKWIDGET = GTK_MENU_BUTTON("open-menu-symbolic")
+GTK_SET_PROPERTY(kMenue, "tooltip-text", "Menü")
+GTK_SET_PROPERTY(kMenue, "relief", "none")
+GTK_HEADERBAR_ADD(kopf, kMenue, TRUE)
+DIM menue AS GTKWIDGET = GTK_MENU(kMenue, "")
+GTK_MENU_ITEM(menue, "_Neuer Stammbaum", "neu", "<Control>n")
+GTK_MENU_ITEM(menue, "Ö_ffnen …", "oeffnen", "<Control>o")
+GTK_MENU_ITEM(menue, "_Speichern", "speichern", "<Control>s")
+GTK_MENU_ITEM(menue, "Speichern _unter …", "speichern_unter", "<Control><Shift>s")
+GTK_MENU_ITEM(menue, "Die _Beispielfamilie öffnen", "beispiel")
+GTK_MENU_ITEM(menue, "-")
+GTK_MENU_ITEM(menue, "Neue _Person", "person_neu", "<Control><Shift>n")
+GTK_MENU_ITEM(menue, "Person _suchen", "suchen", "<Control>f")
+GTK_MENU_ITEM(menue, "Baum als _Bild oder PDF sichern …", "bild", "<Control>e")
+GTK_MENU_ITEM(menue, "-")
+GTK_MENU_ITEM(menue, "_Nacht ein und aus", "nacht", "<Control><Shift>l")
+GTK_MENU_ITEM(menue, "Ü_ber Ahnenglut", "ueber")
+GTK_MENU_ITEM(menue, "_Beenden", "beenden", "<Control>q")
+GTK_SHOW(menue)
+
+' --- Aufbau ---------------------------------------------------------------
+DIM aussen AS GTKWIDGET = GTK_BOX(TRUE, 0)
+DIM haupt AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD(aussen, haupt, expand: TRUE)
+GTK_ADD(fenster, aussen)
+
+' --- Bereichsleiste ganz links ----------------------------------------------
+DIM schiene AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(schiene, "schiene")
+DIM kAhnen AS GTKWIDGET = bereichKnopf("go-up-symbolic", "Ahnen", "Die Vorfahren: Eltern, Großeltern … (F5)", "baum", baumArt = "ahnen")
+DIM kNach AS GTKWIDGET = bereichKnopf("go-down-symbolic", "Nachfahren", "Die Nachfahren: Kinder, Enkel … (F6)", "baum", baumArt = "nachfahren")
+DIM kSand AS GTKWIDGET = bereichKnopf("view-dual-symbolic", "Sanduhr", "Vorfahren und Nachfahren zugleich (F7)", "baum", baumArt = "sanduhr")
+DIM kListe AS GTKWIDGET = bereichKnopf("system-users-symbolic", "Personen", "Die Liste aller Personen (F8)", "personen", listeAn)
+DIM kPerson AS GTKWIDGET = bereichKnopf("avatar-default-symbolic", "Person", "Die Karte der gewählten Person (F9)", "person", personAn)
+DIM kNacht AS GTKWIDGET = bereichKnopf("weather-clear-night-symbolic", "Nacht", "Dunkel (Strg+Umschalt+L)", "", thema = "nacht")
+GTK_ADD(schiene, kAhnen)
+GTK_ADD(schiene, kNach)
+GTK_ADD(schiene, kSand)
+GTK_ADD(schiene, GTK_SEPARATOR())
+GTK_ADD(schiene, kListe)
+GTK_ADD(schiene, kPerson)
+GTK_ADD(schiene, GTK_BOX(TRUE, 0), expand: TRUE)
+GTK_ADD(schiene, kNacht)
+GTK_ADD(haupt, schiene)
+
+' --- Personen ---------------------------------------------------------------
+FUNCTION listeZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    listeZeigen(FALSE)
+    RETURN FALSE
+END FUNCTION
+DIM listenFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(listenFeld, "navigator")
+GTK_SET_PROPERTY(listenFeld, "width-request", 260)
+DIM listenKopf AS GTKWIDGET = feldKopf("Personen", listenFeld, "personen", listeZuGeklickt)
+DIM suchFeld AS GTKWIDGET = GTK_ENTRY("")
+GTK_ADD_CLASS(suchFeld, "suche")
+GTK_SET_PROPERTY(suchFeld, "placeholder-text", "Name oder Jahr suchen …")
+GTK_SET_PROPERTY(suchFeld, "primary-icon-name", "edit-find-symbolic")
+GTK_ADD(listenFeld, suchFeld)
+DIM listenRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(listenRoll, "hscrollbar-policy", "never")
+DIM liste AS GTKWIDGET = GTK_LISTBOX()
+GTK_ADD(listenRoll, liste)
+GTK_ADD(listenFeld, listenRoll, expand: TRUE)
+DIM listenFuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_SET_PROPERTY(listenFuss, "margin", 8)
+FUNCTION kPersonNeuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    personNeu()
+    RETURN FALSE
+END FUNCTION
+DIM kPersonNeu AS GTKWIDGET = GTK_BUTTON("Neue Person", "list-add-symbolic")
+GTK_SET_PROPERTY(kPersonNeu, "always-show-image", TRUE)
+GTK_SET_PROPERTY(kPersonNeu, "tooltip-text", "Eine Person, noch ohne Verbindung (Strg+Umschalt+N)")
+GTK_CONNECT(kPersonNeu, "clicked", kPersonNeuGeklickt)
+GTK_ADD(listenFuss, kPersonNeu, expand: TRUE)
+GTK_ADD(listenFeld, listenFuss)
+GTK_ADD(haupt, listenFeld)
+
+' --- Tisch mit dem Baum ------------------------------------------------------
+DIM tisch AS GTKWIDGET = GTK_BOX(TRUE, 0)
+DIM baumLeiste AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_ADD_CLASS(baumLeiste, "baumleiste")
+DIM lAhnen AS GTKWIDGET = GTK_LABEL("Ahnen")
+DIM sAhnen AS GTKWIDGET = GTK_SPINBUTTON(1, 12, 1)
+GTK_SET_VALUE(sAhnen, ahnenGen)
+GTK_SET_PROPERTY(sAhnen, "tooltip-text", "So viele Generationen von Vorfahren")
+DIM lNach AS GTKWIDGET = GTK_LABEL("Nachfahren")
+DIM sNach AS GTKWIDGET = GTK_SPINBUTTON(0, 12, 1)
+GTK_SET_VALUE(sNach, nachGen)
+GTK_SET_PROPERTY(sNach, "tooltip-text", "So viele Generationen von Nachfahren")
+DIM kQuer AS GTKWIDGET = GTK_TOGGLE_BUTTON("Liegend", "object-rotate-right-symbolic", NOT baumHoch)
+GTK_SET_PROPERTY(kQuer, "always-show-image", TRUE)
+GTK_SET_PROPERTY(kQuer, "tooltip-text", "Den Baum liegend zeigen: die Generationen nebeneinander")
+GTK_SET_PROPERTY(kQuer, "focus-on-click", FALSE)
+GTK_ADD(baumLeiste, lAhnen)
+GTK_ADD(baumLeiste, sAhnen)
+GTK_ADD(baumLeiste, lNach)
+GTK_ADD(baumLeiste, sNach)
+GTK_ADD(baumLeiste, GTK_SEPARATOR(TRUE))
+GTK_ADD(baumLeiste, kQuer)
+GTK_ADD(baumLeiste, GTK_BOX(FALSE, 0), expand: TRUE)
+FUNCTION kKleinerGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    zoomUm(1 / 1.25)
+    RETURN FALSE
+END FUNCTION
+FUNCTION kGroesserGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    zoomUm(1.25)
+    RETURN FALSE
+END FUNCTION
+FUNCTION kGanzGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    baumZiel = "einpassen"
+    GTK_REDRAW(flaeche)
+    RETURN FALSE
+END FUNCTION
+FUNCTION kMitteGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF wahlId <> "" THEN fokusSetzen(wahlId)
+    RETURN FALSE
+END FUNCTION
+FUNCTION kBildGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    bildSichernFragen()
+    RETURN FALSE
+END FUNCTION
+DIM kMitte AS GTKWIDGET = knopf("find-location-symbolic", "Die gewählte Person in die Mitte stellen (Doppelklick)", kMitteGeklickt)
+DIM kKleiner AS GTKWIDGET = knopf("zoom-out-symbolic", "Kleiner (Strg+Mausrad)", kKleinerGeklickt)
+DIM lZoom AS GTKWIDGET = GTK_LABEL("100 %")
+GTK_SET_PROPERTY(lZoom, "width-chars", 6)
+DIM kGroesser AS GTKWIDGET = knopf("zoom-in-symbolic", "Größer (Strg+Mausrad)", kGroesserGeklickt)
+DIM kGanz AS GTKWIDGET = knopf("zoom-fit-best-symbolic", "Den ganzen Baum zeigen", kGanzGeklickt)
+DIM kBild AS GTKWIDGET = knopf("document-send-symbolic", "Als Bild oder PDF sichern (Strg+E)", kBildGeklickt)
+GTK_ADD(baumLeiste, kMitte)
+GTK_ADD(baumLeiste, kKleiner)
+GTK_ADD(baumLeiste, lZoom)
+GTK_ADD(baumLeiste, kGroesser)
+GTK_ADD(baumLeiste, kGanz)
+GTK_ADD(baumLeiste, GTK_SEPARATOR(TRUE))
+GTK_ADD(baumLeiste, kBild)
+GTK_ADD(tisch, baumLeiste)
+DIM flaeche AS GTKWIDGET = GTK_CANVAS()
+GTK_SET_PROPERTY(flaeche, "can-focus", TRUE)
+GTK_ADD(tisch, flaeche, expand: TRUE)
+GTK_ADD(haupt, tisch, expand: TRUE)
+
+' --- Person -------------------------------------------------------------------
+FUNCTION personZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    personFeldZeigen(FALSE)
+    RETURN FALSE
+END FUNCTION
+DIM personFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(personFeld, "personfeld")
+GTK_SET_PROPERTY(personFeld, "width-request", 340)
+DIM personKopf AS GTKWIDGET = feldKopf("Person", personFeld, "person", personZuGeklickt)
+DIM personRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(personRoll, "hscrollbar-policy", "never")
+DIM personInnen AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(personInnen, "innen")
+GTK_ADD(personRoll, personInnen)
+GTK_ADD(personFeld, personRoll, expand: TRUE)
+GTK_ADD(haupt, personFeld)
+
+' --- Statusleiste ---------------------------------------------------------------
+DIM statusLeiste AS GTKWIDGET = GTK_BOX(FALSE, 8)
+GTK_ADD_CLASS(statusLeiste, "statusleiste")
+DIM statusLinks AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(statusLinks, "xalign", 0.0)
+GTK_SET_PROPERTY(statusLinks, "ellipsize", "end")
+DIM statusRechts AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD(statusLeiste, statusLinks, expand: TRUE)
+GTK_ADD(statusLeiste, statusRechts)
+GTK_ADD(aussen, statusLeiste)
+
+' --- Was die Leisten tun --------------------------------------------------------
+
+SUB artSetzen(art AS STRING)
+    baumArt = art
+    setzend = TRUE
+    GTK_SET_CHECKED(kAhnen, art = "ahnen")
+    GTK_SET_CHECKED(kNach, art = "nachfahren")
+    GTK_SET_CHECKED(kSand, art = "sanduhr")
+    setzend = FALSE
+    GTK_SET_PROPERTY(sAhnen, "sensitive", art <> "nachfahren")
+    GTK_SET_PROPERTY(lAhnen, "sensitive", art <> "nachfahren")
+    GTK_SET_PROPERTY(sNach, "sensitive", art <> "ahnen")
+    GTK_SET_PROPERTY(lNach, "sensitive", art <> "ahnen")
+    baumNeu("fokus")
+END SUB
+
+FUNCTION artGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM art AS STRING = "sanduhr"
+    IF w = kAhnen THEN art = "ahnen"
+    IF w = kNach THEN art = "nachfahren"
+    ' ein Bereich laesst sich nicht abwaehlen, nur ein anderer waehlen
+    artSetzen(art)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(kAhnen, "toggled", artGeklickt)
+GTK_CONNECT(kNach, "toggled", artGeklickt)
+GTK_CONNECT(kSand, "toggled", artGeklickt)
+
+SUB listeZeigen(an AS BOOLEAN)
+    listeAn = an
+    setzend = TRUE
+    GTK_SET_CHECKED(kListe, an)
+    setzend = FALSE
+    GTK_SET_PROPERTY(listenFeld, "visible", an)
+END SUB
+
+SUB personFeldZeigen(an AS BOOLEAN)
+    personAn = an
+    setzend = TRUE
+    GTK_SET_CHECKED(kPerson, an)
+    setzend = FALSE
+    GTK_SET_PROPERTY(personFeld, "visible", an)
+END SUB
+
+FUNCTION listeGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT setzend THEN listeZeigen(GTK_GET_CHECKED(kListe))
+    RETURN FALSE
+END FUNCTION
+FUNCTION personGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT setzend THEN personFeldZeigen(GTK_GET_CHECKED(kPerson))
+    RETURN FALSE
+END FUNCTION
+FUNCTION nachtGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT setzend THEN themaSetzen(IIF(GTK_GET_CHECKED(kNacht), "nacht", "papier"))
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(kListe, "toggled", listeGeklickt)
+GTK_CONNECT(kPerson, "toggled", personGeklickt)
+GTK_CONNECT(kNacht, "toggled", nachtGeklickt)
+
+FUNCTION genGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    ahnenGen = INT(GTK_GET_VALUE(sAhnen))
+    nachGen = INT(GTK_GET_VALUE(sNach))
+    baumNeu("")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(sAhnen, "value-changed", genGeaendert)
+GTK_CONNECT(sNach, "value-changed", genGeaendert)
+
+FUNCTION querGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    baumHoch = NOT GTK_GET_CHECKED(kQuer)
+    baumNeu("fokus")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(kQuer, "toggled", querGeklickt)
+
+' Die Tasten F5 bis F9 gelten im ganzen Fenster
+FUNCTION fensterTaste(w AS GTKWIDGET) AS BOOLEAN
+    SELECT CASE GTK_EVENT_GET_KEY$()
+        CASE "F5"
+            artSetzen("ahnen")
+            RETURN TRUE
+        CASE "F6"
+            artSetzen("nachfahren")
+            RETURN TRUE
+        CASE "F7"
+            artSetzen("sanduhr")
+            RETURN TRUE
+        CASE "F8"
+            listeZeigen(NOT listeAn)
+            RETURN TRUE
+        CASE "F9"
+            personFeldZeigen(NOT personAn)
+            RETURN TRUE
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(fenster, "key-press-event", fensterTaste)
+
+' Was beim Start sichtbar ist, nach den Einstellungen
+SUB ansichtAnwenden()
+    listeZeigen(listeAn)
+    personFeldZeigen(personAn)
+    setzend = TRUE
+    GTK_SET_CHECKED(kQuer, NOT baumHoch)
+    setzend = FALSE
+    artSetzen(baumArt)
+END SUB

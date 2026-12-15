@@ -1,0 +1,496 @@
+' Ahnenglut -- wo im Stammbaum jeder Kasten steht
+'
+' Drei Arten, jede stehend ("hoch") oder liegend ("quer"):
+'
+'   ahnen       die Person und ihre Vorfahren: Eltern, Grosseltern ...
+'               stehend unten die Person, darueber die Ahnen; liegend links die
+'               Person, nach rechts die Ahnen (wie eine Ahnentafel)
+'   nachfahren  die Person mit ihren Partnern, darunter die Kinder, Enkel ...
+'   sanduhr     beides: oben (links) die Ahnen, unten (rechts) die Nachfahren
+'
+' Gerechnet wird auf zwei Achsen: s laeuft entlang der Geschwister, g entlang
+' der Generationen (Ahnen negativ, Nachfahren positiv). Erst am Ende wird
+' daraus x und y. Die Teilbaeume ruecken so eng zusammen, wie es geht, ohne
+' sich zu ueberlappen (Konturen je Ebene, nach Reingold und Tilford): wer keine
+' Ahnen kennt, nimmt keinen Platz weg.
+'
+' Wo ein Elternteil fehlt, steht ein leerer Kasten ("Vater?") -- eine Ebene
+' ueber dem Bekannten, nicht weiter.
+'
+' Ohne Oberflaeche; braucht stammbaum und datum.
+
+CONST HOCH_B = 184.0                ' ein Kasten stehend
+CONST HOCH_H = 82.0
+CONST QUER_B = 224.0                ' und liegend
+CONST QUER_H = 68.0
+CONST HOCH_LUECKE_G = 58.0          ' Platz zwischen den Generationen
+CONST QUER_LUECKE_G = 64.0
+CONST HOCH_LUECKE_S = 18.0          ' und zwischen Geschwistern
+CONST QUER_LUECKE_S = 12.0
+CONST PAAR_LUECKE = 30.0            ' zwischen einer Person und ihrem Partner
+
+' Ein Kasten im fertigen Bild
+CLASS Kaestchen
+    DIM person AS STRING            ' "" = ein leerer Platz
+    DIM rolle AS STRING             ' "fokus", "ahn", "nachfahr", "partner", "leer"
+    DIM bezug AS STRING             ' leer: das Kind, dem der Elternteil fehlt
+    DIM geschlecht AS STRING        ' leer: "M" = Vater fehlt, "F" = Mutter fehlt
+    DIM nr AS INTEGER               ' Kekulé-Nummer bei Ahnen, 0 = keine
+    DIM generation AS INTEGER       ' 0 = die Person, -1 Eltern, 1 Kinder ...
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM b AS FLOAT
+    DIM h AS FLOAT
+    FUNCTION trifft(px AS FLOAT, py AS FLOAT) AS BOOLEAN
+        RETURN px >= x AND px <= x + b AND py >= y AND py <= y + h
+    END FUNCTION
+END CLASS
+
+CLASS Baumlinie
+    DIM punkte AS ARRAY OF FLOAT    ' x, y, x, y ...
+    DIM art AS STRING               ' "kind" oder "paar"
+    DIM leer AS BOOLEAN             ' fuehrt zu einem leeren Kasten
+END CLASS
+
+CLASS Baumbild
+    DIM kaestchen AS ARRAY OF Kaestchen
+    DIM linien AS ARRAY OF Baumlinie
+    DIM links AS FLOAT
+    DIM oben AS FLOAT
+    DIM rechts AS FLOAT
+    DIM unten AS FLOAT
+    DIM hoch AS BOOLEAN
+    DIM kastenB AS FLOAT
+    DIM kastenH AS FLOAT
+END CLASS
+
+' Ein Knoten beim Rechnen
+CLASS Bknoten
+    DIM person AS STRING
+    DIM rolle AS STRING
+    DIM bezug AS STRING
+    DIM geschlecht AS STRING
+    DIM nr AS INTEGER
+    DIM ebene AS INTEGER            ' Abstand zur Wurzel
+    DIM kinder AS ARRAY OF INTEGER
+    DIM kindFam AS ARRAY OF INTEGER ' je Kind: welche Familie (Nummer in partner), -1 = ohne Partner
+    DIM partner AS ARRAY OF STRING  ' Nachfahren: die Partner, je Familie mit Partner einer
+    DIM links AS INTEGER            ' wie viele Partner links stehen
+    DIM ausdehnung AS FLOAT         ' entlang s
+    DIM versatz AS FLOAT            ' Mitte relativ zur Mitte des Elternknotens
+    DIM mitte AS FLOAT              ' Mitte entlang s, am Ende absolut
+END CLASS
+
+CLASS Kontur
+    DIM links AS ARRAY OF FLOAT
+    DIM rechts AS ARRAY OF FLOAT
+END CLASS
+
+CLASS Lagemass
+    DIM kS AS FLOAT                 ' Kasten entlang s
+    DIM kG AS FLOAT                 ' und entlang g
+    DIM schritt AS FLOAT            ' von Generation zu Generation
+    DIM luecke AS FLOAT             ' zwischen Geschwistern
+END CLASS
+
+FUNCTION neuerKnoten(person AS STRING, rolle AS STRING, ebene AS INTEGER) AS Bknoten
+    DIM k AS Bknoten = NEW Bknoten()
+    k.person = person
+    k.rolle = rolle
+    k.ebene = ebene
+    RETURN k
+END FUNCTION
+
+' --- Die Knoten ------------------------------------------------------------------
+
+' Die Ahnen als Baum: Knoten 0 ist die Person, ihre Kinder im Baum sind Vater
+' und Mutter. `bis` = so viele Generationen ueber der Person
+FUNCTION ahnenKnoten(b AS Stammbaum, p AS Person, bis AS INTEGER) AS ARRAY OF Bknoten
+    DIM k AS ARRAY OF Bknoten
+    DIM wurzel AS Bknoten = neuerKnoten(p.id, "fokus", 0)
+    wurzel.nr = 1
+    ARRAY_PUSH(k, wurzel)
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(k)
+        DIM n AS Bknoten = k[i]
+        IF n.person <> "" AND n.ebene < bis THEN
+            DIM x AS Person = personVon(b, n.person)
+            DIM f AS Familie = herkunft(b, x)
+            DIM g AS STRING
+            FOR EACH g IN ["M", "F"]
+                DIM eid AS STRING = ""
+                IF f <> NIL THEN eid = IIF(g = "M", f.mann, f.frau)
+                DIM e AS Bknoten = neuerKnoten(eid, IIF(eid = "", "leer", "ahn"), n.ebene + 1)
+                e.nr = n.nr * 2 + IIF(g = "F", 1, 0)
+                IF eid = "" THEN
+                    e.bezug = n.person
+                    e.geschlecht = g
+                END IF
+                ARRAY_PUSH(n.kinder, LEN(k))
+                ARRAY_PUSH(n.kindFam, -1)
+                ARRAY_PUSH(k, e)
+            NEXT
+        END IF
+        i = i + 1
+    WEND
+    RETURN k
+END FUNCTION
+
+' Die Kinder einer Familie nach der Geburt, ohne die Familie zu aendern
+FUNCTION kinderNachGeburt(b AS Stammbaum, f AS Familie) AS ARRAY OF STRING
+    DIM kopie AS Familie = NEW Familie(f.id)
+    kopie.kinder = ARRAY_COPY(f.kinder)
+    kinderOrdnen(b, kopie)
+    RETURN kopie.kinder
+END FUNCTION
+
+' Die Nachfahren als Baum: Knoten 0 ist die Person mit ihren Partnern, ihre
+' Kinder im Baum sind ihre Kinder aus allen Familien. `bis` = so viele
+' Generationen unter der Person
+FUNCTION nachfahrenKnoten(b AS Stammbaum, p AS Person, bis AS INTEGER) AS ARRAY OF Bknoten
+    DIM k AS ARRAY OF Bknoten
+    ARRAY_PUSH(k, neuerKnoten(p.id, "fokus", 0))
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(k)
+        DIM n AS Bknoten = k[i]
+        DIM x AS Person = personVon(b, n.person)
+        DIM f AS Familie
+        DIM pnr AS INTEGER = 0
+        FOR EACH f IN eigeneFamilien(b, x)
+            DIM q AS Person = partnerIn(b, f, x)
+            DIM fnr AS INTEGER = -1
+            IF q <> NIL THEN
+                ARRAY_PUSH(n.partner, q.id)
+                fnr = pnr
+                pnr = pnr + 1
+            END IF
+            IF n.ebene < bis THEN
+                DIM kid AS STRING
+                FOR EACH kid IN kinderNachGeburt(b, f)
+                    ARRAY_PUSH(n.kinder, LEN(k))
+                    ARRAY_PUSH(n.kindFam, fnr)
+                    ARRAY_PUSH(k, neuerKnoten(kid, "nachfahr", n.ebene + 1))
+                NEXT
+            END IF
+        NEXT
+        ' der erste Partner rechts, der zweite links, dann abwechselnd
+        n.links = LEN(n.partner) \ 2
+        ' die Kinder stehen unter ihren Eltern: erst die des Partners ganz
+        ' links, dann die ohne Partner, dann nach rechts
+        IF LEN(n.partner) > 1 THEN
+            DIM schluessel AS ARRAY OF STRING
+            DIM c AS INTEGER
+            FOR c = 0 TO LEN(n.kinder) - 1
+                DIM platz AS INTEGER = personPlatz(n)
+                IF n.kindFam[c] >= 0 THEN platz = partnerPlatz(n, n.kindFam[c])
+                ARRAY_PUSH(schluessel, PADL$(STR$(platz), 4, "0") + "|" + PADL$(STR$(c), 6, "0") + "|" + STR$(n.kinder[c]) + "|" + STR$(n.kindFam[c]))
+            NEXT
+            SORT(schluessel)
+            n.kinder = []
+            n.kindFam = []
+            DIM s AS STRING
+            FOR EACH s IN schluessel
+                DIM t AS ARRAY OF STRING = SPLIT$(s, "|")
+                ARRAY_PUSH(n.kinder, INT(VAL(t[2])))
+                ARRAY_PUSH(n.kindFam, INT(VAL(t[3])))
+            NEXT
+        END IF
+        i = i + 1
+    WEND
+    RETURN k
+END FUNCTION
+
+' --- Anordnen ------------------------------------------------------------------
+
+' Wo im Knoten (relativ zu seiner Mitte) der Kasten Nummer `platz` steht; 0 = ganz links
+FUNCTION platzMitte(n AS Bknoten, platz AS INTEGER, m AS Lagemass) AS FLOAT
+    RETURN -n.ausdehnung / 2 + platz * (m.kS + PAAR_LUECKE) + m.kS / 2
+END FUNCTION
+
+' Der Platz der Person selbst und der eines Partners (Nummer in partner)
+FUNCTION personPlatz(n AS Bknoten) AS INTEGER
+    RETURN n.links
+END FUNCTION
+
+FUNCTION partnerPlatz(n AS Bknoten, i AS INTEGER) AS INTEGER
+    ' gerade Nummern rechts, ungerade links -- von innen nach aussen
+    IF i MOD 2 = 0 THEN RETURN n.links + 1 + i \ 2
+    RETURN n.links - 1 - i \ 2
+END FUNCTION
+
+FUNCTION konturVon(k AS ARRAY OF Bknoten, i AS INTEGER, m AS Lagemass) AS Kontur
+    DIM n AS Bknoten = k[i]
+    DIM aus AS Kontur = NEW Kontur()
+    DIM halb AS FLOAT = n.ausdehnung / 2
+    IF LEN(n.kinder) = 0 THEN
+        ARRAY_PUSH(aus.links, -halb)
+        ARRAY_PUSH(aus.rechts, halb)
+        RETURN aus
+    END IF
+    DIM gesamt AS Kontur = NEW Kontur()
+    DIM lage AS ARRAY OF FLOAT
+    DIM j AS INTEGER
+    FOR j = 0 TO LEN(n.kinder) - 1
+        DIM kc AS Kontur = konturVon(k, n.kinder[j], m)
+        DIM schub AS FLOAT = 0.0
+        IF j > 0 THEN
+            DIM d AS INTEGER
+            DIM erst AS BOOLEAN = TRUE
+            FOR d = 0 TO MIN(LEN(gesamt.rechts), LEN(kc.links)) - 1
+                DIM noetig AS FLOAT = gesamt.rechts[d] + m.luecke - kc.links[d]
+                IF erst OR noetig > schub THEN schub = noetig
+                erst = FALSE
+            NEXT
+        END IF
+        ARRAY_PUSH(lage, schub)
+        DIM e AS INTEGER
+        FOR e = 0 TO LEN(kc.links) - 1
+            IF e < LEN(gesamt.links) THEN
+                gesamt.links[e] = MIN(gesamt.links[e], kc.links[e] + schub)
+                gesamt.rechts[e] = MAX(gesamt.rechts[e], kc.rechts[e] + schub)
+            ELSE
+                ARRAY_PUSH(gesamt.links, kc.links[e] + schub)
+                ARRAY_PUSH(gesamt.rechts, kc.rechts[e] + schub)
+            END IF
+        NEXT
+    NEXT
+    ' der Knoten steht ueber der Mitte seiner Kinder
+    DIM mitte AS FLOAT = (lage[0] + lage[LEN(lage) - 1]) / 2
+    FOR j = 0 TO LEN(n.kinder) - 1
+        k[n.kinder[j]].versatz = lage[j] - mitte
+    NEXT
+    ARRAY_PUSH(aus.links, -halb)
+    ARRAY_PUSH(aus.rechts, halb)
+    DIM t AS INTEGER
+    FOR t = 0 TO LEN(gesamt.links) - 1
+        ARRAY_PUSH(aus.links, gesamt.links[t] - mitte)
+        ARRAY_PUSH(aus.rechts, gesamt.rechts[t] - mitte)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB knotenAnordnen(k AS ARRAY OF Bknoten, m AS Lagemass)
+    DIM n AS Bknoten
+    FOR EACH n IN k
+        n.ausdehnung = (1 + LEN(n.partner)) * m.kS + LEN(n.partner) * PAAR_LUECKE
+        n.versatz = 0.0
+    NEXT
+    konturVon(k, 0, m)
+    ' von oben nach unten: die Knoten stehen in der Reihenfolge, in der sie entstanden
+    k[0].mitte = 0.0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(k) - 1
+        DIM c AS INTEGER
+        FOR EACH c IN k[i].kinder
+            k[c].mitte = k[i].mitte + k[c].versatz
+        NEXT
+    NEXT
+END SUB
+
+' --- Ins Bild ---------------------------------------------------------------------
+
+' Aus s und g wird x und y; `spiegel` legt die Ahnen liegend nach rechts
+FUNCTION bildX(bild AS Baumbild, s AS FLOAT, g AS FLOAT, spiegel AS BOOLEAN) AS FLOAT
+    IF bild.hoch THEN RETURN s
+    RETURN IIF(spiegel, -g, g)
+END FUNCTION
+
+FUNCTION bildY(bild AS Baumbild, s AS FLOAT, g AS FLOAT, spiegel AS BOOLEAN) AS FLOAT
+    IF bild.hoch THEN RETURN g
+    RETURN s
+END FUNCTION
+
+SUB kastenSetzen(bild AS Baumbild, n AS Bknoten, person AS STRING, rolle AS STRING, sMitte AS FLOAT, gMitte AS FLOAT, gen AS INTEGER, m AS Lagemass, spiegel AS BOOLEAN)
+    DIM ka AS Kaestchen = NEW Kaestchen()
+    ka.person = person
+    ka.rolle = rolle
+    ka.bezug = n.bezug
+    ka.geschlecht = n.geschlecht
+    ka.nr = IIF(rolle = "partner", 0, n.nr)
+    ka.generation = gen
+    ' die Ecke mit den kleinsten Werten
+    DIM x1 AS FLOAT = bildX(bild, sMitte - m.kS / 2, gMitte - m.kG / 2, spiegel)
+    DIM y1 AS FLOAT = bildY(bild, sMitte - m.kS / 2, gMitte - m.kG / 2, spiegel)
+    DIM x2 AS FLOAT = bildX(bild, sMitte + m.kS / 2, gMitte + m.kG / 2, spiegel)
+    DIM y2 AS FLOAT = bildY(bild, sMitte + m.kS / 2, gMitte + m.kG / 2, spiegel)
+    ka.x = MIN(x1, x2)
+    ka.y = MIN(y1, y2)
+    ka.b = ABS(x2 - x1)
+    ka.h = ABS(y2 - y1)
+    ARRAY_PUSH(bild.kaestchen, ka)
+END SUB
+
+' Eine Linie aus Punkten (s, g, s, g ...)
+SUB linieSetzen(bild AS Baumbild, sg AS ARRAY OF FLOAT, art AS STRING, leer AS BOOLEAN, spiegel AS BOOLEAN)
+    DIM l AS Baumlinie = NEW Baumlinie()
+    l.art = art
+    l.leer = leer
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(sg)
+        ARRAY_PUSH(l.punkte, bildX(bild, sg[i], sg[i + 1], spiegel))
+        ARRAY_PUSH(l.punkte, bildY(bild, sg[i], sg[i + 1], spiegel))
+        i = i + 2
+    WEND
+    ARRAY_PUSH(bild.linien, l)
+END SUB
+
+' Die Ahnen ins Bild; `richtung` -1 = nach oben (negatives g); `mitWurzel`
+' FALSE = die Person selbst zeichnet ein anderer Teil
+SUB ahnenZeichnen(bild AS Baumbild, k AS ARRAY OF Bknoten, m AS Lagemass, schub AS FLOAT, mitWurzel AS BOOLEAN, spiegel AS BOOLEAN)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(k) - 1
+        DIM n AS Bknoten = k[i]
+        DIM s AS FLOAT = n.mitte + schub
+        DIM g AS FLOAT = -n.ebene * m.schritt
+        IF i > 0 OR mitWurzel THEN kastenSetzen(bild, n, n.person, n.rolle, s, g, -n.ebene, m, spiegel)
+        ' zu den Eltern hinauf
+        DIM c AS INTEGER
+        FOR EACH c IN n.kinder
+            DIM e AS Bknoten = k[c]
+            DIM gKind AS FLOAT = g - m.kG / 2
+            DIM gEltern AS FLOAT = -e.ebene * m.schritt + m.kG / 2
+            DIM mitteG AS FLOAT = (gKind + gEltern) / 2
+            linieSetzen(bild, [s, gKind, s, mitteG, e.mitte + schub, mitteG, e.mitte + schub, gEltern], "kind", e.person = "", spiegel)
+        NEXT
+    NEXT
+END SUB
+
+SUB nachfahrenZeichnen(bild AS Baumbild, k AS ARRAY OF Bknoten, m AS Lagemass, schub AS FLOAT, spiegel AS BOOLEAN)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(k) - 1
+        DIM n AS Bknoten = k[i]
+        DIM g AS FLOAT = n.ebene * m.schritt
+        DIM sPerson AS FLOAT = n.mitte + schub + platzMitte(n, personPlatz(n), m)
+        kastenSetzen(bild, n, n.person, n.rolle, sPerson, g, n.ebene, m, spiegel)
+        DIM j AS INTEGER
+        FOR j = 0 TO LEN(n.partner) - 1
+            DIM sPartner AS FLOAT = n.mitte + schub + platzMitte(n, partnerPlatz(n, j), m)
+            kastenSetzen(bild, n, n.partner[j], "partner", sPartner, g, n.ebene, m, spiegel)
+            ' die Ehe: eine Linie zwischen beiden, auf halber Hoehe
+            DIM innen1 AS FLOAT = IIF(sPartner > sPerson, sPerson + m.kS / 2, sPerson - m.kS / 2)
+            DIM innen2 AS FLOAT = IIF(sPartner > sPerson, sPartner - m.kS / 2, sPartner + m.kS / 2)
+            ' ein Partner weiter aussen: die Linie laeuft unter dem inneren durch
+            IF ABS(partnerPlatz(n, j) - personPlatz(n)) > 1 THEN
+                DIM tief AS FLOAT = g + m.kG / 2 + 8
+                linieSetzen(bild, [sPerson, g + m.kG / 2, sPerson, tief, sPartner, tief, sPartner, g + m.kG / 2], "paar", FALSE, spiegel)
+            ELSE
+                linieSetzen(bild, [innen1, g, innen2, g], "paar", FALSE, spiegel)
+            END IF
+        NEXT
+        ' zu den Kindern hinab: von der Ehe aus, ohne Partner von der Person
+        DIM c AS INTEGER
+        FOR c = 0 TO LEN(n.kinder) - 1
+            DIM kd AS Bknoten = k[n.kinder[c]]
+            DIM fnr AS INTEGER = n.kindFam[c]
+            DIM sStart AS FLOAT = sPerson
+            DIM gStart AS FLOAT = g + m.kG / 2
+            IF fnr >= 0 THEN
+                DIM sP AS FLOAT = n.mitte + schub + platzMitte(n, partnerPlatz(n, fnr), m)
+                IF ABS(partnerPlatz(n, fnr) - personPlatz(n)) = 1 THEN
+                    sStart = (sPerson + sP) / 2
+                    gStart = g
+                ELSE
+                    sStart = sP
+                END IF
+            END IF
+            DIM sKind AS FLOAT = kd.mitte + schub + platzMitte(kd, personPlatz(kd), m)
+            DIM gKind AS FLOAT = kd.ebene * m.schritt - m.kG / 2
+            DIM mitteG AS FLOAT = gKind - (m.schritt - m.kG) / 2
+            linieSetzen(bild, [sStart, gStart, sStart, mitteG, sKind, mitteG, sKind, gKind], "kind", FALSE, spiegel)
+        NEXT
+    NEXT
+END SUB
+
+SUB grenzenRechnen(bild AS Baumbild)
+    DIM erst AS BOOLEAN = TRUE
+    DIM ka AS Kaestchen
+    FOR EACH ka IN bild.kaestchen
+        IF erst THEN
+            bild.links = ka.x
+            bild.oben = ka.y
+            bild.rechts = ka.x + ka.b
+            bild.unten = ka.y + ka.h
+            erst = FALSE
+        ELSE
+            bild.links = MIN(bild.links, ka.x)
+            bild.oben = MIN(bild.oben, ka.y)
+            bild.rechts = MAX(bild.rechts, ka.x + ka.b)
+            bild.unten = MAX(bild.unten, ka.y + ka.h)
+        END IF
+    NEXT
+    DIM l AS Baumlinie
+    FOR EACH l IN bild.linien
+        DIM i AS INTEGER = 0
+        WHILE i < LEN(l.punkte)
+            bild.links = MIN(bild.links, l.punkte[i])
+            bild.rechts = MAX(bild.rechts, l.punkte[i])
+            bild.oben = MIN(bild.oben, l.punkte[i + 1])
+            bild.unten = MAX(bild.unten, l.punkte[i + 1])
+            i = i + 2
+        WEND
+    NEXT
+END SUB
+
+' Der ganze Baum um p. art: "ahnen", "nachfahren" oder "sanduhr";
+' ahnenGen/nachGen = so viele Generationen hinauf und hinab
+FUNCTION baumAnordnen(b AS Stammbaum, p AS Person, art AS STRING, hoch AS BOOLEAN, ahnenGen AS INTEGER, nachGen AS INTEGER) AS Baumbild
+    DIM bild AS Baumbild = NEW Baumbild()
+    bild.hoch = hoch
+    bild.kastenB = IIF(hoch, HOCH_B, QUER_B)
+    bild.kastenH = IIF(hoch, HOCH_H, QUER_H)
+    IF p = NIL THEN RETURN bild
+    DIM m AS Lagemass = NEW Lagemass()
+    m.kS = IIF(hoch, HOCH_B, QUER_H)
+    m.kG = IIF(hoch, HOCH_H, QUER_B)
+    m.schritt = m.kG + IIF(hoch, HOCH_LUECKE_G, QUER_LUECKE_G)
+    m.luecke = IIF(hoch, HOCH_LUECKE_S, QUER_LUECKE_S)
+    ' liegend stehen die Ahnen rechts -- in der Sanduhr links, die Zeit laeuft nach rechts
+    DIM spiegel AS BOOLEAN = art = "ahnen"
+    IF art = "ahnen" OR art = "sanduhr" THEN
+        DIM ak AS ARRAY OF Bknoten = ahnenKnoten(b, p, MAX(1, ahnenGen))
+        knotenAnordnen(ak, m)
+        ahnenZeichnen(bild, ak, m, 0.0, art = "ahnen", spiegel)
+    END IF
+    IF art = "nachfahren" OR art = "sanduhr" THEN
+        DIM nk AS ARRAY OF Bknoten = nachfahrenKnoten(b, p, MAX(0, nachGen))
+        knotenAnordnen(nk, m)
+        ' die Person steht in beiden Teilen an derselben Stelle
+        DIM schub AS FLOAT = -platzMitte(nk[0], personPlatz(nk[0]), m)
+        nachfahrenZeichnen(bild, nk, m, schub, spiegel)
+    END IF
+    grenzenRechnen(bild)
+    RETURN bild
+END FUNCTION
+
+' Der Kasten unter einem Punkt; NIL = keiner
+FUNCTION kastenBei(bild AS Baumbild, x AS FLOAT, y AS FLOAT) AS Kaestchen
+    DIM ka AS Kaestchen
+    FOR EACH ka IN bild.kaestchen
+        IF ka.trifft(x, y) THEN RETURN ka
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Der Kasten einer Person (der erste, bei Ahnenschwund steht sie mehrfach); NIL = nicht im Bild
+FUNCTION kastenVon(bild AS Baumbild, id AS STRING) AS Kaestchen
+    DIM ka AS Kaestchen
+    FOR EACH ka IN bild.kaestchen
+        IF ka.person = id AND id <> "" THEN RETURN ka
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Ueberlappen sich zwei Kaesten? (fuer die Pruefungen)
+FUNCTION ueberlappungen(bild AS Baumbild) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    FOR i = 0 TO LEN(bild.kaestchen) - 1
+        FOR j = i + 1 TO LEN(bild.kaestchen) - 1
+            DIM a AS Kaestchen = bild.kaestchen[i]
+            DIM c AS Kaestchen = bild.kaestchen[j]
+            IF a.x < c.x + c.b - 0.5 AND c.x < a.x + a.b - 0.5 AND a.y < c.y + c.h - 0.5 AND c.y < a.y + a.h - 0.5 THEN n = n + 1
+        NEXT
+    NEXT
+    RETURN n
+END FUNCTION

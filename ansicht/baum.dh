@@ -1,0 +1,477 @@
+' Ahnenglut -- der Baum auf dem Tisch
+'
+' Gezeichnet wird alles hier, in eine GTK_CANVAS; wo was steht, rechnet
+' kern/baumlage.dh. Was unter der Maus liegt, kommt aus denselben Kaesten,
+' die gezeichnet werden.
+'
+'   Klick auf eine Karte       sie waehlen (rechts steht ihre Karte)
+'   Doppelklick                der Baum stellt sich um sie
+'   Klick auf "Vater?"         den fehlenden Elternteil anlegen
+'   Ziehen auf dem Tisch       verschieben; Mausrad zoomt
+'   Pfeiltasten                hinauf zum Vater (Umschalt: Mutter), hinab zum
+'                              ersten Kind, seitwaerts zu den Geschwistern;
+'                              Eingabe stellt den Baum um die gewaehlte Person
+'
+' Als Bild: GTK_CANVAS_SAVE laesst dieselbe Funktion in eine Datei zeichnen
+' (PNG, SVG oder PDF), mit Titel und ohne Tisch.
+
+CONST ZOOM_MIN = 0.15
+CONST ZOOM_MAX = 2.5
+CONST BILD_RAND = 48.0
+CONST BILD_TITEL = 78.0
+CONST BILD_FUSS = 40.0
+
+DIM bild AS Baumbild = NEW Baumbild()
+DIM sichtMass AS FLOAT = 1.0         ' Bildschirm = Welt * sichtMass + sicht
+DIM sichtX AS FLOAT = 0.0
+DIM sichtY AS FLOAT = 0.0
+DIM baumZiel AS STRING = ""          ' was beim naechsten Zeichnen in Sicht soll: "fokus", "wahl", "einpassen"
+DIM zieht AS BOOLEAN = FALSE
+DIM zugX AS FLOAT = 0.0
+DIM zugY AS FLOAT = 0.0
+DIM ueberKarte AS BOOLEAN = FALSE
+DIM ausgabe AS BOOLEAN = FALSE       ' zeichnet gerade in eine Datei
+DIM ausgabeB AS FLOAT = 0.0
+DIM ausgabeH AS FLOAT = 0.0
+
+' Neu anordnen; `ziel` sagt, was danach in Sicht soll ("" = alles bleibt, wo es ist)
+SUB baumNeu(ziel AS STRING)
+    DIM f AS Person = personVon(b, fokusId)
+    ' ohne Ahnen gaebe es in den Ahnen nur die Person selbst
+    bild = baumAnordnen(b, f, baumArt, baumHoch, ahnenGen, nachGen)
+    IF ziel <> "" THEN baumZiel = ziel
+    GTK_REDRAW(flaeche)
+END SUB
+
+' --- Sicht --------------------------------------------------------------------
+
+SUB zoomAnzeigen()
+    GTK_SET_TEXT(lZoom, STR$(INT(sichtMass * 100 + 0.5)) + " %")
+END SUB
+
+' Um einen Punkt der Flaeche zoomen: er bleibt, wo er ist
+SUB zoomBei(faktor AS FLOAT, px AS FLOAT, py AS FLOAT)
+    DIM neu AS FLOAT = CLAMP(sichtMass * faktor, ZOOM_MIN, ZOOM_MAX)
+    sichtX = px - (px - sichtX) * neu / sichtMass
+    sichtY = py - (py - sichtY) * neu / sichtMass
+    sichtMass = neu
+    zoomAnzeigen()
+    GTK_REDRAW(flaeche)
+END SUB
+
+SUB zoomUm(faktor AS FLOAT)
+    zoomBei(faktor, GTK_GET_WIDTH(flaeche) / 2.0, GTK_GET_HEIGHT(flaeche) / 2.0)
+END SUB
+
+' Ein Kasten in die Mitte der Flaeche
+SUB mitteAuf(ka AS Kaestchen, breit AS FLOAT, hoch AS FLOAT)
+    sichtX = breit / 2 - (ka.x + ka.b / 2) * sichtMass
+    sichtY = hoch / 2 - (ka.y + ka.h / 2) * sichtMass
+END SUB
+
+' Ein Kasten soll ganz zu sehen sein; liegt er schon drin, bleibt alles
+SUB inSicht(ka AS Kaestchen, breit AS FLOAT, hoch AS FLOAT)
+    DIM x AS FLOAT = ka.x * sichtMass + sichtX
+    DIM y AS FLOAT = ka.y * sichtMass + sichtY
+    DIM rand AS FLOAT = 24
+    IF x < rand OR y < rand OR x + ka.b * sichtMass > breit - rand OR y + ka.h * sichtMass > hoch - rand THEN mitteAuf(ka, breit, hoch)
+END SUB
+
+' Eine Achse der Sicht: passt der Baum, steht er mittig; sonst reicht er
+' bis an beide Raender und nicht weiter
+FUNCTION sichtAchse(v AS FLOAT, von AS FLOAT, bis AS FLOAT, platz AS FLOAT) AS FLOAT
+    DIM rand AS FLOAT = 30
+    DIM laenge AS FLOAT = (bis - von) * sichtMass
+    IF laenge + 2 * rand <= platz THEN RETURN (platz - laenge) / 2 - von * sichtMass
+    RETURN CLAMP(v, platz - rand - bis * sichtMass, rand - von * sichtMass)
+END FUNCTION
+
+SUB einpassen(breit AS FLOAT, hoch AS FLOAT)
+    DIM bb AS FLOAT = bild.rechts - bild.links
+    DIM bh AS FLOAT = bild.unten - bild.oben
+    IF bb <= 0 OR bh <= 0 THEN RETURN
+    sichtMass = CLAMP(MIN((breit - 60) / bb, (hoch - 60) / bh), ZOOM_MIN, 1.0)
+    sichtX = (breit - bb * sichtMass) / 2 - bild.links * sichtMass
+    sichtY = (hoch - bh * sichtMass) / 2 - bild.oben * sichtMass
+END SUB
+
+SUB zielAnwenden(breit AS FLOAT, hoch AS FLOAT)
+    IF baumZiel = "" OR breit < 50 OR hoch < 50 THEN RETURN
+    DIM ziel AS STRING = baumZiel
+    baumZiel = ""
+    IF ziel = "einpassen" THEN
+        einpassen(breit, hoch)
+    ELSEIF ziel = "fokus" THEN
+        ' passt alles gut lesbar hinein, dann ganz; sonst die Person in die Mitte
+        DIM bb AS FLOAT = bild.rechts - bild.links
+        DIM bh AS FLOAT = bild.unten - bild.oben
+        IF bb > 0 AND MIN((breit - 60) / bb, (hoch - 60) / bh) >= 0.65 THEN
+            einpassen(breit, hoch)
+        ELSE
+            sichtMass = MAX(sichtMass, 0.75)
+            DIM f AS Kaestchen = kastenVon(bild, fokusId)
+            IF f <> NIL THEN mitteAuf(f, breit, hoch)
+            ' kein leerer Tisch neben dem Baum, wo er doch groesser ist als die Flaeche
+            sichtX = sichtAchse(sichtX, bild.links, bild.rechts, breit)
+            sichtY = sichtAchse(sichtY, bild.oben, bild.unten, hoch)
+        END IF
+    ELSEIF ziel = "wahl" THEN
+        DIM w AS Kaestchen = kastenVon(bild, wahlId)
+        IF w <> NIL THEN inSicht(w, breit, hoch)
+    END IF
+    zoomAnzeigen()
+END SUB
+
+' --- Zeichnen -----------------------------------------------------------------
+
+FUNCTION malThema$() AS STRING
+    IF ausgabe THEN RETURN "papier"
+    RETURN thema
+END FUNCTION
+
+' Eine gestrichelte Umrandung (GTK_DRAW_RECT strichelt nicht)
+SUB strichelRahmen(x AS FLOAT, y AS FLOAT, w AS FLOAT, h AS FLOAT, farbe AS STRING)
+    GTK_DRAW_LINE(x, y, x + w, y, farbe, 1.4, 5)
+    GTK_DRAW_LINE(x + w, y, x + w, y + h, farbe, 1.4, 5)
+    GTK_DRAW_LINE(x + w, y + h, x, y + h, farbe, 1.4, 5)
+    GTK_DRAW_LINE(x, y + h, x, y, farbe, 1.4, 5)
+END SUB
+
+SUB linieMalen(l AS Baumlinie)
+    DIM t AS STRING = malThema$()
+    DIM i AS INTEGER = 0
+    IF l.art = "paar" THEN
+        WHILE i + 3 < LEN(l.punkte)
+            GTK_DRAW_LINE(l.punkte[i], l.punkte[i + 1], l.punkte[i + 2], l.punkte[i + 3], farbe$(t, "ehe"), 2)
+            i = i + 2
+        WEND
+        ' das Zeichen der Ehe in der Mitte einer kurzen Linie
+        IF LEN(l.punkte) = 4 THEN
+            DIM mx AS FLOAT = (l.punkte[0] + l.punkte[2]) / 2
+            DIM my AS FLOAT = (l.punkte[1] + l.punkte[3]) / 2
+            ' zwei verschlungene Ringe, gezeichnet (das Zeichen fehlt mancher Schrift)
+            GTK_DRAW_CIRCLE(mx, my, 9, farbe$(t, IIF(ausgabe, "seite", "tisch")))
+            GTK_DRAW_CIRCLE(mx - 3, my, 5, farbe$(t, "ehe"), 1.6)
+            GTK_DRAW_CIRCLE(mx + 3, my, 5, farbe$(t, "ehe"), 1.6)
+        END IF
+        RETURN
+    END IF
+    DIM f AS STRING = farbe$(t, IIF(l.leer, "astleer", "ast"))
+    WHILE i + 3 < LEN(l.punkte)
+        GTK_DRAW_LINE(l.punkte[i], l.punkte[i + 1], l.punkte[i + 2], l.punkte[i + 3], f, IIF(l.leer, 1.2, 1.6), IIF(l.leer, 4, 0))
+        i = i + 2
+    WEND
+END SUB
+
+' Zwei Zeilen fuer die Lebensdaten: Geburt (sonst Taufe) und Tod (sonst Begraebnis)
+FUNCTION karteZeilen(p AS Person) AS ARRAY OF STRING
+    DIM oben AS STRING = ereignisZeile$(p.ereignisse, "BIRT")
+    IF oben = "" THEN oben = ereignisZeile$(p.ereignisse, "CHR")
+    DIM unten AS STRING = ereignisZeile$(p.ereignisse, "DEAT")
+    IF unten = "" THEN unten = ereignisZeile$(p.ereignisse, "BURI")
+    RETURN [oben, unten]
+END FUNCTION
+
+SUB karteMalen(ka AS Kaestchen)
+    DIM t AS STRING = malThema$()
+    IF ka.person = "" THEN
+        ' ein leerer Platz: hier fehlt jemand
+        GTK_DRAW_RECT(ka.x, ka.y, ka.b, ka.h, farbe$(t, "leerkarte"), 8)
+        strichelRahmen(ka.x, ka.y, ka.b, ka.h, farbe$(t, "astleer"))
+        IF NOT ausgabe THEN
+            DIM was AS STRING = IIF(ka.geschlecht = "M", "Vater", "Mutter")
+            GTK_DRAW_CIRCLE(ka.x + ka.b / 2, ka.y + ka.h / 2 - 9, 10, farbe$(t, "astleer"), 1.4)
+            GTK_DRAW_TEXT("+", ka.x, ka.y + ka.h / 2 - 20, farbe$(t, "leise"), ZEICHEN_SANS + "15px", ka.b, "center")
+            GTK_DRAW_TEXT(was + " eintragen", ka.x, ka.y + ka.h / 2 + 5, farbe$(t, "leise"), ZEICHEN_SANS + "Italic 11px", ka.b, "center")
+        END IF
+        RETURN
+    END IF
+    DIM p AS Person = personVon(b, ka.person)
+    IF p = NIL THEN RETURN
+    DIM gf AS STRING = farbe$(t, "g_" + LOWER$(IIF(p.geschlecht = "M" OR p.geschlecht = "F", p.geschlecht, "U")))
+    DIM gewaehlt AS BOOLEAN = ka.person = wahlId AND NOT ausgabe
+    DIM mitte AS BOOLEAN = ka.rolle = "fokus"
+    ' der Schein der Glut um die Person, um die der Baum steht
+    IF mitte AND NOT ausgabe THEN GTK_DRAW_RECT(ka.x - 5, ka.y - 5, ka.b + 10, ka.h + 10, misch$(farbe$(t, "tisch"), farbe$(t, "akzent"), 0.28), 12)
+    GTK_DRAW_RECT(ka.x + 1.5, ka.y + 3, ka.b, ka.h, farbe$(t, "schatten"), 8)
+    GTK_DRAW_RECT(ka.x, ka.y, ka.b, ka.h, gf, 8)
+    GTK_DRAW_RECT(ka.x + 5, ka.y, ka.b - 5, ka.h, karteGrund$(t, p.geschlecht), 7)
+    DIM links AS FLOAT = ka.x + 14
+    DIM breit AS FLOAT = ka.b - 24
+    DIM z AS ARRAY OF STRING = karteZeilen(p)
+    DIM y AS FLOAT = ka.y + 8
+    ' die Nummer nach Kekulé oben rechts
+    IF ka.nr > 0 AND baumArt <> "nachfahren" THEN
+        GTK_DRAW_TEXT(STR$(ka.nr), ka.x + ka.b - 44, ka.y + 5, farbe$(t, "leise"), ZEICHEN_SANS + "10px", 36, "right")
+        breit = breit - 18
+    END IF
+    IF bild.hoch THEN
+        ' stehend: Vornamen, darunter gross der Nachname
+        GTK_DRAW_TEXT(IIF(p.vornamen = "", "–", p.vornamen), links, y, farbe$(t, "tinte"), ZEICHEN_SERIF + "13px", breit)
+        GTK_DRAW_TEXT(IIF(p.nachname = "", IIF(ausgabe, "", "(Nachname?)"), p.nachname), links, y + 17, farbe$(t, IIF(p.nachname = "", "leise", "tinte")), ZEICHEN_SERIF + "Bold 15px", ka.b - 24)
+        y = y + 40
+    ELSE
+        GTK_DRAW_TEXT(vollerName$(p), links, y, farbe$(t, "tinte"), ZEICHEN_SERIF + "Bold 14px", breit)
+        y = y + 21
+    END IF
+    GTK_DRAW_TEXT(z[0], links, y, farbe$(t, "leise"), ZEICHEN_SANS + "11px", ka.b - 24)
+    GTK_DRAW_TEXT(z[1], links, y + 15, farbe$(t, "leise"), ZEICHEN_SANS + "11px", ka.b - 24)
+    IF gewaehlt THEN GTK_DRAW_RECT(ka.x - 1, ka.y - 1, ka.b + 2, ka.h + 2, farbe$(t, "akzent"), 9, 2.5)
+END SUB
+
+' Was auf dem leeren Tisch steht
+SUB leerMalen(breit AS FLOAT, hoch AS FLOAT)
+    DIM t AS STRING = malThema$()
+    DIM y AS FLOAT = hoch / 2 - 60
+    GTK_DRAW_TEXT("Noch ist der Stammbaum leer.", 0, y, farbe$(t, "tinte"), ZEICHEN_SERIF + "Italic 22px", breit, "center")
+    GTK_DRAW_TEXT("Leg links mit „Neue Person“ die erste an – am besten dich selbst.", 0, y + 40, farbe$(t, "leise"), ZEICHEN_SANS + "14px", breit, "center")
+    GTK_DRAW_TEXT("Oder öffne eine GEDCOM-Datei aus einem anderen Programm (Strg+O),", 0, y + 62, farbe$(t, "leise"), ZEICHEN_SANS + "14px", breit, "center")
+    GTK_DRAW_TEXT("oder schau dir im Menü die Beispielfamilie an.", 0, y + 84, farbe$(t, "leise"), ZEICHEN_SANS + "14px", breit, "center")
+END SUB
+
+FUNCTION ausgabeTitel$() AS STRING
+    DIM f AS Person = personVon(b, fokusId)
+    IF f = NIL THEN RETURN "Stammbaum"
+    SELECT CASE baumArt
+        CASE "ahnen"
+            RETURN "Die Ahnen von " + vollerName$(f)
+        CASE "nachfahren"
+            RETURN "Die Nachfahren von " + vollerName$(f)
+    END SELECT
+    RETURN vollerName$(f) + " – Vorfahren und Nachfahren"
+END FUNCTION
+
+FUNCTION baumMalen(w AS GTKWIDGET) AS BOOLEAN
+    DIM breit AS FLOAT = IIF(ausgabe, ausgabeB, GTK_GET_WIDTH(flaeche) * 1.0)
+    DIM hoch AS FLOAT = IIF(ausgabe, ausgabeH, GTK_GET_HEIGHT(flaeche) * 1.0)
+    DIM t AS STRING = malThema$()
+    GTK_DRAW_RECT(0, 0, breit, hoch, farbe$(t, IIF(ausgabe, "seite", "tisch")))
+    IF LEN(b.personen) = 0 OR personVon(b, fokusId) = NIL THEN
+        leerMalen(breit, hoch)
+        RETURN FALSE
+    END IF
+    IF ausgabe THEN
+        GTK_DRAW_TEXT(ausgabeTitel$(), BILD_RAND, BILD_RAND - 8, farbe$(t, "tinte"), ZEICHEN_SERIF + "28px", breit - 2 * BILD_RAND)
+        DIM f AS Person = personVon(b, fokusId)
+        GTK_DRAW_TEXT(lebensjahre$(f), BILD_RAND, BILD_RAND + 32, farbe$(t, "leise"), ZEICHEN_SANS + "14px", breit - 2 * BILD_RAND)
+        GTK_DRAW_LINE(BILD_RAND, BILD_RAND + BILD_TITEL - 22, breit - BILD_RAND, BILD_RAND + BILD_TITEL - 22, farbe$(t, "linie"), 1)
+        GTK_DRAW_TEXT("Ahnenglut · " + datumAnzeige$(gedHeute$()), BILD_RAND, hoch - BILD_FUSS, farbe$(t, "leise"), ZEICHEN_SANS + "11px", breit - 2 * BILD_RAND, "right")
+        GTK_DRAW_SCALE(1.0, BILD_RAND - bild.links, BILD_RAND + BILD_TITEL - bild.oben)
+    ELSE
+        zielAnwenden(breit, hoch)
+        GTK_DRAW_SCALE(sichtMass, sichtX, sichtY)
+    END IF
+    DIM l AS Baumlinie
+    FOR EACH l IN bild.linien
+        IF NOT (ausgabe AND l.leer) THEN linieMalen(l)
+    NEXT
+    DIM ka AS Kaestchen
+    FOR EACH ka IN bild.kaestchen
+        IF NOT (ausgabe AND ka.person = "") THEN karteMalen(ka)
+    NEXT
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(flaeche, "draw", baumMalen)
+
+' --- Maus und Tasten ------------------------------------------------------------------
+
+FUNCTION weltX(x AS FLOAT) AS FLOAT
+    RETURN (x - sichtX) / sichtMass
+END FUNCTION
+
+FUNCTION weltY(y AS FLOAT) AS FLOAT
+    RETURN (y - sichtY) / sichtMass
+END FUNCTION
+
+' Ein Klick auf den Baum, auch fuer die Probe
+SUB baumKlick(x AS FLOAT, y AS FLOAT, klicks AS INTEGER)
+    DIM ka AS Kaestchen = kastenBei(bild, weltX(x), weltY(y))
+    IF ka = NIL THEN
+        zieht = TRUE
+        zugX = x
+        zugY = y
+        GTK_SET_CURSOR(flaeche, "grabbing")
+        RETURN
+    END IF
+    IF ka.person = "" THEN
+        elternteilNeu(ka.bezug, ka.geschlecht)
+    ELSEIF klicks >= 2 THEN
+        fokusSetzen(ka.person)
+    ELSE
+        personWaehlen(ka.person, "baum")
+    END IF
+END SUB
+
+FUNCTION baumGedrueckt(w AS GTKWIDGET) AS BOOLEAN
+    GTK_SET_PROPERTY(flaeche, "has-focus", TRUE)
+    IF GTK_EVENT_GET_BUTTON() <> 1 THEN RETURN FALSE
+    baumKlick(GTK_EVENT_GET_X(), GTK_EVENT_GET_Y(), GTK_EVENT_GET_CLICKS())
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION baumLosgelassen(w AS GTKWIDGET) AS BOOLEAN
+    IF zieht THEN
+        zieht = FALSE
+        GTK_SET_CURSOR(flaeche, IIF(ueberKarte, "pointer", ""))
+    END IF
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION baumBewegt(w AS GTKWIDGET) AS BOOLEAN
+    DIM x AS FLOAT = GTK_EVENT_GET_X()
+    DIM y AS FLOAT = GTK_EVENT_GET_Y()
+    IF zieht THEN
+        sichtX = sichtX + x - zugX
+        sichtY = sichtY + y - zugY
+        zugX = x
+        zugY = y
+        GTK_REDRAW(flaeche)
+        RETURN TRUE
+    END IF
+    DIM ueber AS BOOLEAN = kastenBei(bild, weltX(x), weltY(y)) <> NIL
+    IF ueber <> ueberKarte THEN
+        ueberKarte = ueber
+        GTK_SET_CURSOR(flaeche, IIF(ueber, "pointer", ""))
+    END IF
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION baumRad(w AS GTKWIDGET) AS BOOLEAN
+    DIM s AS FLOAT = GTK_EVENT_GET_SCROLL()
+    IF s = 0 THEN RETURN FALSE
+    zoomBei(1.12 ^ (-s), GTK_EVENT_GET_X(), GTK_EVENT_GET_Y())
+    RETURN TRUE
+END FUNCTION
+
+' Geschwister in der Reihenfolge der Geburt, mit der Person selbst
+FUNCTION reiheMit(p AS Person) AS ARRAY OF Person
+    DIM f AS Familie = herkunft(b, p)
+    DIM aus AS ARRAY OF Person
+    IF f = NIL THEN
+        ARRAY_PUSH(aus, p)
+        RETURN aus
+    END IF
+    DIM id AS STRING
+    FOR EACH id IN kinderNachGeburt(b, f)
+        ARRAY_PUSH(aus, personVon(b, id))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Von der gewaehlten Person zu einem Verwandten: "hoch", "hoch2", "runter", "links", "rechts"
+SUB schrittZu(richtung AS STRING)
+    DIM p AS Person = personVon(b, wahlId)
+    IF p = NIL THEN RETURN
+    DIM ziel AS Person = NIL
+    SELECT CASE richtung
+        CASE "hoch"
+            ziel = vaterVon(b, p)
+            IF ziel = NIL THEN ziel = mutterVon(b, p)
+        CASE "hoch2"
+            ziel = mutterVon(b, p)
+        CASE "runter"
+            DIM ks AS ARRAY OF Person = alleKinder(b, p)
+            IF LEN(ks) > 0 THEN ziel = ks[0]
+        CASE "links", "rechts"
+            DIM reihe AS ARRAY OF Person = reiheMit(p)
+            DIM i AS INTEGER = ARRAY_INDEXOF(reihe, p)
+            IF richtung = "links" AND i > 0 THEN ziel = reihe[i - 1]
+            IF richtung = "rechts" AND i >= 0 AND i < LEN(reihe) - 1 THEN ziel = reihe[i + 1]
+            ' ohne Geschwister: zum Partner
+            IF ziel = NIL AND richtung = "rechts" AND LEN(partnerVon(b, p)) > 0 THEN ziel = partnerVon(b, p)[0]
+    END SELECT
+    IF ziel = NIL THEN RETURN
+    personWaehlen(ziel.id, "taste")
+END SUB
+
+FUNCTION baumTaste(w AS GTKWIDGET) AS BOOLEAN
+    DIM taste AS STRING = GTK_EVENT_GET_KEY$()
+    ' liegend zeigen die Ahnen nach rechts (in der Sanduhr nach links)
+    IF NOT baumHoch THEN
+        DIM ahnenRechts AS BOOLEAN = baumArt = "ahnen"
+        SELECT CASE taste
+            CASE "Left"
+                taste = IIF(ahnenRechts, "Down", "Up")
+            CASE "Right"
+                taste = IIF(ahnenRechts, "Up", "Down")
+            CASE "Up"
+                taste = "Left"
+            CASE "Down"
+                taste = "Right"
+        END SELECT
+    END IF
+    SELECT CASE taste
+        CASE "Up"
+            schrittZu(IIF(GTK_EVENT_HAS("shift"), "hoch2", "hoch"))
+        CASE "Down"
+            schrittZu("runter")
+        CASE "Left"
+            schrittZu("links")
+        CASE "Right"
+            schrittZu("rechts")
+        CASE "Return", "KP_Enter"
+            IF wahlId <> "" THEN fokusSetzen(wahlId)
+        CASE "plus", "KP_Add"
+            zoomUm(1.25)
+        CASE "minus", "KP_Subtract"
+            zoomUm(1 / 1.25)
+        CASE "0", "KP_0"
+            baumZiel = "einpassen"
+            GTK_REDRAW(flaeche)
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION
+
+GTK_CONNECT(flaeche, "button-press-event", baumGedrueckt)
+GTK_CONNECT(flaeche, "button-release-event", baumLosgelassen)
+GTK_CONNECT(flaeche, "motion-notify-event", baumBewegt)
+GTK_CONNECT(flaeche, "scroll-event", baumRad)
+GTK_CONNECT(flaeche, "key-press-event", baumTaste)
+
+' --- Als Bild ---------------------------------------------------------------------
+
+' PNG, SVG oder PDF, nach der Endung; FALSE = es ging nicht
+FUNCTION bildSichern(ziel AS STRING) AS BOOLEAN
+    IF LEN(bild.kaestchen) = 0 THEN RETURN FALSE
+    ausgabeB = (bild.rechts - bild.links) + 2 * BILD_RAND
+    ausgabeH = (bild.unten - bild.oben) + 2 * BILD_RAND + BILD_TITEL + BILD_FUSS
+    ' der Titel braucht Platz, auch ueber einem schmalen Baum
+    ausgabeB = MAX(ausgabeB, 620.0)
+    DIM endung AS STRING = LOWER$(RIGHT$(ziel, 4))
+    ausgabe = TRUE
+    TRY
+        ' ein PNG doppelt so fein: gedruckt bleibt es scharf
+        GTK_CANVAS_SAVE(flaeche, ziel, ausgabeB, ausgabeH, IIF(endung = ".png", 2, 1))
+    CATCH e
+        ausgabe = FALSE
+        melden("Nicht gesichert: " + e)
+        RETURN FALSE
+    END TRY
+    ausgabe = FALSE
+    GTK_REDRAW(flaeche)
+    RETURN TRUE
+END FUNCTION
+
+SUB bildSichernFragen()
+    IF LEN(bild.kaestchen) = 0 THEN
+        melden("Noch ist kein Baum da, der sich sichern ließe")
+        RETURN
+    END IF
+    DIM f AS Person = personVon(b, fokusId)
+    DIM name AS STRING = IIF(baumArt = "ahnen", "Ahnen", IIF(baumArt = "nachfahren", "Nachfahren", "Stammbaum")) + " " + vollerName$(f) + ".pdf"
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Baum als Bild oder PDF sichern", name, "PDF zum Drucken|*.pdf|PNG-Bild|*.png|SVG-Bild (verlustfrei vergrößerbar)|*.svg", IIF(pfad = "", "", PATH_DIR(pfad)))
+    IF ziel = "" THEN RETURN
+    DIM endung AS STRING = LOWER$(RIGHT$(ziel, 4))
+    IF endung <> ".pdf" AND endung <> ".png" AND endung <> ".svg" THEN ziel = ziel + ".pdf"
+    IF bildSichern(ziel) THEN melden("Gesichert: " + BASENAME(ziel))
+END SUB
+
+' --- Bildschirmfoto (--foto) ---------------------------------------------------------
+
+FUNCTION fotoMachen() AS BOOLEAN
+    GTK_SNAPSHOT(fenster, fotoZiel)
+    beenden()
+    RETURN FALSE
+END FUNCTION

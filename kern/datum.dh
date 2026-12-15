@@ -1,0 +1,379 @@
+' Ahnenglut -- Datumsangaben, wie Ahnenforscher sie haben
+'
+' Gespeichert wird in der Form von GEDCOM 5.5.1 ("12 MAR 1850", "ABT 1850",
+' "BET 1850 AND 1855", "FROM 1850 TO 1860", "(Sommer 1850)"), gezeigt und
+' getippt auf Deutsch ("12.03.1850", "um 1850", "zwischen 1850 und 1855",
+' "von 1850 bis 1860", "Sommer 1850"). Was sich nicht als Datum lesen laesst,
+' bleibt als Text in Klammern stehen -- nichts geht verloren.
+'
+' Ohne Oberflaeche; braucht text.
+
+DIM GED_MONATE AS ARRAY OF STRING = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+DIM DE_MONATE AS ARRAY OF STRING = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+CONST JULIANISCH = "@#DJULIAN@"
+
+' "März", "mär", "mrz.", "MAR", "march", "jänner" -> 3; 0 = kein Monat
+FUNCTION monatNr(wort AS STRING) AS INTEGER
+    DIM w AS STRING = LOWER$(TRIM$(wort))
+    IF RIGHT$(w, 1) = "." THEN w = LEFT$(w, LEN(w) - 1)
+    IF w = "" THEN RETURN 0
+    DIM i AS INTEGER
+    FOR i = 0 TO 11
+        IF w = LOWER$(GED_MONATE[i]) OR w = LOWER$(DE_MONATE[i]) THEN RETURN i + 1
+    NEXT
+    SELECT CASE w
+        CASE "jän", "jänner", "jaen", "jaenner", "january"
+            RETURN 1
+        CASE "february"
+            RETURN 2
+        CASE "mär", "mae", "maer", "maerz", "mrz", "march"
+            RETURN 3
+        CASE "april"
+            RETURN 4
+        CASE "may"
+            RETURN 5
+        CASE "june"
+            RETURN 6
+        CASE "july"
+            RETURN 7
+        CASE "august"
+            RETURN 8
+        CASE "sept", "september"
+            RETURN 9
+        CASE "okt", "october"
+            RETURN 10
+        CASE "november"
+            RETURN 11
+        CASE "dez", "december"
+            RETURN 12
+    END SELECT
+    RETURN 0
+END FUNCTION
+
+FUNCTION nurZiffern(t AS STRING) AS BOOLEAN
+    IF t = "" THEN RETURN FALSE
+    RETURN REGEX_TEST(t, "^[0-9]+$")
+END FUNCTION
+
+FUNCTION tageImMonat(monat AS INTEGER, jahr AS INTEGER) AS INTEGER
+    SELECT CASE monat
+        CASE 4, 6, 9, 11
+            RETURN 30
+        CASE 2
+            IF jahr > 0 AND jahr MOD 4 = 0 AND (jahr MOD 100 <> 0 OR jahr MOD 400 = 0 OR jahr < 1583) THEN RETURN 29
+            IF jahr = 0 THEN RETURN 29
+            RETURN 28
+    END SELECT
+    RETURN 31
+END FUNCTION
+
+' Ein einzelnes Datum ohne Zusatz: [tag, monat, jahr], 0 = unbekannt; leer = keins.
+' Nimmt "12.3.1850", "3.1850", "1850", "12. März 1850", "März 1850",
+' "12 MAR 1850", "1850-03-12" und das Doppeljahr "1699/00" (zaehlt als 1699).
+FUNCTION einfachesDatum(eingabe AS STRING) AS ARRAY OF INTEGER
+    DIM leer AS ARRAY OF INTEGER
+    DIM t AS STRING = einfach$(eingabe)
+    IF t = "" THEN RETURN leer
+    DIM tag AS INTEGER = 0
+    DIM monat AS INTEGER = 0
+    DIM jahr AS INTEGER = 0
+    DIM jahrText AS STRING = ""
+    IF REGEX_TEST(t, "^[0-9]{3,4}-[0-9]{1,2}-[0-9]{1,2}$") THEN
+        DIM iso AS ARRAY OF STRING = SPLIT$(t, "-")
+        jahrText = iso[0]
+        monat = INT(VAL(iso[1]))
+        tag = INT(VAL(iso[2]))
+    ELSE
+        ' Punkte trennen wie Leerzeichen: "12.3.1850", "12. März 1850"
+        DIM w AS ARRAY OF STRING = SPLIT$(einfach$(REPLACE$(t, ".", " ")), " ")
+        IF LEN(w) = 1 THEN
+            jahrText = w[0]
+        ELSEIF LEN(w) = 2 THEN
+            monat = monatNr(w[0])
+            IF monat = 0 AND nurZiffern(w[0]) THEN monat = INT(VAL(w[0]))
+            IF monat = 0 THEN RETURN leer
+            jahrText = w[1]
+        ELSEIF LEN(w) = 3 THEN
+            IF NOT nurZiffern(w[0]) THEN RETURN leer
+            tag = INT(VAL(w[0]))
+            monat = monatNr(w[1])
+            IF monat = 0 AND nurZiffern(w[1]) THEN monat = INT(VAL(w[1]))
+            IF monat = 0 THEN RETURN leer
+            jahrText = w[2]
+        ELSE
+            RETURN leer
+        END IF
+    END IF
+    ' das Doppeljahr der Jahreswende alter Zaehlung
+    IF REGEX_TEST(jahrText, "^[0-9]{3,4}/[0-9]{2}$") THEN jahrText = SPLIT$(jahrText, "/")[0]
+    IF NOT nurZiffern(jahrText) THEN RETURN leer
+    IF LEN(jahrText) > 4 THEN RETURN leer
+    jahr = INT(VAL(jahrText))
+    IF jahr < 1 THEN RETURN leer
+    IF monat < 0 OR monat > 12 THEN RETURN leer
+    IF tag < 0 OR tag > 31 THEN RETURN leer
+    IF tag > 0 AND monat = 0 THEN RETURN leer
+    IF tag > 0 AND tag > tageImMonat(monat, jahr) THEN RETURN leer
+    RETURN [tag, monat, jahr]
+END FUNCTION
+
+' [tag, monat, jahr] -> "12 MAR 1850"
+FUNCTION gedEinfach$(d AS ARRAY OF INTEGER) AS STRING
+    DIM aus AS STRING = STR$(d[2])
+    IF d[1] > 0 THEN aus = GED_MONATE[d[1] - 1] + " " + aus
+    IF d[0] > 0 THEN aus = STR$(d[0]) + " " + aus
+    RETURN aus
+END FUNCTION
+
+' [tag, monat, jahr] -> "12.03.1850", "März 1850", "1850"
+FUNCTION deEinfach$(d AS ARRAY OF INTEGER) AS STRING
+    IF d[0] > 0 THEN RETURN zweistellig$(d[0]) + "." + zweistellig$(d[1]) + "." + STR$(d[2])
+    IF d[1] > 0 THEN RETURN DE_MONATE[d[1] - 1] + " " + STR$(d[2])
+    RETURN STR$(d[2])
+END FUNCTION
+
+' Ein Datum aus GEDCOM, ohne Zusatz; die Kalenderangabe davor faellt weg
+FUNCTION gedTeil(t AS STRING) AS ARRAY OF INTEGER
+    DIM s AS STRING = TRIM$(t)
+    IF LEFT$(s, 3) = "@#D" THEN
+        DIM ende AS INTEGER = INSTR(MID$(s, 1), "@")
+        IF ende >= 0 THEN s = TRIM$(MID$(s, ende + 2))
+    END IF
+    RETURN einfachesDatum(s)
+END FUNCTION
+
+' --- Was getippt wird ------------------------------------------------------------
+
+' Die Woerter vor einem Datum, wie man sie schreibt -> GEDCOM; "" = keins
+FUNCTION zusatzVon$(wort AS STRING) AS STRING
+    SELECT CASE LOWER$(wort)
+        CASE "um", "ca", "ca.", "circa", "etwa", "~", "abt", "about"
+            RETURN "ABT"
+        CASE "errechnet", "err", "err.", "berechnet", "cal"
+            RETURN "CAL"
+        CASE "geschätzt", "geschaetzt", "gesch.", "gesch", "est"
+            RETURN "EST"
+        CASE "vor", "bef", "before"
+            RETURN "BEF"
+        CASE "nach", "aft", "after"
+            RETURN "AFT"
+        CASE "ab", "seit", "von", "from"
+            RETURN "FROM"
+        CASE "bis", "to"
+            RETURN "TO"
+        CASE "zwischen", "bet", "between"
+            RETURN "BET"
+    END SELECT
+    RETURN ""
+END FUNCTION
+
+' Was jemand ins Feld tippt -> GEDCOM; "" bleibt "", Unverstandenes kommt in Klammern
+FUNCTION datumAusEingabe$(eingabe AS STRING) AS STRING
+    DIM t AS STRING = einfach$(eingabe)
+    IF t = "" THEN RETURN ""
+    DIM ged AS STRING = datumVerstehen$(t)
+    IF ged <> "" THEN RETURN ged
+    ' eine Klammer im Text wuerde die Angabe beenden
+    RETURN "(" + REPLACE$(REPLACE$(t, "(", "["), ")", "]") + ")"
+END FUNCTION
+
+' TRUE = es ist ein Datum, nicht nur ein Text
+FUNCTION datumVerstanden(eingabe AS STRING) AS BOOLEAN
+    IF einfach$(eingabe) = "" THEN RETURN TRUE
+    RETURN datumVerstehen$(einfach$(eingabe)) <> ""
+END FUNCTION
+
+' "" = nicht verstanden
+FUNCTION datumVerstehen$(t AS STRING) AS STRING
+    DIM kalender AS STRING = ""
+    DIM s AS STRING = t
+    ' "(julianisch)" am Ende, wie es die Anzeige schreibt
+    IF REGEX_TEST(LOWER$(s), "\(jul(ianisch|\.)?\)$") THEN
+        kalender = JULIANISCH + " "
+        s = TRIM$(LEFT$(s, INSTRREV(s, "(")))
+    END IF
+    ' GEDCOM selbst, wie es aus einer Datei kam
+    IF datumIstGed(s) THEN RETURN s
+    ' "1850 (laut Kirchenbuch)": ein gedeutetes Datum
+    IF RIGHT$(s, 1) = ")" AND INSTR(s, "(") > 0 THEN
+        DIM auf AS INTEGER = INSTR(s, "(")
+        DIM vorn AS STRING = TRIM$(LEFT$(s, auf))
+        DIM innen AS STRING = MID$(s, auf + 1, LEN(s) - auf - 2)
+        IF LEN(einfachesDatum(vorn)) > 0 AND innen <> "" THEN RETURN "INT " + kalender + gedEinfach$(einfachesDatum(vorn)) + " (" + innen + ")"
+        RETURN ""
+    END IF
+    DIM d AS ARRAY OF INTEGER = einfachesDatum(s)
+    IF LEN(d) > 0 THEN RETURN kalender + gedEinfach$(d)
+    ' "1850-1855", "1850 – 1855": eine Spanne von Jahren
+    DIM sp AS STRING = REPLACE$(REPLACE$(s, "–", "-"), " ", "")
+    IF REGEX_TEST(sp, "^[0-9]{3,4}-[0-9]{3,4}$") THEN
+        DIM j AS ARRAY OF STRING = SPLIT$(sp, "-")
+        IF VAL(j[0]) <= VAL(j[1]) THEN RETURN "BET " + kalender + j[0] + " AND " + kalender + j[1]
+        RETURN ""
+    END IF
+    DIM w AS ARRAY OF STRING = SPLIT$(s, " ")
+    DIM z AS STRING = zusatzVon$(w[0])
+    IF z = "" OR LEN(w) < 2 THEN RETURN ""
+    DIM rest AS STRING = TRIM$(MID$(s, LEN(w[0])))
+    IF z = "BET" OR z = "FROM" THEN
+        ' zwei Daten: "zwischen A und B", "von A bis B"
+        DIM trenner AS STRING = IIF(z = "BET", " und ", " bis ")
+        DIM pos AS INTEGER = INSTR(LOWER$(rest), trenner)
+        IF pos < 0 AND z = "BET" THEN pos = INSTR(LOWER$(rest), " and ")
+        IF pos < 0 AND z = "FROM" THEN pos = INSTR(LOWER$(rest), " to ")
+        IF pos >= 0 THEN
+            DIM a AS ARRAY OF INTEGER = einfachesDatum(LEFT$(rest, pos))
+            DIM bteil AS STRING = TRIM$(MID$(rest, pos + LEN(trenner)))
+            IF LOWER$(MID$(rest, pos, 5)) = " and " OR LOWER$(MID$(rest, pos, 4)) = " to " THEN bteil = TRIM$(MID$(rest, pos + IIF(z = "BET", 5, 4)))
+            DIM b AS ARRAY OF INTEGER = einfachesDatum(bteil)
+            IF LEN(a) = 0 OR LEN(b) = 0 THEN RETURN ""
+            IF datumWert(a) > datumWert(b) THEN RETURN ""
+            RETURN z + " " + kalender + gedEinfach$(a) + IIF(z = "BET", " AND ", " TO ") + kalender + gedEinfach$(b)
+        END IF
+        IF z = "BET" THEN RETURN ""
+    END IF
+    DIM e AS ARRAY OF INTEGER = einfachesDatum(rest)
+    IF LEN(e) = 0 THEN RETURN ""
+    RETURN z + " " + kalender + gedEinfach$(e)
+END FUNCTION
+
+' Ist es schon GEDCOM? ("ABT 1850", "12 MAR 1850", "BET 1850 AND 1855", "(Text)")
+FUNCTION datumIstGed(s AS STRING) AS BOOLEAN
+    IF LEFT$(s, 1) = "(" AND RIGHT$(s, 1) = ")" THEN RETURN TRUE
+    DIM w AS ARRAY OF STRING = SPLIT$(s, " ")
+    DIM z AS STRING = w[0]
+    IF ARRAY_INDEXOF(["ABT", "CAL", "EST", "BEF", "AFT", "TO", "INT"], z) >= 0 THEN RETURN LEN(gedTeil(MID$(s, LEN(z)))) > 0 OR z = "INT"
+    IF z = "BET" THEN
+        DIM pos AS INTEGER = INSTR(s, " AND ")
+        RETURN pos > 0 AND LEN(gedTeil(MID$(s, 4, pos - 4))) > 0 AND LEN(gedTeil(MID$(s, pos + 5))) > 0
+    END IF
+    IF z = "FROM" THEN
+        DIM bis AS INTEGER = INSTR(s, " TO ")
+        IF bis < 0 THEN RETURN LEN(gedTeil(MID$(s, 5))) > 0
+        RETURN LEN(gedTeil(MID$(s, 5, bis - 5))) > 0 AND LEN(gedTeil(MID$(s, bis + 4))) > 0
+    END IF
+    ' nur grosse Monatsnamen gelten als GEDCOM, sonst ist es eine Eingabe
+    IF LEFT$(s, 3) = "@#D" THEN RETURN LEN(gedTeil(s)) > 0
+    IF REGEX_TEST(s, "^([0-9]{1,2} )?(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC) [0-9]{3,4}(/[0-9]{2})?$") THEN RETURN LEN(gedTeil(s)) > 0
+    RETURN FALSE
+END FUNCTION
+
+' --- Was gezeigt wird ------------------------------------------------------------
+
+FUNCTION deTeil$(t AS STRING) AS STRING
+    DIM d AS ARRAY OF INTEGER = gedTeil(t)
+    IF LEN(d) = 0 THEN RETURN TRIM$(t)
+    RETURN deEinfach$(d)
+END FUNCTION
+
+' GEDCOM -> wie es auf Deutsch dasteht
+FUNCTION datumAnzeige$(ged AS STRING) AS STRING
+    DIM s AS STRING = TRIM$(ged)
+    IF s = "" THEN RETURN ""
+    IF LEFT$(s, 1) = "(" AND RIGHT$(s, 1) = ")" THEN RETURN MID$(s, 1, LEN(s) - 2)
+    DIM jul AS STRING = IIF(INSTR(s, JULIANISCH) >= 0, " (julianisch)", "")
+    s = TRIM$(REPLACE$(s, JULIANISCH, ""))
+    s = einfach$(s)
+    DIM w AS ARRAY OF STRING = SPLIT$(s, " ")
+    DIM rest AS STRING = TRIM$(MID$(s, LEN(w[0])))
+    SELECT CASE w[0]
+        CASE "ABT"
+            RETURN "um " + deTeil$(rest) + jul
+        CASE "CAL"
+            RETURN "errechnet " + deTeil$(rest) + jul
+        CASE "EST"
+            RETURN "geschätzt " + deTeil$(rest) + jul
+        CASE "BEF"
+            RETURN "vor " + deTeil$(rest) + jul
+        CASE "AFT"
+            RETURN "nach " + deTeil$(rest) + jul
+        CASE "TO"
+            RETURN "bis " + deTeil$(rest) + jul
+        CASE "BET"
+            DIM pos AS INTEGER = INSTR(rest, " AND ")
+            IF pos > 0 THEN RETURN "zwischen " + deTeil$(LEFT$(rest, pos)) + " und " + deTeil$(MID$(rest, pos + 5)) + jul
+        CASE "FROM"
+            DIM bis AS INTEGER = INSTR(rest, " TO ")
+            IF bis > 0 THEN RETURN "von " + deTeil$(LEFT$(rest, bis)) + " bis " + deTeil$(MID$(rest, bis + 4)) + jul
+            RETURN "von " + deTeil$(rest) + jul
+        CASE "INT"
+            DIM auf AS INTEGER = INSTR(rest, "(")
+            IF auf > 0 THEN RETURN deTeil$(LEFT$(rest, auf)) + jul + " " + MID$(rest, auf)
+            RETURN deTeil$(rest) + jul
+    END SELECT
+    RETURN deTeil$(s) + jul
+END FUNCTION
+
+' --- Rechnen ------------------------------------------------------------------
+
+FUNCTION datumWert(d AS ARRAY OF INTEGER) AS INTEGER
+    RETURN d[2] * 10000 + d[1] * 100 + d[0]
+END FUNCTION
+
+' Das erste Datum darin, leer = keins
+FUNCTION erstesDatum(ged AS STRING) AS ARRAY OF INTEGER
+    DIM leer AS ARRAY OF INTEGER
+    DIM s AS STRING = einfach$(REPLACE$(ged, JULIANISCH, ""))
+    IF s = "" OR LEFT$(s, 1) = "(" THEN RETURN leer
+    DIM w AS ARRAY OF STRING = SPLIT$(s, " ")
+    IF ARRAY_INDEXOF(["ABT", "CAL", "EST", "BEF", "AFT", "TO", "BET", "FROM", "INT"], w[0]) >= 0 THEN s = TRIM$(MID$(s, LEN(w[0])))
+    DIM ende AS INTEGER = INSTR(s, " AND ")
+    IF ende < 0 THEN ende = INSTR(s, " TO ")
+    IF ende < 0 THEN ende = INSTR(s, " (")
+    IF ende > 0 THEN s = LEFT$(s, ende)
+    RETURN einfachesDatum(s)
+END FUNCTION
+
+' Das Jahr, 0 = keins
+FUNCTION datumJahr(ged AS STRING) AS INTEGER
+    DIM d AS ARRAY OF INTEGER = erstesDatum(ged)
+    IF LEN(d) = 0 THEN RETURN 0
+    RETURN d[2]
+END FUNCTION
+
+' Nur das Jahr, mit dem, was daran unsicher ist: "1898", "~1900", "vor 1945",
+' "nach 1880"; "" = keins
+FUNCTION kurzJahr$(ged AS STRING) AS STRING
+    DIM j AS INTEGER = datumJahr(ged)
+    IF j = 0 THEN RETURN ""
+    DIM w AS STRING = SPLIT$(einfach$(REPLACE$(ged, JULIANISCH, "")) + " ", " ")[0]
+    SELECT CASE w
+        CASE "ABT", "CAL", "EST", "BET"
+            RETURN "~" + STR$(j)
+        CASE "BEF", "TO"
+            RETURN "vor " + STR$(j)
+        CASE "AFT", "FROM"
+            RETURN "nach " + STR$(j)
+    END SELECT
+    RETURN STR$(j)
+END FUNCTION
+
+' Zum Sortieren: JJJJMMTT, 0 = ohne Datum
+FUNCTION datumSchluessel(ged AS STRING) AS INTEGER
+    DIM d AS ARRAY OF INTEGER = erstesDatum(ged)
+    IF LEN(d) = 0 THEN RETURN 0
+    RETURN datumWert(d)
+END FUNCTION
+
+' Genau: ein einfaches Datum ohne Zusatz
+FUNCTION datumGenau(ged AS STRING) AS BOOLEAN
+    DIM s AS STRING = einfach$(ged)
+    IF s = "" THEN RETURN FALSE
+    RETURN LEN(gedTeil(s)) > 0
+END FUNCTION
+
+' "70 Jahre", "ca. 70 Jahre", "" = nicht zu sagen
+FUNCTION alter$(geburt AS STRING, tod AS STRING) AS STRING
+    DIM a AS ARRAY OF INTEGER = erstesDatum(geburt)
+    DIM b AS ARRAY OF INTEGER = erstesDatum(tod)
+    IF LEN(a) = 0 OR LEN(b) = 0 THEN RETURN ""
+    DIM jahre AS INTEGER = b[2] - a[2]
+    DIM genau AS BOOLEAN = datumGenau(geburt) AND datumGenau(tod) AND a[0] > 0 AND b[0] > 0
+    IF a[1] > 0 AND b[1] > 0 THEN
+        IF b[1] < a[1] OR (b[1] = a[1] AND a[0] > 0 AND b[0] > 0 AND b[0] < a[0]) THEN jahre = jahre - 1
+    END IF
+    IF jahre < 0 OR jahre > 130 THEN RETURN ""
+    DIM wort AS STRING = IIF(jahre = 1, " Jahr", " Jahre")
+    IF genau THEN RETURN STR$(jahre) + wort
+    RETURN "ca. " + STR$(jahre) + wort
+END FUNCTION

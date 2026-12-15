@@ -1,0 +1,147 @@
+' Ahnenglut -- die Probe (--probe datei.ged)
+'
+' Ahnenglut bedient sich selbst: Schritt fuer Schritt, jeder nach einer kurzen
+' Pause (GTK soll dazwischen zeichnen), und schreibt, was es sieht. Die
+' Pruefung tests/pruef/ahnenglut/programm.dhtest vergleicht das Protokoll.
+' Gearbeitet wird an einer Kopie der Datei im Datenordner.
+
+DIM probeSchritt AS INTEGER = 0
+DIM probeNeu AS STRING = ""
+
+SUB pz(t AS STRING)
+    PRINT "probe: " + t
+END SUB
+
+' Bildschirmlage eines Kastens: seine Mitte
+FUNCTION schirmX(ka AS Kaestchen) AS FLOAT
+    RETURN (ka.x + ka.b / 2) * sichtMass + sichtX
+END FUNCTION
+FUNCTION schirmY(ka AS Kaestchen) AS FLOAT
+    RETURN (ka.y + ka.h / 2) * sichtMass + sichtY
+END FUNCTION
+
+FUNCTION ersterLeererKasten() AS Kaestchen
+    DIM ka AS Kaestchen
+    FOR EACH ka IN bild.kaestchen
+        IF ka.person = "" THEN RETURN ka
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+FUNCTION dateiGroesse(p AS STRING) AS INTEGER
+    IF NOT FILE_EXISTS(p) THEN RETURN 0
+    RETURN FILE_SIZE(p)
+END FUNCTION
+
+FUNCTION probeWeiter() AS BOOLEAN
+    IF beendet THEN RETURN FALSE
+    probeSchritt = probeSchritt + 1
+    DIM p AS Person
+    DIM ka AS Kaestchen
+    SELECT CASE probeSchritt
+        CASE 1
+            pz("datei " + dateiName$())
+            pz(zahlText$())
+            pz("stammperson " + vollerName$(personVon(b, b.stammperson)))
+            pz("liste " + GTK_GET_TEXT$(listenKopf))
+            pz("karte " + GTK_GET_TEXT$(pName) + " | " + GTK_GET_TEXT$(pVerwandt))
+        CASE 2
+            DIM art AS STRING
+            FOR EACH art IN BAUMARTEN
+                artSetzen(art)
+                pz(art + ": " + STR$(LEN(bild.kaestchen)) + " Kaesten, " + STR$(ueberlappungen(bild)) + " Ueberlappungen")
+            NEXT
+            querKlicken(TRUE)
+            pz("liegend: " + STR$(LEN(bild.kaestchen)) + " Kaesten, " + STR$(ueberlappungen(bild)) + " Ueberlappungen")
+            querKlicken(FALSE)
+        CASE 3
+            ' ein Klick auf den Vater der Stammperson
+            p = vaterVon(b, personVon(b, fokusId))
+            ka = kastenVon(bild, p.id)
+            GTK_EVENT_SEND(flaeche, "button-press-event", schirmX(ka), schirmY(ka))
+            GTK_EVENT_SEND(flaeche, "button-release-event", schirmX(ka), schirmY(ka))
+            pz("klick: gewaehlt " + vollerName$(personVon(b, wahlId)) + ", Mitte bleibt " + vollerName$(personVon(b, fokusId)))
+            pz("karte " + GTK_GET_TEXT$(eVornamen) + " / " + GTK_GET_TEXT$(eNachname) + " | " + GTK_GET_TEXT$(pVerwandt))
+        CASE 4
+            GTK_SNAPSHOT(karte, datenOrdner + "/karte.png")
+            ka = kastenVon(bild, wahlId)
+            GTK_EVENT_SEND(flaeche, "button-press-event", schirmX(ka), schirmY(ka), 1, 2)
+            pz("doppelklick: Mitte " + vollerName$(personVon(b, fokusId)))
+        CASE 5
+            ' ein leerer Kasten: dort fehlt jemand
+            ka = ersterLeererKasten()
+            IF ka = NIL THEN
+                pz("kein leerer Kasten")
+            ELSE
+                DIM kind AS Person = personVon(b, ka.bezug)
+                GTK_EVENT_SEND(flaeche, "button-press-event", schirmX(ka), schirmY(ka))
+                probeNeu = wahlId
+                p = personVon(b, probeNeu)
+                pz("leerer Kasten: " + IIF(p.geschlecht = "M", "Vater", "Mutter") + " von " + vollerName$(kind) + " angelegt, " + zahlText$())
+                pz("im Baum: " + IIF(kastenVon(bild, probeNeu) <> NIL, "ja", "nein"))
+            END IF
+        CASE 6
+            GTK_SET_TEXT(eVornamen, "Anton  Probe")
+            GTK_SET_TEXT(eNachname, "Glutmann")
+            GTK_SET_TEXT(eDatum[0], "um 1790")
+            GTK_SET_TEXT(eOrt[0], "Ilmenau")
+            GTK_SET_TEXT(eDatum[2], "3.2.1851")
+            GTK_SET_TEXT(eBeruf, "Glasbläserin")
+            p = personVon(b, probeNeu)
+            pz("gesetzt: " + vollerName$(p) + " | " + lebensjahre$(p) + " | " + ereignisDatum$(p.ereignisse, "BIRT") + " " + ereignisOrt$(p.ereignisse, "BIRT") + " | " + ereignisDatum$(p.ereignisse, "DEAT"))
+            pz("alter " + GTK_GET_TEXT$(lAlter))
+            GTK_SET_TEXT(eDatum[1], "Sommer 1790")
+            pz("taufe unklar: " + GTK_GET_TEXT$(lDatum[1]) + " -> " + ereignisDatum$(p.ereignisse, "CHR"))
+            GTK_SET_TEXT(eDatum[1], "")
+        CASE 7
+            ' ein Kind und eine Ehe aus der Karte
+            p = personVon(b, probeNeu)
+            karteTun("ehe")
+            DIM mann AS Person = personVon(b, wahlId)
+            GTK_SET_TEXT(eVornamen, "Peter")
+            pz("ehe: " + vollerName$(mann) + " ist " + verwandtschaft(b, p, mann).text + " von " + vollerName$(p))
+            personWaehlen(probeNeu, "karte")
+            pz("ehen von " + vollerName$(p) + ": " + STR$(LEN(eigeneFamilien(b, p))) + ", " + zahlText$())
+        CASE 8
+            GTK_SET_TEXT(suchFeld, "brenner 18")
+            pz("suche: " + GTK_GET_TEXT$(listenKopf))
+            GTK_SET_TEXT(suchFeld, "")
+            pz("ohne suche: " + GTK_GET_TEXT$(listenKopf))
+        CASE 9
+            DIM endung AS STRING
+            FOR EACH endung IN ["png", "svg", "pdf"]
+                DIM ziel AS STRING = datenOrdner + "/baum." + endung
+                bildSichern(ziel)
+                pz("bild " + endung + ": " + IIF(dateiGroesse(ziel) > 1000, "ja", "nein"))
+            NEXT
+            artSetzen("ahnen")
+            pz("ahnen nach dem Bild: " + STR$(LEN(bild.kaestchen)) + " Kaesten")
+        CASE 10
+            ' warten, bis von selbst gesichert ist
+            IF geaendert THEN
+                probeSchritt = probeSchritt - 1
+            ELSE
+                DIM inhalt AS STRING = JOIN$(READLINES(pfad, "auto"), LF)
+                pz("gesichert: " + IIF(INSTR(inhalt, "1 NAME Anton Probe /Glutmann/") >= 0, "ja", "nein") + ", " + IIF(INSTR(inhalt, "2 DATE ABT 1790") >= 0, "Datum ja", "Datum nein"))
+                pz("sicherung: " + STR$(LEN(sicherungenVon(pfad, datenOrdner + "/sicherungen"))))
+                DIM wieder AS Stammbaum = gedcomLaden(pfad)
+                pz("wieder gelesen: " + STR$(LEN(wieder.personen)) + " Personen, " + STR$(LEN(wieder.familien)) + " Familien")
+            END IF
+        CASE 11
+            personEntfernen(probeNeu)
+            pz("geloescht: " + zahlText$() + ", gewaehlt " + vollerName$(personVon(b, wahlId)))
+            themaSetzen("nacht")
+            pz("thema " + thema)
+            themaSetzen("papier")
+        CASE ELSE
+            pz("ende")
+            beenden()
+            RETURN FALSE
+    END SELECT
+    GTK_TIMEOUT(250, probeWeiter)
+    RETURN FALSE
+END FUNCTION
+
+SUB querKlicken(an AS BOOLEAN)
+    GTK_SET_CHECKED(kQuer, an)
+END SUB

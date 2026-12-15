@@ -1,0 +1,57 @@
+' Ahnenglut -- Einstellungen als INI-Datei im Datenordner
+'
+'   [ansicht]  thema, art, hoch, ahnen, nachfahren, liste, person
+'   [fenster]  breite, hoehe
+'   [datei]    zuletzt
+
+IMPORT "ini"
+
+DIM einst AS MAP OF STRING
+DIM einstDatei AS STRING = ""
+DIM einstStand AS STRING = ""       ' was in der Datei steht
+
+SUB einstLaden(pfad AS STRING)
+    einstDatei = pfad
+    IF FILE_EXISTS(pfad) THEN
+        TRY
+            einst = INI_LOAD(pfad)
+        CATCH e
+            ' eine kaputte Datei kostet nur die Einstellungen
+            PRINT "Einstellungen nicht lesbar: "; e
+        END TRY
+    END IF
+END SUB
+
+' Schreibt nur, was sich geaendert hat
+SUB einstSpeichern()
+    IF einstDatei = "" THEN RETURN
+    DIM k AS STRING
+    DIM stand AS STRING = JOIN$([k + "=" + einst[k] FOR k IN MAPKEYS(einst)], CHR$(10))
+    IF stand = einstStand AND FILE_EXISTS(einstDatei) THEN RETURN
+    INI_SAVE(einstDatei, einst)
+    einstStand = stand
+END SUB
+
+FUNCTION einstText$(schluessel AS STRING, vorgabe AS STRING) AS STRING
+    RETURN MAPGETOR(einst, schluessel, vorgabe)
+END FUNCTION
+
+FUNCTION einstZahl(schluessel AS STRING, vorgabe AS INTEGER) AS INTEGER
+    DIM t AS STRING = MAPGETOR(einst, schluessel, "")
+    IF t = "" THEN RETURN vorgabe
+    RETURN INT(VAL(t))
+END FUNCTION
+
+FUNCTION einstJa(schluessel AS STRING, vorgabe AS BOOLEAN) AS BOOLEAN
+    DIM t AS STRING = LOWER$(MAPGETOR(einst, schluessel, ""))
+    IF t = "" THEN RETURN vorgabe
+    RETURN t = "ja" OR t = "1" OR t = "true"
+END FUNCTION
+
+SUB einstSetzen(schluessel AS STRING, wert AS STRING)
+    MAPPUT(einst, schluessel, wert)
+END SUB
+
+SUB einstSetzenJa(schluessel AS STRING, wert AS BOOLEAN)
+    MAPPUT(einst, schluessel, IIF(wert, "ja", "nein"))
+END SUB

@@ -1,0 +1,537 @@
+' Ahnenglut -- die Karte der gewaehlten Person (rechts)
+'
+' Oben Name, Lebensjahre und wie sie mit der Stammperson verwandt ist; darunter
+' die Felder: Vornamen, Nachname, Geschlecht, Geburt, Taufe, Tod, Begraebnis
+' (je Datum und Ort), Beruf und Notiz. Ein Datum darf deutsch eingetippt
+' werden ("12.3.1850", "um 1850", "zwischen 1850 und 1855"); was Ahnenglut
+' nicht versteht, bleibt als Text stehen und wird so markiert.
+'
+' Ganz unten die Familie: Eltern, Geschwister, je Ehe der Partner, die Heirat
+' und die Kinder -- ein Klick waehlt, "+" legt an, "–" loest die Verbindung
+' (die Person selbst bleibt).
+
+DIM LEBENSDATEN AS ARRAY OF STRING = ["BIRT", "CHR", "DEAT", "BURI"]
+DIM GESCHLECHTER AS ARRAY OF STRING = ["M", "F", "U"]
+
+DIM karteAuftrag AS STRING = ""          ' was nach dem Klick zu tun ist (die Knoepfe verschwinden dabei)
+DIM listeGeplant AS BOOLEAN = FALSE
+
+' --- Aufbau -------------------------------------------------------------------
+
+DIM pLeer AS GTKWIDGET = GTK_LABEL("Niemand gewählt." + LF + "Klick im Baum oder in der Liste auf eine Person.")
+GTK_ADD_CLASS(pLeer, "leise")
+GTK_SET_PROPERTY(pLeer, "wrap", TRUE)
+GTK_SET_PROPERTY(pLeer, "margin-top", 24)
+GTK_ADD(personInnen, pLeer)
+
+DIM karte AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD(personInnen, karte)
+
+DIM pName AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(pName, "personname")
+GTK_SET_PROPERTY(pName, "xalign", 0.0)
+GTK_SET_PROPERTY(pName, "wrap", TRUE)
+GTK_SET_PROPERTY(pName, "selectable", TRUE)
+GTK_ADD(karte, pName)
+DIM pJahre AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(pJahre, "leise")
+GTK_SET_PROPERTY(pJahre, "xalign", 0.0)
+GTK_ADD(karte, pJahre)
+DIM pVerwandt AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(pVerwandt, "verwandt")
+GTK_SET_PROPERTY(pVerwandt, "xalign", 0.0)
+GTK_SET_PROPERTY(pVerwandt, "wrap", TRUE)
+GTK_ADD(karte, pVerwandt)
+
+' Eine Zeile im Raster: Beschriftung links, Feld rechts
+FUNCTION feldZeile(g AS GTKWIDGET, zeile AS INTEGER, text AS STRING, feld AS GTKWIDGET) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_SET_PROPERTY(l, "xalign", 1.0)
+    GTK_ADD_CLASS(l, "leise")
+    GTK_ATTACH(g, l, 0, zeile)
+    GTK_SET_PROPERTY(feld, "hexpand", TRUE)
+    GTK_ATTACH(g, feld, 1, zeile)
+    RETURN l
+END FUNCTION
+
+GTK_ADD(karte, zwischentitel("Name"))
+DIM gName AS GTKWIDGET = GTK_GRID(6)
+GTK_ADD(karte, gName)
+DIM eVornamen AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eVornamen, "placeholder-text", "alle Vornamen, der Rufname zuerst")
+feldZeile(gName, 0, "Vornamen", eVornamen)
+DIM eNachname AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eNachname, "placeholder-text", "bei Frauen der Geburtsname")
+feldZeile(gName, 1, "Nachname", eNachname)
+DIM dGeschlecht AS GTKWIDGET = GTK_DROPDOWN(["männlich", "weiblich", "unbekannt"])
+feldZeile(gName, 2, "Geschlecht", dGeschlecht)
+
+GTK_ADD(karte, zwischentitel("Lebensdaten"))
+DIM gLeben AS GTKWIDGET = GTK_GRID(6)
+GTK_ADD(karte, gLeben)
+DIM eDatum AS ARRAY OF GTKWIDGET
+DIM eOrt AS ARRAY OF GTKWIDGET
+DIM lDatum AS ARRAY OF GTKWIDGET         ' wie das Datum verstanden wurde
+DIM li AS INTEGER
+FOR li = 0 TO LEN(LEBENSDATEN) - 1
+    DIM ed AS GTKWIDGET = GTK_ENTRY("")
+    GTK_SET_PROPERTY(ed, "placeholder-text", "Datum, z. B. 12.3.1850 oder um 1850")
+    GTK_SET_PROPERTY(ed, "name", LEBENSDATEN[li])
+    feldZeile(gLeben, li * 3, ereignisZeichen$(LEBENSDATEN[li]) + " " + ereignisName$(LEBENSDATEN[li]), ed)
+    DIM eo AS GTKWIDGET = GTK_ENTRY("")
+    GTK_SET_PROPERTY(eo, "placeholder-text", "Ort")
+    GTK_SET_PROPERTY(eo, "name", LEBENSDATEN[li])
+    feldZeile(gLeben, li * 3 + 1, "", eo)
+    DIM ld AS GTKWIDGET = GTK_LABEL("")
+    GTK_ADD_CLASS(ld, "leise")
+    GTK_SET_PROPERTY(ld, "xalign", 0.0)
+    GTK_SET_PROPERTY(ld, "no-show-all", TRUE)
+    GTK_ATTACH(gLeben, ld, 1, li * 3 + 2)
+    ARRAY_PUSH(eDatum, ed)
+    ARRAY_PUSH(eOrt, eo)
+    ARRAY_PUSH(lDatum, ld)
+NEXT
+DIM eBeruf AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eBeruf, "placeholder-text", "z. B. Glasbläser, Lehrerin")
+feldZeile(gLeben, LEN(LEBENSDATEN) * 3, "Beruf", eBeruf)
+DIM lAlter AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(lAlter, "leise")
+GTK_SET_PROPERTY(lAlter, "xalign", 0.0)
+GTK_ATTACH(gLeben, lAlter, 1, LEN(LEBENSDATEN) * 3 + 1)
+
+GTK_ADD(karte, zwischentitel("Notiz"))
+DIM tNotiz AS GTKWIDGET = GTK_TEXTAREA()
+GTK_SET_PROPERTY(tNotiz, "wrap-mode", "word-char")
+GTK_SET_PROPERTY(tNotiz, "height-request", 70)
+GTK_ADD_CLASS(tNotiz, "notiz")
+GTK_ADD(karte, tNotiz)
+
+GTK_ADD(karte, zwischentitel("Familie"))
+DIM familienHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(karte, familienHalter)
+DIM familienBox AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(familienHalter, familienBox)
+
+DIM tatenBox AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_SET_PROPERTY(tatenBox, "margin-top", 14)
+GTK_ADD(karte, tatenBox)
+
+' Ein Knopf, der einen Auftrag fuer die Karte traegt ("waehlen:I3", "kind:F2" ...)
+FUNCTION auftragKnopf(text AS STRING, sinnbild AS STRING, auftrag AS STRING, hinweis AS STRING, klasse AS STRING) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_BUTTON(text, sinnbild)
+    IF sinnbild <> "" AND text <> "" THEN GTK_SET_PROPERTY(k, "always-show-image", TRUE)
+    GTK_SET_PROPERTY(k, "name", auftrag)
+    GTK_SET_PROPERTY(k, "focus-on-click", FALSE)
+    IF hinweis <> "" THEN GTK_SET_PROPERTY(k, "tooltip-text", hinweis)
+    IF klasse <> "" THEN GTK_ADD_CLASS(k, klasse)
+    GTK_CONNECT(k, "clicked", auftragGeklickt)
+    RETURN k
+END FUNCTION
+
+GTK_ADD(tatenBox, auftragKnopf("In die Mitte", "find-location-symbolic", "mitte", "Den Baum um diese Person stellen", ""))
+DIM kStamm AS GTKWIDGET = auftragKnopf("Stammperson", "starred-symbolic", "stamm", "Von dieser Person aus wird die Verwandtschaft gerechnet", "")
+GTK_ADD(tatenBox, kStamm)
+GTK_ADD(tatenBox, GTK_BOX(FALSE, 0), expand: TRUE)
+GTK_ADD(tatenBox, auftragKnopf("", "user-trash-symbolic", "loeschen", "Diese Person löschen …", "gefahr"))
+
+' --- Fuellen --------------------------------------------------------------------
+
+FUNCTION gewaehlte() AS Person
+    RETURN personVon(b, wahlId)
+END FUNCTION
+
+' Name, Jahre und Verwandtschaft oben -- nach jeder Aenderung
+SUB kopfNachziehen()
+    DIM p AS Person = gewaehlte()
+    IF p = NIL THEN RETURN
+    GTK_SET_TEXT(pName, vollerName$(p))
+    GTK_SET_TEXT(personKopf, IIF(p.geschlecht = "F", "Person · weiblich", IIF(p.geschlecht = "M", "Person · männlich", "Person")))
+    DIM j AS STRING = lebensjahre$(p)
+    GTK_SET_TEXT(pJahre, IIF(j = "", "Lebensdaten unbekannt", j))
+    DIM st AS Person = personVon(b, b.stammperson)
+    DIM v AS STRING = ""
+    IF p.id = b.stammperson THEN
+        v = "Die Stammperson – von ihr aus wird gerechnet"
+    ELSEIF st <> NIL THEN
+        DIM w AS Verwandtschaft = verwandtschaft(b, st, p)
+        IF w.text = "nicht verwandt" THEN
+            v = "Nicht verwandt mit " + vollerName$(st)
+        ELSEIF INSTR(w.text, " von ") >= 0 THEN
+            v = w.text + " – aus Sicht von " + vollerName$(st)
+        ELSE
+            v = w.text + " von " + vollerName$(st)
+        END IF
+    END IF
+    GTK_SET_TEXT(pVerwandt, v)
+    GTK_SET_PROPERTY(kStamm, "sensitive", p.id <> b.stammperson)
+    ' das Alter, wenn Geburt und Tod bekannt sind
+    DIM a AS STRING = alter$(ereignisDatum$(p.ereignisse, "BIRT"), ereignisDatum$(p.ereignisse, "DEAT"))
+    GTK_SET_TEXT(lAlter, IIF(a = "", "", "gestorben mit " + a))
+END SUB
+
+' Wie ein Datum verstanden wurde: leise darunter, rot, wenn gar nicht
+SUB datumHinweis(i AS INTEGER, eingabe AS STRING)
+    DIM e AS STRING = TRIM$(eingabe)
+    DIM l AS GTKWIDGET = lDatum[i]
+    GTK_REMOVE_CLASS(eDatum[i], "unklar")
+    GTK_REMOVE_CLASS(l, "warnung")
+    IF e = "" THEN
+        GTK_SET_PROPERTY(l, "visible", FALSE)
+        RETURN
+    END IF
+    IF NOT datumVerstanden(e) THEN
+        GTK_ADD_CLASS(eDatum[i], "unklar")
+        GTK_ADD_CLASS(l, "warnung")
+        GTK_SET_TEXT(l, "nicht verstanden – bleibt als Text stehen")
+        GTK_SET_PROPERTY(l, "visible", TRUE)
+        RETURN
+    END IF
+    ' nur zeigen, wenn es anders dasteht als eingetippt
+    DIM anzeige AS STRING = datumAnzeige$(datumAusEingabe$(e))
+    GTK_SET_TEXT(l, "verstanden: " + anzeige)
+    GTK_SET_PROPERTY(l, "visible", anzeige <> e)
+END SUB
+
+SUB personZeigen()
+    DIM p AS Person = gewaehlte()
+    GTK_SET_PROPERTY(pLeer, "visible", p = NIL)
+    GTK_SET_PROPERTY(karte, "visible", p <> NIL)
+    IF p = NIL THEN
+        GTK_SET_TEXT(personKopf, "Person")
+        RETURN
+    END IF
+    setzend = TRUE
+    GTK_SET_TEXT(eVornamen, p.vornamen)
+    GTK_SET_TEXT(eNachname, p.nachname)
+    GTK_SET_SELECTED(dGeschlecht, MAX(0, ARRAY_INDEXOF(GESCHLECHTER, p.geschlecht)))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(LEBENSDATEN) - 1
+        DIM d AS STRING = datumAnzeige$(ereignisDatum$(p.ereignisse, LEBENSDATEN[i]))
+        GTK_SET_TEXT(eDatum[i], d)
+        GTK_SET_TEXT(eOrt[i], ereignisOrt$(p.ereignisse, LEBENSDATEN[i]))
+        datumHinweis(i, d)
+    NEXT
+    GTK_SET_TEXT(eBeruf, ereignisWert$(p.ereignisse, "OCCU"))
+    GTK_SET_TEXT(tNotiz, p.notiz)
+    setzend = FALSE
+    kopfNachziehen()
+    familieAufbauen(p)
+END SUB
+
+' --- Die Familie ----------------------------------------------------------------
+
+' Eine Zeile mit einem Verwandten: sein Knopf, daneben "–" zum Loesen
+FUNCTION verwandterZeile(q AS Person, rolle AS STRING, loesen AS STRING) AS GTKWIDGET
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
+    DIM j AS STRING = lebensjahre$(q)
+    DIM k AS GTKWIDGET = auftragKnopf(IIF(rolle = "", "", rolle + ": ") + vollerName$(q) + IIF(j = "", "", "  " + j), "", "waehlen:" + q.id, "Zu " + vollerName$(q) + " (Doppelklick im Baum stellt ihn in die Mitte)", "verwandter")
+    GTK_ADD_CLASS(k, "g_" + IIF(q.geschlecht = "M" OR q.geschlecht = "F", q.geschlecht, "U"))
+    GTK_SET_PROPERTY(k, "xalign", 0.0)
+    GTK_ADD(z, k, expand: TRUE)
+    IF loesen <> "" THEN GTK_ADD(z, auftragKnopf("", "list-remove-symbolic", loesen, "Die Verbindung lösen – " + vollerName$(q) + " bleibt im Stammbaum", "loesen"))
+    RETURN z
+END FUNCTION
+
+FUNCTION neuKnopf(text AS STRING, auftrag AS STRING, hinweis AS STRING) AS GTKWIDGET
+    RETURN auftragKnopf(text, "list-add-symbolic", auftrag, hinweis, "neu")
+END FUNCTION
+
+FUNCTION unterTitel(text AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_ADD_CLASS(l, "familie")
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    RETURN l
+END FUNCTION
+
+' Eine Zeile fuer die Heirat einer Familie: Datum und Ort
+FUNCTION heiratFeld(f AS Familie, feld AS STRING) AS GTKWIDGET
+    DIM e AS GTKWIDGET = GTK_ENTRY(IIF(feld = "datum", datumAnzeige$(ereignisDatum$(f.ereignisse, "MARR")), ereignisOrt$(f.ereignisse, "MARR")))
+    GTK_SET_PROPERTY(e, "placeholder-text", IIF(feld = "datum", "⚭ Heirat: Datum", "Ort der Heirat"))
+    GTK_SET_PROPERTY(e, "name", feld + ":" + f.id)
+    GTK_SET_PROPERTY(e, "width-chars", 8)
+    IF feld = "datum" THEN
+        DIM d AS STRING = GTK_GET_TEXT$(e)
+        IF d <> "" AND NOT datumVerstanden(d) THEN GTK_ADD_CLASS(e, "unklar")
+    END IF
+    GTK_CONNECT(e, "changed", heiratGeaendert)
+    RETURN e
+END FUNCTION
+
+SUB familieAufbauen(p AS Person)
+    GTK_FREE(familienBox)
+    familienBox = GTK_BOX(TRUE, 3)
+    GTK_ADD(familienHalter, familienBox)
+
+    ' Eltern
+    GTK_ADD(familienBox, unterTitel("Eltern"))
+    DIM h AS Familie = herkunft(b, p)
+    DIM v AS Person = vaterVon(b, p)
+    DIM m AS Person = mutterVon(b, p)
+    IF v <> NIL THEN
+        GTK_ADD(familienBox, verwandterZeile(v, "Vater", "elternloesen:" + h.id + ":" + v.id))
+    ELSE
+        GTK_ADD(familienBox, neuKnopf("Vater eintragen", "vater", "Eine neue Person als Vater"))
+    END IF
+    IF m <> NIL THEN
+        GTK_ADD(familienBox, verwandterZeile(m, "Mutter", "elternloesen:" + h.id + ":" + m.id))
+    ELSE
+        GTK_ADD(familienBox, neuKnopf("Mutter eintragen", "mutter", "Eine neue Person als Mutter"))
+    END IF
+
+    ' Geschwister
+    DIM gs AS ARRAY OF Person = geschwisterVon(b, p)
+    IF LEN(gs) > 0 THEN
+        GTK_ADD(familienBox, unterTitel(IIF(LEN(gs) = 1, "Geschwister", "Geschwister (" + STR$(LEN(gs)) + ")")))
+        DIM g AS Person
+        FOR EACH g IN gs
+            GTK_ADD(familienBox, verwandterZeile(g, "", ""))
+        NEXT
+    END IF
+    IF h <> NIL THEN GTK_ADD(familienBox, neuKnopf("Geschwister eintragen", "geschwister:" + h.id, "Ein weiteres Kind dieser Eltern"))
+
+    ' je Ehe: Partner, Heirat, Kinder
+    DIM fs AS ARRAY OF Familie = eigeneFamilien(b, p)
+    DIM nr AS INTEGER = 0
+    DIM f AS Familie
+    FOR EACH f IN fs
+        nr = nr + 1
+        DIM q AS Person = partnerIn(b, f, p)
+        DIM titel AS STRING = IIF(LEN(fs) > 1, STR$(nr) + ". Ehe", "Ehe und Kinder")
+        GTK_ADD(familienBox, unterTitel(titel))
+        IF q <> NIL THEN
+            GTK_ADD(familienBox, verwandterZeile(q, nachGeschlecht$(q, "Ehemann", "Ehefrau", "Partner"), "partnerloesen:" + f.id + ":" + q.id))
+        ELSE
+            GTK_ADD(familienBox, neuKnopf(IIF(p.geschlecht = "F", "Ehemann eintragen", IIF(p.geschlecht = "M", "Ehefrau eintragen", "Partner eintragen")), "partner:" + f.id, "Die andere Person dieser Ehe"))
+        END IF
+        DIM hz AS GTKWIDGET = GTK_BOX(FALSE, 4)
+        GTK_ADD(hz, heiratFeld(f, "datum"), expand: TRUE)
+        GTK_ADD(hz, heiratFeld(f, "ort"), expand: TRUE)
+        GTK_ADD(familienBox, hz)
+        DIM k AS Person
+        FOR EACH k IN kinderVon(b, f)
+            GTK_ADD(familienBox, verwandterZeile(k, nachGeschlecht$(k, "Sohn", "Tochter", "Kind"), "kindloesen:" + f.id + ":" + k.id))
+        NEXT
+        GTK_ADD(familienBox, neuKnopf("Kind eintragen", "kind:" + f.id, "Ein Kind dieser Ehe"))
+    NEXT
+    IF LEN(fs) = 0 THEN
+        GTK_ADD(familienBox, unterTitel("Ehe und Kinder"))
+        GTK_ADD(familienBox, neuKnopf("Kind eintragen", "kind:", "Ein Kind, der andere Elternteil noch unbekannt"))
+    END IF
+    GTK_ADD(familienBox, neuKnopf(IIF(LEN(fs) = 0, "Ehe oder Partnerschaft eintragen", "Weitere Ehe eintragen"), "ehe", "Eine neue Person als Partner"))
+    GTK_SHOW(familienBox)
+END SUB
+
+' --- Bearbeiten -------------------------------------------------------------------
+
+' Nach einer Aenderung an den Feldern: Kopf, Baum und (bald) die Liste
+SUB feldGeaendert(neuAnordnen AS BOOLEAN)
+    aenderung()
+    kopfNachziehen()
+    IF neuAnordnen THEN baumNeu("") ELSE GTK_REDRAW(flaeche)
+    IF NOT listeGeplant THEN
+        listeGeplant = TRUE
+        GTK_TIMEOUT(500, listeNachziehen)
+    END IF
+END SUB
+
+FUNCTION listeNachziehen() AS BOOLEAN
+    listeGeplant = FALSE
+    IF NOT beendet THEN listeFuellen()
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION nameGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM p AS Person = gewaehlte()
+    IF p = NIL THEN RETURN FALSE
+    p.vornamen = einfach$(GTK_GET_TEXT$(eVornamen))
+    p.nachname = einfach$(GTK_GET_TEXT$(eNachname))
+    feldGeaendert(FALSE)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eVornamen, "changed", nameGeaendert)
+GTK_CONNECT(eNachname, "changed", nameGeaendert)
+
+' Wechselt das Geschlecht, wechselt die Person in ihren Ehen den Platz
+SUB geschlechtSetzen(p AS Person, g AS STRING)
+    IF p.geschlecht = g THEN RETURN
+    p.geschlecht = g
+    DIM fid AS STRING
+    FOR EACH fid IN p.eigeneFam
+        DIM f AS Familie = familieVon(b, fid)
+        IF f = NIL THEN CONTINUE
+        IF (g = "F" AND f.mann = p.id) OR (g = "M" AND f.frau = p.id) THEN
+            DIM t AS STRING = f.mann
+            f.mann = f.frau
+            f.frau = t
+        END IF
+    NEXT
+END SUB
+
+FUNCTION geschlechtGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM p AS Person = gewaehlte()
+    DIM i AS INTEGER = GTK_GET_SELECTED(dGeschlecht)
+    IF p = NIL OR i < 0 THEN RETURN FALSE
+    geschlechtSetzen(p, GESCHLECHTER[i])
+    feldGeaendert(TRUE)
+    ' Ehemann/Ehefrau, Sohn/Tochter heissen jetzt anders
+    planen("neu")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(dGeschlecht, "changed", geschlechtGeaendert)
+
+FUNCTION lebenGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM p AS Person = gewaehlte()
+    IF p = NIL THEN RETURN FALSE
+    DIM art AS STRING = GTK_GET_PROPERTY$(w, "name")
+    DIM i AS INTEGER = ARRAY_INDEXOF(LEBENSDATEN, art)
+    IF i < 0 THEN RETURN FALSE
+    IF w = eDatum[i] THEN
+        DIM t AS STRING = GTK_GET_TEXT$(w)
+        ereignisSetzen(p.ereignisse, art, "datum", datumAusEingabe$(t))
+        datumHinweis(i, t)
+        feldGeaendert(TRUE)
+    ELSE
+        ereignisSetzen(p.ereignisse, art, "ort", GTK_GET_TEXT$(w))
+        feldGeaendert(FALSE)
+    END IF
+    RETURN FALSE
+END FUNCTION
+FOR li = 0 TO LEN(LEBENSDATEN) - 1
+    GTK_CONNECT(eDatum[li], "changed", lebenGeaendert)
+    GTK_CONNECT(eOrt[li], "changed", lebenGeaendert)
+NEXT
+
+FUNCTION berufGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM p AS Person = gewaehlte()
+    IF p = NIL THEN RETURN FALSE
+    ereignisSetzen(p.ereignisse, "OCCU", "wert", GTK_GET_TEXT$(eBeruf))
+    feldGeaendert(FALSE)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eBeruf, "changed", berufGeaendert)
+
+FUNCTION notizGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM p AS Person = gewaehlte()
+    IF p = NIL THEN RETURN FALSE
+    p.notiz = nurLF$(GTK_GET_TEXT$(tNotiz))
+    aenderung()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(tNotiz, "changed", notizGeaendert)
+
+FUNCTION heiratGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM teile AS ARRAY OF STRING = SPLIT$(GTK_GET_PROPERTY$(w, "name"), ":")
+    IF LEN(teile) < 2 THEN RETURN FALSE
+    DIM f AS Familie = familieVon(b, teile[1])
+    IF f = NIL THEN RETURN FALSE
+    DIM t AS STRING = GTK_GET_TEXT$(w)
+    IF teile[0] = "datum" THEN
+        ereignisSetzen(f.ereignisse, "MARR", "datum", datumAusEingabe$(t))
+        IF TRIM$(t) <> "" AND NOT datumVerstanden(t) THEN GTK_ADD_CLASS(w, "unklar") ELSE GTK_REMOVE_CLASS(w, "unklar")
+    ELSE
+        ereignisSetzen(f.ereignisse, "MARR", "ort", t)
+    END IF
+    aenderung()
+    RETURN FALSE
+END FUNCTION
+
+' --- Auftraege der Knoepfe ----------------------------------------------------------
+'
+' Erst nach dem Klick ausgefuehrt: die Familie wird dabei neu gebaut, und der
+' Knopf, der geklickt wurde, darf nicht in seinem eigenen Signal verschwinden.
+
+SUB planen(auftrag AS STRING)
+    karteAuftrag = auftrag
+    GTK_TIMEOUT(1, auftragAusfuehren)
+END SUB
+
+FUNCTION auftragGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    planen(GTK_GET_PROPERTY$(w, "name"))
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION auftragAusfuehren() AS BOOLEAN
+    DIM a AS STRING = karteAuftrag
+    karteAuftrag = ""
+    IF a = "" OR beendet THEN RETURN FALSE
+    karteTun(a)
+    RETURN FALSE
+END FUNCTION
+
+' Was ein Knopf der Karte tut (auch die Probe ruft das)
+SUB karteTun(auftrag AS STRING)
+    DIM p AS Person = gewaehlte()
+    DIM t AS ARRAY OF STRING = SPLIT$(auftrag, ":")
+    DIM was AS STRING = t[0]
+    DIM f AS Familie = NIL
+    IF LEN(t) > 1 THEN f = familieVon(b, t[1])
+    SELECT CASE was
+        CASE "neu"
+            personZeigen()
+        CASE "waehlen"
+            personWaehlen(t[1], "karte")
+        CASE "mitte"
+            IF p <> NIL THEN fokusSetzen(p.id)
+        CASE "stamm"
+            IF p <> NIL THEN stammpersonSetzen(p.id)
+            listeFuellen()
+        CASE "loeschen"
+            personLoeschenFragen()
+        CASE "vater"
+            IF p <> NIL THEN elternteilNeu(p.id, "M")
+        CASE "mutter"
+            IF p <> NIL THEN elternteilNeu(p.id, "F")
+        CASE "geschwister"
+            IF f <> NIL THEN
+                DIM g AS Person = personAnlegen(b, "", "", "U")
+                DIM vv AS Person = personVon(b, f.mann)
+                IF vv <> NIL THEN g.nachname = vv.nachname ELSE g.nachname = p.nachname
+                kindDazu(b, f, g)
+                neuAngelegt(g)
+                melden("Ein Geschwister von " + vollerName$(p) + " angelegt")
+            END IF
+        CASE "kind"
+            IF p <> NIL THEN
+                neuAngelegt(kindAnlegen(b, p, f))
+                melden("Ein Kind von " + vollerName$(p) + " angelegt")
+            END IF
+        CASE "partner"
+            IF p <> NIL AND f <> NIL THEN
+                DIM gp AS STRING = IIF(f.mann = "", "M", "F")
+                DIM q AS Person = personAnlegen(b, "", "", gp)
+                partnerSetzen(b, f, q)
+                neuAngelegt(q)
+                melden(nachGeschlecht$(q, "Ehemann", "Ehefrau", "Partner") + " von " + vollerName$(p) + " angelegt")
+            END IF
+        CASE "ehe"
+            IF p <> NIL THEN
+                DIM e AS Person = partnerAnlegen(b, p)
+                neuAngelegt(e)
+                melden("Ehe von " + vollerName$(p) + " angelegt – trag den Namen ein")
+            END IF
+        CASE "elternloesen", "partnerloesen", "kindloesen"
+            IF f <> NIL AND LEN(t) > 2 THEN verbindungLoesen(was, f, personVon(b, t[2]))
+    END SELECT
+END SUB
+
+SUB verbindungLoesen(was AS STRING, f AS Familie, q AS Person)
+    DIM p AS Person = gewaehlte()
+    IF q = NIL OR p = NIL THEN RETURN
+    SELECT CASE was
+        CASE "elternloesen", "partnerloesen"
+            partnerLoesen(b, q, f)
+        CASE "kindloesen"
+            alsKindLoesen(b, q, f)
+    END SELECT
+    aenderung()
+    melden("Verbindung zwischen " + vollerName$(p) + " und " + vollerName$(q) + " gelöst")
+    listeFuellen()
+    personZeigen()
+    baumNeu("")
+END SUB

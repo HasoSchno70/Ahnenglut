@@ -1,0 +1,49 @@
+' Ahnenglut -- kleine Helfer fuer Text
+'
+' Ohne Oberflaeche; alles andere baut darauf.
+
+CONST LF = CHR$(10)
+CONST CR = CHR$(13)
+
+' Zum Sortieren: klein, Umlaute wie im Telefonbuch (ä = ae), ß = ss
+FUNCTION sortierText$(t AS STRING) AS STRING
+    DIM s AS STRING = LOWER$(TRIM$(t))
+    s = REPLACE$(s, "ä", "ae")
+    s = REPLACE$(s, "ö", "oe")
+    s = REPLACE$(s, "ü", "ue")
+    s = REPLACE$(s, "ß", "ss")
+    s = REPLACE$(s, "é", "e")
+    s = REPLACE$(s, "è", "e")
+    s = REPLACE$(s, "á", "a")
+    s = REPLACE$(s, "à", "a")
+    RETURN s
+END FUNCTION
+
+' Leerraum innen auf ein Leerzeichen, aussen weg
+FUNCTION einfach$(t AS STRING) AS STRING
+    DIM teile AS ARRAY OF STRING = SPLIT$(REPLACE$(REPLACE$(REPLACE$(t, CR, " "), LF, " "), CHR$(9), " "), " ")
+    DIM aus AS ARRAY OF STRING
+    DIM w AS STRING
+    FOR EACH w IN teile
+        IF w <> "" THEN ARRAY_PUSH(aus, w)
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+
+' Zeilenenden auf LF
+FUNCTION nurLF$(t AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(t, CR + LF, LF), CR, LF)
+END FUNCTION
+
+' "3" -> "03"
+FUNCTION zweistellig$(n AS INTEGER) AS STRING
+    RETURN PADL$(STR$(n), 2, "0")
+END FUNCTION
+
+' Sicher schreiben: erst daneben, dann umbenennen -- bricht das Schreiben ab,
+' bleibt die alte Fassung ganz
+SUB sicherSchreiben(pfad AS STRING, inhalt AS STRING)
+    DIM zwischen AS STRING = pfad + ".ahnenglut-tmp"
+    WRITEALL(zwischen, inhalt)
+    FILE_RENAME(zwischen, pfad)
+END SUB

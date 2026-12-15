@@ -1,0 +1,96 @@
+' Ahnenglut -- die Liste aller Personen
+'
+' Nach Nachname, Vorname und Geburt sortiert; die Suche nimmt Teile des Namens,
+' ein Jahr oder einen Ort ("Brenner 18", "Erfurt"). Je Zeile der Name und die
+' Lebensjahre, am linken Rand die Farbe des Geschlechts.
+
+CONST LISTE_HOECHSTENS = 600
+
+DIM listenIds AS ARRAY OF STRING      ' Zeile -> Person
+
+SUB listeFuellen()
+    setzend = TRUE
+    GTK_LISTBOX_CLEAR(liste)
+    listenIds = []
+    DIM suche AS STRING = einfach$(GTK_GET_TEXT$(suchFeld))
+    DIM alle AS ARRAY OF Person = personenSortiert(b)
+    DIM treffer AS INTEGER = 0
+    DIM p AS Person
+    FOR EACH p IN alle
+        IF suche <> "" AND NOT passtZu(p, suche) THEN CONTINUE
+        treffer = treffer + 1
+        IF LEN(listenIds) >= LISTE_HOECHSTENS THEN CONTINUE
+        DIM z AS GTKWIDGET = GTK_BOX(TRUE, 0)
+        GTK_ADD_CLASS(z, "zeile")
+        GTK_ADD_CLASS(z, "g_" + IIF(p.geschlecht = "M" OR p.geschlecht = "F", p.geschlecht, "U"))
+        DIM n AS GTKWIDGET = GTK_LABEL(listenName$(p))
+        GTK_ADD_CLASS(n, "name")
+        GTK_SET_PROPERTY(n, "xalign", 0.0)
+        GTK_SET_PROPERTY(n, "ellipsize", "end")
+        GTK_ADD(z, n)
+        DIM j AS STRING = lebensjahre$(p)
+        IF p.id = b.stammperson THEN j = IIF(j = "", "", j + " · ") + "Stammperson"
+        IF j <> "" THEN
+            DIM l AS GTKWIDGET = GTK_LABEL(j)
+            GTK_ADD_CLASS(l, "jahre")
+            GTK_SET_PROPERTY(l, "xalign", 0.0)
+            GTK_ADD(z, l)
+        END IF
+        GTK_ADD(liste, z)
+        ARRAY_PUSH(listenIds, p.id)
+    NEXT
+    IF LEN(alle) = 0 OR (treffer = 0 AND suche <> "") THEN
+        DIM leer AS GTKWIDGET = GTK_LABEL(IIF(LEN(alle) = 0, "Noch niemand eingetragen.", "Niemand passt zu „" + suche + "“."))
+        GTK_ADD_CLASS(leer, "leer")
+        GTK_SET_PROPERTY(leer, "wrap", TRUE)
+        GTK_ADD(liste, leer)
+        ARRAY_PUSH(listenIds, "")
+    ELSEIF treffer > LEN(listenIds) THEN
+        DIM mehr AS GTKWIDGET = GTK_LABEL("… und " + STR$(treffer - LEN(listenIds)) + " weitere – die Suche grenzt ein")
+        GTK_ADD_CLASS(mehr, "leer")
+        GTK_ADD(liste, mehr)
+        ARRAY_PUSH(listenIds, "")
+    END IF
+    GTK_SHOW(liste)
+    GTK_SET_TEXT(listenKopf, IIF(suche = "", "Personen (" + STR$(LEN(alle)) + ")", "Personen (" + STR$(treffer) + " von " + STR$(LEN(alle)) + ")"))
+    setzend = FALSE
+    listeWahlSetzen()
+END SUB
+
+' Die gewaehlte Person auch in der Liste markieren
+SUB listeWahlSetzen()
+    setzend = TRUE
+    GTK_SET_SELECTED(liste, ARRAY_INDEXOF(listenIds, wahlId))
+    setzend = FALSE
+END SUB
+
+FUNCTION listeGewaehlt(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM i AS INTEGER = GTK_GET_SELECTED(liste)
+    IF i < 0 OR i >= LEN(listenIds) THEN RETURN FALSE
+    IF listenIds[i] = "" OR listenIds[i] = wahlId THEN RETURN FALSE
+    personWaehlen(listenIds[i], "liste")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(liste, "row-selected", listeGewaehlt)
+
+' Eingabe oder Doppelklick in der Liste: der Baum stellt sich um die Person
+FUNCTION listeAktiviert(w AS GTKWIDGET) AS BOOLEAN
+    DIM i AS INTEGER = GTK_GET_SELECTED(liste)
+    IF i >= 0 AND i < LEN(listenIds) AND listenIds[i] <> "" THEN fokusSetzen(listenIds[i])
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(liste, "row-activated", listeAktiviert)
+
+FUNCTION sucheGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    listeFuellen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(suchFeld, "changed", sucheGeaendert)
+
+' Eingabe im Suchfeld: der erste Treffer
+FUNCTION sucheBestaetigt(w AS GTKWIDGET) AS BOOLEAN
+    IF LEN(listenIds) > 0 AND listenIds[0] <> "" THEN fokusSetzen(listenIds[0])
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(suchFeld, "activate", sucheBestaetigt)

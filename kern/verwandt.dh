@@ -1,0 +1,259 @@
+' Ahnenglut -- wer mit wem wie verwandt ist
+'
+' Die Ahnen einer Person tragen Nummern nach Kekulé: die Person selbst 1, ihr
+' Vater 2, ihre Mutter 3, der Vater einer Nummer n hat 2n, die Mutter 2n + 1.
+' Die Verwandtschaft zweier Personen geht ueber den naechsten gemeinsamen
+' Vorfahren ("Cousine 2. Grades") oder ueber eine Ehe ("Schwiegervater",
+' "Onkel der Ehefrau").
+'
+' Ohne Oberflaeche; braucht stammbaum.
+
+CONST MAX_TIEFE = 40                ' weiter sucht niemand Ahnen (und ein Kreis in den Daten endet)
+
+CLASS Ahn
+    DIM nr AS INTEGER               ' nach Kekulé
+    DIM generation AS INTEGER       ' 1 = die Person selbst, 2 = Eltern ...
+    DIM person AS Person
+    SUB Init(n AS INTEGER, g AS INTEGER, p AS Person)
+        nr = n
+        generation = g
+        person = p
+    END SUB
+END CLASS
+
+CLASS Verwandtschaft
+    DIM text AS STRING              ' "Großvater", "nicht verwandt" ...
+    DIM ueber AS STRING             ' der gemeinsame Vorfahr (Id), "" = keiner
+    DIM blut AS BOOLEAN             ' blutsverwandt
+END CLASS
+
+' Die Ahnen bis zur Generation `bis` (1 = nur die Person), nach Nummern
+FUNCTION ahnenliste(b AS Stammbaum, p AS Person, bis AS INTEGER) AS ARRAY OF Ahn
+    DIM aus AS ARRAY OF Ahn
+    IF p = NIL THEN RETURN aus
+    ARRAY_PUSH(aus, NEW Ahn(1, 1, p))
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(aus)
+        DIM a AS Ahn = aus[i]
+        IF a.generation < bis AND a.generation < MAX_TIEFE THEN
+            DIM v AS Person = vaterVon(b, a.person)
+            DIM m AS Person = mutterVon(b, a.person)
+            IF v <> NIL THEN ARRAY_PUSH(aus, NEW Ahn(a.nr * 2, a.generation + 1, v))
+            IF m <> NIL THEN ARRAY_PUSH(aus, NEW Ahn(a.nr * 2 + 1, a.generation + 1, m))
+        END IF
+        i = i + 1
+    WEND
+    RETURN aus
+END FUNCTION
+
+' Wie viele Generationen hinauf jeder Vorfahr steht (die Person selbst: 0);
+' bei Ahnenschwund zaehlt der kuerzeste Weg
+FUNCTION vorfahrenAbstand(b AS Stammbaum, p AS Person) AS MAP OF INTEGER
+    DIM abstand AS MAP OF INTEGER
+    abstand[p.id] = 0
+    DIM reihe AS ARRAY OF Person = [p]
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(reihe)
+        DIM x AS Person = reihe[i]
+        DIM d AS INTEGER = abstand[x.id]
+        IF d < MAX_TIEFE THEN
+            DIM fid AS STRING
+            FOR EACH fid IN x.elternFam
+                DIM f AS Familie = familieVon(b, fid)
+                IF f <> NIL THEN
+                    DIM e AS STRING
+                    FOR EACH e IN [f.mann, f.frau]
+                        IF e <> "" AND NOT MAPHAS(abstand, e) THEN
+                            abstand[e] = d + 1
+                            ARRAY_PUSH(reihe, personVon(b, e))
+                        END IF
+                    NEXT
+                END IF
+            NEXT
+        END IF
+        i = i + 1
+    WEND
+    RETURN abstand
+END FUNCTION
+
+' Nach Geschlecht: maennlich, weiblich, offen
+FUNCTION nachGeschlecht$(p AS Person, m AS STRING, w AS STRING, u AS STRING) AS STRING
+    IF p.geschlecht = "M" THEN RETURN m
+    IF p.geschlecht = "F" THEN RETURN w
+    RETURN u
+END FUNCTION
+
+' n-mal "ur" vor dem Wort, das erste gross: mitUr$(2, "Großvater") -> "Ururgroßvater"
+FUNCTION mitUr$(n AS INTEGER, wort AS STRING) AS STRING
+    IF n <= 0 THEN RETURN wort
+    DIM s AS STRING = "Ur"
+    DIM i AS INTEGER
+    FOR i = 2 TO n
+        s = s + "ur"
+    NEXT
+    RETURN s + LOWER$(LEFT$(wort, 1)) + MID$(wort, 1)
+END FUNCTION
+
+' zu von von aus gesehen, ueber den gemeinsamen Vorfahren: da Generationen
+' ueber von, dc Generationen ueber zu
+FUNCTION blutName$(b AS Stammbaum, von AS Person, zu AS Person, da AS INTEGER, dc AS INTEGER) AS STRING
+    IF dc = 0 THEN
+        ' zu ist ein Vorfahr
+        IF da = 1 THEN RETURN nachGeschlecht$(zu, "Vater", "Mutter", "Elternteil")
+        IF da <= 6 THEN RETURN mitUr$(da - 2, nachGeschlecht$(zu, "Großvater", "Großmutter", "Großelternteil"))
+        RETURN "Vorfahr in der " + STR$(da + 1) + ". Generation"
+    END IF
+    IF da = 0 THEN
+        ' zu ist ein Nachfahr
+        IF dc = 1 THEN RETURN nachGeschlecht$(zu, "Sohn", "Tochter", "Kind")
+        IF dc <= 6 THEN RETURN mitUr$(dc - 2, nachGeschlecht$(zu, "Enkel", "Enkelin", "Enkelkind"))
+        RETURN "Nachfahr in der " + STR$(dc + 1) + ". Generation"
+    END IF
+    IF da = 1 AND dc = 1 THEN
+        DIM halb AS BOOLEAN = halbGeschwister(b, von, zu)
+        RETURN IIF(halb, "Halb", "") + IIF(halb, LOWER$(nachGeschlecht$(zu, "Bruder", "Schwester", "Geschwister")), nachGeschlecht$(zu, "Bruder", "Schwester", "Geschwister"))
+    END IF
+    IF da = 1 THEN
+        ' ein Nachfahr eines Geschwisters
+        IF dc = 2 THEN RETURN nachGeschlecht$(zu, "Neffe", "Nichte", "Neffe/Nichte")
+        IF dc <= 6 THEN RETURN mitUr$(dc - 3, nachGeschlecht$(zu, "Großneffe", "Großnichte", "Großneffe/-nichte"))
+        RETURN "Nachfahr eines Geschwisters"
+    END IF
+    IF dc = 1 THEN
+        ' ein Geschwister eines Vorfahren
+        IF da = 2 THEN RETURN nachGeschlecht$(zu, "Onkel", "Tante", "Onkel/Tante")
+        IF da <= 6 THEN RETURN mitUr$(da - 3, nachGeschlecht$(zu, "Großonkel", "Großtante", "Großonkel/-tante"))
+        RETURN "Geschwister eines Vorfahren"
+    END IF
+    DIM grad AS INTEGER = MIN(da, dc) - 1
+    DIM name AS STRING = nachGeschlecht$(zu, "Cousin", "Cousine", "Cousin/Cousine")
+    IF grad > 1 THEN name = name + " " + STR$(grad) + ". Grades"
+    DIM versetzt AS INTEGER = ABS(da - dc)
+    IF versetzt = 0 THEN RETURN name
+    DIM gen AS STRING = IIF(versetzt = 1, "eine Generation", STR$(versetzt) + " Generationen")
+    RETURN name + ", " + gen + IIF(dc > da, " jünger", " älter")
+END FUNCTION
+
+' Nur ein Elternteil gemeinsam?
+FUNCTION halbGeschwister(b AS Stammbaum, a AS Person, c AS Person) AS BOOLEAN
+    DIM fa AS Familie = herkunft(b, a)
+    DIM fc AS Familie = herkunft(b, c)
+    IF fa = NIL OR fc = NIL THEN RETURN FALSE
+    IF fa = fc THEN RETURN FALSE
+    RETURN TRUE
+END FUNCTION
+
+' Blutsverwandtschaft; text = "" = keine
+FUNCTION blutsverwandt(b AS Stammbaum, von AS Person, zu AS Person) AS Verwandtschaft
+    DIM v AS Verwandtschaft = NEW Verwandtschaft()
+    DIM a AS MAP OF INTEGER = vorfahrenAbstand(b, von)
+    DIM c AS MAP OF INTEGER = vorfahrenAbstand(b, zu)
+    DIM best AS INTEGER = -1
+    DIM bestA AS INTEGER = 0
+    DIM bestC AS INTEGER = 0
+    DIM id AS STRING
+    FOR EACH id IN MAPKEYS(a)
+        IF MAPHAS(c, id) THEN
+            DIM summe AS INTEGER = a[id] + c[id]
+            ' bei gleichem Abstand: der juengere gemeinsame Vorfahr, dann der Vater
+            IF best < 0 OR summe < best OR (summe = best AND id < v.ueber) THEN
+                best = summe
+                bestA = a[id]
+                bestC = c[id]
+                v.ueber = id
+            END IF
+        END IF
+    NEXT
+    IF best < 0 THEN RETURN v
+    v.blut = TRUE
+    v.text = blutName$(b, von, zu, bestA, bestC)
+    IF bestA = 0 OR bestC = 0 THEN v.ueber = ""
+    RETURN v
+END FUNCTION
+
+FUNCTION partnerVon(b AS Stammbaum, p AS Person) AS ARRAY OF Person
+    DIM aus AS ARRAY OF Person
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        DIM q AS Person = partnerIn(b, f, p)
+        IF q <> NIL THEN ARRAY_PUSH(aus, q)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION verheiratet(b AS Stammbaum, p AS Person, q AS Person) AS BOOLEAN
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        IF partnerIn(b, f, p) = q THEN RETURN ereignisVon(f.ereignisse, "MARR") <> NIL
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION ehename$(b AS Stammbaum, p AS Person, q AS Person) AS STRING
+    IF verheiratet(b, p, q) THEN RETURN nachGeschlecht$(q, "Ehemann", "Ehefrau", "Ehepartner")
+    RETURN nachGeschlecht$(q, "Partner", "Partnerin", "Partner")
+END FUNCTION
+
+' Wie zu mit von verwandt ist, von von aus gesagt: "Großvater", "Schwägerin",
+' "Onkel der Ehefrau", "nicht verwandt"
+FUNCTION verwandtschaft(b AS Stammbaum, von AS Person, zu AS Person) AS Verwandtschaft
+    DIM v AS Verwandtschaft = NEW Verwandtschaft()
+    IF von = NIL OR zu = NIL THEN RETURN v
+    IF von = zu THEN
+        v.text = "dieselbe Person"
+        RETURN v
+    END IF
+    DIM q AS Person
+    FOR EACH q IN partnerVon(b, von)
+        IF q = zu THEN
+            v.text = ehename$(b, von, zu)
+            RETURN v
+        END IF
+    NEXT
+    v = blutsverwandt(b, von, zu)
+    IF v.blut THEN RETURN v
+    ' ueber den Partner von "von": Schwiegereltern, Schwager, Stiefkinder ...
+    FOR EACH q IN partnerVon(b, von)
+        DIM r AS Verwandtschaft = blutsverwandt(b, q, zu)
+        IF r.blut THEN
+            r.blut = FALSE
+            SELECT CASE r.text
+                CASE "Vater", "Mutter"
+                    r.text = "Schwieger" + LOWER$(r.text)
+                CASE "Elternteil"
+                    r.text = "Schwiegerelternteil"
+                CASE "Bruder"
+                    r.text = "Schwager"
+                CASE "Schwester"
+                    r.text = "Schwägerin"
+                CASE "Sohn", "Tochter", "Kind"
+                    r.text = "Stief" + LOWER$(r.text)
+                CASE ELSE
+                    r.text = r.text + " " + nachGeschlecht$(q, "des Ehemanns", "der Ehefrau", "des Partners")
+                    IF NOT verheiratet(b, von, q) THEN r.text = REPLACE$(REPLACE$(r.text, "des Ehemanns", "des Partners"), "der Ehefrau", "der Partnerin")
+            END SELECT
+            RETURN r
+        END IF
+    NEXT
+    ' ueber den Partner von "zu": Schwiegerkinder, Schwager, Stiefeltern ...
+    FOR EACH q IN partnerVon(b, zu)
+        DIM s AS Verwandtschaft = blutsverwandt(b, von, q)
+        IF s.blut THEN
+            s.blut = FALSE
+            SELECT CASE s.text
+                CASE "Sohn", "Tochter", "Kind"
+                    s.text = nachGeschlecht$(zu, "Schwiegersohn", "Schwiegertochter", "Schwiegerkind")
+                CASE "Bruder", "Schwester", "Halbbruder", "Halbschwester"
+                    s.text = nachGeschlecht$(zu, "Schwager", "Schwägerin", "Schwager/Schwägerin")
+                CASE "Vater", "Mutter"
+                    s.text = nachGeschlecht$(zu, "Stiefvater", "Stiefmutter", "Stiefelternteil")
+                CASE ELSE
+                    s.text = ehename$(b, q, zu) + " von " + vollerName$(q) + " (" + s.text + ")"
+            END SELECT
+            RETURN s
+        END IF
+    NEXT
+    v = NEW Verwandtschaft()
+    v.text = "nicht verwandt"
+    RETURN v
+END FUNCTION

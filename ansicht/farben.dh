@@ -1,0 +1,142 @@
+' Ahnenglut -- die Farben
+'
+' Wie bei Rauchzeichen drei Schichten: der Rahmen (Kopf, Bereichsleiste, Fuss)
+' in dunklem Petrol, der Tisch im Grau des Rauchs mit den hellen Karten darauf,
+' und die Farben, die etwas bedeuten -- je Bereich und je Geschlecht eine,
+' ueberall dieselbe. Dazu die Glut: das Orange fuer das, was gewaehlt ist.
+'
+' Ohne Oberflaeche pruefbar (tests/pruef/ahnenglut/farben.dhtest).
+
+CONST BEREICHE = "baum personen person"
+CONST THEMEN = "papier nacht"
+
+' Die Farben fuer Tag und Nacht: "tag nacht"
+FUNCTION farbPaar$(name AS STRING) AS STRING
+    SELECT CASE name
+        ' der Rahmen
+        CASE "rahmen"
+            RETURN "#1d3a46 #14222a"
+        CASE "leistenrand"
+            RETURN "#152d37 #0e191f"
+        CASE "rahmentext"
+            RETURN "#f4ede0 #e6dfd2"
+        CASE "rahmenleise"
+            RETURN "#a9bec5 #8fa3ab"
+        CASE "rahmenhell"
+            RETURN "#2d5160 #22363f"
+        ' Tisch und Karten
+        CASE "tisch"
+            RETURN "#cbd9db #0f1a20"
+        CASE "schatten"
+            RETURN "#9fb3b7 #070d10"
+        CASE "seite"
+            RETURN "#fffdf8 #1b272d"
+        CASE "tinte"
+            RETURN "#2b2824 #e2dccf"
+        CASE "leise"
+            RETURN "#6a6155 #9aa3a3"
+        CASE "auswahl"
+            RETURN "#ffd9ae #6a4420"
+        CASE "fehler"
+            RETURN "#b8321c #ff7a66"
+        ' Leisten und Listen
+        CASE "leiste"
+            RETURN "#fbf6ec #18242a"
+        CASE "linie"
+            RETURN "#dfd6c5 #2b3a41"
+        CASE "schweben"
+            RETURN "#efe4cf #25353c"
+        CASE "nav"
+            RETURN "#f8f3e8 #142027"
+        CASE "navtext"
+            RETURN "#463f36 #cbc6ba"
+        CASE "akzent"
+            RETURN "#a8410f #ff9a4d"
+        ' der Baum
+        CASE "ast"
+            RETURN "#6f7f84 #74878e"
+        CASE "astleer"
+            RETURN "#9fb0b4 #3c4c53"
+        CASE "ehe"
+            RETURN "#a8410f #ff9a4d"
+        CASE "leerkarte"
+            RETURN "#e4ecec #16232a"
+        ' die Geschlechter: ein Streifen oben auf der Karte
+        CASE "g_m"
+            RETURN "#2c6aa3 #74b8f0"
+        CASE "g_f"
+            RETURN "#a5325c #f58bb0"
+        CASE "g_u"
+            RETURN "#5f6d73 #9aabb2"
+        ' die Bereiche
+        CASE "b_baum"
+            RETURN "#a8410f #ff9a4d"
+        CASE "b_personen"
+            RETURN "#4b57a6 #9eabf7"
+        CASE "b_person"
+            RETURN "#17756e #4fcabd"
+    END SELECT
+    RETURN "#ff00ff #ff00ff"
+END FUNCTION
+
+FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
+    RETURN SPLIT$(farbPaar$(name), " ")[IIF(thema = "nacht", 1, 0)]
+END FUNCTION
+
+CONST HEXZIFFERN = "0123456789abcdef"
+
+' Ein Kanal (0 rot, 1 gruen, 2 blau) von "#rrggbb"
+FUNCTION farbKanal(f AS STRING, i AS INTEGER) AS INTEGER
+    RETURN INSTR(HEXZIFFERN, MID$(f, 1 + i * 2, 1)) * 16 + INSTR(HEXZIFFERN, MID$(f, 2 + i * 2, 1))
+END FUNCTION
+
+' "teil" (0 bis 1) von b in a
+FUNCTION misch$(a AS STRING, b AS STRING, teil AS FLOAT) AS STRING
+    DIM aus AS STRING = "#"
+    DIM i AS INTEGER
+    FOR i = 0 TO 2
+        DIM w AS INTEGER = INT(farbKanal(a, i) * (1 - teil) + farbKanal(b, i) * teil + 0.5)
+        aus = aus + MID$(HEXZIFFERN, w \ 16, 1) + MID$(HEXZIFFERN, w MOD 16, 1)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Der Grund eines Feldes: die Leiste mit einem Hauch seiner Farbe
+FUNCTION feldGrund$(thema AS STRING, bereich AS STRING) AS STRING
+    RETURN misch$(farbe$(thema, "nav"), farbe$(thema, "b_" + bereich), 0.07)
+END FUNCTION
+
+' Sein Kopf: am Tag ein volles Band mit heller Schrift, nachts ein gedaempftes
+FUNCTION kopfGrund$(thema AS STRING, bereich AS STRING) AS STRING
+    IF thema = "nacht" THEN RETURN misch$(farbe$(thema, "nav"), farbe$(thema, "b_" + bereich), 0.22)
+    RETURN farbe$(thema, "b_" + bereich)
+END FUNCTION
+
+FUNCTION kopfSchrift$(thema AS STRING, bereich AS STRING) AS STRING
+    IF thema = "nacht" THEN RETURN farbe$(thema, "b_" + bereich)
+    RETURN "#ffffff"
+END FUNCTION
+
+' Eine Karte im Baum, je Geschlecht ein Hauch seiner Farbe
+FUNCTION karteGrund$(thema AS STRING, geschlecht AS STRING) AS STRING
+    DIM g AS STRING = "g_" + LOWER$(IIF(geschlecht = "M" OR geschlecht = "F", geschlecht, "U"))
+    RETURN misch$(farbe$(thema, "seite"), farbe$(thema, g), IIF(thema = "nacht", 0.10, 0.06))
+END FUNCTION
+
+' --- Kontrast nach WCAG ------------------------------------------------------------
+
+FUNCTION kanalLicht(c AS INTEGER) AS FLOAT
+    DIM v AS FLOAT = c / 255.0
+    IF v <= 0.03928 THEN RETURN v / 12.92
+    RETURN ((v + 0.055) / 1.055) ^ 2.4
+END FUNCTION
+
+FUNCTION helligkeit(f AS STRING) AS FLOAT
+    RETURN 0.2126 * kanalLicht(farbKanal(f, 0)) + 0.7152 * kanalLicht(farbKanal(f, 1)) + 0.0722 * kanalLicht(farbKanal(f, 2))
+END FUNCTION
+
+FUNCTION kontrast(a AS STRING, b AS STRING) AS FLOAT
+    DIM ha AS FLOAT = helligkeit(a)
+    DIM hb AS FLOAT = helligkeit(b)
+    RETURN (MAX(ha, hb) + 0.05) / (MIN(ha, hb) + 0.05)
+END FUNCTION

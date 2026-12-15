@@ -1,0 +1,668 @@
+' Ahnenglut -- Personen, Familien und was ihnen geschah
+'
+' Aufgebaut wie GEDCOM: eine Person (INDI) hat Ereignisse (Geburt, Taufe, Tod
+' ...) und gehoert als Kind zu Familien (FAMC) und als Partner zu anderen
+' (FAMS). Eine Familie (FAM) hat hoechstens einen Mann und eine Frau, dazu
+' Kinder und eigene Ereignisse (Heirat, Scheidung). Wer verbunden ist, steht
+' an beiden Stellen; die Familie gilt, die Listen der Person folgen ihr
+' (`verweiseAbgleichen`).
+'
+' Was Ahnenglut nicht selbst bearbeitet, bleibt als Knoten (GEDCOM-Zeilen) an
+' Person, Familie oder Ereignis haengen und wird unveraendert wieder
+' geschrieben -- eine Datei aus einem anderen Programm verliert nichts.
+'
+' Ohne Oberflaeche; braucht text und datum.
+
+' Eine GEDCOM-Zeile mit allem, was darunter steht
+CLASS Knoten
+    DIM ebene AS INTEGER
+    DIM xref AS STRING              ' "@I1@" oder ""
+    DIM tag AS STRING               ' "BIRT", "DATE" ...
+    DIM wert AS STRING              ' samt CONT/CONC, Zeilen mit LF
+    DIM kinder AS ARRAY OF Knoten
+    SUB Init(e AS INTEGER, t AS STRING, w AS STRING)
+        ebene = e
+        tag = t
+        wert = w
+    END SUB
+END CLASS
+
+' Etwas, das einer Person oder Familie geschah
+CLASS Ereignis
+    DIM art AS STRING               ' GEDCOM: BIRT, CHR, DEAT, BURI, MARR, OCCU ...
+    DIM datum AS STRING             ' in GEDCOM-Form (kern/datum.dh)
+    DIM ort AS STRING
+    DIM wert AS STRING              ' Beruf bei OCCU, "Y" bei einem Ereignis ohne Angaben
+    DIM typ AS STRING               ' TYPE, bei EVEN die Art in Worten
+    DIM notiz AS STRING
+    DIM fremd AS ARRAY OF Knoten    ' alles andere darunter (Quellen, Bilder ...)
+    SUB Init(a AS STRING)
+        art = a
+    END SUB
+END CLASS
+
+CLASS Person
+    DIM id AS STRING                ' "I1" (in der Datei "@I1@")
+    DIM vornamen AS STRING
+    DIM nachname AS STRING          ' bei Frauen nach altem Brauch der Geburtsname
+    DIM geschlecht AS STRING        ' "M", "F" oder "U"
+    DIM ereignisse AS ARRAY OF Ereignis
+    DIM notiz AS STRING
+    DIM elternFam AS ARRAY OF STRING ' FAMC, die erste sind die leiblichen Eltern
+    DIM eigeneFam AS ARRAY OF STRING ' FAMS, in der Reihenfolge der Ehen
+    DIM nameFremd AS ARRAY OF Knoten ' was unter NAME stand ausser GIVN und SURN
+    DIM fremd AS ARRAY OF Knoten
+    SUB Init(i AS STRING)
+        id = i
+        geschlecht = "U"
+    END SUB
+END CLASS
+
+CLASS Familie
+    DIM id AS STRING                ' "F1"
+    DIM mann AS STRING              ' Person, "" = keiner
+    DIM frau AS STRING
+    DIM kinder AS ARRAY OF STRING
+    DIM ereignisse AS ARRAY OF Ereignis
+    DIM notiz AS STRING
+    DIM fremd AS ARRAY OF Knoten
+    SUB Init(i AS STRING)
+        id = i
+    END SUB
+END CLASS
+
+CLASS Stammbaum
+    DIM personen AS ARRAY OF Person
+    DIM familien AS ARRAY OF Familie
+    DIM pNr AS MAP OF INTEGER       ' Person -> ihr Platz in personen
+    DIM fNr AS MAP OF INTEGER
+    DIM sonst AS ARRAY OF Knoten    ' Quellen, Notizen, Bilder, Einsender ... wie gelesen
+    DIM stammperson AS STRING       ' von wem aus Verwandtschaft gerechnet wird
+    DIM einsender AS STRING         ' "@U1@" aus dem Kopf der Datei, "" = keiner
+    DIM quelleProgramm AS STRING    ' welches Programm die Datei schrieb
+END CLASS
+
+' Die Ereignisse, die Ahnenglut in eigenen Feldern zeigt
+DIM PERSON_EREIGNISSE AS ARRAY OF STRING = ["BIRT", "CHR", "DEAT", "BURI"]
+
+FUNCTION ereignisName$(art AS STRING) AS STRING
+    SELECT CASE art
+        CASE "BIRT"
+            RETURN "Geburt"
+        CASE "CHR", "BAPM"
+            RETURN "Taufe"
+        CASE "DEAT"
+            RETURN "Tod"
+        CASE "BURI"
+            RETURN "Begräbnis"
+        CASE "CREM"
+            RETURN "Einäscherung"
+        CASE "MARR"
+            RETURN "Heirat"
+        CASE "DIV"
+            RETURN "Scheidung"
+        CASE "ENGA"
+            RETURN "Verlobung"
+        CASE "MARB"
+            RETURN "Aufgebot"
+        CASE "OCCU"
+            RETURN "Beruf"
+        CASE "RESI"
+            RETURN "Wohnort"
+        CASE "CONF"
+            RETURN "Konfirmation"
+        CASE "EMIG"
+            RETURN "Auswanderung"
+        CASE "IMMI"
+            RETURN "Einwanderung"
+        CASE "RELI"
+            RETURN "Religion"
+        CASE "EDUC"
+            RETURN "Ausbildung"
+        CASE "CENS"
+            RETURN "Volkszählung"
+        CASE "TITL"
+            RETURN "Titel"
+        CASE "EVEN"
+            RETURN "Ereignis"
+    END SELECT
+    RETURN art
+END FUNCTION
+
+' Das Zeichen davor, wie es in Ahnenlisten steht
+FUNCTION ereignisZeichen$(art AS STRING) AS STRING
+    SELECT CASE art
+        CASE "BIRT"
+            RETURN "*"
+        CASE "CHR", "BAPM"
+            RETURN "≈"
+        CASE "DEAT"
+            RETURN "†"
+        CASE "BURI"
+            RETURN "□"
+        CASE "MARR"
+            RETURN "⚭"
+        CASE "DIV"
+            RETURN "⚮"
+    END SELECT
+    RETURN ""
+END FUNCTION
+
+' --- Finden -----------------------------------------------------------------
+
+FUNCTION neuerStammbaum() AS Stammbaum
+    RETURN NEW Stammbaum()
+END FUNCTION
+
+' Nach dem Loeschen stimmen die Plaetze nicht mehr
+SUB nummernNeu(b AS Stammbaum)
+    MAPCLEAR(b.pNr)
+    MAPCLEAR(b.fNr)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(b.personen) - 1
+        b.pNr[b.personen[i].id] = i
+    NEXT
+    FOR i = 0 TO LEN(b.familien) - 1
+        b.fNr[b.familien[i].id] = i
+    NEXT
+END SUB
+
+' NIL = gibt es nicht
+FUNCTION personVon(b AS Stammbaum, id AS STRING) AS Person
+    IF id = "" THEN RETURN NIL
+    DIM i AS INTEGER = MAPGETOR(b.pNr, id, -1)
+    IF i < 0 THEN RETURN NIL
+    RETURN b.personen[i]
+END FUNCTION
+
+FUNCTION familieVon(b AS Stammbaum, id AS STRING) AS Familie
+    IF id = "" THEN RETURN NIL
+    DIM i AS INTEGER = MAPGETOR(b.fNr, id, -1)
+    IF i < 0 THEN RETURN NIL
+    RETURN b.familien[i]
+END FUNCTION
+
+' Die naechste freie Nummer: "I17", "F9"
+FUNCTION freieId$(b AS Stammbaum, vorsilbe AS STRING) AS STRING
+    DIM n AS INTEGER = 1
+    IF vorsilbe = "I" THEN n = LEN(b.personen) + 1 ELSE n = LEN(b.familien) + 1
+    WHILE TRUE
+        DIM id AS STRING = vorsilbe + STR$(n)
+        IF NOT MAPHAS(b.pNr, id) AND NOT MAPHAS(b.fNr, id) THEN RETURN id
+        n = n + 1
+    WEND
+    RETURN ""
+END FUNCTION
+
+SUB personAufnehmen(b AS Stammbaum, p AS Person)
+    b.pNr[p.id] = LEN(b.personen)
+    ARRAY_PUSH(b.personen, p)
+END SUB
+
+SUB familieAufnehmen(b AS Stammbaum, f AS Familie)
+    b.fNr[f.id] = LEN(b.familien)
+    ARRAY_PUSH(b.familien, f)
+END SUB
+
+FUNCTION personAnlegen(b AS Stammbaum, vornamen AS STRING, nachname AS STRING, geschlecht AS STRING) AS Person
+    DIM p AS Person = NEW Person(freieId$(b, "I"))
+    p.vornamen = vornamen
+    p.nachname = nachname
+    p.geschlecht = geschlecht
+    personAufnehmen(b, p)
+    IF b.stammperson = "" THEN b.stammperson = p.id
+    RETURN p
+END FUNCTION
+
+FUNCTION familieAnlegen(b AS Stammbaum) AS Familie
+    DIM f AS Familie = NEW Familie(freieId$(b, "F"))
+    familieAufnehmen(b, f)
+    RETURN f
+END FUNCTION
+
+' --- Ereignisse ------------------------------------------------------------------
+
+' Das erste dieser Art; NIL = keins
+FUNCTION ereignisVon(liste AS ARRAY OF Ereignis, art AS STRING) AS Ereignis
+    DIM e AS Ereignis
+    FOR EACH e IN liste
+        IF e.art = art THEN RETURN e
+    NEXT
+    ' die Taufe steht auch als BAPM in manchen Dateien
+    IF art = "CHR" THEN RETURN ereignisVon(liste, "BAPM")
+    RETURN NIL
+END FUNCTION
+
+' Datum und Ort eines Ereignisses, "" = nichts
+FUNCTION ereignisDatum$(liste AS ARRAY OF Ereignis, art AS STRING) AS STRING
+    DIM e AS Ereignis = ereignisVon(liste, art)
+    IF e = NIL THEN RETURN ""
+    RETURN e.datum
+END FUNCTION
+
+FUNCTION ereignisOrt$(liste AS ARRAY OF Ereignis, art AS STRING) AS STRING
+    DIM e AS Ereignis = ereignisVon(liste, art)
+    IF e = NIL THEN RETURN ""
+    RETURN e.ort
+END FUNCTION
+
+FUNCTION ereignisWert$(liste AS ARRAY OF Ereignis, art AS STRING) AS STRING
+    DIM e AS Ereignis = ereignisVon(liste, art)
+    IF e = NIL THEN RETURN ""
+    RETURN e.wert
+END FUNCTION
+
+' Setzt Datum, Ort oder Wert ("datum", "ort", "wert"); ein Ereignis, das danach
+' leer ist und nichts sonst traegt, verschwindet wieder
+SUB ereignisSetzen(liste AS ARRAY OF Ereignis, art AS STRING, feld AS STRING, wert AS STRING)
+    DIM e AS Ereignis = ereignisVon(liste, art)
+    IF e = NIL THEN
+        IF TRIM$(wert) = "" THEN RETURN
+        e = NEW Ereignis(art)
+        ' in der ueblichen Reihenfolge: Geburt vor Taufe vor Tod vor Begraebnis
+        DIM platz AS INTEGER = LEN(liste)
+        DIM rang AS INTEGER = ARRAY_INDEXOF(["BIRT", "CHR", "DEAT", "BURI"], art)
+        IF rang >= 0 THEN
+            DIM i AS INTEGER
+            FOR i = 0 TO LEN(liste) - 1
+                IF ARRAY_INDEXOF(["BIRT", "CHR", "DEAT", "BURI"], liste[i].art) > rang THEN
+                    platz = i
+                    EXIT FOR
+                END IF
+            NEXT
+        END IF
+        ARRAY_INSERT(liste, platz, e)
+    END IF
+    SELECT CASE feld
+        CASE "datum"
+            e.datum = wert
+        CASE "ort"
+            e.ort = einfach$(wert)
+        CASE "wert"
+            e.wert = einfach$(wert)
+    END SELECT
+    IF e.datum = "" AND e.ort = "" AND e.wert = "" AND e.notiz = "" AND e.typ = "" AND LEN(e.fremd) = 0 THEN
+        ARRAY_REMOVE_AT(liste, ARRAY_INDEXOF(liste, e))
+    END IF
+END SUB
+
+' --- Namen ------------------------------------------------------------------
+
+FUNCTION vollerName$(p AS Person) AS STRING
+    IF p = NIL THEN RETURN ""
+    DIM n AS STRING = einfach$(p.vornamen + " " + p.nachname)
+    IF n = "" THEN RETURN "(ohne Namen)"
+    RETURN n
+END FUNCTION
+
+' "Müller, Johann Georg" fuer Listen
+FUNCTION listenName$(p AS Person) AS STRING
+    IF p.nachname = "" AND p.vornamen = "" THEN RETURN "(ohne Namen)"
+    IF p.nachname = "" THEN RETURN p.vornamen
+    IF p.vornamen = "" THEN RETURN p.nachname
+    RETURN p.nachname + ", " + p.vornamen
+END FUNCTION
+
+' "1850–1920", "* 1850", "† 1920", "" -- nur Jahre, fuer Listen und enge Kaesten
+FUNCTION lebensjahre$(p AS Person) AS STRING
+    DIM g AS STRING = kurzJahr$(ereignisDatum$(p.ereignisse, "BIRT"))
+    IF g = "" THEN g = kurzJahr$(ereignisDatum$(p.ereignisse, "CHR"))
+    DIM t AS STRING = kurzJahr$(ereignisDatum$(p.ereignisse, "DEAT"))
+    IF t = "" THEN t = kurzJahr$(ereignisDatum$(p.ereignisse, "BURI"))
+    IF g <> "" AND t <> "" THEN RETURN g + " – " + t
+    IF g <> "" THEN RETURN "* " + g
+    IF t <> "" THEN RETURN "† " + t
+    RETURN ""
+END FUNCTION
+
+' "* 12.03.1850 Eisenach" -- eine Zeile fuer ein Ereignis, "" = nichts bekannt
+FUNCTION ereignisZeile$(liste AS ARRAY OF Ereignis, art AS STRING) AS STRING
+    DIM e AS Ereignis = ereignisVon(liste, art)
+    IF e = NIL THEN RETURN ""
+    DIM teile AS STRING = einfach$(datumAnzeige$(e.datum) + " " + e.ort)
+    IF teile = "" THEN RETURN ""
+    RETURN ereignisZeichen$(art) + " " + teile
+END FUNCTION
+
+FUNCTION sortSchluessel$(p AS Person) AS STRING
+    RETURN sortierText$(p.nachname) + "|" + sortierText$(p.vornamen) + "|" + PADL$(STR$(datumSchluessel(ereignisDatum$(p.ereignisse, "BIRT"))), 8, "0") + "|" + p.id
+END FUNCTION
+
+' Alle, nach Nachname, Vorname und Geburt
+FUNCTION personenSortiert(b AS Stammbaum) AS ARRAY OF Person
+    DIM schluessel AS ARRAY OF STRING
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        ARRAY_PUSH(schluessel, sortSchluessel$(p))
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Person
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        DIM teile AS ARRAY OF STRING = SPLIT$(s, "|")
+        ARRAY_PUSH(aus, personVon(b, teile[LEN(teile) - 1]))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Passt die Person zur Suche? Jedes Wort muss irgendwo im Namen stehen
+FUNCTION passtZu(p AS Person, suche AS STRING) AS BOOLEAN
+    DIM s AS STRING = sortierText$(einfach$(suche))
+    IF s = "" THEN RETURN TRUE
+    DIM name AS STRING = sortierText$(p.vornamen + " " + p.nachname + " " + lebensjahre$(p))
+    DIM w AS STRING
+    FOR EACH w IN SPLIT$(s, " ")
+        IF INSTR(name, w) < 0 THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' --- Verwandte ------------------------------------------------------------------
+
+' Die Familie, aus der die Person stammt (die erste); NIL = keine
+FUNCTION herkunft(b AS Stammbaum, p AS Person) AS Familie
+    IF p = NIL THEN RETURN NIL
+    IF LEN(p.elternFam) = 0 THEN RETURN NIL
+    RETURN familieVon(b, p.elternFam[0])
+END FUNCTION
+
+FUNCTION vaterVon(b AS Stammbaum, p AS Person) AS Person
+    DIM f AS Familie = herkunft(b, p)
+    IF f = NIL THEN RETURN NIL
+    RETURN personVon(b, f.mann)
+END FUNCTION
+
+FUNCTION mutterVon(b AS Stammbaum, p AS Person) AS Person
+    DIM f AS Familie = herkunft(b, p)
+    IF f = NIL THEN RETURN NIL
+    RETURN personVon(b, f.frau)
+END FUNCTION
+
+FUNCTION eigeneFamilien(b AS Stammbaum, p AS Person) AS ARRAY OF Familie
+    DIM aus AS ARRAY OF Familie
+    DIM id AS STRING
+    FOR EACH id IN p.eigeneFam
+        DIM f AS Familie = familieVon(b, id)
+        IF f <> NIL THEN ARRAY_PUSH(aus, f)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Der andere in der Familie; NIL = keiner eingetragen
+FUNCTION partnerIn(b AS Stammbaum, f AS Familie, p AS Person) AS Person
+    IF f.mann = p.id THEN RETURN personVon(b, f.frau)
+    IF f.frau = p.id THEN RETURN personVon(b, f.mann)
+    RETURN NIL
+END FUNCTION
+
+' Die Kinder einer Familie, nach der Geburt (ohne Datum: wie eingetragen)
+FUNCTION kinderVon(b AS Stammbaum, f AS Familie) AS ARRAY OF Person
+    DIM aus AS ARRAY OF Person
+    DIM id AS STRING
+    FOR EACH id IN f.kinder
+        DIM k AS Person = personVon(b, id)
+        IF k <> NIL THEN ARRAY_PUSH(aus, k)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION alleKinder(b AS Stammbaum, p AS Person) AS ARRAY OF Person
+    DIM aus AS ARRAY OF Person
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        DIM k AS Person
+        FOR EACH k IN kinderVon(b, f)
+            IF ARRAY_INDEXOF(aus, k) < 0 THEN ARRAY_PUSH(aus, k)
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION geschwisterVon(b AS Stammbaum, p AS Person) AS ARRAY OF Person
+    DIM aus AS ARRAY OF Person
+    DIM fid AS STRING
+    FOR EACH fid IN p.elternFam
+        DIM f AS Familie = familieVon(b, fid)
+        IF f <> NIL THEN
+            DIM k AS Person
+            FOR EACH k IN kinderVon(b, f)
+                IF k <> p AND ARRAY_INDEXOF(aus, k) < 0 THEN ARRAY_PUSH(aus, k)
+            NEXT
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Sortiert die Kinder einer Familie nach der Geburt; ohne Datum bleiben sie,
+' wo sie stehen, hinter dem Kind davor
+SUB kinderOrdnen(b AS Stammbaum, f AS Familie)
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    DIM letzter AS INTEGER = 0
+    FOR i = 0 TO LEN(f.kinder) - 1
+        DIM k AS Person = personVon(b, f.kinder[i])
+        DIM w AS INTEGER = 0
+        IF k <> NIL THEN w = datumSchluessel(ereignisDatum$(k.ereignisse, "BIRT"))
+        IF w = 0 AND k <> NIL THEN w = datumSchluessel(ereignisDatum$(k.ereignisse, "CHR"))
+        IF w = 0 THEN w = letzter ELSE letzter = w
+        ARRAY_PUSH(schluessel, PADL$(STR$(w), 8, "0") + "|" + PADL$(STR$(i), 6, "0") + "|" + f.kinder[i])
+    NEXT
+    SORT(schluessel)
+    DIM neu AS ARRAY OF STRING
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        ARRAY_PUSH(neu, SPLIT$(s, "|")[2])
+    NEXT
+    f.kinder = neu
+END SUB
+
+' --- Verbinden ---------------------------------------------------------------------
+
+SUB nichtDoppelt(liste AS ARRAY OF STRING, id AS STRING)
+    IF ARRAY_INDEXOF(liste, id) < 0 THEN ARRAY_PUSH(liste, id)
+END SUB
+
+SUB ohne(liste AS ARRAY OF STRING, id AS STRING)
+    DIM i AS INTEGER = ARRAY_INDEXOF(liste, id)
+    WHILE i >= 0
+        ARRAY_REMOVE_AT(liste, i)
+        i = ARRAY_INDEXOF(liste, id)
+    WEND
+END SUB
+
+SUB kindDazu(b AS Stammbaum, f AS Familie, k AS Person)
+    nichtDoppelt(f.kinder, k.id)
+    nichtDoppelt(k.elternFam, f.id)
+END SUB
+
+' Setzt p als Mann oder Frau der Familie, je nach Geschlecht; ist der Platz
+' belegt, FALSE
+FUNCTION partnerSetzen(b AS Stammbaum, f AS Familie, p AS Person) AS BOOLEAN
+    IF f.mann = p.id OR f.frau = p.id THEN RETURN TRUE
+    IF p.geschlecht = "F" THEN
+        IF f.frau <> "" THEN RETURN FALSE
+        f.frau = p.id
+    ELSEIF p.geschlecht = "M" THEN
+        IF f.mann <> "" THEN RETURN FALSE
+        f.mann = p.id
+    ELSEIF f.mann = "" THEN
+        f.mann = p.id
+    ELSEIF f.frau = "" THEN
+        f.frau = p.id
+    ELSE
+        RETURN FALSE
+    END IF
+    nichtDoppelt(p.eigeneFam, f.id)
+    RETURN TRUE
+END FUNCTION
+
+' Die Familie, aus der p stammt; gibt es keine, entsteht sie
+FUNCTION herkunftHolen(b AS Stammbaum, p AS Person) AS Familie
+    DIM f AS Familie = herkunft(b, p)
+    IF f <> NIL THEN RETURN f
+    f = familieAnlegen(b)
+    kindDazu(b, f, p)
+    RETURN f
+END FUNCTION
+
+' Ein Elternteil fuer p: "M" = Vater, "F" = Mutter. Ist der Platz belegt, NIL
+FUNCTION elternteilAnlegen(b AS Stammbaum, p AS Person, geschlecht AS STRING) AS Person
+    DIM f AS Familie = herkunftHolen(b, p)
+    IF geschlecht = "M" AND f.mann <> "" THEN RETURN NIL
+    IF geschlecht = "F" AND f.frau <> "" THEN RETURN NIL
+    ' der Vater traegt meist den Namen des Kindes
+    DIM name AS STRING = IIF(geschlecht = "M", p.nachname, "")
+    DIM e AS Person = personAnlegen(b, "", name, geschlecht)
+    partnerSetzen(b, f, e)
+    RETURN e
+END FUNCTION
+
+' Eine neue Familie mit p und einem neuen Partner
+FUNCTION partnerAnlegen(b AS Stammbaum, p AS Person) AS Person
+    DIM g AS STRING = "U"
+    IF p.geschlecht = "M" THEN g = "F"
+    IF p.geschlecht = "F" THEN g = "M"
+    DIM q AS Person = personAnlegen(b, "", "", g)
+    DIM f AS Familie = familieAnlegen(b)
+    partnerSetzen(b, f, p)
+    partnerSetzen(b, f, q)
+    RETURN q
+END FUNCTION
+
+' Ein Kind in der Familie f; f = NIL: in die erste Familie von p, sonst in eine neue
+FUNCTION kindAnlegen(b AS Stammbaum, p AS Person, f AS Familie) AS Person
+    IF f = NIL THEN
+        DIM fs AS ARRAY OF Familie = eigeneFamilien(b, p)
+        IF LEN(fs) > 0 THEN
+            f = fs[0]
+        ELSE
+            f = familieAnlegen(b)
+            partnerSetzen(b, f, p)
+        END IF
+    END IF
+    DIM name AS STRING = ""
+    DIM v AS Person = personVon(b, f.mann)
+    IF v <> NIL THEN name = v.nachname
+    IF name = "" AND f.mann = "" THEN name = p.nachname
+    DIM k AS Person = personAnlegen(b, "", name, "U")
+    kindDazu(b, f, k)
+    RETURN k
+END FUNCTION
+
+' Zwei, die schon da sind, als Paar; gibt es das Paar schon, diese Familie
+FUNCTION paarVerbinden(b AS Stammbaum, p AS Person, q AS Person) AS Familie
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        IF partnerIn(b, f, p) = q THEN RETURN f
+    NEXT
+    ' eine Familie von p, in der noch der Platz frei ist
+    FOR EACH f IN eigeneFamilien(b, p)
+        IF partnerIn(b, f, p) = NIL THEN
+            IF partnerSetzen(b, f, q) THEN RETURN f
+        END IF
+    NEXT
+    f = familieAnlegen(b)
+    partnerSetzen(b, f, p)
+    IF NOT partnerSetzen(b, f, q) THEN
+        ' beide gleichen Geschlechts: der zweite nimmt den freien Platz
+        IF f.mann = "" THEN f.mann = q.id ELSE f.frau = q.id
+        nichtDoppelt(q.eigeneFam, f.id)
+    END IF
+    RETURN f
+END FUNCTION
+
+' Eine Familie ohne Partner und ohne Kinder hat keinen Sinn mehr
+SUB familieAufraeumen(b AS Stammbaum, f AS Familie)
+    DIM leute AS INTEGER = LEN(f.kinder) + IIF(f.mann <> "", 1, 0) + IIF(f.frau <> "", 1, 0)
+    IF leute >= 2 OR (leute = 1 AND (LEN(f.ereignisse) > 0 OR f.notiz <> "" OR LEN(f.fremd) > 0)) THEN RETURN
+    DIM id AS STRING
+    FOR EACH id IN f.kinder
+        DIM k AS Person = personVon(b, id)
+        IF k <> NIL THEN ohne(k.elternFam, f.id)
+    NEXT
+    DIM p AS Person = personVon(b, f.mann)
+    IF p <> NIL THEN ohne(p.eigeneFam, f.id)
+    p = personVon(b, f.frau)
+    IF p <> NIL THEN ohne(p.eigeneFam, f.id)
+    ARRAY_REMOVE_AT(b.familien, ARRAY_INDEXOF(b.familien, f))
+    nummernNeu(b)
+END SUB
+
+' p aus der Familie nehmen, in der es Kind ist
+SUB alsKindLoesen(b AS Stammbaum, p AS Person, f AS Familie)
+    ohne(f.kinder, p.id)
+    ohne(p.elternFam, f.id)
+    familieAufraeumen(b, f)
+END SUB
+
+' Die Verbindung zwischen p und seinem Partner in f loesen; die Kinder bleiben
+SUB partnerLoesen(b AS Stammbaum, p AS Person, f AS Familie)
+    IF f.mann = p.id THEN f.mann = ""
+    IF f.frau = p.id THEN f.frau = ""
+    ohne(p.eigeneFam, f.id)
+    familieAufraeumen(b, f)
+END SUB
+
+SUB personLoeschen(b AS Stammbaum, p AS Person)
+    DIM fid AS STRING
+    FOR EACH fid IN ARRAY_COPY(p.elternFam)
+        DIM f AS Familie = familieVon(b, fid)
+        IF f <> NIL THEN alsKindLoesen(b, p, f)
+    NEXT
+    FOR EACH fid IN ARRAY_COPY(p.eigeneFam)
+        DIM g AS Familie = familieVon(b, fid)
+        IF g <> NIL THEN partnerLoesen(b, p, g)
+    NEXT
+    ARRAY_REMOVE_AT(b.personen, ARRAY_INDEXOF(b.personen, p))
+    nummernNeu(b)
+    IF b.stammperson = p.id THEN
+        b.stammperson = ""
+        IF LEN(b.personen) > 0 THEN b.stammperson = b.personen[0].id
+    END IF
+END SUB
+
+' Die Listen der Personen folgen den Familien: wer in einer Familie steht,
+' kennt sie; was auf eine Familie zeigt, die es nicht gibt, faellt weg
+SUB verweiseAbgleichen(b AS Stammbaum)
+    nummernNeu(b)
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        DIM gut AS ARRAY OF STRING
+        DIM id AS STRING
+        FOR EACH id IN p.elternFam
+            DIM f AS Familie = familieVon(b, id)
+            IF f <> NIL THEN
+                IF ARRAY_INDEXOF(f.kinder, p.id) >= 0 THEN nichtDoppelt(gut, id)
+            END IF
+        NEXT
+        p.elternFam = gut
+        DIM gut2 AS ARRAY OF STRING
+        FOR EACH id IN p.eigeneFam
+            DIM g AS Familie = familieVon(b, id)
+            IF g <> NIL THEN
+                IF g.mann = p.id OR g.frau = p.id THEN nichtDoppelt(gut2, id)
+            END IF
+        NEXT
+        p.eigeneFam = gut2
+    NEXT
+    DIM fam AS Familie
+    FOR EACH fam IN b.familien
+        IF personVon(b, fam.mann) = NIL THEN fam.mann = ""
+        IF personVon(b, fam.frau) = NIL THEN fam.frau = ""
+        DIM ks AS ARRAY OF STRING
+        DIM k AS STRING
+        FOR EACH k IN fam.kinder
+            IF personVon(b, k) <> NIL THEN nichtDoppelt(ks, k)
+        NEXT
+        fam.kinder = ks
+        IF fam.mann <> "" THEN nichtDoppelt(personVon(b, fam.mann).eigeneFam, fam.id)
+        IF fam.frau <> "" THEN nichtDoppelt(personVon(b, fam.frau).eigeneFam, fam.id)
+        FOR EACH k IN fam.kinder
+            nichtDoppelt(personVon(b, k).elternFam, fam.id)
+        NEXT
+    NEXT
+    IF personVon(b, b.stammperson) = NIL THEN
+        b.stammperson = ""
+        IF LEN(b.personen) > 0 THEN b.stammperson = b.personen[0].id
+    END IF
+END SUB
