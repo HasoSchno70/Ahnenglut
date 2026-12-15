@@ -27,21 +27,52 @@ GTK_ADD(personInnen, pLeer)
 DIM karte AS GTKWIDGET = GTK_BOX(TRUE, 4)
 GTK_ADD(personInnen, karte)
 
+' Oben: ihr Bild (wenn sie eines hat), daneben Name, Jahre, Verwandtschaft
+DIM kopfZeile AS GTKWIDGET = GTK_BOX(FALSE, 12)
+GTK_ADD(karte, kopfZeile)
+CONST KOPFBILD = 64
+DIM pBild AS GTKWIDGET = GTK_CANVAS()
+GTK_SET_PROPERTY(pBild, "width-request", KOPFBILD)
+GTK_SET_PROPERTY(pBild, "height-request", KOPFBILD)
+GTK_SET_PROPERTY(pBild, "valign", "start")
+GTK_SET_PROPERTY(pBild, "no-show-all", TRUE)
+GTK_ADD(kopfZeile, pBild)
+DIM kopfText AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD(kopfZeile, kopfText, expand: TRUE)
 DIM pName AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(pName, "personname")
 GTK_SET_PROPERTY(pName, "xalign", 0.0)
 GTK_SET_PROPERTY(pName, "wrap", TRUE)
 GTK_SET_PROPERTY(pName, "selectable", TRUE)
-GTK_ADD(karte, pName)
+GTK_ADD(kopfText, pName)
 DIM pJahre AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(pJahre, "leise")
 GTK_SET_PROPERTY(pJahre, "xalign", 0.0)
-GTK_ADD(karte, pJahre)
+GTK_ADD(kopfText, pJahre)
 DIM pVerwandt AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(pVerwandt, "verwandt")
 GTK_SET_PROPERTY(pVerwandt, "xalign", 0.0)
 GTK_SET_PROPERTY(pVerwandt, "wrap", TRUE)
-GTK_ADD(karte, pVerwandt)
+GTK_ADD(kopfText, pVerwandt)
+
+FUNCTION kopfBildMalen(w AS GTKWIDGET) AS BOOLEAN
+    DIM pf AS STRING = portraitPfad$(b, gewaehlte(), medienOrdner$())
+    IF pf = "" THEN RETURN FALSE
+    DIM d AS FLOAT = MIN(GTK_GET_WIDTH(w), GTK_GET_HEIGHT(w))
+    TRY
+        GTK_DRAW_IMAGE(pf, 0, 0, d, d, d / 2)
+    CATCH e
+    END TRY
+    GTK_DRAW_CIRCLE(d / 2, d / 2, d / 2 - 1, farbe$(thema, "linie"), 2)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(pBild, "draw", kopfBildMalen)
+
+SUB kopfBildNachziehen()
+    DIM da AS BOOLEAN = portraitPfad$(b, gewaehlte(), medienOrdner$()) <> ""
+    GTK_SET_PROPERTY(pBild, "visible", da)
+    IF da THEN GTK_REDRAW(pBild)
+END SUB
 
 ' Eine Zeile im Raster: Beschriftung links, Feld rechts
 FUNCTION feldZeile(g AS GTKWIDGET, zeile AS INTEGER, text AS STRING, feld AS GTKWIDGET) AS GTKWIDGET
@@ -118,6 +149,11 @@ GTK_SET_PROPERTY(tNotiz, "wrap-mode", "word-char")
 GTK_SET_PROPERTY(tNotiz, "height-request", 70)
 GTK_ADD_CLASS(tNotiz, "notiz")
 GTK_ADD(karte, tNotiz)
+
+' --- Bilder und Dokumente -----------------------------------------------------------
+GTK_ADD(karte, zwischentitel("Bilder und Dokumente"))
+DIM mbPerson AS MedienBereich = medienBereichNeu("p")
+GTK_ADD(karte, mbPerson.halter)
 
 ' --- Quellen: woher man es weiss ----------------------------------------------------
 GTK_ADD(karte, zwischentitel("Quellen"))
@@ -302,6 +338,8 @@ SUB personZeigen()
     ortVorschlaegeZu()
     belegFeldSchliessen()
     belegeAufbauen(p)
+    medienAufbauen(mbPerson, p.id)
+    kopfBildNachziehen()
     familieAufbauen(p)
 END SUB
 
@@ -860,6 +898,8 @@ SUB karteTun(auftrag AS STRING)
     DIM f AS Familie = NIL
     IF LEN(t) > 1 THEN f = familieVon(b, t[1])
     SELECT CASE was
+        CASE "m"
+            medienTun(auftrag)
         CASE "verbinden"
             ' "verbinden:vater", "verbinden:kind:F3", "verbinden:ehe" ...
             IF LEN(t) > 1 THEN wahlOeffnen(IIF(t[1] = "ehe", "partner", t[1]), IIF(LEN(t) > 2, t[2], ""))

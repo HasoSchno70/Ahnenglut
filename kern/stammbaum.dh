@@ -38,6 +38,31 @@ CLASS Beleg
     END SUB
 END CLASS
 
+' Ein Bild oder Dokument (GEDCOM OBJE): ein Foto, ein Scan, eine Urkunde
+CLASS Medium
+    DIM id AS STRING                ' "M1"
+    DIM datei AS STRING             ' FILE: relativ zum Ordner des Stammbaums oder ganz
+    DIM form AS STRING              ' FORM: "jpg", "pdf" ...
+    DIM formFremd AS ARRAY OF Knoten ' was unter FORM stand (TYPE photo)
+    DIM titel AS STRING             ' TITL
+    DIM notiz AS STRING
+    DIM dateiFremd AS ARRAY OF Knoten ' was unter FILE stand ausser FORM und TITL
+    DIM fremd AS ARRAY OF Knoten
+    SUB Init(i AS STRING)
+        id = i
+    END SUB
+END CLASS
+
+' Wo eine Person oder Quelle ein Medium nennt (1 OBJE @M1@)
+CLASS Verweis
+    DIM medium AS STRING            ' "M1"
+    DIM fremd AS ARRAY OF Knoten    ' was darunter stand ausser _PRIM
+    DIM roh AS Knoten               ' nur beim Lesen: ein OBJE mit der Datei gleich darin
+    SUB Init(m AS STRING)
+        medium = m
+    END SUB
+END CLASS
+
 ' Eine Quelle: Kirchenbuch, Standesamtsregister, Brief, Grabstein ...
 CLASS Quelle
     DIM id AS STRING                ' "S1"
@@ -45,6 +70,7 @@ CLASS Quelle
     DIM autor AS STRING             ' AUTH: wer sie schrieb oder fuehrte
     DIM angaben AS STRING           ' PUBL: Archiv, Signatur, Verlag
     DIM notiz AS STRING
+    DIM medien AS ARRAY OF Verweis  ' Scans, Abschriften
     DIM fremd AS ARRAY OF Knoten
     SUB Init(i AS STRING)
         id = i
@@ -79,6 +105,8 @@ CLASS Person
     DIM nameFremd AS ARRAY OF Knoten ' was unter NAME stand ausser GIVN und SURN
     DIM eheNameFremd AS ARRAY OF Knoten ' dasselbe unter dem Ehenamen
     DIM belege AS ARRAY OF Beleg    ' Quellen zur Person im Ganzen
+    DIM medien AS ARRAY OF Verweis  ' Bilder und Dokumente
+    DIM portrait AS STRING          ' das Bild fuer den Baum (_PRIM Y), "" = das erste
     DIM fremd AS ARRAY OF Knoten
     SUB Init(i AS STRING)
         id = i
@@ -106,6 +134,8 @@ CLASS Stammbaum
     DIM fNr AS MAP OF INTEGER
     DIM quellen AS ARRAY OF Quelle
     DIM qNr AS MAP OF INTEGER
+    DIM medien AS ARRAY OF Medium
+    DIM mNr AS MAP OF INTEGER
     DIM sonst AS ARRAY OF Knoten    ' Notizen, Bilder, Archive, Einsender ... wie gelesen
     DIM stammperson AS STRING       ' von wem aus Verwandtschaft gerechnet wird
     DIM einsender AS STRING         ' "@U1@" aus dem Kopf der Datei, "" = keiner
@@ -189,6 +219,7 @@ SUB nummernNeu(b AS Stammbaum)
     MAPCLEAR(b.pNr)
     MAPCLEAR(b.fNr)
     MAPCLEAR(b.qNr)
+    MAPCLEAR(b.mNr)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(b.personen) - 1
         b.pNr[b.personen[i].id] = i
@@ -198,6 +229,9 @@ SUB nummernNeu(b AS Stammbaum)
     NEXT
     FOR i = 0 TO LEN(b.quellen) - 1
         b.qNr[b.quellen[i].id] = i
+    NEXT
+    FOR i = 0 TO LEN(b.medien) - 1
+        b.mNr[b.medien[i].id] = i
     NEXT
 END SUB
 
@@ -223,15 +257,29 @@ FUNCTION quelleVon(b AS Stammbaum, id AS STRING) AS Quelle
     RETURN b.quellen[i]
 END FUNCTION
 
-' Die naechste freie Nummer: "I17", "F9", "S3"
+FUNCTION mediumVon(b AS Stammbaum, id AS STRING) AS Medium
+    IF id = "" THEN RETURN NIL
+    DIM i AS INTEGER = MAPGETOR(b.mNr, id, -1)
+    IF i < 0 THEN RETURN NIL
+    RETURN b.medien[i]
+END FUNCTION
+
+' Die naechste freie Nummer: "I17", "F9", "S3", "M2" -- auch an keinem
+' Datensatz, den Ahnenglut nur mitnimmt (Archive, Notizen)
 FUNCTION freieId$(b AS Stammbaum, vorsilbe AS STRING) AS STRING
     DIM n AS INTEGER = 1
     IF vorsilbe = "I" THEN n = LEN(b.personen) + 1
     IF vorsilbe = "F" THEN n = LEN(b.familien) + 1
     IF vorsilbe = "S" THEN n = LEN(b.quellen) + 1
+    IF vorsilbe = "M" THEN n = LEN(b.medien) + 1
+    DIM sonst AS ARRAY OF STRING
+    DIM k AS Knoten
+    FOR EACH k IN b.sonst
+        IF k.xref <> "" THEN ARRAY_PUSH(sonst, UPPER$(k.xref))
+    NEXT
     WHILE TRUE
         DIM id AS STRING = vorsilbe + STR$(n)
-        IF NOT MAPHAS(b.pNr, id) AND NOT MAPHAS(b.fNr, id) AND NOT MAPHAS(b.qNr, id) THEN RETURN id
+        IF NOT MAPHAS(b.pNr, id) AND NOT MAPHAS(b.fNr, id) AND NOT MAPHAS(b.qNr, id) AND NOT MAPHAS(b.mNr, id) AND ARRAY_INDEXOF(sonst, "@" + UPPER$(id) + "@") < 0 THEN RETURN id
         n = n + 1
     WEND
     RETURN ""
@@ -250,6 +298,11 @@ END SUB
 SUB quelleAufnehmen(b AS Stammbaum, q AS Quelle)
     b.qNr[q.id] = LEN(b.quellen)
     ARRAY_PUSH(b.quellen, q)
+END SUB
+
+SUB mediumAufnehmen(b AS Stammbaum, m AS Medium)
+    b.mNr[m.id] = LEN(b.medien)
+    ARRAY_PUSH(b.medien, m)
 END SUB
 
 FUNCTION personAnlegen(b AS Stammbaum, vornamen AS STRING, nachname AS STRING, geschlecht AS STRING) AS Person

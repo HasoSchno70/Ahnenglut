@@ -47,6 +47,14 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   `vor 1945`, `zwischen 1850 und 1855`, `1850-1855`, `10.3.1700 (jul.)`. Was
   Ahnenglut nicht versteht, bleibt als Text stehen und wird rot markiert.
 - **Die Liste** links sucht in Namen und Jahren (`brenner 18`).
+- **Bilder und Dokumente**: Fotos, Urkunden, Briefe, Scans an einer Person
+  oder Quelle. *Bild oder Dokument* nimmt eine Datei dazu; ein Klick auf die
+  Kachel zeigt Titel, Datei und wer das Bild noch hat, dazu *Öffnen*, *Im
+  Baum* und Entfernen (die Datei bleibt liegen). Dieselbe Datei bei einer
+  zweiten Person wird dasselbe Bild – ein Hochzeitsfoto steht bei beiden.
+  Das erste Foto einer Person (oder das gewählte) zeigt der Baum rund im
+  Kasten und die Karte oben; *Bilder im Baum* im Menü schaltet das ab. Ist
+  eine Datei verschwunden, findet *Datei suchen …* sie wieder.
 - **Quellen** (F10): woher man es weiß – Kirchenbuch, Standesamtsregister,
   Urkunde, Brief, Grabstein. In der Karte gibt *Quelle angeben* eine an:
   wofür (Geburt, Taufe, Heirat mit …, die Person im Ganzen), welche (eine
@@ -63,8 +71,13 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
 
 Gespeichert wird in **GEDCOM 5.5.1** (UTF-8), dem Format, das jedes Programm
 der Ahnenforschung liest und schreibt. Ahnenglut liest auch ANSEL und
-Windows-1252, und was es selbst nicht bearbeitet (Bilder, Archive, eigene
-Felder anderer Programme), schreibt es unverändert zurück. Quellen stehen
+Windows-1252, und was es selbst nicht bearbeitet (Archive, Bilder an
+Ereignissen, eigene Felder anderer Programme), schreibt es unverändert
+zurück. Bilder und Dokumente sind eigene Datensätze (`0 @M1@ OBJE` mit
+`1 FILE`), Personen und Quellen nennen sie (`1 OBJE @M1@`, das Bild für den
+Baum mit `2 _PRIM Y`). Die Datei steht relativ zum Ordner des Stammbaums,
+wenn sie darin liegt – so zieht ein Ordner samt Bildern um; *Speichern
+unter* in einen anderen Ordner passt die Pfade an. Quellen stehen
 als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
 (`2 SOUR @S1@` / `3 PAGE`), der Name aus der Ehe als zweiter `NAME` mit
 `TYPE married`; gelesen wird auch `_MARNM`.
@@ -96,7 +109,7 @@ dhrt test tests/pruef
 ```
 
 Die Rechenkerne (Daten, GEDCOM, Verwandtschaft, Verbinden, Quellen, Orte,
-Lage des Baums, Farben) sind
+Bilder, Lage des Baums, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es
 sieht.

@@ -37,6 +37,7 @@
 2 DATE 2 FEB 1958
 2 PLAC Gotha
 1 OCCU Lokführer
+1 OBJE @M6@
 1 FAMC @F4@
 1 FAMS @F1@
 0 @I4@ INDI
@@ -96,6 +97,7 @@
 2 DATE 26 NOV 2004
 2 PLAC Gotha, Hauptfriedhof
 1 OCCU Schlosser
+1 OBJE @M4@
 1 FAMC @F6@
 1 FAMS @F4@
 0 @I11@ INDI
@@ -137,6 +139,8 @@
 1 DEAT
 2 DATE 2011
 2 PLAC Arnstadt
+1 OBJE @M5@
+1 OBJE @M8@
 1 FAMC @F9@
 1 SOUR @S3@
 2 PAGE Seite 2 und 3
@@ -153,6 +157,9 @@
 2 DATE BEF 1945
 2 NOTE Im Krieg vermisst.
 1 OCCU Bäcker
+1 OBJE @M1@
+2 _PRIM Y
+1 OBJE @M3@
 1 _UID 8C2F1A0E4B5D4E6F9A1B2C3D4E5F6A7B
 1 FAMC @F10@
 1 FAMS @F6@
@@ -169,6 +176,9 @@
 1 DEAT
 2 DATE 1971
 2 PLAC Gotha
+1 OBJE @M2@
+2 _PRIM Y
+1 OBJE @M3@
 1 FAMC @F11@
 1 FAMS @F6@
 0 @I17@ INDI
@@ -368,10 +378,44 @@
 1 TITL Ev. Kirchenbuch Waltershausen, Taufen 1890-1910
 1 AUTH Ev.-Luth. Pfarramt Waltershausen
 1 PUBL Landeskirchenarchiv Eisenach
+1 OBJE @M7@
 0 @S3@ SOUR
 1 TITL Familienstammbuch Kühn
 1 AUTH Heinz Kühn
 1 NOTE Im Besitz der Familie, abgeschrieben 2019.
+0 @M1@ OBJE
+1 FILE medien/friedrich-wilhelm-1925.png
+2 FORM png
+2 TITL Friedrich Wilhelm Brenner, um 1925
+0 @M2@ OBJE
+1 FILE medien/anna-1925.png
+2 FORM png
+2 TITL Anna Brenner, um 1925
+0 @M3@ OBJE
+1 FILE medien/hochzeit-1925.png
+2 FORM png
+2 TITL Hochzeit Friedrich Wilhelm und Anna, Gotha 1925
+1 NOTE Vom Fotografen Haase, Gotha (erfunden).
+0 @M4@ OBJE
+1 FILE medien/walter-1950.png
+2 FORM png
+2 TITL Walter Brenner, um 1950
+0 @M5@ OBJE
+1 FILE medien/gertrud-1955.png
+2 FORM png
+2 TITL Gertrud Vogel, um 1955
+0 @M6@ OBJE
+1 FILE medien/thomas-1980.png
+2 FORM png
+2 TITL Thomas Brenner, um 1980
+0 @M7@ OBJE
+1 FILE medien/kirchenbuch-waltershausen-1900.png
+2 FORM png
+2 TITL Taufen 1900, Seite 112
+0 @M8@ OBJE
+1 FILE medien/erinnerungen-gertrud.txt
+2 FORM txt
+2 TITL Erinnerungen von Gertrud
 0 @R1@ REPO
 1 NAME Stadtarchiv Gotha
 0 TRLR

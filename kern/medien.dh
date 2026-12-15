@@ -1,0 +1,316 @@
+' Ahnenglut -- Bilder und Dokumente
+'
+' Ein Bild oder Dokument steht einmal im Stammbaum (in GEDCOM ein eigener
+' Datensatz), Personen und Quellen nennen es:
+'
+'   0 @M1@ OBJE
+'   1 FILE bilder/anna-1925.jpg
+'   2 FORM jpg
+'   2 TITL Anna mit 25
+'
+'   0 @I16@ INDI
+'   1 OBJE @M1@
+'   2 _PRIM Y          <- das Bild, das der Baum zeigt
+'
+' Die Datei steht relativ zum Ordner des Stammbaums, wenn sie darin liegt --
+' so zieht ein Ordner samt Bildern um, ohne dass ein Pfad bricht --, sonst
+' mit dem ganzen Pfad.
+'
+' Ohne Oberflaeche; braucht text und stammbaum.
+
+' Was sich als Bild zeigen laesst (gdk-pixbuf)
+DIM MEDIEN_BILDER AS ARRAY OF STRING = ["jpg", "jpeg", "png", "gif", "bmp", "tif", "tiff", "webp", "svg", "ico"]
+
+' "Bilder/Anna.JPG" -> "jpg"
+FUNCTION endung$(datei AS STRING) AS STRING
+    DIM name AS STRING = REPLACE$(datei, "\", "/")
+    DIM schnitt AS INTEGER = INSTRREV(name, "/")
+    IF schnitt >= 0 THEN name = MID$(name, schnitt + 1)
+    DIM punkt AS INTEGER = INSTRREV(name, ".")
+    IF punkt <= 0 THEN RETURN ""
+    RETURN LOWER$(MID$(name, punkt + 1))
+END FUNCTION
+
+FUNCTION istBild(m AS Medium) AS BOOLEAN
+    IF m = NIL THEN RETURN FALSE
+    DIM e AS STRING = endung$(m.datei)
+    IF e = "" THEN e = LOWER$(m.form)
+    RETURN ARRAY_INDEXOF(MEDIEN_BILDER, e) >= 0
+END FUNCTION
+
+' "C:\x", "C:/x", "/x", "\\server\x" -- nicht relativ
+FUNCTION istAbsolut(d AS STRING) AS BOOLEAN
+    IF LEFT$(d, 1) = "/" OR LEFT$(d, 1) = "\" THEN RETURN TRUE
+    RETURN LEN(d) >= 2 AND MID$(d, 1, 1) = ":"
+END FUNCTION
+
+' Was in FILE steht, ohne "file://" (so schreiben es manche Programme)
+FUNCTION ohneDateiVorsatz$(d AS STRING) AS STRING
+    DIM s AS STRING = TRIM$(d)
+    IF LOWER$(LEFT$(s, 8)) = "file:///" THEN
+        ' "file:///C:/x" -> "C:/x", "file:///home/x" -> "/home/x"
+        s = MID$(s, 7)
+        IF LEN(s) >= 3 AND MID$(s, 2, 1) = ":" THEN s = MID$(s, 1)
+    ELSEIF LOWER$(LEFT$(s, 7)) = "file://" THEN
+        ' "file://server/x" -> "//server/x"
+        s = "//" + MID$(s, 7)
+    END IF
+    RETURN REPLACE$(s, "%20", " ")
+END FUNCTION
+
+' Wo die Datei liegt; `ordner` ist der Ordner des Stammbaums
+FUNCTION medienPfad$(m AS Medium, ordner AS STRING) AS STRING
+    IF m = NIL THEN RETURN ""
+    DIM d AS STRING = ohneDateiVorsatz$(m.datei)
+    IF d = "" OR istAbsolut(d) OR ordner = "" THEN RETURN d
+    RETURN ordner + "/" + d
+END FUNCTION
+
+FUNCTION dateiDa(m AS Medium, ordner AS STRING) AS BOOLEAN
+    DIM p AS STRING = medienPfad$(m, ordner)
+    RETURN p <> "" AND FILE_EXISTS(p)
+END FUNCTION
+
+' Pfade vergleichbar: "/" statt "\", ohne "/" am Ende, unter Windows ohne Gross/klein
+FUNCTION pfadVergleich$(p AS STRING) AS STRING
+    DIM s AS STRING = REPLACE$(p, "\", "/")
+    WHILE LEN(s) > 1 AND RIGHT$(s, 1) = "/"
+        s = LEFT$(s, LEN(s) - 1)
+    WEND
+    IF LEN(s) >= 2 AND MID$(s, 1, 1) = ":" THEN s = LOWER$(s)
+    RETURN s
+END FUNCTION
+
+' Liegt `pfad` im `ordner` (oder darunter), steht er relativ dazu, sonst ganz
+FUNCTION relativZu$(pfad AS STRING, ordner AS STRING) AS STRING
+    IF ordner = "" OR NOT istAbsolut(pfad) THEN RETURN pfad
+    DIM o AS STRING = pfadVergleich$(ordner) + "/"
+    DIM p AS STRING = pfadVergleich$(pfad)
+    IF LEFT$(p, LEN(o)) = o THEN RETURN MID$(REPLACE$(pfad, "\", "/"), LEN(o))
+    RETURN pfad
+END FUNCTION
+
+' Der Stammbaum zieht in einen anderen Ordner: relative Pfade zeigen weiter
+' auf dieselben Dateien (und werden relativ, wo sie jetzt im neuen Ordner liegen)
+SUB medienUmziehen(b AS Stammbaum, alt AS STRING, neu AS STRING)
+    IF pfadVergleich$(alt) = pfadVergleich$(neu) THEN RETURN
+    DIM m AS Medium
+    FOR EACH m IN b.medien
+        DIM d AS STRING = ohneDateiVorsatz$(m.datei)
+        IF d = "" THEN CONTINUE
+        IF NOT istAbsolut(d) THEN
+            IF alt = "" THEN CONTINUE
+            d = REPLACE$(alt, "\", "/") + "/" + d
+        END IF
+        DIM r AS STRING = relativZu$(d, neu)
+        IF r <> m.datei THEN m.datei = r
+    NEXT
+END SUB
+
+' "C:/Fotos/anna_1925.jpg" -> "anna_1925"
+FUNCTION dateiTitel$(datei AS STRING) AS STRING
+    DIM name AS STRING = REPLACE$(ohneDateiVorsatz$(datei), "\", "/")
+    DIM schnitt AS INTEGER = INSTRREV(name, "/")
+    IF schnitt >= 0 THEN name = MID$(name, schnitt + 1)
+    DIM e AS STRING = endung$(name)
+    IF e <> "" THEN name = LEFT$(name, LEN(name) - LEN(e) - 1)
+    RETURN name
+END FUNCTION
+
+FUNCTION mediumName$(m AS Medium) AS STRING
+    IF m = NIL THEN RETURN "(Bild fehlt)"
+    IF m.titel <> "" THEN RETURN m.titel
+    IF m.datei <> "" THEN RETURN dateiTitel$(m.datei)
+    RETURN "(ohne Datei)"
+END FUNCTION
+
+' Ein neues Medium zu einer Datei; der Titel ist erst ihr Name
+FUNCTION mediumAnlegen(b AS Stammbaum, datei AS STRING, ordner AS STRING) AS Medium
+    IF einfach$(datei) = "" THEN THROW "Ein Bild oder Dokument braucht eine Datei"
+    DIM m AS Medium = NEW Medium(freieId$(b, "M"))
+    m.datei = relativZu$(datei, ordner)
+    m.form = endung$(datei)
+    m.titel = einfach$(REPLACE$(dateiTitel$(datei), "_", " "))
+    mediumAufnehmen(b, m)
+    RETURN m
+END FUNCTION
+
+' Ein Medium, das dieselbe Datei zeigt; NIL = keins
+FUNCTION mediumZurDatei(b AS Stammbaum, datei AS STRING, ordner AS STRING) AS Medium
+    DIM ziel AS STRING = pfadVergleich$(datei)
+    DIM m AS Medium
+    FOR EACH m IN b.medien
+        IF pfadVergleich$(medienPfad$(m, ordner)) = ziel THEN RETURN m
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Die Verweise einer Person ("I3") oder Quelle ("S2"); die Liste selbst,
+' wer sie aendert, aendert den Stammbaum
+FUNCTION verweiseVon(b AS Stammbaum, besitzer AS STRING) AS ARRAY OF Verweis
+    DIM p AS Person = personVon(b, besitzer)
+    IF p <> NIL THEN RETURN p.medien
+    DIM q AS Quelle = quelleVon(b, besitzer)
+    IF q <> NIL THEN RETURN q.medien
+    THROW "Es gibt niemanden mit der Nummer " + besitzer
+END FUNCTION
+
+' Die Medien einer Person oder Quelle, in ihrer Reihenfolge
+FUNCTION medienVon(b AS Stammbaum, besitzer AS STRING) AS ARRAY OF Medium
+    DIM aus AS ARRAY OF Medium
+    DIM v AS Verweis
+    FOR EACH v IN verweiseVon(b, besitzer)
+        DIM m AS Medium = mediumVon(b, v.medium)
+        IF m <> NIL THEN ARRAY_PUSH(aus, m)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Nennt sie es schon? Sonst kommt es hinten dazu
+SUB mediumDazu(b AS Stammbaum, besitzer AS STRING, id AS STRING)
+    IF mediumVon(b, id) = NIL THEN THROW "Das Bild " + id + " gibt es nicht"
+    DIM liste AS ARRAY OF Verweis = verweiseVon(b, besitzer)
+    DIM v AS Verweis
+    FOR EACH v IN liste
+        IF v.medium = id THEN RETURN
+    NEXT
+    ARRAY_PUSH(liste, NEW Verweis(id))
+END SUB
+
+' Zeigt ein Knoten (oder etwas darunter) auf `xref`?
+FUNCTION knotenNennt(k AS Knoten, xref AS STRING) AS BOOLEAN
+    IF TRIM$(k.wert) = xref THEN RETURN TRUE
+    DIM c AS Knoten
+    FOR EACH c IN k.kinder
+        IF knotenNennt(c, xref) THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION fremdNennt(liste AS ARRAY OF Knoten, xref AS STRING) AS BOOLEAN
+    DIM k AS Knoten
+    FOR EACH k IN liste
+        IF knotenNennt(k, xref) THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION ereignisseNennen(liste AS ARRAY OF Ereignis, xref AS STRING) AS BOOLEAN
+    DIM e AS Ereignis
+    FOR EACH e IN liste
+        IF fremdNennt(e.fremd, xref) THEN RETURN TRUE
+        DIM bl AS Beleg
+        FOR EACH bl IN e.belege
+            IF fremdNennt(bl.fremd, xref) THEN RETURN TRUE
+        NEXT
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Wer das Medium nennt: Personen und Quellen ("I3", "S2"), in der Reihenfolge des Stammbaums
+FUNCTION mediumBesitzer(b AS Stammbaum, id AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM v AS Verweis
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        FOR EACH v IN p.medien
+            IF v.medium = id THEN nichtDoppelt(aus, p.id)
+        NEXT
+    NEXT
+    DIM q AS Quelle
+    FOR EACH q IN b.quellen
+        FOR EACH v IN q.medien
+            IF v.medium = id THEN nichtDoppelt(aus, q.id)
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Nennt es noch irgendwer -- auch dort, wo Ahnenglut es nur mitnimmt
+' (an einem Ereignis, einer Familie, einem Beleg)?
+FUNCTION mediumGebraucht(b AS Stammbaum, id AS STRING) AS BOOLEAN
+    IF LEN(mediumBesitzer(b, id)) > 0 THEN RETURN TRUE
+    DIM xref AS STRING = "@" + id + "@"
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        IF fremdNennt(p.fremd, xref) OR ereignisseNennen(p.ereignisse, xref) THEN RETURN TRUE
+        DIM bl AS Beleg
+        FOR EACH bl IN p.belege
+            IF fremdNennt(bl.fremd, xref) THEN RETURN TRUE
+        NEXT
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        IF fremdNennt(f.fremd, xref) OR ereignisseNennen(f.ereignisse, xref) THEN RETURN TRUE
+    NEXT
+    DIM q AS Quelle
+    FOR EACH q IN b.quellen
+        IF fremdNennt(q.fremd, xref) THEN RETURN TRUE
+    NEXT
+    RETURN fremdNennt(b.sonst, xref)
+END FUNCTION
+
+' Die Person oder Quelle nennt das Medium nicht mehr; nennt es dann
+' niemand mehr, verschwindet es aus dem Stammbaum (die Datei bleibt liegen)
+SUB mediumWeg(b AS Stammbaum, besitzer AS STRING, id AS STRING)
+    DIM liste AS ARRAY OF Verweis = verweiseVon(b, besitzer)
+    DIM i AS INTEGER
+    FOR i = LEN(liste) - 1 TO 0 STEP -1
+        IF liste[i].medium = id THEN ARRAY_REMOVE_AT(liste, i)
+    NEXT
+    DIM p AS Person = personVon(b, besitzer)
+    IF p <> NIL THEN
+        IF p.portrait = id THEN p.portrait = ""
+    END IF
+    DIM m AS Medium = mediumVon(b, id)
+    IF m <> NIL AND NOT mediumGebraucht(b, id) THEN
+        ARRAY_REMOVE_AT(b.medien, ARRAY_INDEXOF(b.medien, m))
+        nummernNeu(b)
+    END IF
+END SUB
+
+' Ihr Bild im Baum: das gewaehlte, sonst ihr erstes Bild; "" = keins
+FUNCTION portraitId$(b AS Stammbaum, p AS Person) AS STRING
+    IF p = NIL THEN RETURN ""
+    IF p.portrait <> "" AND istBild(mediumVon(b, p.portrait)) THEN RETURN p.portrait
+    DIM v AS Verweis
+    FOR EACH v IN p.medien
+        IF istBild(mediumVon(b, v.medium)) THEN RETURN v.medium
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Die Datei dazu, wenn es sie gibt; sonst ""
+FUNCTION portraitPfad$(b AS Stammbaum, p AS Person, ordner AS STRING) AS STRING
+    DIM m AS Medium = mediumVon(b, portraitId$(b, p))
+    IF m = NIL THEN RETURN ""
+    DIM pf AS STRING = medienPfad$(m, ordner)
+    IF pf = "" OR NOT FILE_EXISTS(pf) THEN RETURN ""
+    RETURN pf
+END FUNCTION
+
+' Nach dem Lesen: Verweise auf Medien, die es nicht gibt, fallen weg;
+' zurueck kommt, worauf sie zeigten
+FUNCTION verweiseOhneMedium(b AS Stammbaum) AS ARRAY OF STRING
+    DIM fehlt AS ARRAY OF STRING
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        verweiseFiltern(b, p.medien, fehlt)
+        IF p.portrait <> "" AND mediumVon(b, p.portrait) = NIL THEN p.portrait = ""
+    NEXT
+    DIM q AS Quelle
+    FOR EACH q IN b.quellen
+        verweiseFiltern(b, q.medien, fehlt)
+    NEXT
+    RETURN fehlt
+END FUNCTION
+
+SUB verweiseFiltern(b AS Stammbaum, liste AS ARRAY OF Verweis, fehlt AS ARRAY OF STRING)
+    DIM i AS INTEGER
+    FOR i = LEN(liste) - 1 TO 0 STEP -1
+        IF mediumVon(b, liste[i].medium) = NIL THEN
+            nichtDoppelt(fehlt, "@" + liste[i].medium + "@")
+            ARRAY_REMOVE_AT(liste, i)
+        END IF
+    NEXT
+END SUB

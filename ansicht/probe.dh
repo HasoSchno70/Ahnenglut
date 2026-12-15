@@ -28,6 +28,11 @@ FUNCTION ersterLeererKasten() AS Kaestchen
     RETURN NIL
 END FUNCTION
 
+' Der Ordner der Beispieldatei haengt an der Maschine: im Protokoll "<beispiel>"
+FUNCTION ohneBeispielOrdner$(t AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(t, "\", "/"), REPLACE$(probeOrdner, "\", "/"), "<beispiel>")
+END FUNCTION
+
 FUNCTION werHeisst$(name AS STRING) AS STRING
     DIM p AS Person
     FOR EACH p IN b.personen
@@ -248,6 +253,54 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("Geburtsort jetzt " + ereignisOrt$(personVon(b, wahlId).ereignisse, "BIRT") + ", Vorschlag sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(ortVorschlag[0], "visible")))
             mitteZeigen("baum")
             pz("zurueck: Baum sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(tisch, "visible")) + ", Orte sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(orteSeite, "visible")))
+        CASE 18
+            ' Bilder und Dokumente: Anna Brenner geb. Moeller hat ihr Bild und das der Hochzeit
+            artSetzen("sanduhr")
+            fokusSetzen("I15")
+            personWaehlen("I16", "karte")
+            pz("Anna: " + STR$(LEN(medienVon(b, "I16"))) + " Bilder, im Baum " + mediumName$(mediumVon(b, portraitId$(b, personVon(b, "I16")))) + ", Kopfbild sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(pBild, "visible")) + ", Kacheln " + STR$(LEN(mbPerson.bilder)))
+            GTK_SNAPSHOT(fenster, datenOrdner + "/baumbilder.png")
+            ' ein Klick auf das Bild der zweiten Kachel oeffnet ihre Angaben
+            GTK_EVENT_SEND(mbPerson.bilder[1], "button-press-event", 20, 20)
+            GTK_EVENT_SEND(mbPerson.bilder[1], "button-release-event", 20, 20)
+        CASE 19
+            pz("gewaehlt " + mbPerson.gewaehlt + ": " + GTK_GET_TEXT$(mbPerson.eTitel) + " | " + ohneBeispielOrdner$(GTK_GET_TEXT$(mbPerson.lDatei)) + " | auch bei " + JOIN$(medienAndereNamen(mediumVon(b, mbPerson.gewaehlt), "I16"), ", "))
+            GTK_SET_TEXT(mbPerson.eTitel, "Hochzeit in Gotha, 1925")
+            pz("Titel: " + mediumVon(b, "M3").titel + " | Kachel " + GTK_GET_TEXT$(mbPerson.titelLabels[1]))
+            GTK_SNAPSHOT(karte, datenOrdner + "/medienkarte.png")
+            karteTun("m:p:portrait:M3")
+            pz("im Baum jetzt " + portraitId$(b, personVon(b, "I16")) + " | " + GTK_GET_TEXT$(statusLinks))
+            ' dieselbe Datei wie bei Walter: dasselbe Medium
+            DIM zahlVorher AS INTEGER = LEN(b.medien)
+            medienDateiDazu(mbPerson, probeOrdner + "/medien/walter-1950.png")
+            pz("Walters Bild dazu: " + GTK_GET_TEXT$(statusLinks) + " | Medien " + STR$(zahlVorher) + " -> " + STR$(LEN(b.medien)))
+            ' eine neue Datei, neben dem Stammbaum: relativ
+            WRITEALL(datenOrdner + "/brief.txt", "Ein Brief")
+            medienDateiDazu(mbPerson, datenOrdner + "/brief.txt")
+            DIM brief AS Medium = mediumVon(b, mbPerson.gewaehlt)
+            pz("neu: " + brief.id + " " + brief.datei + " '" + brief.titel + "' | Medien " + STR$(LEN(b.medien)) + ", Kacheln " + STR$(LEN(mbPerson.bilder)))
+            karteTun("m:p:oeffnen:" + brief.id)
+            pz(GTK_GET_TEXT$(statusLinks))
+            karteTun("m:p:weg:" + brief.id)
+            karteTun("m:p:weg:M4")
+            pz("entfernt: Medien " + STR$(LEN(b.medien)) + ", Walter hat noch " + STR$(LEN(medienVon(b, werHeisst$("Walter Brenner")))) + ", Anna " + STR$(LEN(medienVon(b, "I16"))))
+            ' ohne Bilder im Baum
+            GTK_SET_CHECKED(kBilder, FALSE)
+        CASE 20
+            pz("Bilder im Baum " + STR$(bilderImBaum))
+            GTK_SET_CHECKED(kBilder, TRUE)
+            ' die Quelle mit ihrem Scan; eine Datei, die fehlt, und wiedergefunden
+            quelleZeigen("S2")
+            pz("Quelle S2: Kacheln " + STR$(LEN(mbQuelle.bilder)) + ", " + mediumName$(medienVon(b, "S2")[0]))
+            DIM fehlt AS Medium = mediumAnlegen(b, datenOrdner + "/verschollen.png", medienOrdner$())
+            mediumDazu(b, "S2", fehlt.id)
+            medienAufbauen(mbQuelle, "S2")
+            karteTun("m:q:wahl:" + fehlt.id)
+            pz("fehlt: " + GTK_GET_TEXT$(mbQuelle.lDatei))
+            medienNeuVerknuepfen(mbQuelle, fehlt, probeOrdner + "/medien/kirchenbuch-waltershausen-1900.png")
+            pz("wiedergefunden: da " + STR$(dateiDa(fehlt, medienOrdner$())) + " | " + ohneBeispielOrdner$(GTK_GET_TEXT$(mbQuelle.lDatei)))
+            GTK_SNAPSHOT(fenster, datenOrdner + "/quellenbilder.png")
+            mitteZeigen("baum")
         CASE ELSE
             pz("ende")
             beenden()

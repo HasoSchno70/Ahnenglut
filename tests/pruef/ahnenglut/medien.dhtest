@@ -1,0 +1,238 @@
+' Bilder und Dokumente: lesen, teilen, entfernen, Pfade, schreiben.
+
+=== die beispielfamilie hat bilder
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM ordner AS STRING = PATH_DIR(BEISPIEL_GED)
+PRINT LEN(b.medien); " Medien"
+DIM p AS Person
+FOR EACH p IN b.personen
+    IF LEN(p.medien) = 0 THEN CONTINUE
+    DIM namen AS ARRAY OF STRING
+    DIM m AS Medium
+    FOR EACH m IN medienVon(b, p.id)
+        ARRAY_PUSH(namen, mediumName$(m) + IIF(istBild(m), "", " (Dokument)") + IIF(dateiDa(m, ordner), "", " FEHLT"))
+    NEXT
+    PRINT vollerName$(p); ": "; JOIN$(namen, " / "); " | im Baum "; portraitId$(b, p); IIF(p.portrait = "", " (das erste)", " (gewaehlt)"); " | "; BASENAME(portraitPfad$(b, p, ordner))
+NEXT
+PRINT "S2: "; mediumName$(medienVon(b, "S2")[0])
+PRINT "M3 bei "; JOIN$(mediumBesitzer(b, "M3"), ", ")
+PRINT "ohne Bilder: "; portraitPfad$(b, wer(b, "Lena Brenner"), ordner) = ""
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+8 Medien
+Thomas Brenner: Thomas Brenner, um 1980 | im Baum M6 (das erste) | thomas-1980.png
+Walter Brenner: Walter Brenner, um 1950 | im Baum M4 (das erste) | walter-1950.png
+Gertrud Vogel: Gertrud Vogel, um 1955 / Erinnerungen von Gertrud (Dokument) | im Baum M5 (das erste) | gertrud-1955.png
+Friedrich Wilhelm Brenner: Friedrich Wilhelm Brenner, um 1925 / Hochzeit Friedrich Wilhelm und Anna, Gotha 1925 | im Baum M1 (gewaehlt) | friedrich-wilhelm-1925.png
+Anna Brenner: Anna Brenner, um 1925 / Hochzeit Friedrich Wilhelm und Anna, Gotha 1925 | im Baum M2 (gewaehlt) | anna-1925.png
+S2: Taufen 1900, Seite 112
+M3 bei I15, I16
+ohne Bilder: TRUE
+
+=== anlegen teilen entfernen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM ordner AS STRING = "C:/Stammbaum"
+DIM w AS Person = wer(b, "Walter Brenner")
+DIM e AS Person = wer(b, "Erika Schulz")
+DIM m AS Medium = mediumAnlegen(b, "C:\Stammbaum\Fotos\Gruppe_Weihnachten 1960.JPG", ordner)
+PRINT m.id; " | "; m.datei; " | "; m.form; " | '"; m.titel; "' | Bild "; istBild(m)
+DIM aussen AS Medium = mediumAnlegen(b, "D:/Scans/heiratsurkunde.pdf", ordner)
+PRINT aussen.id; " | "; aussen.datei; " | Bild "; istBild(aussen)
+PRINT "dieselbe Datei: "; mediumZurDatei(b, "c:/stammbaum/fotos/gruppe_weihnachten 1960.jpg", ordner).id; ", fremd: "; mediumZurDatei(b, "C:/anderes.jpg", ordner) = NIL
+mediumDazu(b, w.id, m.id)
+mediumDazu(b, w.id, m.id)
+mediumDazu(b, e.id, m.id)
+mediumDazu(b, e.id, aussen.id)
+PRINT "Walter "; LEN(w.medien); ", Erika "; LEN(e.medien); ", "; m.id; " bei "; JOIN$(mediumBesitzer(b, m.id), ", ")
+TRY
+    mediumDazu(b, w.id, "M99")
+CATCH f
+    PRINT "Fehler: "; f
+END TRY
+' Walters Bild im Baum: erst das erste, dann gewaehlt
+PRINT "im Baum "; portraitId$(b, w)
+w.portrait = m.id
+PRINT "gewaehlt "; portraitId$(b, w)
+' ein Dokument ist kein Bild im Baum
+e.portrait = aussen.id
+PRINT "Erika: "; portraitId$(b, e)
+' das Gruppenbild bleibt, solange es noch jemand hat
+mediumWeg(b, w.id, m.id)
+PRINT "Walter ohne: "; LEN(w.medien); ", portrait '"; w.portrait; "', da "; mediumVon(b, m.id) <> NIL
+mediumWeg(b, e.id, m.id)
+PRINT "Erika ohne: da "; mediumVon(b, m.id) <> NIL; ", Medien "; LEN(b.medien)
+' nennt es ein Ereignis (was Ahnenglut nur mitnimmt), bleibt es
+DIM geburt AS Ereignis = ereignisVon(e.ereignisse, "BIRT")
+ARRAY_PUSH(geburt.fremd, NEW Knoten(0, "OBJE", "@" + aussen.id + "@"))
+mediumWeg(b, e.id, aussen.id)
+PRINT "an der Geburt: da "; mediumVon(b, aussen.id) <> NIL; ", gebraucht "; mediumGebraucht(b, aussen.id)
+PRINT "neue Nummer: "; freieId$(b, "M")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+M9 | Fotos/Gruppe_Weihnachten 1960.JPG | jpg | 'Gruppe Weihnachten 1960' | Bild TRUE
+M10 | D:/Scans/heiratsurkunde.pdf | Bild FALSE
+dieselbe Datei: M9, fremd: TRUE
+Walter 2, Erika 2, M9 bei I10, I11
+Fehler: Das Bild M99 gibt es nicht
+im Baum M4
+gewaehlt M9
+Erika: M9
+Walter ohne: 1, portrait '', da TRUE
+Erika ohne: da FALSE, Medien 9
+an der Geburt: da TRUE, gebraucht TRUE
+neue Nummer: M11
+
+=== pfade
+IMPORT "ag.dh"
+DIM d AS STRING
+FOR EACH d IN ["bilder/Anna.JPG", "C:\Fotos\a.b.png", "/home/x/brief", "file:///C:/Fotos/x.jpg", "file:///home/x/y.png", "file://server/z.tif", "Mein%20Bild.png"]
+    PRINT d; " -> endung '"; endung$(d); "', absolut "; istAbsolut(ohneDateiVorsatz$(d)); ", '"; ohneDateiVorsatz$(d); "', titel '"; dateiTitel$(d); "'"
+NEXT
+PRINT relativZu$("C:\Stammbaum\bilder\a.jpg", "C:/Stammbaum")
+PRINT relativZu$("c:/stammbaum/a.jpg", "C:\Stammbaum\")
+PRINT relativZu$("C:/Stammbaum2/a.jpg", "C:/Stammbaum")
+PRINT relativZu$("bilder/a.jpg", "C:/Stammbaum")
+PRINT relativZu$("/home/x/a.jpg", "")
+' der Stammbaum zieht um
+DIM b AS Stammbaum = neuerStammbaum()
+DIM m1 AS Medium = mediumAnlegen(b, "C:/Alt/bilder/a.jpg", "C:/Alt")
+DIM m2 AS Medium = mediumAnlegen(b, "C:/Neu/b.jpg", "C:/Alt")
+DIM m3 AS Medium = mediumAnlegen(b, "D:/c.jpg", "C:/Alt")
+PRINT "vorher: "; m1.datei; " | "; m2.datei; " | "; m3.datei
+medienUmziehen(b, "C:\Alt", "C:/Neu")
+PRINT "nach C:/Neu: "; m1.datei; " | "; m2.datei; " | "; m3.datei
+medienUmziehen(b, "C:/Neu", "C:/Alt")
+PRINT "zurueck: "; m1.datei; " | "; m2.datei; " | "; m3.datei
+PRINT "Pfad: "; medienPfad$(m1, "C:/Alt"); " | "; medienPfad$(m3, "C:/Alt"); " | ohne Ordner "; medienPfad$(m1, "")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+bilder/Anna.JPG -> endung 'jpg', absolut FALSE, 'bilder/Anna.JPG', titel 'Anna'
+C:\Fotos\a.b.png -> endung 'png', absolut TRUE, 'C:\Fotos\a.b.png', titel 'a.b'
+/home/x/brief -> endung '', absolut TRUE, '/home/x/brief', titel 'brief'
+file:///C:/Fotos/x.jpg -> endung 'jpg', absolut TRUE, 'C:/Fotos/x.jpg', titel 'x'
+file:///home/x/y.png -> endung 'png', absolut TRUE, '/home/x/y.png', titel 'y'
+file://server/z.tif -> endung 'tif', absolut TRUE, '//server/z.tif', titel 'z'
+Mein%20Bild.png -> endung 'png', absolut FALSE, 'Mein Bild.png', titel 'Mein Bild'
+bilder/a.jpg
+a.jpg
+C:/Stammbaum2/a.jpg
+bilder/a.jpg
+/home/x/a.jpg
+vorher: bilder/a.jpg | C:/Neu/b.jpg | D:/c.jpg
+nach C:/Neu: C:/Alt/bilder/a.jpg | b.jpg | D:/c.jpg
+zurueck: bilder/a.jpg | C:/Neu/b.jpg | D:/c.jpg
+Pfad: C:/Alt/bilder/a.jpg | D:/c.jpg | ohne Ordner bilder/a.jpg
+
+=== lesen in allen formen
+IMPORT "ag.dh"
+DIM zeilen AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8", "1 SUBM @U1@", "0 @U1@ SUBM", "1 NAME Probe"]
+' GEDCOM 5.5.1, wie Gramps: Datei in der Person, FORM mit TYPE darunter, _PRIM
+ARRAY_PUSH(zeilen, "0 @I1@ INDI")
+ARRAY_PUSH(zeilen, "1 NAME Otto /Schulz/")
+ARRAY_PUSH(zeilen, "1 OBJE")
+ARRAY_PUSH(zeilen, "2 FILE file:///C:/Fotos/otto.jpg")
+ARRAY_PUSH(zeilen, "3 FORM jpg")
+ARRAY_PUSH(zeilen, "4 TYPE photo")
+ARRAY_PUSH(zeilen, "3 TITL Otto am See")
+ARRAY_PUSH(zeilen, "1 OBJE")
+ARRAY_PUSH(zeilen, "2 FILE C:\Fotos\otto-alt.jpg")
+ARRAY_PUSH(zeilen, "2 _PRIM Y")
+ARRAY_PUSH(zeilen, "1 OBJE @M1@")
+ARRAY_PUSH(zeilen, "2 _CROP 0 0 10 10")
+ARRAY_PUSH(zeilen, "1 OBJE @M99@")
+ARRAY_PUSH(zeilen, "1 OBJE")
+ARRAY_PUSH(zeilen, "2 NOTE ein Bild ohne Datei bleibt fremd")
+ARRAY_PUSH(zeilen, "1 BIRT")
+ARRAY_PUSH(zeilen, "2 OBJE @M2@")
+' GEDCOM 5.5: FORM und TITL neben FILE
+ARRAY_PUSH(zeilen, "0 @M1@ OBJE")
+ARRAY_PUSH(zeilen, "1 FORM pdf")
+ARRAY_PUSH(zeilen, "1 TITL Taufschein")
+ARRAY_PUSH(zeilen, "1 FILE scans/taufschein.pdf")
+ARRAY_PUSH(zeilen, "1 NOTE abgeholt 1999")
+ARRAY_PUSH(zeilen, "1 _DATE 1999")
+ARRAY_PUSH(zeilen, "0 @M2@ OBJE")
+ARRAY_PUSH(zeilen, "1 FILE geburt.png")
+ARRAY_PUSH(zeilen, "0 @S1@ SOUR")
+ARRAY_PUSH(zeilen, "1 TITL Kirchenbuch")
+ARRAY_PUSH(zeilen, "1 OBJE @M1@")
+ARRAY_PUSH(zeilen, "0 TRLR")
+DIM b AS Stammbaum = gedcomLesen(JOIN$(zeilen, LF))
+DIM m AS Medium
+FOR EACH m IN b.medien
+    PRINT m.id; ": '"; m.datei; "' form '"; m.form; "' titel '"; m.titel; "' notiz '"; m.notiz; "' fremd "; LEN(m.fremd); ", formFremd "; LEN(m.formFremd)
+NEXT
+DIM o AS Person = b.personen[0]
+DIM v AS Verweis
+FOR EACH v IN o.medien
+    PRINT "Otto: "; v.medium; ", fremd "; LEN(v.fremd)
+NEXT
+PRINT "portrait "; o.portrait; ", fremd bei Otto "; LEN(o.fremd); ", S1 "; mediumName$(medienVon(b, "S1")[0])
+DIM h AS STRING
+FOR EACH h IN gedcomHinweise
+    PRINT "Hinweis: "; h
+NEXT
+DIM t AS STRING = gedcomText$(b, "16 DEC 2026", "")
+DIM z AS STRING
+DIM drin AS BOOLEAN = FALSE
+FOR EACH z IN SPLIT$(t, CR + LF)
+    IF LEFT$(z, 2) = "0 " THEN drin = INSTR(z, "OBJE") >= 0 OR INSTR(z, "INDI") >= 0 OR INSTR(z, "SOUR") >= 0
+    IF drin AND INSTR(z, "NAME") < 0 THEN PRINT z
+NEXT
+DIM c AS Stammbaum = gedcomLesen(t)
+PRINT "wieder gelesen gleich: "; gedcomText$(c, "16 DEC 2026", "") = t; ", Hinweise "; LEN(gedcomHinweise)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+M1: 'scans/taufschein.pdf' form 'pdf' titel 'Taufschein' notiz 'abgeholt 1999' fremd 1, formFremd 0
+M2: 'geburt.png' form '' titel '' notiz '' fremd 0, formFremd 0
+M3: 'file:///C:/Fotos/otto.jpg' form 'jpg' titel 'Otto am See' notiz '' fremd 0, formFremd 1
+M4: 'C:\Fotos\otto-alt.jpg' form '' titel '' notiz '' fremd 0, formFremd 0
+Otto: M3, fremd 0
+Otto: M4, fremd 0
+Otto: M1, fremd 1
+portrait M4, fremd bei Otto 1, S1 Taufschein
+Hinweis: Verweise auf Bilder, die es nicht gibt, wurden übergangen: @M99@
+0 @I1@ INDI
+2 GIVN Otto
+2 SURN Schulz
+1 SEX U
+1 BIRT
+2 OBJE @M2@
+1 OBJE @M3@
+1 OBJE @M4@
+2 _PRIM Y
+1 OBJE @M1@
+2 _CROP 0 0 10 10
+1 OBJE
+2 NOTE ein Bild ohne Datei bleibt fremd
+0 @S1@ SOUR
+1 TITL Kirchenbuch
+1 OBJE @M1@
+0 @M1@ OBJE
+1 FILE scans/taufschein.pdf
+2 FORM pdf
+2 TITL Taufschein
+1 NOTE abgeholt 1999
+1 _DATE 1999
+0 @M2@ OBJE
+1 FILE geburt.png
+2 FORM png
+0 @M3@ OBJE
+1 FILE file:///C:/Fotos/otto.jpg
+2 FORM jpg
+3 TYPE photo
+2 TITL Otto am See
+0 @M4@ OBJE
+1 FILE C:\Fotos\otto-alt.jpg
+2 FORM jpg
+wieder gelesen gleich: TRUE, Hinweise 0

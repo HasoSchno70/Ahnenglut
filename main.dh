@@ -27,6 +27,7 @@ IMPORT "kern/einstellungen.dh"
 IMPORT "kern/datum.dh"
 IMPORT "kern/stammbaum.dh"
 IMPORT "kern/quellen.dh"
+IMPORT "kern/medien.dh"
 IMPORT "kern/orte.dh"
 IMPORT "kern/gedcom.dh"
 IMPORT "kern/verwandt.dh"
@@ -65,9 +66,12 @@ DIM ruheMs AS INTEGER = INT(VAL(ENV_GET$("AHNENGLUT_RUHE_MS", "1500")))
 einstLaden(datenOrdner + "/einstellungen.ini")
 
 ' Eine Probe arbeitet an einer Kopie: die Datei selbst bleibt, wie sie ist
+' (ihre Bilder bleiben neben ihr, `probeOrdner`)
+DIM probeOrdner AS STRING = ""
 IF probe AND startDatei <> "" THEN
     DIM kopie AS STRING = datenOrdner + "/probe.ged"
     FILE_COPY(startDatei, kopie)
+    probeOrdner = PATH_DIR(REALPATH$(startDatei))
     startDatei = kopie
 END IF
 
@@ -81,6 +85,7 @@ DIM ahnenGen AS INTEGER = CLAMP(einstZahl("ansicht.ahnen", 4), 1, 12)
 DIM nachGen AS INTEGER = CLAMP(einstZahl("ansicht.nachfahren", 2), 0, 12)
 DIM listeAn AS BOOLEAN = einstJa("ansicht.liste", TRUE)
 DIM personAn AS BOOLEAN = einstJa("ansicht.person", TRUE)
+DIM bilderImBaum AS BOOLEAN = einstJa("ansicht.bilder", TRUE)
 
 ' --- Zustand des Stammbaums ------------------------------------------------
 DIM b AS Stammbaum = neuerStammbaum()
@@ -122,6 +127,7 @@ GTK_CSS(stilCss$())
 IMPORT "ansicht/fenster.dh"
 IMPORT "ansicht/baum.dh"
 IMPORT "ansicht/liste.dh"
+IMPORT "ansicht/medien.dh"
 IMPORT "ansicht/person.dh"
 IMPORT "ansicht/quellen.dh"
 IMPORT "ansicht/orte.dh"
@@ -277,8 +283,15 @@ FUNCTION speichernUnter() AS BOOLEAN
     RETURN TRUE
 END FUNCTION
 
+' Der Ordner, gegen den Bilder und Dokumente relativ stehen
+FUNCTION medienOrdner$() AS STRING
+    RETURN PATH_DIR(IIF(pfad = "", entwurfDatei, pfad))
+END FUNCTION
+
 SUB nachDateiSichern(ziel AS STRING)
     DIM warEntwurf AS BOOLEAN = pfad = ""
+    ' Bilder neben der alten Datei: die Pfade zeigen weiter dorthin
+    medienUmziehen(b, medienOrdner$(), PATH_DIR(ziel))
     pfad = ziel
     sicherungVergessen()
     geaendert = TRUE
@@ -414,6 +427,7 @@ SUB einstellungenSichern()
     einstSetzen("ansicht.thema", thema)
     einstSetzen("ansicht.art", baumArt)
     einstSetzenJa("ansicht.hoch", baumHoch)
+    einstSetzenJa("ansicht.bilder", bilderImBaum)
     einstSetzen("ansicht.ahnen", STR$(ahnenGen))
     einstSetzen("ansicht.nachfahren", STR$(nachGen))
     einstSetzenJa("ansicht.liste", listeAn)
@@ -465,7 +479,9 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 ' als Entwurf: die Datei neben dem Programm bleibt unberuehrt
                 jetztSichern()
                 IF ladenAus(bp) THEN
+                    medienUmziehen(b, PATH_DIR(bp), PATH_DIR(entwurfDatei))
                     pfad = ""
+                    personZeigen()
                     aenderung()
                     melden("Die Beispielfamilie Brenner – erfunden, zum Ausprobieren")
                 END IF
@@ -476,6 +492,12 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             bildSichernFragen()
         CASE "nacht"
             themaSetzen(IIF(thema = "nacht", "papier", "nacht"))
+        CASE "bilder"
+            IF NOT setzend THEN
+                bilderImBaum = GTK_GET_CHECKED(kBilder)
+                GTK_REDRAW(flaeche)
+                melden(IIF(bilderImBaum, "Bilder im Baum", "Der Baum ohne Bilder"))
+            END IF
         CASE "quellen", "orte"
             mitteZeigen(tag)
         CASE "suchen"
@@ -507,6 +529,10 @@ ansichtAnwenden()
 IF startDatei <> "" THEN
     IF FILE_EXISTS(startDatei) THEN
         IF NOT ladenAus(startDatei) THEN stammbaumZeigen(neuerStammbaum(), "")
+        IF probeOrdner <> "" THEN
+            medienUmziehen(b, probeOrdner, medienOrdner$())
+            personZeigen()
+        END IF
     ELSE
         ' eine neue Datei unter diesem Namen
         stammbaumZeigen(neuerStammbaum(), "")

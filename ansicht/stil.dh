@@ -104,6 +104,10 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + k + " " + kf + " .familie { border-top: 1px solid " + farbe$(t, "linie") + "; padding-top: 6px; margin-top: 4px; }" + nl
         c = c + k + " " + kf + " button.beleg { padding: 2px 8px; border-left-width: 3px; border-left-color: " + farbe$(t, "b_quellen") + "; }" + nl
         c = c + k + " " + kf + " .wahl box.neu label { color: " + farbe$(t, "b_quellen") + "; font-weight: bold; }" + nl
+        ' Bilder und Dokumente
+        c = c + k + " " + kf + " button.kachel { padding: 4px; border-radius: 6px; }" + nl
+        c = c + k + " " + kf + " button.kachel.gewaehlt { border-color: " + farbe$(t, "akzent") + "; box-shadow: inset 0 0 0 1px " + farbe$(t, "akzent") + "; }" + nl
+        c = c + k + " " + kf + " label.kacheltitel { font-size: 11px; color: " + farbe$(t, "leise") + "; }" + nl
         c = c + k + " " + kf + " button.vorschlag { padding: 0 6px; min-height: 0; font-size: 11px; border-style: dashed; color: " + farbe$(t, "b_orte") + "; }" + nl
     NEXT
     c = c + k + " .blatt { background-color: " + farbe$(t, "seite") + "; }" + nl

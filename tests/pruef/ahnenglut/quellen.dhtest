@@ -99,7 +99,7 @@ belegDazu(b, wer(b, "Karl Kühn"), "", kb.id, "Seite 1")
 DIM t AS STRING = gedcomText$(b, "16 DEC 2026", "")
 DIM z AS STRING
 FOR EACH z IN SPLIT$(t, CR + LF)
-    IF INSTR(z, "SOUR @S") >= 0 OR INSTR(z, "PAGE") >= 0 OR INSTR(z, "TITL") >= 0 OR INSTR(z, "AUTH") >= 0 OR INSTR(z, "PUBL") >= 0 OR INSTR(z, "REPO") >= 0 OR INSTR(z, "Zwei Seiten") >= 0 OR INSTR(z, "Rückseite") >= 0 THEN PRINT z
+    IF INSTR(z, "SOUR @S") >= 0 OR INSTR(z, "PAGE") >= 0 OR LEFT$(z, 6) = "1 TITL" OR INSTR(z, "AUTH") >= 0 OR INSTR(z, "PUBL") >= 0 OR INSTR(z, "REPO") >= 0 OR INSTR(z, "Zwei Seiten") >= 0 OR INSTR(z, "Rückseite") >= 0 THEN PRINT z
 NEXT
 DIM c AS Stammbaum = gedcomLesen(t)
 PRINT "wieder gelesen: "; LEN(c.quellen); " Quellen, "; LEN(nennungen(c, "")); " Belege, Hinweise "; LEN(gedcomHinweise); ", gleich "; gedcomText$(c, "16 DEC 2026", "") = t

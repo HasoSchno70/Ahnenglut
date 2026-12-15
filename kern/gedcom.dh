@@ -13,13 +13,17 @@
 '
 ' Gelesen wird UTF-8 (mit und ohne BOM), ANSI (Windows-1252) und ANSEL, das
 ' aeltere Programme schreiben; geschrieben wird UTF-8. Was Ahnenglut nicht
-' bearbeitet (Bilder, Archive, eigene Angaben anderer Programme), bleibt als
-' Knoten stehen und geht unveraendert wieder hinaus.
+' bearbeitet (Archive, Bilder an Ereignissen, eigene Angaben anderer
+' Programme), bleibt als Knoten stehen und geht unveraendert wieder hinaus.
+'
+' Bilder und Dokumente sind eigene Datensaetze (0 @M1@ OBJE), Personen und
+' Quellen nennen sie (1 OBJE @M1@, das Bild fuer den Baum mit 2 _PRIM Y);
+' steht die Datei gleich in der Person, wird beim Lesen ein Datensatz daraus.
 '
 ' Der Geburtsname steht im ersten NAME; der Name aus der Ehe in einem zweiten
 ' mit "2 TYPE married" (gelesen wird auch "2 _MARNM" unter dem ersten).
 '
-' Ohne Oberflaeche; braucht text, datum, stammbaum und quellen.
+' Ohne Oberflaeche; braucht text, datum, stammbaum, quellen und medien.
 
 CONST AHNENGLUT_FASSUNG = "0.1"
 
@@ -208,6 +212,116 @@ FUNCTION belegAus(k AS Knoten) AS Beleg
     RETURN bl
 END FUNCTION
 
+' "1 OBJE @M1@" (darunter vielleicht _PRIM Y), oder "1 OBJE" mit der Datei
+' gleich darin; ein OBJE ohne beides bleibt fremd
+FUNCTION istMedienVerweis(c AS Knoten) AS BOOLEAN
+    IF c.tag <> "OBJE" THEN RETURN FALSE
+    IF LEFT$(TRIM$(c.wert), 1) = "@" THEN RETURN TRUE
+    DIM k AS Knoten
+    FOR EACH k IN c.kinder
+        IF k.tag = "FILE" THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' _PRIM Y: das Bild, das ein Programm fuer die Person zeigt
+FUNCTION istPrim(k AS Knoten) AS BOOLEAN
+    RETURN k.tag = "_PRIM" AND LEN(k.kinder) = 0
+END FUNCTION
+
+FUNCTION verweisPrim(c AS Knoten) AS BOOLEAN
+    DIM k AS Knoten
+    FOR EACH k IN c.kinder
+        IF istPrim(k) AND UPPER$(LEFT$(TRIM$(k.wert), 1)) = "Y" THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Ein Verweis; steht die Datei gleich darin, wird er nach dem Lesen ein
+' eigener Datensatz (medienEinsammeln)
+FUNCTION verweisAus(c AS Knoten) AS Verweis
+    IF LEFT$(TRIM$(c.wert), 1) <> "@" THEN
+        DIM roh AS Verweis = NEW Verweis("")
+        roh.roh = c
+        RETURN roh
+    END IF
+    DIM v AS Verweis = NEW Verweis(ohneKlammeraffen$(c.wert))
+    DIM k AS Knoten
+    FOR EACH k IN c.kinder
+        IF NOT istPrim(k) THEN ARRAY_PUSH(v.fremd, k)
+    NEXT
+    RETURN v
+END FUNCTION
+
+' Ein Medium aus "0 @M1@ OBJE" oder einem OBJE mit der Datei darin (`drin`);
+' GEDCOM 5.5.1 setzt FORM und TITL unter FILE, 5.5 daneben
+FUNCTION mediumAus(r AS Knoten, id AS STRING, drin AS BOOLEAN) AS Medium
+    DIM m AS Medium = NEW Medium(id)
+    DIM hatDatei AS BOOLEAN = FALSE
+    DIM hatForm AS BOOLEAN = FALSE
+    DIM c AS Knoten
+    FOR EACH c IN r.kinder
+        IF c.tag = "FILE" AND NOT hatDatei THEN
+            m.datei = knotenText$(c)
+            hatDatei = TRUE
+            DIM k AS Knoten
+            FOR EACH k IN c.kinder
+                IF k.tag = "FORM" AND NOT hatForm THEN
+                    m.form = TRIM$(k.wert)
+                    m.formFremd = k.kinder
+                    hatForm = TRUE
+                ELSEIF k.tag = "TITL" AND m.titel = "" AND LEN(k.kinder) = 0 THEN
+                    m.titel = knotenText$(k)
+                ELSE
+                    ARRAY_PUSH(m.dateiFremd, k)
+                END IF
+            NEXT
+        ELSEIF c.tag = "FORM" AND NOT hatForm THEN
+            m.form = TRIM$(c.wert)
+            m.formFremd = c.kinder
+            hatForm = TRUE
+        ELSEIF c.tag = "TITL" AND m.titel = "" AND LEN(c.kinder) = 0 THEN
+            m.titel = knotenText$(c)
+        ELSEIF c.tag = "NOTE" AND m.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
+            m.notiz = knotenText$(c)
+        ELSEIF c.tag = "CHAN" OR (drin AND istPrim(c)) THEN
+            ' wann geaendert: schreibt das naechste Programm neu; _PRIM gilt dem Verweis
+        ELSE
+            ARRAY_PUSH(m.fremd, c)
+        END IF
+    NEXT
+    RETURN m
+END FUNCTION
+
+' Medien, die gleich in einer Person oder Quelle standen, werden eigene Datensaetze
+SUB medienEinsammeln(b AS Stammbaum)
+    DIM v AS Verweis
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        FOR EACH v IN p.medien
+            IF v.roh <> NIL THEN
+                IF rohAufnehmen(b, v) AND p.portrait = "" THEN p.portrait = v.medium
+            END IF
+        NEXT
+    NEXT
+    DIM q AS Quelle
+    FOR EACH q IN b.quellen
+        FOR EACH v IN q.medien
+            IF v.roh <> NIL THEN rohAufnehmen(b, v)
+        NEXT
+    NEXT
+END SUB
+
+' TRUE, wenn darin _PRIM Y stand
+FUNCTION rohAufnehmen(b AS Stammbaum, v AS Verweis) AS BOOLEAN
+    DIM m AS Medium = mediumAus(v.roh, freieId$(b, "M"), TRUE)
+    mediumAufnehmen(b, m)
+    v.medium = m.id
+    DIM prim AS BOOLEAN = verweisPrim(v.roh)
+    v.roh = NIL
+    RETURN prim
+END FUNCTION
+
 FUNCTION ereignisAus(k AS Knoten) AS Ereignis
     DIM e AS Ereignis = NEW Ereignis(k.tag)
     e.wert = knotenText$(k)
@@ -330,6 +444,10 @@ FUNCTION personAus(r AS Knoten) AS Person
             ehenameLesen(p, c)
         ELSEIF istBeleg(c) THEN
             ARRAY_PUSH(p.belege, belegAus(c))
+        ELSEIF istMedienVerweis(c) THEN
+            DIM v AS Verweis = verweisAus(c)
+            ARRAY_PUSH(p.medien, v)
+            IF v.medium <> "" AND p.portrait = "" AND verweisPrim(c) THEN p.portrait = v.medium
         ELSEIF c.tag = "SEX" THEN
             DIM g AS STRING = UPPER$(LEFT$(TRIM$(c.wert), 1))
             p.geschlecht = IIF(g = "M" OR g = "F", g, "U")
@@ -365,6 +483,8 @@ FUNCTION quelleAus(r AS Knoten) AS Quelle
             q.angaben = knotenText$(c)
         ELSEIF c.tag = "NOTE" AND q.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
             q.notiz = knotenText$(c)
+        ELSEIF istMedienVerweis(c) THEN
+            ARRAY_PUSH(q.medien, verweisAus(c))
         ELSEIF c.tag = "CHAN" THEN
         ELSE
             ARRAY_PUSH(q.fremd, c)
@@ -438,16 +558,26 @@ FUNCTION gedcomAusZeilen(zeilen AS ARRAY OF STRING) AS Stammbaum
             ELSE
                 quelleAufnehmen(b, q)
             END IF
+        ELSEIF r.tag = "OBJE" AND r.xref <> "" THEN
+            DIM m AS Medium = mediumAus(r, ohneKlammeraffen$(r.xref), FALSE)
+            IF MAPHAS(b.mNr, m.id) THEN
+                ARRAY_PUSH(gedcomHinweise, "Das Bild @" + m.id + "@ steht zweimal in der Datei; das zweite wurde übergangen.")
+            ELSE
+                mediumAufnehmen(b, m)
+            END IF
         ELSE
             ARRAY_PUSH(b.sonst, r)
         END IF
     NEXT
     IF NOT hatKopf AND LEN(b.personen) = 0 AND LEN(b.familien) = 0 THEN THROW "Das ist keine GEDCOM-Datei: es fehlen Kopf (0 HEAD), Personen und Familien."
     IF NOT hatKopf THEN ARRAY_PUSH(gedcomHinweise, "Der Datei fehlt der Kopf (0 HEAD) -- vielleicht ist sie keine GEDCOM-Datei.")
+    medienEinsammeln(b)
     verweiseMelden(b)
     verweiseAbgleichen(b)
     DIM ohneQuelle AS ARRAY OF STRING = belegeOhneQuelle(b)
     IF LEN(ohneQuelle) > 0 THEN ARRAY_PUSH(gedcomHinweise, "Belege auf Quellen, die es nicht gibt, wurden übergangen: " + JOIN$(ohneQuelle, ", "))
+    DIM ohneMedium AS ARRAY OF STRING = verweiseOhneMedium(b)
+    IF LEN(ohneMedium) > 0 THEN ARRAY_PUSH(gedcomHinweise, "Verweise auf Bilder, die es nicht gibt, wurden übergangen: " + JOIN$(ohneMedium, ", "))
     RETURN b
 END FUNCTION
 
@@ -551,6 +681,42 @@ SUB belegeSchreiben(aus AS ARRAY OF STRING, belege AS ARRAY OF Beleg, ebene AS I
     NEXT
 END SUB
 
+SUB verweiseSchreiben(aus AS ARRAY OF STRING, liste AS ARRAY OF Verweis, portrait AS STRING, ebene AS INTEGER)
+    DIM v AS Verweis
+    FOR EACH v IN liste
+        zeileSchreiben(aus, ebene, "", "OBJE", "@" + v.medium + "@")
+        IF v.medium = portrait THEN zeileSchreiben(aus, ebene + 1, "", "_PRIM", "Y")
+        DIM c AS Knoten
+        FOR EACH c IN v.fremd
+            knotenSchreiben(aus, c, ebene + 1)
+        NEXT
+    NEXT
+END SUB
+
+SUB mediumSchreiben(aus AS ARRAY OF STRING, m AS Medium)
+    zeileSchreiben(aus, 0, "@" + m.id + "@", "OBJE", "")
+    DIM form AS STRING = m.form
+    IF form = "" THEN form = endung$(m.datei)
+    ' ohne Datei (ein BLOB aus GEDCOM 5.5) stehen FORM und TITL daneben
+    DIM e AS INTEGER = IIF(m.datei = "", 1, 2)
+    IF m.datei <> "" THEN zeileSchreiben(aus, 1, "", "FILE", gedText$(m.datei))
+    DIM c AS Knoten
+    IF form <> "" OR LEN(m.formFremd) > 0 THEN
+        zeileSchreiben(aus, e, "", "FORM", form)
+        FOR EACH c IN m.formFremd
+            knotenSchreiben(aus, c, e + 1)
+        NEXT
+    END IF
+    IF m.titel <> "" THEN zeileSchreiben(aus, e, "", "TITL", gedText$(m.titel))
+    FOR EACH c IN m.dateiFremd
+        knotenSchreiben(aus, c, e)
+    NEXT
+    IF m.notiz <> "" THEN zeileSchreiben(aus, 1, "", "NOTE", gedText$(m.notiz))
+    FOR EACH c IN m.fremd
+        knotenSchreiben(aus, c, 1)
+    NEXT
+END SUB
+
 SUB ereignisSchreiben(aus AS ARRAY OF STRING, e AS Ereignis, ebene AS INTEGER)
     DIM wert AS STRING = gedText$(e.wert)
     ' ein Ereignis ohne Angaben sagt mit Y, dass es geschah
@@ -601,6 +767,7 @@ SUB personSchreiben(aus AS ARRAY OF STRING, p AS Person)
     NEXT
     IF p.notiz <> "" THEN zeileSchreiben(aus, 1, "", "NOTE", gedText$(p.notiz))
     belegeSchreiben(aus, p.belege, 1)
+    verweiseSchreiben(aus, p.medien, p.portrait, 1)
     FOR EACH c IN p.fremd
         knotenSchreiben(aus, c, 1)
     NEXT
@@ -643,6 +810,7 @@ SUB quelleSchreiben(aus AS ARRAY OF STRING, q AS Quelle)
     IF q.autor <> "" THEN zeileSchreiben(aus, 1, "", "AUTH", gedText$(q.autor))
     IF q.angaben <> "" THEN zeileSchreiben(aus, 1, "", "PUBL", gedText$(q.angaben))
     IF q.notiz <> "" THEN zeileSchreiben(aus, 1, "", "NOTE", gedText$(q.notiz))
+    verweiseSchreiben(aus, q.medien, "", 1)
     DIM c AS Knoten
     FOR EACH c IN q.fremd
         knotenSchreiben(aus, c, 1)
@@ -696,6 +864,10 @@ FUNCTION gedcomText$(b AS Stammbaum, heute AS STRING, einsenderName AS STRING) A
     DIM q AS Quelle
     FOR EACH q IN b.quellen
         quelleSchreiben(aus, q)
+    NEXT
+    DIM m AS Medium
+    FOR EACH m IN b.medien
+        mediumSchreiben(aus, m)
     NEXT
     FOR EACH k IN b.sonst
         knotenSchreiben(aus, k, 0)

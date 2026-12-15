@@ -1,0 +1,343 @@
+' Ahnenglut -- Bilder und Dokumente in einer Karte (Person oder Quelle)
+'
+' Kacheln mit dem Bild (oder einem Blatt fuer ein Dokument), darunter "+ Bild
+' oder Dokument". Ein Klick auf eine Kachel oeffnet ihre Angaben: Titel, wo
+' die Datei liegt, wer das Bild noch hat; Oeffnen, im Baum zeigen, entfernen.
+' Die Auftraege heissen "m:<art>:<was>[:<medium>]", art "p" = Person, "q" = Quelle.
+
+CLASS MedienBereich
+    DIM art AS STRING               ' "p" oder "q"
+    DIM besitzer AS STRING          ' wessen Medien: "I3", "S2"
+    DIM gewaehlt AS STRING          ' dessen Angaben offen sind, "" = keins
+    DIM halter AS GTKWIDGET
+    DIM innen AS GTKWIDGET
+    DIM titelIds AS ARRAY OF STRING ' Kachel -> Medium, fuer den Titel beim Tippen
+    DIM titelLabels AS ARRAY OF GTKWIDGET
+    DIM bilder AS ARRAY OF GTKWIDGET ' die Zeichenflaechen der Kacheln (fuer die Probe)
+    DIM eTitel AS GTKWIDGET         ' der Titel in den Angaben, solange sie offen sind
+    DIM lDatei AS GTKWIDGET
+END CLASS
+
+DIM medienBereiche AS ARRAY OF MedienBereich
+CONST KACHEL_B = 92
+CONST KACHEL_H = 104
+CONST MEDIEN_SPALTEN = 3
+CONST FILTER_MEDIEN = "Bilder und Dokumente|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff;*.webp;*.svg;*.pdf;*.txt;*.rtf;*.odt;*.doc;*.docx|Alle Dateien|*"
+
+FUNCTION medienBereichNeu(art AS STRING) AS MedienBereich
+    DIM mb AS MedienBereich = NEW MedienBereich()
+    mb.art = art
+    mb.halter = GTK_BOX(TRUE, 0)
+    mb.innen = GTK_BOX(TRUE, 4)
+    GTK_ADD(mb.halter, mb.innen)
+    ARRAY_PUSH(medienBereiche, mb)
+    RETURN mb
+END FUNCTION
+
+FUNCTION medienBereichVon(art AS STRING) AS MedienBereich
+    DIM mb AS MedienBereich
+    FOR EACH mb IN medienBereiche
+        IF mb.art = art THEN RETURN mb
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' --- Aufbauen -------------------------------------------------------------------
+
+SUB medienAufbauen(mb AS MedienBereich, besitzer AS STRING)
+    IF mb.besitzer <> besitzer THEN mb.gewaehlt = ""
+    mb.besitzer = besitzer
+    GTK_FREE(mb.innen)
+    mb.innen = GTK_BOX(TRUE, 6)
+    GTK_ADD(mb.halter, mb.innen)
+    mb.titelIds = []
+    mb.titelLabels = []
+    mb.bilder = []
+    IF besitzer = "" THEN RETURN
+    DIM liste AS ARRAY OF Medium = medienVon(b, besitzer)
+    DIM da AS BOOLEAN = FALSE
+    DIM m AS Medium
+    FOR EACH m IN liste
+        IF m.id = mb.gewaehlt THEN da = TRUE
+    NEXT
+    IF NOT da THEN mb.gewaehlt = ""
+    DIM p AS Person = personVon(b, besitzer)
+    DIM bildId AS STRING = IIF(p = NIL, "", portraitId$(b, p))
+    IF LEN(liste) > 0 THEN
+        DIM g AS GTKWIDGET = GTK_GRID(6)
+        GTK_SET_PROPERTY(g, "halign", "start")
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(liste) - 1
+            GTK_ATTACH(g, kachelBauen(mb, liste[i], liste[i].id = bildId AND p <> NIL), i MOD MEDIEN_SPALTEN, i \ MEDIEN_SPALTEN)
+        NEXT
+        GTK_ADD(mb.innen, g)
+    ELSE
+        DIM l AS GTKWIDGET = GTK_LABEL(IIF(p = NIL, "Noch kein Scan, keine Abschrift", "Noch keine Bilder – Fotos, Urkunden, Briefe"))
+        GTK_ADD_CLASS(l, "leise")
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_ADD(mb.innen, l)
+    END IF
+    IF mb.gewaehlt <> "" THEN GTK_ADD(mb.innen, angabenBauen(mb, mediumVon(b, mb.gewaehlt), p, bildId))
+    GTK_ADD(mb.innen, neuKnopf("Bild oder Dokument", "m:" + mb.art + ":dazu", IIF(p = NIL, "Einen Scan, ein Foto, eine Abschrift hinzufügen", "Ein Foto, eine Urkunde, einen Brief hinzufügen")))
+    GTK_SHOW(mb.innen)
+END SUB
+
+' Eine Kachel: das Bild (oder ein Blatt), darunter der Titel
+FUNCTION kachelBauen(mb AS MedienBereich, m AS Medium, imBaum AS BOOLEAN) AS GTKWIDGET
+    DIM auftrag AS STRING = "m:" + mb.art + ":wahl:" + m.id
+    DIM k AS GTKWIDGET = auftragKnopf("", "", auftrag, mediumName$(m) + IIF(imBaum, " – im Baum", ""), "kachel")
+    IF m.id = mb.gewaehlt THEN GTK_ADD_CLASS(k, "gewaehlt")
+    DIM innen AS GTKWIDGET = GTK_BOX(TRUE, 3)
+    DIM c AS GTKWIDGET = GTK_CANVAS()
+    GTK_SET_PROPERTY(c, "name", auftrag)
+    GTK_SET_PROPERTY(c, "width-request", KACHEL_B)
+    GTK_SET_PROPERTY(c, "height-request", KACHEL_H)
+    GTK_CONNECT(c, "draw", kachelMalen)
+    ' die Flaeche meldet die Maus selbst: kommt der Klick bei ihr an statt
+    ' beim Knopf darum, tut sie, was der Knopf taete -- und nimmt ihn
+    GTK_CONNECT(c, "button-press-event", kachelGedrueckt)
+    GTK_CONNECT(c, "button-release-event", kachelLosgelassen)
+    GTK_ADD(innen, c)
+    ARRAY_PUSH(mb.bilder, c)
+    DIM l AS GTKWIDGET = GTK_LABEL(IIF(imBaum, "★ ", "") + mediumName$(m))
+    GTK_ADD_CLASS(l, "kacheltitel")
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
+    GTK_SET_PROPERTY(l, "max-width-chars", 10)
+    GTK_ADD(innen, l)
+    GTK_ADD(k, innen)
+    ARRAY_PUSH(mb.titelIds, m.id)
+    ARRAY_PUSH(mb.titelLabels, l)
+    RETURN k
+END FUNCTION
+
+' Die Angaben zum gewaehlten Medium
+FUNCTION angabenBauen(mb AS MedienBereich, m AS Medium, p AS Person, bildId AS STRING) AS GTKWIDGET
+    DIM a AS GTKWIDGET = GTK_BOX(TRUE, 6)
+    GTK_ADD_CLASS(a, "wahl")
+    DIM g AS GTKWIDGET = GTK_GRID(6)
+    GTK_ADD(a, g)
+    DIM e AS GTKWIDGET = GTK_ENTRY(m.titel)
+    GTK_SET_PROPERTY(e, "name", mb.art)
+    GTK_SET_PROPERTY(e, "placeholder-text", "z. B. Hochzeit in Gotha, 1925")
+    GTK_CONNECT(e, "changed", medienTitelGeaendert)
+    feldZeile(g, 0, "Titel", e)
+    mb.eTitel = e
+    DIM da AS BOOLEAN = dateiDa(m, medienOrdner$())
+    DIM d AS GTKWIDGET = GTK_LABEL(IIF(m.datei = "", "(keine Datei)", m.datei))
+    GTK_SET_PROPERTY(d, "xalign", 0.0)
+    GTK_SET_PROPERTY(d, "wrap", TRUE)
+    GTK_SET_PROPERTY(d, "wrap-mode", "char")
+    GTK_SET_PROPERTY(d, "selectable", TRUE)
+    GTK_ADD_CLASS(d, IIF(da, "leise", "warnung"))
+    IF NOT da THEN GTK_SET_TEXT(d, "Die Datei fehlt: " + IIF(m.datei = "", "(keine)", m.datei))
+    feldZeile(g, 1, "Datei", d)
+    mb.lDatei = d
+    ' wer es noch hat
+    DIM andere AS ARRAY OF STRING
+    DIM wer AS STRING
+    FOR EACH wer IN mediumBesitzer(b, m.id)
+        IF wer = mb.besitzer THEN CONTINUE
+        DIM ap AS Person = personVon(b, wer)
+        IF ap <> NIL THEN
+            ARRAY_PUSH(andere, vollerName$(ap))
+        ELSE
+            ARRAY_PUSH(andere, quelleName$(quelleVon(b, wer)))
+        END IF
+    NEXT
+    IF LEN(andere) > 0 THEN
+        DIM al AS GTKWIDGET = GTK_LABEL(JOIN$(andere, ", "))
+        GTK_SET_PROPERTY(al, "xalign", 0.0)
+        GTK_SET_PROPERTY(al, "wrap", TRUE)
+        GTK_ADD_CLASS(al, "leise")
+        feldZeile(g, 2, "Auch bei", al)
+    END IF
+    DIM fuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
+    DIM vor AS STRING = "m:" + mb.art + ":"
+    IF da THEN
+        GTK_ADD(fuss, auftragKnopf("Öffnen", "document-open-symbolic", vor + "oeffnen:" + m.id, "Mit dem Programm öffnen, das das System dafür nimmt", ""))
+    ELSE
+        GTK_ADD(fuss, auftragKnopf("Datei suchen …", "edit-find-symbolic", vor + "suchen:" + m.id, "Wo liegt die Datei jetzt?", "suggested-action"))
+    END IF
+    IF p <> NIL AND istBild(m) AND m.id <> bildId THEN GTK_ADD(fuss, auftragKnopf("Im Baum", "starred-symbolic", vor + "portrait:" + m.id, "Dieses Bild im Baum zeigen", ""))
+    GTK_ADD(fuss, GTK_BOX(FALSE, 0), expand: TRUE)
+    DIM wem AS STRING = IIF(p <> NIL, vollerName$(p), "der Quelle")
+    GTK_ADD(fuss, auftragKnopf("", "list-remove-symbolic", vor + "weg:" + m.id, "Nicht mehr bei " + wem + " – die Datei bleibt liegen", "loesen"))
+    GTK_ADD(fuss, auftragKnopf("", "window-close-symbolic", vor + "zu", "Angaben schließen", ""))
+    GTK_ADD(a, fuss)
+    RETURN a
+END FUNCTION
+
+' --- Zeichnen -------------------------------------------------------------------
+
+FUNCTION kachelMalen(w AS GTKWIDGET) AS BOOLEAN
+    DIM t AS ARRAY OF STRING = SPLIT$(GTK_GET_PROPERTY$(w, "name"), ":")
+    DIM m AS Medium = mediumVon(b, t[LEN(t) - 1])
+    IF m = NIL THEN RETURN FALSE
+    DIM bw AS FLOAT = GTK_GET_WIDTH(w)
+    DIM bh AS FLOAT = GTK_GET_HEIGHT(w)
+    DIM th AS STRING = thema
+    DIM pf AS STRING = medienPfad$(m, medienOrdner$())
+    IF pf = "" OR NOT FILE_EXISTS(pf) THEN
+        GTK_DRAW_RECT(0, 0, bw, bh, farbe$(th, "leerkarte"), 6)
+        strichelRahmen(1, 1, bw - 2, bh - 2, farbe$(th, "fehler"))
+        GTK_DRAW_TEXT("Datei fehlt", 0, bh / 2 - 8, farbe$(th, "fehler"), ZEICHEN_SANS + "Italic 11px", bw, "center")
+        RETURN FALSE
+    END IF
+    IF istBild(m) THEN
+        TRY
+            GTK_DRAW_RECT(0, 0, bw, bh, farbe$(th, "schatten"), 6)
+            GTK_DRAW_IMAGE(pf, 0, 0, bw, bh, 6)
+            RETURN FALSE
+        CATCH e
+            ' laesst sich nicht zeigen: dann ein Blatt wie fuer ein Dokument
+        END TRY
+    END IF
+    blattMalen(bw, bh, UPPER$(endung$(m.datei)), th)
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION kachelGedrueckt(w AS GTKWIDGET) AS BOOLEAN
+    RETURN GTK_EVENT_GET_BUTTON() = 1
+END FUNCTION
+
+FUNCTION kachelLosgelassen(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_EVENT_GET_BUTTON() <> 1 THEN RETURN FALSE
+    planen(GTK_GET_PROPERTY$(w, "name"))
+    RETURN TRUE
+END FUNCTION
+
+' Ein Blatt mit Eselsohr, darauf die Art der Datei
+SUB blattMalen(bw AS FLOAT, bh AS FLOAT, art AS STRING, th AS STRING)
+    DIM b2 AS FLOAT = MIN(bw, bh * 0.78)
+    DIM x AS FLOAT = (bw - b2) / 2
+    DIM ohr AS FLOAT = b2 * 0.26
+    GTK_DRAW_POLYGON([x, 0, x + b2 - ohr, 0, x + b2, ohr, x + b2, bh, x, bh], farbe$(th, "seite"))
+    GTK_DRAW_POLYGON([x, 0, x + b2 - ohr, 0, x + b2, ohr, x + b2, bh, x, bh], farbe$(th, "linie"), 1.2)
+    GTK_DRAW_POLYGON([x + b2 - ohr, 0, x + b2 - ohr, ohr, x + b2, ohr], farbe$(th, "linie"))
+    DIM z AS INTEGER
+    FOR z = 0 TO 3
+        GTK_DRAW_LINE(x + 9, ohr + 8 + z * 8, x + b2 - 9 - IIF(z = 3, b2 * 0.3, 0), ohr + 8 + z * 8, farbe$(th, "linie"), 1.5)
+    NEXT
+    GTK_DRAW_TEXT(IIF(art = "", "?", art), x, bh - 22, farbe$(th, "akzent"), ZEICHEN_SANS + "Bold 12px", b2, "center")
+END SUB
+
+' --- Tun ------------------------------------------------------------------------
+
+FUNCTION medienTitelGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM mb AS MedienBereich = medienBereichVon(GTK_GET_PROPERTY$(w, "name"))
+    IF mb = NIL THEN RETURN FALSE
+    DIM m AS Medium = mediumVon(b, mb.gewaehlt)
+    IF m = NIL THEN RETURN FALSE
+    m.titel = einfach$(GTK_GET_TEXT$(w))
+    aenderung()
+    DIM i AS INTEGER = ARRAY_INDEXOF(mb.titelIds, m.id)
+    IF i >= 0 THEN
+        DIM alt AS STRING = GTK_GET_TEXT$(mb.titelLabels[i])
+        GTK_SET_TEXT(mb.titelLabels[i], IIF(LEFT$(alt, 2) = "★ ", "★ ", "") + mediumName$(m))
+    END IF
+    RETURN FALSE
+END FUNCTION
+
+' Wo der Dateiwaehler anfaengt: wo zuletzt ein Bild herkam
+FUNCTION medienStartOrdner$() AS STRING
+    DIM o AS STRING = einstText$("medien.ordner", "")
+    IF o <> "" AND DIR_EXISTS(o) THEN RETURN o
+    IF pfad <> "" THEN RETURN PATH_DIR(pfad)
+    RETURN ""
+END FUNCTION
+
+' Eine Datei dazu; liegt dieselbe schon im Stammbaum (ein Gruppenbild), wird
+' es dasselbe Medium
+SUB medienDateiDazu(mb AS MedienBereich, datei AS STRING)
+    IF mb.besitzer = "" THEN RETURN
+    DIM ordner AS STRING = medienOrdner$()
+    DIM m AS Medium = mediumZurDatei(b, datei, ordner)
+    DIM schon AS BOOLEAN = m <> NIL
+    IF NOT schon THEN m = mediumAnlegen(b, datei, ordner)
+    mediumDazu(b, mb.besitzer, m.id)
+    mb.gewaehlt = m.id
+    einstSetzen("medien.ordner", PATH_DIR(datei))
+    aenderung()
+    medienAufbauen(mb, mb.besitzer)
+    GTK_REDRAW(flaeche)
+    IF schon AND LEN(mediumBesitzer(b, m.id)) > 1 THEN
+        melden("„" + mediumName$(m) + "“ – dasselbe Bild wie schon bei " + JOIN$(medienAndereNamen(m, mb.besitzer), ", "))
+    ELSE
+        melden("„" + mediumName$(m) + "“ hinzugefügt")
+    END IF
+END SUB
+
+FUNCTION medienAndereNamen(m AS Medium, ohne AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM wer AS STRING
+    FOR EACH wer IN mediumBesitzer(b, m.id)
+        IF wer = ohne THEN CONTINUE
+        DIM p AS Person = personVon(b, wer)
+        ARRAY_PUSH(aus, IIF(p <> NIL, vollerName$(p), quelleName$(quelleVon(b, wer))))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB medienTun(auftrag AS STRING)
+    DIM t AS ARRAY OF STRING = SPLIT$(auftrag, ":")
+    IF LEN(t) < 3 THEN RETURN
+    DIM mb AS MedienBereich = medienBereichVon(t[1])
+    IF mb = NIL OR mb.besitzer = "" THEN RETURN
+    DIM id AS STRING = IIF(LEN(t) > 3, t[3], "")
+    DIM m AS Medium = mediumVon(b, id)
+    SELECT CASE t[2]
+        CASE "wahl"
+            mb.gewaehlt = IIF(mb.gewaehlt = id, "", id)
+            medienAufbauen(mb, mb.besitzer)
+        CASE "zu"
+            mb.gewaehlt = ""
+            medienAufbauen(mb, mb.besitzer)
+        CASE "dazu"
+            DIM datei AS STRING = GTK_FILE_OPEN$(fenster, "Bild oder Dokument hinzufügen", FILTER_MEDIEN, medienStartOrdner$())
+            IF datei <> "" THEN medienDateiDazu(mb, datei)
+        CASE "oeffnen"
+            IF m = NIL THEN RETURN
+            DIM pf AS STRING = medienPfad$(m, medienOrdner$())
+            IF probe THEN
+                melden("Öffnen: " + BASENAME(pf))
+            ELSE
+                OPENDOC(pf)
+            END IF
+        CASE "suchen"
+            IF m = NIL THEN RETURN
+            DIM neu AS STRING = GTK_FILE_OPEN$(fenster, "Wo liegt „" + mediumName$(m) + "“ jetzt?", FILTER_MEDIEN, medienStartOrdner$())
+            IF neu <> "" THEN medienNeuVerknuepfen(mb, m, neu)
+        CASE "portrait"
+            DIM p AS Person = personVon(b, mb.besitzer)
+            IF p = NIL OR m = NIL THEN RETURN
+            p.portrait = m.id
+            aenderung()
+            medienAufbauen(mb, mb.besitzer)
+            kopfBildNachziehen()
+            GTK_REDRAW(flaeche)
+            melden("„" + mediumName$(m) + "“ steht jetzt im Baum")
+        CASE "weg"
+            IF m = NIL THEN RETURN
+            DIM name AS STRING = mediumName$(m)
+            mediumWeg(b, mb.besitzer, m.id)
+            mb.gewaehlt = ""
+            aenderung()
+            medienAufbauen(mb, mb.besitzer)
+            kopfBildNachziehen()
+            GTK_REDRAW(flaeche)
+            melden("„" + name + "“ entfernt – die Datei bleibt, wo sie ist")
+    END SELECT
+END SUB
+
+' Die Datei liegt jetzt woanders
+SUB medienNeuVerknuepfen(mb AS MedienBereich, m AS Medium, datei AS STRING)
+    m.datei = relativZu$(datei, medienOrdner$())
+    m.form = endung$(datei)
+    einstSetzen("medien.ordner", PATH_DIR(datei))
+    aenderung()
+    medienAufbauen(mb, mb.besitzer)
+    kopfBildNachziehen()
+    GTK_REDRAW(flaeche)
+    melden("„" + mediumName$(m) + "“ gefunden")
+END SUB

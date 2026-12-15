@@ -198,6 +198,22 @@ SUB karteMalen(ka AS Kaestchen)
     GTK_DRAW_RECT(ka.x + 5, ka.y, ka.b - 5, ka.h, karteGrund$(t, p.geschlecht), 7)
     DIM links AS FLOAT = ka.x + 14
     DIM breit AS FLOAT = ka.b - 24
+    ' ihr Bild links, rund; der Text rueckt daneben
+    DIM bildPfad AS STRING = IIF(bilderImBaum, portraitPfad$(b, p, medienOrdner$()), "")
+    IF bildPfad <> "" THEN
+        DIM d AS FLOAT = IIF(bild.hoch, 50, 44)
+        DIM bx AS FLOAT = ka.x + 12
+        DIM by AS FLOAT = ka.y + (ka.h - d) / 2
+        TRY
+            GTK_DRAW_IMAGE(bildPfad, bx, by, d, d, d / 2)
+            GTK_DRAW_CIRCLE(bx + d / 2, by + d / 2, d / 2, gf, 1.5)
+            links = links + d + 8
+            breit = breit - d - 8
+        CATCH e
+            ' laesst sich nicht zeigen: dann ohne
+        END TRY
+    END IF
+    DIM textBreit AS FLOAT = ka.x + ka.b - 10 - links
     DIM z AS ARRAY OF STRING = karteZeilen(p)
     DIM y AS FLOAT = ka.y + 8
     ' die Nummer nach Kekulé oben rechts
@@ -215,7 +231,7 @@ SUB karteMalen(ka AS Kaestchen)
             DIM vb AS FLOAT = GTK_DRAW_TEXT_WIDTH(vn + " ", ZEICHEN_SERIF + "13px")
             IF vb + GTK_DRAW_TEXT_WIDTH(gz, ZEICHEN_SANS + "Italic 11px") <= breit THEN GTK_DRAW_TEXT(gz, links + vb, y + 2, farbe$(t, "leise"), ZEICHEN_SANS + "Italic 11px", breit - vb)
         END IF
-        GTK_DRAW_TEXT(IIF(p.nachname = "", IIF(ausgabe, "", "(Nachname?)"), p.nachname), links, y + 17, farbe$(t, IIF(p.nachname = "", "leise", "tinte")), ZEICHEN_SERIF + "Bold 15px", ka.b - 24)
+        GTK_DRAW_TEXT(IIF(p.nachname = "", IIF(ausgabe, "", "(Nachname?)"), p.nachname), links, y + 17, farbe$(t, IIF(p.nachname = "", "leise", "tinte")), ZEICHEN_SERIF + "Bold 15px", textBreit)
         y = y + 40
     ELSE
         DIM nb AS STRING = vollerName$(p)
@@ -223,8 +239,8 @@ SUB karteMalen(ka AS Kaestchen)
         GTK_DRAW_TEXT(nb, links, y, farbe$(t, "tinte"), ZEICHEN_SERIF + "Bold 14px", breit)
         y = y + 21
     END IF
-    GTK_DRAW_TEXT(z[0], links, y, farbe$(t, "leise"), ZEICHEN_SANS + "11px", ka.b - 24)
-    GTK_DRAW_TEXT(z[1], links, y + 15, farbe$(t, "leise"), ZEICHEN_SANS + "11px", ka.b - 24)
+    GTK_DRAW_TEXT(z[0], links, y, farbe$(t, "leise"), ZEICHEN_SANS + "11px", textBreit)
+    GTK_DRAW_TEXT(z[1], links, y + 15, farbe$(t, "leise"), ZEICHEN_SANS + "11px", textBreit)
     IF gewaehlt THEN GTK_DRAW_RECT(ka.x - 1, ka.y - 1, ka.b + 2, ka.h + 2, farbe$(t, "akzent"), 9, 2.5)
 END SUB
 
