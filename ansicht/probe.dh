@@ -98,7 +98,7 @@ FUNCTION probeWeiter() AS BOOLEAN
             p = personVon(b, probeNeu)
             karteTun("ehe")
             DIM mann AS Person = personVon(b, wahlId)
-            GTK_SET_TEXT(eVornamen, "Peter")
+            GTK_SET_TEXT(eVornamen, "Petra")
             pz("ehe: " + vollerName$(mann) + " ist " + verwandtschaft(b, p, mann).text + " von " + vollerName$(p))
             personWaehlen(probeNeu, "karte")
             pz("ehen von " + vollerName$(p) + ": " + STR$(LEN(eigeneFamilien(b, p))) + ", " + zahlText$())

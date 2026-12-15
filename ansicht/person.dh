@@ -166,7 +166,7 @@ SUB kopfNachziehen()
     GTK_SET_PROPERTY(kStamm, "sensitive", p.id <> b.stammperson)
     ' das Alter, wenn Geburt und Tod bekannt sind
     DIM a AS STRING = alter$(ereignisDatum$(p.ereignisse, "BIRT"), ereignisDatum$(p.ereignisse, "DEAT"))
-    GTK_SET_TEXT(lAlter, IIF(a = "", "", "gestorben mit " + a))
+    GTK_SET_TEXT(lAlter, IIF(a = "", "", "Alter beim Tod: " + a))
 END SUB
 
 ' Wie ein Datum verstanden wurde: leise darunter, rot, wenn gar nicht

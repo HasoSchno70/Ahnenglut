@@ -26,7 +26,7 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#2d5160 #22363f"
         ' Tisch und Karten
         CASE "tisch"
-            RETURN "#cbd9db #0f1a20"
+            RETURN "#d5e0e2 #0f1a20"
         CASE "schatten"
             RETURN "#9fb3b7 #070d10"
         CASE "seite"
@@ -54,7 +54,7 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#a8410f #ff9a4d"
         ' der Baum
         CASE "ast"
-            RETURN "#6f7f84 #74878e"
+            RETURN "#5d6d72 #74878e"
         CASE "astleer"
             RETURN "#9fb0b4 #3c4c53"
         CASE "ehe"

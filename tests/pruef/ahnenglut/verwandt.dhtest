@@ -1,0 +1,131 @@
+' Wie zwei Personen verwandt sind, in Worten -- an der Beispielfamilie Brenner;
+' die Ahnenliste nach Kekule; was beim Anlegen und Loesen geschieht.
+
+=== von lena aus
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM lena AS Person = wer(b, "Lena Brenner")
+DIM p AS Person
+FOR EACH p IN personenSortiert(b)
+    PRINT listenName$(p); ": "; verwandtschaft(b, lena, p).text
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Brenner, Friedrich Wilhelm: Urgroßvater
+Brenner, Georg Adam: Urururgroßvater
+Brenner, Johann Georg: Ururgroßvater
+Brenner, Jonas: Bruder
+Brenner, Karin: Tante
+Brenner, Karl: Ururgroßonkel
+Brenner, Lena: dieselbe Person
+Brenner, Paul: Neffe
+Brenner, Thomas: Vater
+Brenner, Walter: Großvater
+Fischer, Luise: Ururgroßmutter
+Hartung, Maria Elisabeth: Urururgroßmutter
+Hoffmann, Anna: Schwägerin
+Kirchner, Dorothea: Ehefrau von Georg Adam Brenner (Urururgroßvater)
+Kühn, Heinz: Großvater
+Kühn, Karl: Urgroßvater
+Kühn, Sabine: Mutter
+Lange, Martha: Urgroßmutter
+Möller, Anna: Urgroßmutter
+Möller, Heinrich: Ururgroßvater
+Ritter, Frieda: Urgroßmutter
+Sauer, Christiane: Ururgroßmutter
+Schulz, Erika: Großmutter
+Schulz, Otto: Urgroßvater
+Vogel, Elisabeth: Urgroßmutter
+Vogel, Gertrud: Großmutter
+Wagner, Emil: Sohn
+Wagner, Felix: Ehemann
+Wagner, Mia: Tochter
+
+=== in beide richtungen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM paare AS ARRAY OF STRING = ["Paul Brenner|Emil Wagner", "Felix Wagner|Thomas Brenner", "Thomas Brenner|Felix Wagner", "Emil Wagner|Karl Brenner", "Karl Brenner|Emil Wagner", "Felix Wagner|Karin Brenner", "Karin Brenner|Felix Wagner", "Johann Georg Brenner|Karl Brenner", "Lena Brenner|Lena Brenner"]
+DIM z AS STRING
+FOR EACH z IN paare
+    DIM t AS ARRAY OF STRING = SPLIT$(z, "|")
+    PRINT t[1]; " ist für "; t[0]; ": "; verwandtschaft(b, wer(b, t[0]), wer(b, t[1])).text
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Emil Wagner ist für Paul Brenner: Cousin
+Thomas Brenner ist für Felix Wagner: Schwiegervater
+Felix Wagner ist für Thomas Brenner: Schwiegersohn
+Karl Brenner ist für Emil Wagner: Urururgroßonkel
+Emil Wagner ist für Karl Brenner: Urururgroßneffe
+Karin Brenner ist für Felix Wagner: Tante der Ehefrau
+Felix Wagner ist für Karin Brenner: Ehemann von Lena Brenner (Nichte)
+Karl Brenner ist für Johann Georg Brenner: Halbbruder
+Lena Brenner ist für Lena Brenner: dieselbe Person
+
+=== ahnenliste nach kekule
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM a AS Ahn
+FOR EACH a IN ahnenliste(b, wer(b, "Lena Brenner"), 5)
+    PRINT a.nr; " "; a.generation; " "; vollerName$(a.person)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+1 1 Lena Brenner
+2 2 Thomas Brenner
+3 2 Sabine Kühn
+4 3 Walter Brenner
+5 3 Erika Schulz
+6 3 Heinz Kühn
+7 3 Gertrud Vogel
+8 4 Friedrich Wilhelm Brenner
+9 4 Anna Möller
+10 4 Otto Schulz
+11 4 Martha Lange
+12 4 Karl Kühn
+13 4 Frieda Ritter
+15 4 Elisabeth Vogel
+16 5 Johann Georg Brenner
+17 5 Christiane Sauer
+18 5 Heinrich Möller
+19 5 Luise Fischer
+
+=== anlegen und loesen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM kind AS Person = personAnlegen(b, "Mia", "Vogt", "F")
+DIM v AS Person = elternteilAnlegen(b, kind, "M")
+DIM m AS Person = elternteilAnlegen(b, kind, "F")
+PRINT "Vater ["; vollerName$(v); "] Mutter ["; vollerName$(m); "] noch einer: "; elternteilAnlegen(b, kind, "M") = NIL
+PRINT LEN(b.personen); " Personen, "; LEN(b.familien); " Familie, Stammperson "; b.stammperson
+DIM bruder AS Person = kindAnlegen(b, v, NIL)
+PRINT "Bruder heisst ["; bruder.nachname; "], ist "; verwandtschaft(b, kind, bruder).text
+DIM neu AS Person = partnerAnlegen(b, v)
+PRINT "zweite Frau: "; neu.geschlecht; ", Ehen des Vaters "; LEN(eigeneFamilien(b, v)); ", für Mia "; verwandtschaft(b, kind, neu).text
+DIM halb AS Person = kindAnlegen(b, v, familieVon(b, v.eigeneFam[1]))
+halb.geschlecht = "M"
+PRINT "Halbbruder: "; verwandtschaft(b, kind, halb).text
+alsKindLoesen(b, bruder, herkunft(b, bruder))
+PRINT "gelöst: "; verwandtschaft(b, kind, bruder).text; ", Familien "; LEN(b.familien)
+partnerLoesen(b, neu, familieVon(b, v.eigeneFam[1]))
+PRINT "Ehe gelöst: Ehen des Vaters "; LEN(eigeneFamilien(b, v)); ", Halbbruder hat noch Vater: "; vaterVon(b, halb) = v
+personLoeschen(b, v)
+PRINT "Vater gelöscht: "; LEN(b.personen); " Personen, Mia hat Vater "; vaterVon(b, kind) <> NIL; ", Mutter "; vollerName$(mutterVon(b, kind))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Vater [Vogt] Mutter [(ohne Namen)] noch einer: TRUE
+3 Personen, 1 Familie, Stammperson I1
+Bruder heisst [Vogt], ist Geschwister
+zweite Frau: F, Ehen des Vaters 2, für Mia Stiefmutter
+Halbbruder: Halbbruder
+gelöst: nicht verwandt, Familien 2
+Ehe gelöst: Ehen des Vaters 2, Halbbruder hat noch Vater: TRUE
+Vater gelöscht: 5 Personen, Mia hat Vater FALSE, Mutter (ohne Namen)

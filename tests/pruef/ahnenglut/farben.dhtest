@@ -1,0 +1,68 @@
+' Die Farben von Ahnenglut ohne Oberflaeche: Schrift lesbar (WCAG 4,5:1),
+' Linien und Streifen sichtbar (3:1), bei Tag und bei Nacht.
+
+=== mischen
+IMPORT "ag.dh"
+PRINT misch$("#000000", "#ffffff", 0); " "; misch$("#000000", "#ffffff", 1); " "; misch$("#000000", "#ffffff", 0.5)
+PRINT farbe$("papier", "seite"); " "; farbe$("nacht", "seite"); " "; farbe$("papier", "gibtsnicht")
+--- datei ag.dh
+IMPORT "{sammlung}/../../../ansicht/farben.dh"
+--- erwartet
+#000000 #ffffff #808080
+#fffdf8 #1b272d #ff00ff
+
+=== alles ist lesbar
+IMPORT "ag.dh"
+DIM schwach AS INTEGER = 0
+DIM t AS STRING
+DIM n AS STRING
+DIM g AS STRING
+FOR EACH t IN SPLIT$(THEMEN, " ")
+    ' Schrift auf den Karten im Baum, je Geschlecht
+    FOR EACH g IN ["M", "F", "U"]
+        pruefe(t + " tinte auf karte " + g, farbe$(t, "tinte"), karteGrund$(t, g), 4.5)
+        pruefe(t + " leise auf karte " + g, farbe$(t, "leise"), karteGrund$(t, g), 4.5)
+    NEXT
+    pruefe(t + " leise auf dem tisch", farbe$(t, "leise"), farbe$(t, "tisch"), 4.5)
+    pruefe(t + " tinte auf dem tisch", farbe$(t, "tinte"), farbe$(t, "tisch"), 4.5)
+    pruefe(t + " leise auf leerer karte", farbe$(t, "leise"), farbe$(t, "leerkarte"), 4.5)
+    ' Linien, Streifen, Rahmen: sichtbar
+    FOR EACH n IN ["ast", "ehe", "akzent", "g_m", "g_f"]
+        pruefe(t + " " + n + " auf dem tisch", farbe$(t, n), farbe$(t, "tisch"), 3)
+    NEXT
+    pruefe(t + " astleer auf dem tisch", farbe$(t, "astleer"), farbe$(t, "tisch"), 1.5)
+    ' links und rechts
+    FOR EACH n IN ["navtext", "leise", "akzent"]
+        pruefe(t + " " + n + " links", farbe$(t, n), farbe$(t, "nav"), 4.5)
+    NEXT
+    FOR EACH n IN SPLIT$(BEREICHE, " ")
+        pruefe(t + " kopf " + n, kopfSchrift$(t, n), kopfGrund$(t, n), 4.5)
+        pruefe(t + " text " + n, farbe$(t, "navtext"), feldGrund$(t, n), 4.5)
+        pruefe(t + " leise " + n, farbe$(t, "leise"), feldGrund$(t, n), 4.5)
+        pruefe(t + " zwischentitel " + n, farbe$(t, "b_" + n), feldGrund$(t, n), 4.5)
+    NEXT
+    pruefe(t + " fehler auf der seite", farbe$(t, "fehler"), farbe$(t, "seite"), 4.5)
+    pruefe(t + " rahmentext", farbe$(t, "rahmentext"), farbe$(t, "rahmen"), 4.5)
+    pruefe(t + " rahmenleise", farbe$(t, "rahmenleise"), farbe$(t, "rahmen"), 4.5)
+NEXT
+PRINT "zu schwach: "; schwach
+
+SUB pruefe(was AS STRING, vorn AS STRING, grund AS STRING, mindestens AS FLOAT)
+    IF kontrast(vorn, grund) < mindestens THEN
+        PRINT was; ": "; FORMAT$(kontrast(vorn, grund), "%.2f")
+        schwach = schwach + 1
+    END IF
+END SUB
+--- datei ag.dh
+IMPORT "{sammlung}/../../../ansicht/farben.dh"
+--- erwartet
+zu schwach: 0
+
+=== das css passt zu beiden themen
+IMPORT "ag.dh"
+DIM c AS STRING = stilCss$()
+PRINT INSTR(c, ".papier ") >= 0; " "; INSTR(c, ".nacht ") >= 0; " "; INSTR(c, "#ff00ff") < 0
+--- datei ag.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+TRUE TRUE TRUE

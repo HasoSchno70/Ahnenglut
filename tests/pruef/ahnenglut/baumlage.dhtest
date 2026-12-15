@@ -1,0 +1,123 @@
+' Die Lage des Baums: keine Karte ueber einer anderen, fuer jede Person der
+' Beispielfamilie in jeder Art; Eltern ueber den Kindern; leere Plaetze;
+' bei zwei Ehen stehen die Kinder unter dem richtigen Partner.
+
+=== nie zwei karten uebereinander
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM art AS STRING
+DIM hoch AS BOOLEAN
+DIM faelle AS INTEGER = 0
+DIM schlecht AS INTEGER = 0
+FOR EACH art IN ["ahnen", "nachfahren", "sanduhr"]
+    FOR EACH hoch IN [TRUE, FALSE]
+        DIM p AS Person
+        FOR EACH p IN b.personen
+            DIM bild AS Baumbild = baumAnordnen(b, p, art, hoch, 6, 6)
+            faelle = faelle + 1
+            IF ueberlappungen(bild) > 0 THEN
+                schlecht = schlecht + 1
+                PRINT art; " "; hoch; " "; vollerName$(p); ": "; ueberlappungen(bild)
+            END IF
+        NEXT
+    NEXT
+NEXT
+PRINT faelle; " Baeume, "; schlecht; " mit Ueberlappungen"
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+174 Baeume, 0 mit Ueberlappungen
+
+=== wie viele karten
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM lena AS Person = wer(b, "Lena Brenner")
+PRINT "ahnen 4: "; LEN(baumAnordnen(b, lena, "ahnen", TRUE, 4, 0).kaestchen)
+PRINT "ahnen 1: "; LEN(baumAnordnen(b, lena, "ahnen", TRUE, 1, 0).kaestchen)
+PRINT "nachfahren 2: "; LEN(baumAnordnen(b, lena, "nachfahren", TRUE, 0, 2).kaestchen)
+PRINT "nachfahren 0: "; LEN(baumAnordnen(b, lena, "nachfahren", TRUE, 0, 0).kaestchen)
+PRINT "sanduhr 4/2: "; LEN(baumAnordnen(b, lena, "sanduhr", TRUE, 4, 2).kaestchen)
+DIM leer AS INTEGER = 0
+DIM ka AS Kaestchen
+DIM bild AS Baumbild = baumAnordnen(b, lena, "ahnen", TRUE, 4, 0)
+FOR EACH ka IN bild.kaestchen
+    IF ka.person = "" THEN
+        leer = leer + 1
+        PRINT "leer: "; IIF(ka.geschlecht = "M", "Vater", "Mutter"); " von "; vollerName$(personVon(b, ka.bezug)); ", Nr. "; ka.nr
+    END IF
+NEXT
+PRINT "ohne Personen: "; LEN(baumAnordnen(b, NIL, "sanduhr", TRUE, 4, 2).kaestchen)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+ahnen 4: 29
+ahnen 1: 3
+nachfahren 2: 4
+nachfahren 0: 2
+sanduhr 4/2: 32
+leer: Vater von Gertrud Vogel, Nr. 14
+leer: Vater von Otto Schulz, Nr. 20
+leer: Mutter von Otto Schulz, Nr. 21
+leer: Vater von Martha Lange, Nr. 22
+leer: Mutter von Martha Lange, Nr. 23
+leer: Vater von Karl Kühn, Nr. 24
+leer: Mutter von Karl Kühn, Nr. 25
+leer: Vater von Frieda Ritter, Nr. 26
+leer: Mutter von Frieda Ritter, Nr. 27
+leer: Vater von Elisabeth Vogel, Nr. 30
+leer: Mutter von Elisabeth Vogel, Nr. 31
+ohne Personen: 0
+
+=== eltern ueber den kindern, liegend nebeneinander
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM lena AS Person = wer(b, "Lena Brenner")
+DIM bild AS Baumbild = baumAnordnen(b, lena, "sanduhr", TRUE, 4, 2)
+DIM l AS Kaestchen = kastenVon(bild, lena.id)
+DIM v AS Kaestchen = kastenVon(bild, vaterVon(b, lena).id)
+DIM m AS Kaestchen = kastenVon(bild, mutterVon(b, lena).id)
+DIM k AS Kaestchen = kastenVon(bild, wer(b, "Emil Wagner").id)
+PRINT "hoch: Vater ueber Lena "; v.y + v.h < l.y; ", Vater links der Mutter "; v.x + v.b < m.x; ", Lena zwischen beiden "; v.x < l.x + l.b / 2 AND l.x + l.b / 2 < m.x + m.b; ", Sohn darunter "; k.y > l.y + l.h
+bild = baumAnordnen(b, lena, "ahnen", FALSE, 4, 2)
+l = kastenVon(bild, lena.id)
+v = kastenVon(bild, vaterVon(b, lena).id)
+PRINT "liegend ahnen: Vater rechts "; v.x > l.x + l.b
+bild = baumAnordnen(b, lena, "sanduhr", FALSE, 4, 2)
+l = kastenVon(bild, lena.id)
+v = kastenVon(bild, vaterVon(b, lena).id)
+k = kastenVon(bild, wer(b, "Emil Wagner").id)
+PRINT "liegend sanduhr: Vater links "; v.x + v.b < l.x; ", Sohn rechts "; k.x > l.x + l.b
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+hoch: Vater ueber Lena TRUE, Vater links der Mutter TRUE, Lena zwischen beiden TRUE, Sohn darunter TRUE
+liegend ahnen: Vater rechts TRUE
+liegend sanduhr: Vater links TRUE, Sohn rechts TRUE
+
+=== zwei ehen: die kinder unter dem richtigen partner
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM g AS Person = wer(b, "Georg Adam Brenner")
+DIM bild AS Baumbild = baumAnordnen(b, g, "nachfahren", TRUE, 0, 1)
+DIM name AS STRING
+FOR EACH name IN ["Georg Adam Brenner", "Maria Elisabeth Hartung", "Dorothea Kirchner", "Johann Georg Brenner", "Karl Brenner"]
+    DIM ka AS Kaestchen = kastenVon(bild, wer(b, name).id)
+    PRINT name; ": "; ka.rolle; " x="; INT(ka.x)
+NEXT
+DIM mitte AS FLOAT = kastenVon(bild, g.id).x
+PRINT "Johann Georg auf der Seite von Maria Elisabeth: "; (kastenVon(bild, wer(b, "Johann Georg Brenner").id).x > mitte) = (kastenVon(bild, wer(b, "Maria Elisabeth Hartung").id).x > mitte)
+PRINT "Karl auf der Seite von Dorothea: "; (kastenVon(bild, wer(b, "Karl Brenner").id).x > mitte) = (kastenVon(bild, wer(b, "Dorothea Kirchner").id).x > mitte)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Georg Adam Brenner: fokus x=-92
+Maria Elisabeth Hartung: partner x=122
+Dorothea Kirchner: partner x=-306
+Johann Georg Brenner: nachfahr x=-45
+Karl Brenner: nachfahr x=-247
+Johann Georg auf der Seite von Maria Elisabeth: TRUE
+Karl auf der Seite von Dorothea: TRUE

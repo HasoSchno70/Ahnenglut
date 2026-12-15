@@ -1,0 +1,24 @@
+' Gemeinsames der Faelle ohne Oberflaeche: die Rechenkerne von Ahnenglut
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datum.dh"
+IMPORT "../../../kern/stammbaum.dh"
+IMPORT "../../../kern/gedcom.dh"
+IMPORT "../../../kern/verwandt.dh"
+IMPORT "../../../kern/baumlage.dh"
+IMPORT "../../../kern/sicherung.dh"
+
+' Die Beispielfamilie, wie sie neben dem Programm liegt (BEISPIEL_GED setzt
+' die Datei ag.dh jedes Falls, sie kennt den Ort der Sammlung)
+FUNCTION beispiel() AS Stammbaum
+    RETURN gedcomLaden(BEISPIEL_GED)
+END FUNCTION
+
+' Eine Person nach ihrem vollen Namen
+FUNCTION wer(b AS Stammbaum, name AS STRING) AS Person
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        IF vollerName$(p) = name THEN RETURN p
+    NEXT
+    THROW "niemand heisst " + name
+END FUNCTION

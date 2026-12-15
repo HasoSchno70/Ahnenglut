@@ -1,0 +1,74 @@
+' Daten, wie man sie tippt, und wie sie in GEDCOM stehen: hin und zurueck,
+' die kurzen Jahre fuer Listen und Kaesten, das Alter, die Reihenfolge.
+
+=== eingaben werden zu gedcom und zurueck
+IMPORT "ag.dh"
+DIM e AS STRING
+FOR EACH e IN ["12.3.1850", "3.1850", "März 1850", "maerz 1850", "1850", "um 1850", "ca. 1850", "errechnet 1850", "geschätzt 1850", "vor 1945", "nach 1880", "ab 1900", "bis 1920", "zwischen 1850 und 1855", "1850-1855", "von 1850 bis 1860", "12 MAR 1850", "1850-03-12", "10.3.1700 (jul.)", "1850 (laut Kirchenbuch)"]
+    DIM g AS STRING = datumAusEingabe$(e)
+    PRINT e; " -> "; g; " -> "; datumAnzeige$(g); " | "; datumAusEingabe$(datumAnzeige$(g)) = g
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+12.3.1850 -> 12 MAR 1850 -> 12.03.1850 | TRUE
+3.1850 -> MAR 1850 -> März 1850 | TRUE
+März 1850 -> MAR 1850 -> März 1850 | TRUE
+maerz 1850 -> MAR 1850 -> März 1850 | TRUE
+1850 -> 1850 -> 1850 | TRUE
+um 1850 -> ABT 1850 -> um 1850 | TRUE
+ca. 1850 -> ABT 1850 -> um 1850 | TRUE
+errechnet 1850 -> CAL 1850 -> errechnet 1850 | TRUE
+geschätzt 1850 -> EST 1850 -> geschätzt 1850 | TRUE
+vor 1945 -> BEF 1945 -> vor 1945 | TRUE
+nach 1880 -> AFT 1880 -> nach 1880 | TRUE
+ab 1900 -> FROM 1900 -> von 1900 | TRUE
+bis 1920 -> TO 1920 -> bis 1920 | TRUE
+zwischen 1850 und 1855 -> BET 1850 AND 1855 -> zwischen 1850 und 1855 | TRUE
+1850-1855 -> BET 1850 AND 1855 -> zwischen 1850 und 1855 | TRUE
+von 1850 bis 1860 -> FROM 1850 TO 1860 -> von 1850 bis 1860 | TRUE
+12 MAR 1850 -> 12 MAR 1850 -> 12.03.1850 | TRUE
+1850-03-12 -> 12 MAR 1850 -> 12.03.1850 | TRUE
+10.3.1700 (jul.) -> @#DJULIAN@ 10 MAR 1700 -> 10.03.1700 (julianisch) | TRUE
+1850 (laut Kirchenbuch) -> INT 1850 (laut Kirchenbuch) -> 1850 (laut Kirchenbuch) | TRUE
+
+=== was nicht verstanden wird, bleibt als text
+IMPORT "ag.dh"
+DIM e AS STRING
+FOR EACH e IN ["31.2.1850", "29.2.1900", "29.2.2000", "Sommer 1850", "13.13.1850", "", "  "]
+    PRINT "["; e; "] -> ["; datumAusEingabe$(e); "] "; datumVerstanden(e); " ["; datumAnzeige$(datumAusEingabe$(e)); "]"
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+[31.2.1850] -> [(31.2.1850)] FALSE [31.2.1850]
+[29.2.1900] -> [(29.2.1900)] FALSE [29.2.1900]
+[29.2.2000] -> [29 FEB 2000] TRUE [29.02.2000]
+[Sommer 1850] -> [(Sommer 1850)] FALSE [Sommer 1850]
+[13.13.1850] -> [(13.13.1850)] FALSE [13.13.1850]
+[] -> [] TRUE []
+[  ] -> [] TRUE []
+
+=== kurze jahre, alter, reihenfolge
+IMPORT "ag.dh"
+DIM g AS STRING
+FOR EACH g IN ["12 MAR 1850", "ABT 1900", "BEF 1945", "AFT 1880", "BET 1850 AND 1855", "(Sommer 1850)", ""]
+    PRINT "["; g; "] ["; kurzJahr$(g); "] | "; datumJahr(g); " | "; datumGenau(g)
+NEXT
+PRINT "["; alter$("12 MAR 1850", "11 MAR 1919"); "] ["; alter$("12 MAR 1850", "12 MAR 1919"); "] ["; alter$("ABT 1850", "1920"); "] ["; alter$("", "1920"); "] ["; alter$("1920", "1850"); "]"
+PRINT datumSchluessel("12 MAR 1850") < datumSchluessel("13 MAR 1850"); " "; datumSchluessel("MAR 1850") < datumSchluessel("12 MAR 1850"); " "; datumSchluessel("1849") < datumSchluessel("JAN 1850"); " "; datumSchluessel("")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+[12 MAR 1850] [1850] | 1850 | TRUE
+[ABT 1900] [~1900] | 1900 | FALSE
+[BEF 1945] [vor 1945] | 1945 | FALSE
+[AFT 1880] [nach 1880] | 1880 | FALSE
+[BET 1850 AND 1855] [~1850] | 1850 | FALSE
+[(Sommer 1850)] [] | 0 | FALSE
+[] [] | 0 | FALSE
+[68 Jahre] [69 Jahre] [ca. 70 Jahre] [] []
+TRUE TRUE TRUE 0

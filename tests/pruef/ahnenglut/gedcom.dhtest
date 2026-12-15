@@ -1,0 +1,117 @@
+' GEDCOM 5.5.1 lesen und schreiben: die Beispielfamilie, verlustfrei hin und
+' zurueck, Fortsetzungszeilen, ANSEL und Windows-1252, was nicht passt.
+
+=== die beispielfamilie
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+PRINT LEN(b.personen); " Personen, "; LEN(b.familien); " Familien, "; LEN(b.sonst); " sonst, Hinweise "; LEN(gedcomHinweise)
+PRINT "Stammperson "; vollerName$(personVon(b, b.stammperson)); ", Einsender "; b.einsender
+DIM p AS Person = personVon(b, "I15")
+PRINT vollerName$(p); " | "; lebensjahre$(p); " | "; ereignisZeile$(p.ereignisse, "BIRT"); " | "; ereignisZeile$(p.ereignisse, "DEAT")
+PRINT "Eltern: "; vollerName$(vaterVon(b, p)); " und "; vollerName$(mutterVon(b, p))
+PRINT "Kinder: "; LEN(alleKinder(b, p)); ", Geschwister: "; LEN(geschwisterVon(b, p))
+DIM g AS Person = wer(b, "Georg Adam Brenner")
+PRINT "Ehen von Georg Adam: "; LEN(eigeneFamilien(b, g)); " ("; vollerName$(partnerVon(b, g)[0]); ", "; vollerName$(partnerVon(b, g)[1]); ")"
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+29 Personen, 13 Familien, 3 sonst, Hinweise 0
+Stammperson Lena Brenner, Einsender @U1@
+Friedrich Wilhelm Brenner | 1898 – vor 1945 | * 12.03.1898 Gotha | † vor 1945
+Eltern: Johann Georg Brenner und Christiane Sauer
+Kinder: 1, Geschwister: 0
+Ehen von Georg Adam: 2 (Maria Elisabeth Hartung, Dorothea Kirchner)
+
+=== schreiben und wieder lesen ist dasselbe
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM eins AS STRING = gedcomText$(b, "15 DEC 2026", "")
+DIM c AS Stammbaum = gedcomLesen(eins)
+DIM zwei AS STRING = gedcomText$(c, "15 DEC 2026", "")
+PRINT "gleich: "; eins = zwei
+' was Ahnenglut nicht selbst bearbeitet, steht wieder darin
+DIM w AS STRING
+FOR EACH w IN ["2 SOUR @S1@", "3 PAGE ", "1 _UID ", "0 @R1@ REPO", "0 @S1@ SOUR", "1 _HOME @I1@", "1 CHAR UTF-8", "2 VERS 5.5.1", "0 TRLR"]
+    PRINT w; ": "; INSTR(eins, w) >= 0
+NEXT
+PRINT "CRLF: "; INSTR(eins, !"\r\n") >= 0; ", nacktes LF: "; INSTR(REPLACE$(eins, !"\r\n", ""), !"\n") >= 0
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+gleich: TRUE
+2 SOUR @S1@: TRUE
+3 PAGE : TRUE
+1 _UID : TRUE
+0 @R1@ REPO: TRUE
+0 @S1@ SOUR: TRUE
+1 _HOME @I1@: TRUE
+1 CHAR UTF-8: TRUE
+2 VERS 5.5.1: TRUE
+0 TRLR: TRUE
+CRLF: TRUE, nacktes LF: FALSE
+
+=== lange notizen, klammeraffen, namen mit zusatz
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM p AS Person = personAnlegen(b, "Johann Georg", "Brenner", "M")
+p.notiz = "Erste Zeile" + LF + "Zweite mit @ darin " + REPEAT$("x", 300) + " Ende"
+DIM t AS STRING = gedcomText$(b, "15 DEC 2026", "")
+DIM z AS STRING
+DIM laengste AS INTEGER = 0
+FOR EACH z IN SPLIT$(t, !"\r\n")
+    laengste = MAX(laengste, LEN(z))
+NEXT
+PRINT "laengste Zeile "; laengste <= 255; ", CONT "; INSTR(t, "2 CONT Zweite") >= 0; ", CONC "; INSTR(t, "2 CONC ") >= 0; ", @@ "; INSTR(t, "@@ darin") >= 0
+DIM c AS Stammbaum = gedcomLesen(t)
+PRINT "Notiz gleich: "; c.personen[0].notiz = p.notiz
+DIM d AS Stammbaum = gedcomLesen(!"0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Karl /von Brenner/ jr.\n1 SEX M\n0 TRLR\n")
+DIM k AS Person = d.personen[0]
+PRINT "["; k.vornamen; "] ["; k.nachname; "] "; INSTR(gedcomText$(d, "1 JAN 2027", ""), "1 NAME Karl /von Brenner/ jr.") >= 0
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+laengste Zeile TRUE, CONT TRUE, CONC TRUE, @@ TRUE
+Notiz gleich: TRUE
+[Karl] [von Brenner] TRUE
+
+=== ansel und windows-1252
+IMPORT "ag.dh"
+' ANSEL: das Zeichen fuer den Umlaut steht VOR dem Buchstaben (0xE8 = Trema)
+DIM a AS STRING = "0 HEAD" + !"\r\n" + "1 CHAR ANSEL" + !"\r\n" + "0 @I1@ INDI" + !"\r\n" + "1 NAME Gr" + CHR$(232) + "u" + "ber /M" + CHR$(232) + "uller/" + !"\r\n" + "0 TRLR" + !"\r\n"
+FILE_WRITE("ansel.ged", a, "cp1252")
+DIM b AS Stammbaum = gedcomLaden("ansel.ged")
+PRINT vollerName$(b.personen[0])
+DIM w AS STRING = "0 HEAD" + !"\r\n" + "1 CHAR ANSI" + !"\r\n" + "0 @I1@ INDI" + !"\r\n" + "1 NAME Jörg /Weiß/" + !"\r\n" + "0 TRLR" + !"\r\n"
+FILE_WRITE("ansi.ged", w, "cp1252")
+PRINT vollerName$(gedcomLaden("ansi.ged").personen[0])
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Grüber Müller
+Jörg Weiß
+
+=== kaputte dateien
+IMPORT "ag.dh"
+DIM b AS Stammbaum = gedcomLesen(!"0 HEAD\n0 @I1@ INDI\n1 NAME Anna /Vogt/\n1 FAMC @F9@\n0 @F1@ FAM\n1 HUSB @I7@\n1 CHIL @I1@\n0 TRLR\n")
+PRINT LEN(b.personen); " "; LEN(b.familien); " Hinweise "; LEN(gedcomHinweise)
+DIM h AS STRING
+FOR EACH h IN gedcomHinweise
+    PRINT h
+NEXT
+TRY
+    gedcomLesen("Das ist kein GEDCOM.")
+    PRINT "gelesen?"
+CATCH e
+    PRINT "Fehler: "; e
+END TRY
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+1 1 Hinweise 1
+Verweise ins Leere wurden übergangen: @F9@ (Familie, genannt bei @I1@), @I7@ (Person, genannt in @F1@)
+Fehler: Das ist keine GEDCOM-Datei: es fehlen Kopf (0 HEAD), Personen und Familien.

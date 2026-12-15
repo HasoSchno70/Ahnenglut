@@ -1,0 +1,47 @@
+' Ahnenglut als ganzes Programm mit GTK 3: es bedient sich selbst (--probe) an
+' einer Kopie der Beispielfamilie -- klicken, doppelklicken, einen fehlenden
+' Vater anlegen, Felder ausfuellen, suchen, als Bild sichern, von selbst
+' sichern, loeschen. Braucht GTK 3 (siehe README); die Daten liegen im Fallordner.
+
+=== die probe
+IMPORT "ag.dh"
+--- datei ag.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+AHNENGLUT_DATEN={fall}/daten
+AHNENGLUT_RUHE_MS=200
+--- argumente
+--probe
+{sammlung}/../../../beispiel/familie-brenner.ged
+--- erwartet
+probe: datei probe.ged
+probe: 29 Personen · 13 Familien
+probe: stammperson Lena Brenner
+probe: liste Personen (29)
+probe: karte Lena Brenner | Die Stammperson – von ihr aus wird gerechnet
+probe: ahnen: 29 Kaesten, 0 Ueberlappungen
+probe: nachfahren: 4 Kaesten, 0 Ueberlappungen
+probe: sanduhr: 32 Kaesten, 0 Ueberlappungen
+probe: liegend: 32 Kaesten, 0 Ueberlappungen
+probe: klick: gewaehlt Thomas Brenner, Mitte bleibt Lena Brenner
+probe: karte Thomas / Brenner | Vater von Lena Brenner
+probe: doppelklick: Mitte Thomas Brenner
+probe: leerer Kasten: Vater von Otto Schulz angelegt, 30 Personen · 14 Familien
+probe: im Baum: ja
+probe: gesetzt: Anton Probe Glutmann | ~1790 – 1851 | ABT 1790 Ilmenau | 3 FEB 1851
+probe: alter Alter beim Tod: ca. 61 Jahre
+probe: taufe unklar: nicht verstanden – bleibt als Text stehen -> (Sommer 1790)
+probe: ehe: Petra ist Partnerin von Anton Probe Glutmann
+probe: ehen von Anton Probe Glutmann: 2, 31 Personen · 15 Familien
+probe: suche: Personen (4 von 31)
+probe: ohne suche: Personen (31)
+probe: bild png: ja
+probe: bild svg: ja
+probe: bild pdf: ja
+probe: ahnen nach dem Bild: 3 Kaesten
+probe: gesichert: ja, Datum ja
+probe: sicherung: 1
+probe: wieder gelesen: 31 Personen, 15 Familien
+probe: geloescht: 30 Personen · 13 Familien, gewaehlt Petra
+probe: thema nacht
+probe: ende

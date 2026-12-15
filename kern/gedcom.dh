@@ -302,6 +302,7 @@ END FUNCTION
 
 ' Aus dem Text einer GEDCOM-Datei; Hinweise in gedcomHinweise
 FUNCTION gedcomLesen(text AS STRING) AS Stammbaum
+    gedcomHinweise = []
     RETURN gedcomAusZeilen(SPLIT$(nurLF$(text), LF))
 END FUNCTION
 
@@ -339,10 +340,43 @@ FUNCTION gedcomAusZeilen(zeilen AS ARRAY OF STRING) AS Stammbaum
             ARRAY_PUSH(b.sonst, r)
         END IF
     NEXT
-    IF NOT hatKopf AND LEN(wurzeln) > 0 THEN ARRAY_PUSH(gedcomHinweise, "Der Datei fehlt der Kopf (0 HEAD) -- vielleicht ist sie keine GEDCOM-Datei.")
+    IF NOT hatKopf AND LEN(b.personen) = 0 AND LEN(b.familien) = 0 THEN THROW "Das ist keine GEDCOM-Datei: es fehlen Kopf (0 HEAD), Personen und Familien."
+    IF NOT hatKopf THEN ARRAY_PUSH(gedcomHinweise, "Der Datei fehlt der Kopf (0 HEAD) -- vielleicht ist sie keine GEDCOM-Datei.")
+    verweiseMelden(b)
     verweiseAbgleichen(b)
     RETURN b
 END FUNCTION
+
+' Was auf eine Person oder Familie zeigt, die es nicht gibt, faellt beim
+' Abgleichen weg -- hier wird es vorher gesagt
+SUB verweiseMelden(b AS Stammbaum)
+    nummernNeu(b)
+    DIM fehlt AS ARRAY OF STRING
+    DIM p AS Person
+    DIM id AS STRING
+    FOR EACH p IN b.personen
+        FOR EACH id IN p.elternFam
+            IF familieVon(b, id) = NIL THEN nichtDoppelt(fehlt, "@" + id + "@ (Familie, genannt bei @" + p.id + "@)")
+        NEXT
+        FOR EACH id IN p.eigeneFam
+            IF familieVon(b, id) = NIL THEN nichtDoppelt(fehlt, "@" + id + "@ (Familie, genannt bei @" + p.id + "@)")
+        NEXT
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        FOR EACH id IN [f.mann, f.frau]
+            IF id <> "" AND personVon(b, id) = NIL THEN nichtDoppelt(fehlt, "@" + id + "@ (Person, genannt in @" + f.id + "@)")
+        NEXT
+        FOR EACH id IN f.kinder
+            IF personVon(b, id) = NIL THEN nichtDoppelt(fehlt, "@" + id + "@ (Person, genannt in @" + f.id + "@)")
+        NEXT
+    NEXT
+    IF LEN(fehlt) = 0 THEN RETURN
+    DIM t AS STRING = "Verweise ins Leere wurden übergangen: " + fehlt[0]
+    IF LEN(fehlt) > 1 THEN t = t + ", " + fehlt[1]
+    IF LEN(fehlt) > 2 THEN t = t + " und " + STR$(LEN(fehlt) - 2) + " weitere"
+    ARRAY_PUSH(gedcomHinweise, t)
+END SUB
 
 ' Eine Datei von der Platte, in welcher Kodierung auch immer
 FUNCTION gedcomLaden(pfad AS STRING) AS Stammbaum
@@ -418,7 +452,13 @@ END SUB
 
 SUB personSchreiben(aus AS ARRAY OF STRING, p AS Person)
     zeileSchreiben(aus, 0, "@" + p.id + "@", "INDI", "")
-    zeileSchreiben(aus, 1, "", "NAME", einfach$(gedText$(p.vornamen) + " /" + gedText$(p.nachname) + "/"))
+    ' ein Zusatz ("jun.") steht auch in der Zeile selbst, nicht nur als NSFX darunter
+    DIM zusatz AS STRING = ""
+    DIM n AS Knoten
+    FOR EACH n IN p.nameFremd
+        IF n.tag = "NSFX" AND zusatz = "" THEN zusatz = n.wert
+    NEXT
+    zeileSchreiben(aus, 1, "", "NAME", einfach$(gedText$(p.vornamen) + " /" + gedText$(p.nachname) + "/ " + zusatz))
     IF p.vornamen <> "" THEN zeileSchreiben(aus, 2, "", "GIVN", gedText$(p.vornamen))
     IF p.nachname <> "" THEN zeileSchreiben(aus, 2, "", "SURN", gedText$(p.nachname))
     DIM c AS Knoten
