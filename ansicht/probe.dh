@@ -582,6 +582,35 @@ FUNCTION probeWeiter() AS BOOLEAN
             druckZeigen("ahnen")
             pz("zurück zur Ahnenliste: Generationen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dGenZeile, "visible")) + " | Schutz zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dSchutz, "visible")))
             artSetzen("sanduhr")
+        CASE 40
+            ' Statistik: die Zahlen des Stammbaums, wie er jetzt ist
+            GTK_SET_CHECKED(kStatistik, TRUE)
+            pz("statistik: " + mitte + " | " + GTK_GET_TEXT$(statSumme) + " | " + GTK_GET_TEXT$(statUnter))
+            pz("Nachnamen: " + probeZaehlung$(statistik.nachnamen) + " | Orte: " + probeZaehlung$(statistik.orteTop))
+            pz("Ahnen: " + probeZaehlung$(statistik.ahnen) + " | am ältesten: " + vollerName$(personVon(b, statistik.aeltester)))
+        CASE 41
+            GTK_SNAPSHOT(statSeite, datenOrdner + "/statistik.png")
+            ' ein Name sucht in der Liste, ein Ort zeigt die Seite Orte
+            karteTun("statname:Kühn")
+            pz("Name: Suche „" + GTK_GET_TEXT$(suchFeld) + "“, Liste zu sehen " + STR$(listeAn) + " | " + GTK_GET_TEXT$(statusLinks))
+            karteTun("statort:Arnstadt")
+            pz("Ort: " + mitte + " | Suche „" + GTK_GET_TEXT$(oSuche) + "“")
+            GTK_SET_TEXT(oSuche, "")
+            GTK_SET_TEXT(suchFeld, "")
+            GTK_SET_CHECKED(kStatistik, TRUE)
+            karteTun("statperson:" + statistik.aeltester)
+            pz("Person: " + vollerName$(gewaehlte()))
+            ' eine neue Person mit Geburt und Tod: die Zahlen ziehen nach
+            personNeu()
+            GTK_SET_TEXT(eVornamen, "Ottilie")
+            GTK_SET_TEXT(eNachname, "Kühn")
+            GTK_SET_SELECTED(dGeschlecht, 1)
+            GTK_SET_TEXT(eDatum[0], "3.3.1850")
+            GTK_SET_TEXT(eDatum[2], "4.4.1949")
+        CASE 42
+            pz("nachgezogen: " + GTK_GET_TEXT$(statSumme) + " | Nachnamen: " + probeZaehlung$(statistik.nachnamen) + " | am ältesten: " + vollerName$(personVon(b, statistik.aeltester)) + " mit " + STR$(statistik.aeltesterJahre))
+            personEntfernen(wahlId)
+            artSetzen("sanduhr")
         CASE ELSE
             pz("ende")
             beenden()
@@ -598,6 +627,16 @@ FUNCTION probeLuecke(anfang AS STRING) AS INTEGER
         IF LEFT$(forschLuecken[i].text, LEN(anfang)) = anfang THEN RETURN i
     NEXT
     RETURN -1
+END FUNCTION
+
+' Eine Liste aus der Statistik: "Brenner 10, Kühn 3"
+FUNCTION probeZaehlung$(liste AS ARRAY OF Zaehlung) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM z AS Zaehlung
+    FOR EACH z IN liste
+        ARRAY_PUSH(aus, z.wort + " " + STR$(z.anzahl))
+    NEXT
+    RETURN JOIN$(aus, ", ")
 END FUNCTION
 
 ' Was die Karte an Aufgaben zeigt

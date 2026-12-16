@@ -1,0 +1,344 @@
+' Ahnenglut -- Zahlen ueber den Stammbaum
+'
+' Wie viele Personen, Familien, Orte und Quellen; die haeufigsten Namen und
+' Orte; wie alt die Menschen wurden (nach dem Jahrhundert ihrer Geburt), wie
+' alt sie bei der ersten Heirat waren, wie viele Kinder eine Familie hatte;
+' in welchen Monaten geboren und gestorben wurde; und wie vollstaendig die
+' Ahnen der Stammperson sind (Generation fuer Generation, mit Ahnenschwund).
+'
+' Gerechnet wird nur mit Angaben, die genau genug sind: ein Alter nur, wenn
+' Geburt und Tod (oder Taufe und Begraebnis) auf ein Jahr genau bekannt sind,
+' ein Monat nur, wenn er dasteht.
+'
+' Ohne Oberflaeche; braucht stammbaum, datum, kalender, pruefung und verwandt.
+
+CONST STATISTIK_TOP = 10            ' so viele Namen und Orte je Liste
+CONST STATISTIK_GENERATIONEN = 10   ' so weit wird die Vollstaendigkeit gezeigt
+CONST GENAU_GENUG = 400             ' Tage: so schmal muss eine Spanne sein
+
+CLASS Zaehlung
+    DIM wort AS STRING
+    DIM anzahl AS INTEGER
+    DIM wert AS FLOAT               ' ein Mittelwert, wo es einen gibt
+    SUB Init(w AS STRING, n AS INTEGER)
+        wort = w
+        anzahl = n
+    END SUB
+END CLASS
+
+CLASS Statistik
+    DIM personen AS INTEGER
+    DIM maenner AS INTEGER
+    DIM frauen AS INTEGER
+    DIM familien AS INTEGER
+    DIM orte AS INTEGER
+    DIM quellen AS INTEGER
+    DIM medien AS INTEGER
+    DIM vonJahr AS INTEGER          ' das frueheste Jahr, 0 = keins
+    DIM bisJahr AS INTEGER
+    DIM nachnamen AS ARRAY OF Zaehlung
+    DIM vornamenM AS ARRAY OF Zaehlung
+    DIM vornamenF AS ARRAY OF Zaehlung
+    DIM orteTop AS ARRAY OF Zaehlung
+    DIM alter AS ARRAY OF Zaehlung  ' je Jahrhundert: wort "1800", anzahl Personen, wert Jahre
+    DIM aeltester AS STRING         ' die Person mit dem hoechsten Alter (Id)
+    DIM aeltesterJahre AS INTEGER
+    DIM heiratM AS Zaehlung         ' anzahl Maenner, wert Jahre im Mittel
+    DIM heiratF AS Zaehlung
+    DIM kinder AS Zaehlung          ' anzahl Familien mit Kindern, wert Kinder im Mittel
+    DIM meisteKinder AS STRING      ' die Familie mit den meisten Kindern
+    DIM meisteKinderZahl AS INTEGER
+    DIM geburtMonat AS ARRAY OF INTEGER
+    DIM todMonat AS ARRAY OF INTEGER
+    DIM ahnen AS ARRAY OF Zaehlung  ' je Generation: anzahl bekannt, wert moeglich
+    DIM ahnenPlaetze AS INTEGER     ' alle Plaetze in der Ahnenliste ...
+    DIM ahnenPersonen AS INTEGER    ' ... und wie viele verschiedene Menschen
+END CLASS
+
+' --- Zaehlen ----------------------------------------------------------------------
+
+' Zaehlt ein Wort; der Schluessel vergleicht ohne Gross/klein, gezeigt wird die
+' Schreibweise, die zuerst kam
+SUB zaehlen(n AS MAP OF INTEGER, zeig AS MAP OF STRING, schluessel AS STRING, wort AS STRING)
+    IF schluessel = "" THEN RETURN
+    IF MAPHAS(n, schluessel) THEN
+        n[schluessel] = n[schluessel] + 1
+    ELSE
+        n[schluessel] = 1
+        zeig[schluessel] = wort
+    END IF
+END SUB
+
+' Die haeufigsten: nach Anzahl, bei Gleichstand nach dem Alphabet
+FUNCTION haeufigste(n AS MAP OF INTEGER, zeig AS MAP OF STRING, wie AS INTEGER) AS ARRAY OF Zaehlung
+    DIM schluessel AS ARRAY OF STRING
+    DIM k AS STRING
+    FOR EACH k IN MAPKEYS(n)
+        ARRAY_PUSH(schluessel, PADL$(STR$(1000000 - n[k]), 7, "0") + CHR$(SORT_FUGE) + sortierText$(zeig[k]) + CHR$(SORT_FUGE) + k)
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Zaehlung
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        IF LEN(aus) >= wie THEN EXIT FOR
+        DIM t AS ARRAY OF STRING = SPLIT$(s, CHR$(SORT_FUGE))
+        DIM schl AS STRING = t[LEN(t) - 1]
+        ARRAY_PUSH(aus, NEW Zaehlung(zeig[schl], n[schl]))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Ein Datum, das genau genug ist: die Mitte seiner Spanne in Tagen, sonst -1
+' ("vor 1900" ist eine Spanne ohne Anfang -- breit genug, um herauszufallen)
+FUNCTION genauerTag(s AS ARRAY OF INTEGER) AS INTEGER
+    IF LEN(s) < 2 THEN RETURN -1
+    IF s[1] - s[0] > GENAU_GENUG THEN RETURN -1
+    RETURN (s[0] + s[1]) \ 2
+END FUNCTION
+
+' Der Monat eines Ereignisses, 0 = steht nicht da oder ist ungefaehr
+FUNCTION monatVon(liste AS ARRAY OF Ereignis, art AS STRING) AS INTEGER
+    DIM ged AS STRING = ereignisDatum$(liste, art)
+    IF NOT datumGenau(ged) THEN RETURN 0
+    DIM d AS ARRAY OF INTEGER = erstesDatum(ged)
+    IF LEN(d) < 3 THEN RETURN 0
+    RETURN d[1]
+END FUNCTION
+
+' Der Ort ohne Zusatz: "Gotha, St. Margarethen" -> "Gotha"
+FUNCTION ortKurz$(ort AS STRING) AS STRING
+    RETURN TRIM$(SPLIT$(ort + ",", ",")[0])
+END FUNCTION
+
+' --- Rechnen ----------------------------------------------------------------------
+
+FUNCTION statistikRechnen(b AS Stammbaum, stamm AS Person) AS Statistik
+    DIM s AS Statistik = NEW Statistik()
+    s.personen = LEN(b.personen)
+    s.familien = LEN(b.familien)
+    s.quellen = LEN(b.quellen)
+    s.medien = LEN(b.medien)
+    s.geburtMonat = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    s.todMonat = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    s.heiratM = NEW Zaehlung("Männer", 0)
+    s.heiratF = NEW Zaehlung("Frauen", 0)
+    s.kinder = NEW Zaehlung("Familien", 0)
+
+    DIM nn AS MAP OF INTEGER
+    DIM nz AS MAP OF STRING
+    DIM vm AS MAP OF INTEGER
+    DIM vmz AS MAP OF STRING
+    DIM vf AS MAP OF INTEGER
+    DIM vfz AS MAP OF STRING
+    DIM jahrhundert AS MAP OF INTEGER       ' "1800" -> Personen
+    DIM jahrhundertSumme AS MAP OF FLOAT    ' "1800" -> Summe der Jahre
+    DIM heiratSummeM AS FLOAT = 0
+    DIM heiratSummeF AS FLOAT = 0
+
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        IF p.geschlecht = "M" THEN s.maenner = s.maenner + 1
+        IF p.geschlecht = "F" THEN s.frauen = s.frauen + 1
+        ' Namen: der Geburtsname zaehlt (der Name der Familie, aus der sie kam)
+        DIM gn AS STRING = TRIM$(geburtsname$(p))
+        zaehlen(nn, nz, sortierText$(gn), gn)
+        ' der erste Vorname: "Johann Georg" zaehlt als Johann
+        DIM rn AS STRING = IIF(einfach$(p.vornamen) = "", "", SPLIT$(einfach$(p.vornamen), " ")[0])
+        IF p.geschlecht = "M" THEN zaehlen(vm, vmz, sortierText$(rn), rn)
+        IF p.geschlecht = "F" THEN zaehlen(vf, vfz, sortierText$(rn), rn)
+        ' Jahre
+        DIM e AS Ereignis
+        FOR EACH e IN p.ereignisse
+            DIM j AS INTEGER = datumJahr(e.datum)
+            IF j > 0 THEN
+                IF s.vonJahr = 0 OR j < s.vonJahr THEN s.vonJahr = j
+                IF j > s.bisJahr THEN s.bisJahr = j
+            END IF
+        NEXT
+        ' Monate
+        DIM gm AS INTEGER = monatVon(p.ereignisse, "BIRT")
+        IF gm = 0 THEN gm = monatVon(p.ereignisse, "CHR")
+        IF gm > 0 THEN s.geburtMonat[gm - 1] = s.geburtMonat[gm - 1] + 1
+        DIM tm AS INTEGER = monatVon(p.ereignisse, "DEAT")
+        IF tm = 0 THEN tm = monatVon(p.ereignisse, "BURI")
+        IF tm > 0 THEN s.todMonat[tm - 1] = s.todMonat[tm - 1] + 1
+        ' das Alter beim Tod, nach dem Jahrhundert der Geburt
+        DIM gt AS INTEGER = genauerTag(geburtSpanne(p))
+        DIM tt AS INTEGER = genauerTag(todSpanne(p))
+        IF gt >= 0 AND tt >= gt THEN
+            DIM jahre AS FLOAT = (tt - gt) / TAGE_JAHR
+            IF jahre < 125 THEN
+                DIM jh AS STRING = STR$((ausTagGregor(gt)[2] \ 100) * 100)
+                IF MAPHAS(jahrhundert, jh) THEN
+                    jahrhundert[jh] = jahrhundert[jh] + 1
+                    jahrhundertSumme[jh] = jahrhundertSumme[jh] + jahre
+                ELSE
+                    jahrhundert[jh] = 1
+                    jahrhundertSumme[jh] = jahre
+                END IF
+                IF INT(jahre) > s.aeltesterJahre OR s.aeltester = "" THEN
+                    s.aeltester = p.id
+                    s.aeltesterJahre = INT(jahre)
+                END IF
+            END IF
+        END IF
+        ' das Alter bei der ersten Heirat
+        IF gt >= 0 THEN
+            DIM erste AS INTEGER = -1
+            DIM f AS Familie
+            FOR EACH f IN eigeneFamilien(b, p)
+                DIM ht AS INTEGER = genauerTag(spanneVon(f.ereignisse, "MARR"))
+                IF ht >= 0 AND (erste < 0 OR ht < erste) THEN erste = ht
+            NEXT
+            IF erste > gt THEN
+                DIM hj AS FLOAT = (erste - gt) / TAGE_JAHR
+                IF hj >= 12 AND hj < 90 THEN
+                    IF p.geschlecht = "M" THEN
+                        s.heiratM.anzahl = s.heiratM.anzahl + 1
+                        heiratSummeM = heiratSummeM + hj
+                    ELSEIF p.geschlecht = "F" THEN
+                        s.heiratF.anzahl = s.heiratF.anzahl + 1
+                        heiratSummeF = heiratSummeF + hj
+                    END IF
+                END IF
+            END IF
+        END IF
+    NEXT
+    s.nachnamen = haeufigste(nn, nz, STATISTIK_TOP)
+    s.vornamenM = haeufigste(vm, vmz, STATISTIK_TOP)
+    s.vornamenF = haeufigste(vf, vfz, STATISTIK_TOP)
+    IF s.heiratM.anzahl > 0 THEN s.heiratM.wert = heiratSummeM / s.heiratM.anzahl
+    IF s.heiratF.anzahl > 0 THEN s.heiratF.wert = heiratSummeF / s.heiratF.anzahl
+
+    ' das Alter je Jahrhundert, das frueheste zuerst
+    DIM jhs AS ARRAY OF STRING = MAPKEYS(jahrhundert)
+    SORT(jhs)
+    DIM jk AS STRING
+    FOR EACH jk IN jhs
+        DIM z AS Zaehlung = NEW Zaehlung(jk, jahrhundert[jk])
+        z.wert = jahrhundertSumme[jk] / jahrhundert[jk]
+        ARRAY_PUSH(s.alter, z)
+    NEXT
+
+    ' Orte: wo etwas geschah, ohne den Zusatz nach dem Komma
+    DIM on AS MAP OF INTEGER
+    DIM oz AS MAP OF STRING
+    DIM st AS OrtStelle
+    FOR EACH st IN alleStellen(b)
+        DIM ok AS STRING = ortKurz$(st.ereignis.ort)
+        zaehlen(on, oz, sortierText$(ok), ok)
+    NEXT
+    s.orte = LEN(MAPKEYS(on))
+    s.orteTop = haeufigste(on, oz, STATISTIK_TOP)
+
+    ' Kinder je Familie (nur Familien mit Kindern)
+    DIM summeKinder AS INTEGER = 0
+    DIM fa AS Familie
+    FOR EACH fa IN b.familien
+        DIM nk AS INTEGER = LEN(fa.kinder)
+        IF nk > 0 THEN
+            s.kinder.anzahl = s.kinder.anzahl + 1
+            summeKinder = summeKinder + nk
+            IF nk > s.meisteKinderZahl THEN
+                s.meisteKinderZahl = nk
+                s.meisteKinder = fa.id
+            END IF
+        END IF
+    NEXT
+    IF s.kinder.anzahl > 0 THEN s.kinder.wert = summeKinder / s.kinder.anzahl
+
+    ' die Ahnen der Stammperson: je Generation bekannt von moeglich
+    IF stamm <> NIL THEN
+        DIM liste AS ARRAY OF Ahn = ahnenliste(b, stamm, STATISTIK_GENERATIONEN)
+        DIM verschieden AS MAP OF BOOLEAN
+        DIM g AS INTEGER
+        DIM hoechste AS INTEGER = 1
+        DIM a AS Ahn
+        FOR EACH a IN liste
+            IF a.generation > hoechste THEN hoechste = a.generation
+        NEXT
+        FOR g = 1 TO hoechste
+            DIM zg AS Zaehlung = NEW Zaehlung(STR$(g), 0)
+            zg.wert = 2 ^ (g - 1)
+            ARRAY_PUSH(s.ahnen, zg)
+        NEXT
+        FOR EACH a IN liste
+            s.ahnen[a.generation - 1].anzahl = s.ahnen[a.generation - 1].anzahl + 1
+            verschieden[a.person.id] = TRUE
+        NEXT
+        s.ahnenPlaetze = LEN(liste)
+        s.ahnenPersonen = LEN(MAPKEYS(verschieden))
+    END IF
+    RETURN s
+END FUNCTION
+
+' --- In Worten ----------------------------------------------------------------------
+
+' "58 Jahre" -- gerundet
+FUNCTION jahreWort$(j AS FLOAT) AS STRING
+    DIM n AS INTEGER = INT(j + 0.5)
+    RETURN STR$(n) + IIF(n = 1, " Jahr", " Jahre")
+END FUNCTION
+
+' "2,4" -- eine Nachkommastelle, mit Komma
+FUNCTION kommaZahl$(x AS FLOAT) AS STRING
+    DIM z AS INTEGER = INT(x * 10 + 0.5)
+    RETURN STR$(z \ 10) + "," + STR$(z MOD 10)
+END FUNCTION
+
+' "18. Jh." fuer "1700"
+FUNCTION jahrhundertWort$(jh AS STRING) AS STRING
+    RETURN STR$(INT(VAL(jh)) \ 100 + 1) + ". Jh."
+END FUNCTION
+
+' Alles als Text (fuer die Pruefungen)
+FUNCTION statistikText$(b AS Stammbaum, s AS Statistik) AS STRING
+    DIM z AS ARRAY OF STRING
+    ARRAY_PUSH(z, STR$(s.personen) + " Personen (" + STR$(s.maenner) + " Männer, " + STR$(s.frauen) + " Frauen), " + STR$(s.familien) + " Familien, " + STR$(s.orte) + " Orte, " + STR$(s.quellen) + " Quellen, " + STR$(s.medien) + " Bilder und Dokumente")
+    IF s.vonJahr > 0 THEN ARRAY_PUSH(z, "von " + STR$(s.vonJahr) + " bis " + STR$(s.bisJahr))
+    DIM t AS Zaehlung
+    DIM teile AS ARRAY OF STRING
+    FOR EACH t IN s.nachnamen
+        ARRAY_PUSH(teile, t.wort + " " + STR$(t.anzahl))
+    NEXT
+    ARRAY_PUSH(z, "Nachnamen: " + JOIN$(teile, ", "))
+    teile = []
+    FOR EACH t IN s.vornamenM
+        ARRAY_PUSH(teile, t.wort + " " + STR$(t.anzahl))
+    NEXT
+    ARRAY_PUSH(z, "Männer: " + JOIN$(teile, ", "))
+    teile = []
+    FOR EACH t IN s.vornamenF
+        ARRAY_PUSH(teile, t.wort + " " + STR$(t.anzahl))
+    NEXT
+    ARRAY_PUSH(z, "Frauen: " + JOIN$(teile, ", "))
+    teile = []
+    FOR EACH t IN s.orteTop
+        ARRAY_PUSH(teile, t.wort + " " + STR$(t.anzahl))
+    NEXT
+    ARRAY_PUSH(z, "Orte: " + JOIN$(teile, ", "))
+    teile = []
+    FOR EACH t IN s.alter
+        ARRAY_PUSH(teile, jahrhundertWort$(t.wort) + " " + jahreWort$(t.wert) + " (" + STR$(t.anzahl) + ")")
+    NEXT
+    ARRAY_PUSH(z, "Alter: " + JOIN$(teile, ", ") + IIF(s.aeltester = "", "", " · am ältesten: " + vollerName$(personVon(b, s.aeltester)) + " mit " + STR$(s.aeltesterJahre)))
+    ARRAY_PUSH(z, "Heirat: Männer " + IIF(s.heiratM.anzahl = 0, "-", jahreWort$(s.heiratM.wert) + " (" + STR$(s.heiratM.anzahl) + ")") + ", Frauen " + IIF(s.heiratF.anzahl = 0, "-", jahreWort$(s.heiratF.wert) + " (" + STR$(s.heiratF.anzahl) + ")"))
+    ARRAY_PUSH(z, "Kinder: " + IIF(s.kinder.anzahl = 0, "-", kommaZahl$(s.kinder.wert) + " je Familie (" + STR$(s.kinder.anzahl) + "), die meisten " + STR$(s.meisteKinderZahl)))
+    teile = []
+    DIM m AS INTEGER
+    FOR EACH m IN s.geburtMonat
+        ARRAY_PUSH(teile, STR$(m))
+    NEXT
+    ARRAY_PUSH(z, "geboren je Monat: " + JOIN$(teile, " "))
+    teile = []
+    FOR EACH m IN s.todMonat
+        ARRAY_PUSH(teile, STR$(m))
+    NEXT
+    ARRAY_PUSH(z, "gestorben je Monat: " + JOIN$(teile, " "))
+    teile = []
+    FOR EACH t IN s.ahnen
+        ARRAY_PUSH(teile, t.wort + ": " + STR$(t.anzahl) + "/" + STR$(INT(t.wert)))
+    NEXT
+    ARRAY_PUSH(z, "Ahnen: " + JOIN$(teile, ", ") + " · " + STR$(s.ahnenPersonen) + " Menschen auf " + STR$(s.ahnenPlaetze) + " Plätzen")
+    RETURN JOIN$(z, LF)
+END FUNCTION

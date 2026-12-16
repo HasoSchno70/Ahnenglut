@@ -1,0 +1,242 @@
+' Ahnenglut -- Zahlen ueber den Stammbaum (in der Mitte statt des Baums, Strg+I)
+'
+' Oben die Summe; darunter wie vollstaendig die Ahnen der Stammperson sind,
+' die haeufigsten Namen und Orte, das Lebensalter je Jahrhundert, Heirat und
+' Kinder, Geburten und Tode je Monat -- jeweils als Balken. Ein Klick auf
+' einen Namen sucht ihn in der Liste, ein Klick auf einen Ort zeigt ihn auf
+' der Seite Orte. Gerechnet wird in kern/statistik.dh.
+
+CONST BALKEN_PX = 260                   ' so breit ist der laengste Balken
+DIM MONATE_KURZ AS ARRAY OF STRING = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
+DIM statistik AS Statistik = NIL
+DIM statGeplant AS BOOLEAN = FALSE
+
+FUNCTION statZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM statSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(statSeite, "seite")
+GTK_SET_PROPERTY(statSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, statSeite, expand: TRUE)
+DIM statKopf AS GTKWIDGET = feldKopf("Statistik", statSeite, "statistik", statZuGeklickt)
+DIM statRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(statRoll, "hscrollbar-policy", "never")
+DIM statBlatt AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(statBlatt, "innen")
+GTK_ADD_CLASS(statBlatt, "blatt")
+GTK_ADD(statRoll, statBlatt)
+GTK_ADD(statSeite, statRoll, expand: TRUE)
+
+DIM statSumme AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(statSumme, "personname")
+GTK_SET_PROPERTY(statSumme, "xalign", 0.0)
+GTK_SET_PROPERTY(statSumme, "wrap", TRUE)
+GTK_ADD(statBlatt, statSumme)
+DIM statUnter AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(statUnter, "leise")
+GTK_SET_PROPERTY(statUnter, "xalign", 0.0)
+GTK_SET_PROPERTY(statUnter, "wrap", TRUE)
+GTK_ADD(statBlatt, statUnter)
+DIM statHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(statBlatt, statHalter)
+DIM statInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(statHalter, statInnen)
+
+' --- Bausteine ---
+
+FUNCTION statLabel(text AS STRING, klasse AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    IF klasse <> "" THEN GTK_ADD_CLASS(l, klasse)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    RETURN l
+END FUNCTION
+
+' Eine Zeile: Wort, Balken (anzahl von hoechstens), Zahl dahinter.
+' auftrag "" = das Wort ist nur Text, sonst ein flacher Knopf
+FUNCTION balken(wort AS STRING, anzahl AS FLOAT, hoechstens AS FLOAT, text AS STRING, auftrag AS STRING, hinweis AS STRING) AS GTKWIDGET
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 8)
+    GTK_ADD_CLASS(z, "balkenzeile")
+    DIM w AS GTKWIDGET
+    IF auftrag = "" THEN
+        w = GTK_LABEL(wort)
+        GTK_SET_PROPERTY(w, "xalign", 0.0)
+    ELSE
+        w = auftragKnopf(wort, "", auftrag, hinweis, "balkenwort")
+        GTK_SET_PROPERTY(w, "relief", "none")
+        GTK_SET_PROPERTY(w, "xalign", 0.0)
+    END IF
+    GTK_SET_PROPERTY(w, "width-request", 150)
+    GTK_ADD(z, w)
+    DIM breite AS INTEGER = 0
+    IF hoechstens > 0 THEN breite = INT(BALKEN_PX * anzahl / hoechstens + 0.5)
+    DIM bk AS GTKWIDGET = GTK_BOX(FALSE, 0)
+    GTK_ADD_CLASS(bk, IIF(breite > 0, "balken", "balkenleer"))
+    GTK_SET_PROPERTY(bk, "width-request", MAX(2, breite))
+    GTK_SET_PROPERTY(bk, "height-request", 12)
+    GTK_SET_PROPERTY(bk, "valign", "center")
+    GTK_ADD(z, bk)
+    DIM t AS GTKWIDGET = GTK_LABEL(text)
+    GTK_ADD_CLASS(t, "leise")
+    GTK_SET_PROPERTY(t, "xalign", 0.0)
+    GTK_ADD(z, t)
+    RETURN z
+END FUNCTION
+
+' Die groesste Anzahl einer Liste
+FUNCTION hoechsteAnzahl(liste AS ARRAY OF Zaehlung) AS INTEGER
+    DIM m AS INTEGER = 0
+    DIM z AS Zaehlung
+    FOR EACH z IN liste
+        IF z.anzahl > m THEN m = z.anzahl
+    NEXT
+    RETURN m
+END FUNCTION
+
+' Eine Liste von Namen als Balken; ein Klick sucht den Namen
+FUNCTION namenBlock(titel AS STRING, liste AS ARRAY OF Zaehlung, auftragArt AS STRING, hinweis AS STRING) AS GTKWIDGET
+    DIM box AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD(box, zwischentitel(titel))
+    IF LEN(liste) = 0 THEN GTK_ADD(box, statLabel("Noch keine.", "leise"))
+    DIM m AS INTEGER = hoechsteAnzahl(liste)
+    DIM z AS Zaehlung
+    FOR EACH z IN liste
+        GTK_ADD(box, balken(z.wort, z.anzahl, m, STR$(z.anzahl), auftragArt + ":" + z.wort, hinweis))
+    NEXT
+    RETURN box
+END FUNCTION
+
+' Zwei Bloecke nebeneinander
+FUNCTION nebeneinander(a AS GTKWIDGET, c AS GTKWIDGET) AS GTKWIDGET
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 24)
+    GTK_SET_PROPERTY(z, "homogeneous", TRUE)
+    GTK_ADD(z, a, expand: TRUE)
+    GTK_ADD(z, c, expand: TRUE)
+    RETURN z
+END FUNCTION
+
+' --- Fuellen ---
+
+SUB statFuellen()
+    DIM stamm AS Person = personVon(b, b.stammperson)
+    IF stamm = NIL THEN stamm = personVon(b, wahlId)
+    statistik = statistikRechnen(b, stamm)
+    DIM s AS Statistik = statistik
+    IF s.personen = 0 THEN
+        GTK_SET_TEXT(statSumme, "Noch niemand im Stammbaum.")
+        GTK_SET_TEXT(statUnter, "")
+    ELSE
+        GTK_SET_TEXT(statSumme, anzahlWort$(s.personen, "Person", "Personen") + " · " + anzahlWort$(s.familien, "Familie", "Familien") + " · " + anzahlWort$(s.orte, "Ort", "Orte") + " · " + anzahlWort$(s.quellen, "Quelle", "Quellen"))
+        DIM u AS STRING = STR$(s.maenner) + IIF(s.maenner = 1, " Mann, ", " Männer, ") + STR$(s.frauen) + IIF(s.frauen = 1, " Frau", " Frauen")
+        IF s.personen - s.maenner - s.frauen > 0 THEN u = u + ", " + STR$(s.personen - s.maenner - s.frauen) + " ohne Angabe"
+        IF s.vonJahr > 0 THEN u = u + " · Daten von " + STR$(s.vonJahr) + " bis " + STR$(s.bisJahr)
+        IF s.medien > 0 THEN u = u + " · " + anzahlWort$(s.medien, "Bild oder Dokument", "Bilder und Dokumente")
+        GTK_SET_TEXT(statUnter, u)
+    END IF
+
+    GTK_FREE(statInnen)
+    statInnen = GTK_BOX(TRUE, 2)
+    GTK_ADD(statHalter, statInnen)
+    IF s.personen = 0 THEN RETURN
+
+    ' die Ahnen der Stammperson
+    IF stamm <> NIL AND LEN(s.ahnen) > 1 THEN
+        GTK_ADD(statInnen, zwischentitel("Die Ahnen von " + vollerName$(stamm)))
+        DIM a AS Zaehlung
+        FOR EACH a IN s.ahnen
+            DIM g AS INTEGER = INT(VAL(a.wort))
+            IF g = 1 THEN CONTINUE
+            DIM prozent AS INTEGER = INT(100 * a.anzahl / a.wert + 0.5)
+            GTK_ADD(statInnen, balken(roemisch$(g) + " " + generationName$(g), a.anzahl, a.wert, STR$(a.anzahl) + " von " + STR$(INT(a.wert)) + " (" + STR$(prozent) + " %)", "", ""))
+        NEXT
+        DIM schwund AS INTEGER = s.ahnenPlaetze - s.ahnenPersonen
+        DIM w AS STRING = STR$(s.ahnenPersonen - 1) + " Vorfahren bekannt"
+        IF schwund > 0 THEN w = w + " · Ahnenschwund: " + IIF(schwund = 1, "ein Platz ist", STR$(schwund) + " Plätze sind") + " mit jemandem besetzt, der schon einmal vorkommt"
+        GTK_ADD(statInnen, statLabel(w, "leise"))
+    END IF
+
+    ' Namen und Orte
+    GTK_ADD(statInnen, nebeneinander(namenBlock("Nachnamen (Geburtsnamen)", s.nachnamen, "statname", "In der Liste suchen"), namenBlock("Orte", s.orteTop, "statort", "Auf der Seite Orte zeigen")))
+    GTK_ADD(statInnen, nebeneinander(namenBlock("Vornamen der Männer", s.vornamenM, "statname", "In der Liste suchen"), namenBlock("Vornamen der Frauen", s.vornamenF, "statname", "In der Liste suchen")))
+
+    ' Lebensalter, Heirat, Kinder
+    DIM links AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD(links, zwischentitel("Wie alt sie wurden"))
+    IF LEN(s.alter) = 0 THEN
+        GTK_ADD(links, statLabel("Dafür braucht es Geburt und Tod auf das Jahr genau.", "leise"))
+    ELSE
+        DIM t AS Zaehlung
+        FOR EACH t IN s.alter
+            GTK_ADD(links, balken("geboren im " + jahrhundertWort$(t.wort), t.wert, 100, jahreWort$(t.wert) + " (" + anzahlWort$(t.anzahl, "Person", "Personen") + ")", "", ""))
+        NEXT
+        IF s.aeltester <> "" THEN
+            DIM ae AS Person = personVon(b, s.aeltester)
+            DIM ka AS GTKWIDGET = auftragKnopf("Am ältesten: " + vollerName$(ae) + " – " + STR$(s.aeltesterJahre) + " Jahre", "", "statperson:" + ae.id, "Die Person zeigen", "verwandter")
+            GTK_ADD_CLASS(ka, "g_" + ae.geschlecht)
+            GTK_SET_PROPERTY(ka, "xalign", 0.0)
+            GTK_SET_PROPERTY(ka, "margin-top", 4)
+            GTK_ADD(links, ka)
+        END IF
+    END IF
+    DIM rechts AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD(rechts, zwischentitel("Heirat und Kinder"))
+    DIM hm AS FLOAT = MAX(s.heiratM.wert, s.heiratF.wert)
+    GTK_ADD(rechts, balken("Männer bei der Heirat", s.heiratM.wert, MAX(hm, 1), IIF(s.heiratM.anzahl = 0, "–", jahreWort$(s.heiratM.wert) + " (" + STR$(s.heiratM.anzahl) + ")"), "", ""))
+    GTK_ADD(rechts, balken("Frauen bei der Heirat", s.heiratF.wert, MAX(hm, 1), IIF(s.heiratF.anzahl = 0, "–", jahreWort$(s.heiratF.wert) + " (" + STR$(s.heiratF.anzahl) + ")"), "", ""))
+    IF s.kinder.anzahl > 0 THEN
+        GTK_ADD(rechts, statLabel(kommaZahl$(s.kinder.wert) + " Kinder je Familie (" + anzahlWort$(s.kinder.anzahl, "Familie", "Familien") + " mit Kindern), die meisten: " + STR$(s.meisteKinderZahl), "leise"))
+    END IF
+    GTK_ADD(rechts, statLabel("Das Alter bei der ersten Heirat, wo Geburt und Heirat genau genug bekannt sind.", "leise"))
+    GTK_ADD(statInnen, nebeneinander(links, rechts))
+
+    ' Monate
+    DIM gb AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD(gb, zwischentitel("Geboren im Monat"))
+    DIM tb AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD(tb, zwischentitel("Gestorben im Monat"))
+    DIM mg AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO 11
+        mg = MAX(mg, MAX(s.geburtMonat[i], s.todMonat[i]))
+    NEXT
+    FOR i = 0 TO 11
+        GTK_ADD(gb, balken(MONATE_KURZ[i], s.geburtMonat[i], mg, STR$(s.geburtMonat[i]), "", ""))
+        GTK_ADD(tb, balken(MONATE_KURZ[i], s.todMonat[i], mg, STR$(s.todMonat[i]), "", ""))
+    NEXT
+    GTK_ADD(statInnen, nebeneinander(gb, tb))
+    GTK_SHOW(statInnen)
+END SUB
+
+FUNCTION statJetzt() AS BOOLEAN
+    statGeplant = FALSE
+    IF NOT beendet AND mitte = "statistik" THEN statFuellen()
+    RETURN FALSE
+END FUNCTION
+
+' Nach einer Aenderung: etwas spaeter neu rechnen
+SUB statNachziehen()
+    IF mitte <> "statistik" OR statGeplant THEN RETURN
+    statGeplant = TRUE
+    GTK_TIMEOUT(250, statJetzt)
+END SUB
+
+' --- Bedienen ---
+
+SUB statTun(auftrag AS STRING)
+    DIM t AS ARRAY OF STRING = SPLIT$(auftrag, ":")
+    DIM rest AS STRING = MID$(auftrag, LEN(t[0]) + 1)
+    SELECT CASE t[0]
+        CASE "statname"
+            IF NOT listeAn THEN listeZeigen(TRUE)
+            GTK_SET_TEXT(suchFeld, rest)
+            melden("In der Liste: " + rest)
+        CASE "statort"
+            mitteZeigen("orte")
+            GTK_SET_TEXT(oSuche, rest)
+        CASE "statperson"
+            IF NOT personAn THEN personFeldZeigen(TRUE)
+            personWaehlen(rest, "statistik")
+    END SELECT
+END SUB

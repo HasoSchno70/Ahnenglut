@@ -129,6 +129,11 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .blatt .aufgabe button.verwandter label { color: " + farbe$(t, "leise") + "; font-size: 11px; }" + nl
     c = c + k + " label.erledigt { color: " + farbe$(t, "leise") + "; text-decoration-line: line-through; }" + nl
     c = c + k + " .aufgabeneu { margin: 6px 0 4px 0; }" + nl
+    c = c + k + " .blatt .balken { background: " + farbe$(t, "b_statistik") + "; border-radius: 2px; }" + nl
+    c = c + k + " .blatt .balkenleer { background: " + farbe$(t, "leise") + "; opacity: 0.3; border-radius: 1px; }" + nl
+    c = c + k + " .blatt button.balkenwort { padding: 0 4px; min-height: 0; }" + nl
+    c = c + k + " .blatt button.balkenwort label { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .blatt .balkenzeile { min-height: 22px; }" + nl
     ' die Leiste ueber dem Baum
     c = c + k + " .baumleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; padding: 3px 8px; }" + nl
     c = c + k + " .baumleiste label { color: " + farbe$(t, "leise") + "; }" + nl

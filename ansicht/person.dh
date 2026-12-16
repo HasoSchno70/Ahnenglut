@@ -1054,6 +1054,8 @@ SUB karteTun(auftrag AS STRING)
             dubTun(auftrag)
         CASE "aufgabeneu", "kaufgabeneu", "kaufgabeok", "aufgabeperson", "aufgabeok", "aufgabeauf", "aufgabeweg", "luecke"
             forschTun(auftrag)
+        CASE "statname", "statort", "statperson"
+            statTun(auftrag)
         CASE "netz"
             netzSuchen(t[1])
         CASE "ortstelle"

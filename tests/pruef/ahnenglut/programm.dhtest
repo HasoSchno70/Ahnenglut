@@ -170,4 +170,11 @@ probe: wieder offen: 2 Aufgaben offen, 1 erledigt | Wieder offen: Grabstein auf 
 probe: drucken: Alle offenen Aufgaben, nach dem Ort geordnet – für den Weg ins Archiv. | 2 offene Aufgaben · 1 Seite | Generationen zu sehen FALSE | Schutz zu sehen FALSE
 probe: im Bericht: Grabstein TRUE, Otto FALSE (erledigt), Jonas TRUE | Datei Forschungsliste.pdf
 probe: zurück zur Ahnenliste: Generationen zu sehen TRUE | Schutz zu sehen TRUE
+probe: statistik: statistik | 33 Personen · 14 Familien · 9 Orte · 4 Quellen | 16 Männer, 16 Frauen, 1 ohne Angabe · Daten von 1690 bis 2020 · 9 Bilder und Dokumente
+probe: Nachnamen: Brenner 11, Kühn 3, Wagner 3, Hoffmann 2, Möller 2, Schulz 2, Vogel 2, Fischer 1, Hartung 1, Kirchner 1 | Orte: Gotha 21, Erfurt 6, Arnstadt 5, Jena 3, Friedrichroda 2, Ilmenau 2, Ohrdruf 2, Bremen 1, Weimar 1
+probe: Ahnen: 1 1, 2 2, 3 4, 4 8, 5 4, 6 2 | am ältesten: Erika Schulz
+probe: Name: Suche „Kühn“, Liste zu sehen TRUE | In der Liste: Kühn
+probe: Ort: orte | Suche „Arnstadt“
+probe: Person: Erika Schulz
+probe: nachgezogen: 34 Personen · 14 Familien · 9 Orte · 4 Quellen | Nachnamen: Brenner 11, Kühn 4, Wagner 3, Hoffmann 2, Möller 2, Schulz 2, Vogel 2, Fischer 1, Hartung 1, Kirchner 1 | am ältesten: Ottilie Kühn mit 99
 probe: ende

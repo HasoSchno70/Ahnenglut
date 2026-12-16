@@ -107,6 +107,15 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   (`Strg+P`, *Forschungsliste*) nimmt man sie mit ins Archiv. In der Datei
   steht jede Aufgabe als `1 _TODO` bei der Person (`2 PLAC` der Ort,
   `2 STAT DONE` erledigt), wie bei anderen Programmen auch.
+- **Statistik** (`Strg+I`): wie vollständig die Ahnen der Stammperson sind
+  (Generation für Generation, mit Ahnenschwund), die häufigsten Nachnamen
+  (nach dem Geburtsnamen), Vornamen und Orte, wie alt die Menschen wurden
+  (nach dem Jahrhundert ihrer Geburt), das Alter bei der ersten Heirat,
+  Kinder je Familie, Geburten und Tode je Monat – als Balken. Gerechnet
+  wird nur mit Angaben, die genau genug sind („um 1850“ zählt beim Alter
+  nicht mit, ein Monat nur, wenn er dasteht). Ein Klick auf einen Namen
+  sucht ihn in der Liste, ein Klick auf einen Ort zeigt ihn auf der Seite
+  *Orte*.
 - **Hilfen für alte Quellen** (`Strg+H`):
   - *Datum aus dem Kirchenbuch*: „Dominica Laetare 1765“, „3. Sonntag nach
     Trinitatis 1712“ (auch „Dom. 3 p. Trin.“), „Montag nach Michaelis 1790“,
@@ -184,7 +193,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

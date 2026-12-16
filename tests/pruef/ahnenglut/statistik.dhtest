@@ -1,0 +1,129 @@
+' Statistik (kern/statistik.dh): Zahlen, haeufigste Namen und Orte,
+' Lebensalter, Heirat und Kinder, Monate, Vollstaendigkeit der Ahnen --
+' gerechnet nur mit Angaben, die genau genug sind.
+
+=== die beispielfamilie in zahlen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+PRINT statistikText$(b, statistikRechnen(b, personVon(b, b.stammperson)))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+29 Personen (14 Männer, 15 Frauen), 13 Familien, 10 Orte, 3 Quellen, 8 Bilder und Dokumente
+von 1832 bis 2020
+Nachnamen: Brenner 10, Kühn 3, Wagner 3, Möller 2, Schulz 2, Vogel 2, Fischer 1, Hartung 1, Hoffmann 1, Kirchner 1
+Männer: Karl 2, Emil 1, Felix 1, Friedrich 1, Georg 1, Heinrich 1, Heinz 1, Johann 1, Jonas 1, Otto 1
+Frauen: Anna 2, Christiane 1, Dorothea 1, Elisabeth 1, Erika 1, Frieda 1, Gertrud 1, Karin 1, Lena 1, Luise 1
+Orte: Gotha 20, Erfurt 6, Arnstadt 5, Jena 3, Friedrichroda 2, Ilmenau 2, Ohrdruf 2, Bremen 1, Waltershausen 1, Weimar 1
+Alter: 19. Jh. 62 Jahre (4), 20. Jh. 75 Jahre (6) · am ältesten: Erika Schulz mit 86
+Heirat: Männer 27 Jahre (8), Frauen 24 Jahre (7)
+Kinder: 1,2 je Familie (13), die meisten 2
+geboren je Monat: 1 1 2 1 2 1 1 2 1 1 0 1
+gestorben je Monat: 1 0 0 0 0 0 0 0 0 0 1 0
+Ahnen: 1: 1/1, 2: 2/2, 3: 4/4, 4: 7/8, 5: 4/16, 6: 2/32 · 20 Menschen auf 20 Plätzen
+
+=== nur was genau genug ist
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+FUNCTION mensch(b AS Stammbaum, vor AS STRING, nach AS STRING, g AS STRING, geb AS STRING, tod AS STRING) AS Person
+    DIM p AS Person = personAnlegen(b, vor, nach, g)
+    IF geb <> "" THEN ereignisSetzen(p.ereignisse, "BIRT", "datum", geb)
+    IF tod <> "" THEN ereignisSetzen(p.ereignisse, "DEAT", "datum", tod)
+    RETURN p
+END FUNCTION
+' genau: zaehlt beim Alter und bei den Monaten
+mensch(b, "Anna Maria", "Müller", "F", "3 MAR 1850", "5 NOV 1920")
+' nur Jahre: zaehlt beim Alter (eine Spanne von einem Jahr), nicht bei den Monaten
+mensch(b, "Anna", "müller", "F", "1851", "1901")
+' ungefaehr und "vor": zaehlt nicht beim Alter
+mensch(b, "Johann", "Mueller", "M", "ABT 1850", "1900")
+mensch(b, "Johann Georg", "Roth", "M", "1840", "BEF 1900")
+' Taufe und Begraebnis statt Geburt und Tod
+DIM t AS Person = personAnlegen(b, "Karl", "Roth", "M")
+ereignisSetzen(t.ereignisse, "CHR", "datum", "12 JUN 1790")
+ereignisSetzen(t.ereignisse, "BURI", "datum", "2 JAN 1860")
+' ungefaehr mit Monat: der Monat zaehlt nicht
+mensch(b, "Ida", "Roth", "F", "ABT 3 APR 1855", "")
+' 130 Jahre: ein Fehler in den Daten, zaehlt nicht
+mensch(b, "Methusalem", "Roth", "M", "1700", "1830")
+' eine verheiratete Frau zaehlt unter ihrem Geburtsnamen
+DIM frau AS Person = mensch(b, "Liese", "Roth", "F", "10 FEB 1820", "")
+frau.geboren = "Weber"
+DIM mann AS Person = mensch(b, "Peter", "Roth", "M", "1815", "")
+DIM f AS Familie = paarVerbinden(b, mann, frau)
+ereignisSetzen(f.ereignisse, "MARR", "datum", "20 MAY 1842")
+' eine zweite, spaetere Ehe zaehlt nicht: die erste Heirat
+DIM g AS Familie = paarVerbinden(b, mann, personAnlegen(b, "Grete", "Kurz", "F"))
+ereignisSetzen(g.ereignisse, "MARR", "datum", "1860")
+' Orte: der Zusatz nach dem Komma faellt weg, Gross/klein zaehlt nicht
+ereignisSetzen(t.ereignisse, "CHR", "ort", "Gotha, St. Margarethen")
+ereignisSetzen(t.ereignisse, "BURI", "ort", "gotha")
+ereignisSetzen(f.ereignisse, "MARR", "ort", "Erfurt")
+kindDazu(b, f, t)
+PRINT statistikText$(b, statistikRechnen(b, NIL))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+10 Personen (5 Männer, 5 Frauen), 2 Familien, 2 Orte, 0 Quellen, 0 Bilder und Dokumente
+von 1700 bis 1920
+Nachnamen: Roth 5, Müller 3, Kurz 1, Weber 1
+Männer: Johann 2, Karl 1, Methusalem 1, Peter 1
+Frauen: Anna 2, Grete 1, Ida 1, Liese 1
+Orte: Gotha 2, Erfurt 1
+Alter: 18. Jh. 70 Jahre (1), 19. Jh. 60 Jahre (2) · am ältesten: Anna Maria Müller mit 70
+Heirat: Männer 27 Jahre (1), Frauen 22 Jahre (1)
+Kinder: 1,0 je Familie (1), die meisten 1
+geboren je Monat: 0 1 1 0 0 1 0 0 0 0 0 0
+gestorben je Monat: 1 0 0 0 0 0 0 0 0 0 1 0
+Ahnen:  · 0 Menschen auf 0 Plätzen
+
+=== ahnenschwund in den zahlen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM kind AS Person = personAnlegen(b, "Paul", "Roth", "M")
+DIM vater AS Person = elternteilAnlegen(b, kind, "M")
+DIM mutter AS Person = elternteilAnlegen(b, kind, "F")
+DIM s1 AS Person = elternteilAnlegen(b, vater, "M")
+DIM s2 AS Person = elternteilAnlegen(b, mutter, "M")
+elternteilAnlegen(b, s1, "M")
+elternteilAnlegen(b, s1, "F")
+kindDazu(b, herkunft(b, s1), s2)
+DIM s AS Statistik = statistikRechnen(b, kind)
+DIM a AS Zaehlung
+FOR EACH a IN s.ahnen
+    PRINT "Generation "; a.wort; ": "; a.anzahl; " von "; INT(a.wert)
+NEXT
+PRINT s.ahnenPersonen; " Menschen auf "; s.ahnenPlaetze; " Plätzen"
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Generation 1: 1 von 1
+Generation 2: 2 von 2
+Generation 3: 2 von 4
+Generation 4: 4 von 8
+7 Menschen auf 9 Plätzen
+
+=== ein leerer stammbaum
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+PRINT statistikText$(b, statistikRechnen(b, NIL))
+PRINT jahreWort$(1.4); " / "; jahreWort$(57.5); " / "; kommaZahl$(2.35); " / "; kommaZahl$(3); " / "; jahrhundertWort$("1800")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+0 Personen (0 Männer, 0 Frauen), 0 Familien, 0 Orte, 0 Quellen, 0 Bilder und Dokumente
+Nachnamen: 
+Männer: 
+Frauen: 
+Orte: 
+Alter: 
+Heirat: Männer -, Frauen -
+Kinder: -
+geboren je Monat: 0 0 0 0 0 0 0 0 0 0 0 0
+gestorben je Monat: 0 0 0 0 0 0 0 0 0 0 0 0
+Ahnen:  · 0 Menschen auf 0 Plätzen
+1 Jahr / 58 Jahre / 2,4 / 3,0 / 19. Jh.
