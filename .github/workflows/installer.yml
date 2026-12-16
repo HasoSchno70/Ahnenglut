@@ -55,7 +55,6 @@ jobs:
             mingw-w64-ucrt-x86_64-gtk3
             mingw-w64-ucrt-x86_64-librsvg
             mingw-w64-ucrt-x86_64-webp-pixbuf-loader
-            mingw-w64-ucrt-x86_64-mesa
             mingw-w64-ucrt-x86_64-adwaita-icon-theme
 
       - name: Liste der Pakete
@@ -94,6 +93,12 @@ jobs:
         env:
           GTK: ${{ steps.msys2.outputs.msys2-location }}\ucrt64
         run: dhrt run installer/bauen.dh -- --gtk $env:GTK --quellen pakete-gtk.txt
+
+      # Erst nach dem Bauen: sonst zoege die Huelle der DLLs Mesa samt LLVM
+      # in den Installer (62 statt 29 MB), und PAKETE.txt nennte es.
+      - name: Mesa fuer die Probe
+        shell: msys2 {0}
+        run: pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
 
       # So, wie es ein Nutzer hat: installiert, ohne MSYS2 und Drachenhauch im
       # Suchweg. Der Laeufer hat kein OpenGL, die Bilder der Laufzeit (Seiten
