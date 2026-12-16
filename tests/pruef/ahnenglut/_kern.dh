@@ -27,6 +27,7 @@ IMPORT "../../../kern/bericht.dh"
 IMPORT "../../../kern/berichtsatz.dh"
 IMPORT "../../../kern/verbinden.dh"
 IMPORT "../../../kern/baumlage.dh"
+IMPORT "../../../kern/zeitleiste.dh"
 IMPORT "../../../kern/sicherung.dh"
 
 ' Die Beispielfamilie, wie sie neben dem Programm liegt (BEISPIEL_GED setzt

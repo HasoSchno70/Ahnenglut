@@ -1,0 +1,238 @@
+' Die Zeitleiste (kern/zeitleiste.dh): wer in der Zeit steht, wo jede
+' Lebenslinie beginnt und endet, die Marken darauf, die Zeiten der
+' Geschichte dahinter, was unter der Maus liegt -- und dass Lebende beim
+' Weitergeben nicht durch ihre Lage verraten werden.
+
+=== linien nach der geburt
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM z AS Zeitleiste = zeitleisteAnordnen(b, personVon(b, b.stammperson), 3, 2, TRUE, tagGregor(16, 12, 2026))
+PRINT "Achse "; z.vonJahr; " bis "; z.bisJahr; ", heute "; INT(z.heute); ", Kopf "; z.kopf; ", "; z.rechts; " x "; z.unten
+DIM l AS Lebenslinie
+FOR EACH l IN z.linien
+    PRINT INT(l.y); " "; vollerName$(personVon(b, l.person)); " ["; l.rolle; " "; l.generation; "] "; INT(l.von); "-"; INT(l.bis); IIF(l.vonSicher, "", " von?"); IIF(l.bisSicher, "", " bis?"); IIF(l.geschaetzt, " geschaetzt", ""); IIF(l.lebt, " lebt", ""); IIF(l.auslauf, " laeuft aus", ""); " | "; lebensWort$(b, l)
+NEXT
+PRINT "ohne Jahr: "; LEN(z.ohneJahr)
+' ohne Person: leer
+PRINT LEN(zeitleisteAnordnen(b, NIL, 3, 2, TRUE, tagGregor(16, 12, 2026)).linien)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Achse 1860 bis 2030, heute 2026, Kopf 112.0, 1190.0 x 628.0
+112 Karl Kühn [ahn -3] 1895-1955 von? bis? laeuft aus | ~1895 – ?
+142 Friedrich Wilhelm Brenner [ahn -3] 1898-1944 bis? | 1898 – vor 1945, ca. 47 Jahre
+172 Frieda Ritter [ahn -3] 1899-1959 bis? laeuft aus | 1899 – ?
+202 Anna Brenner [ahn -3] 1900-1971 von? | ~1900 – 1971, ca. 71 Jahre
+232 Otto Schulz [ahn -3] 1901-1960 | 1901 – 1960, ca. 59 Jahre
+262 Martha Schulz [ahn -3] 1905-1988 | 1905 – 1988, ca. 83 Jahre
+292 Elisabeth Vogel [ahn -3] 1912-1972 bis? laeuft aus | 1912 – ?
+322 Walter Brenner [ahn -2] 1929-2004 | 1929 – 2004, 75 Jahre
+352 Heinz Kühn [ahn -2] 1930-1998 | 1930 – 1998, ca. 68 Jahre
+382 Erika Schulz [ahn -2] 1932-2019 | 1932 – 2019, 86 Jahre
+412 Gertrud Vogel [ahn -2] 1934-2011 | 1934 – 2011, ca. 77 Jahre
+442 Thomas Brenner [ahn -1] 1958-2026 bis? lebt | seit 1958, lebt vermutlich
+472 Sabine Kühn [ahn -1] 1961-2026 bis? lebt | seit 1961, lebt vermutlich
+502 Felix Wagner [partner 0] 1986-2026 bis? lebt | seit 1986, lebt vermutlich
+532 Lena Brenner [fokus 0] 1988-2026 bis? lebt | seit 1988, lebt vermutlich
+562 Emil Wagner [nachfahr 1] 2017-2026 bis? lebt | seit 2017, lebt vermutlich
+592 Mia Wagner [nachfahr 1] 2020-2026 bis? lebt | seit 2020, lebt vermutlich
+ohne Jahr: 0
+0
+
+=== marken: heirat, kinder, zeitspannen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM name AS STRING
+FOR EACH name IN ["Friedrich Wilhelm Brenner", "Walter Brenner", "Lena Brenner"]
+    PRINT name
+    DIM m AS Zeitmarke
+    FOR EACH m IN markenVon(b, wer(b, name))
+        PRINT "  "; m.art; " "; INT(m.jahr); IIF(m.bis > m.jahr, "-" + STR$(INT(m.bis)), ""); IIF(m.sicher, "", " ungenau"); " | "; m.wort; IIF(m.wer = "", "", " -> " + vollerName$(personVon(b, m.wer)))
+    NEXT
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Friedrich Wilhelm Brenner
+  EVEN 1916-1918 | 1916–1918 Militärdienst
+  MARR 1925 | 1925 Heirat mit Anna Brenner in Gotha -> Anna Brenner
+  KIND 1929 | 1929 Sohn Walter Brenner -> Walter Brenner
+Walter Brenner
+  MARR 1954 | 1954 Heirat mit Erika Schulz in Gotha -> Erika Schulz
+  KIND 1955 | 1955 Tochter Karin Brenner -> Karin Brenner
+  KIND 1958 | 1958 Sohn Thomas Brenner -> Thomas Brenner
+Lena Brenner
+  MARR 2015 | 2015 Heirat mit Felix Wagner in Erfurt -> Felix Wagner
+  KIND 2017 | 2017 Sohn Emil Wagner -> Emil Wagner
+  KIND 2020 | 2020 Tochter Mia Wagner -> Mia Wagner
+
+=== ungenau, geschaetzt, lebend
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM kind AS Person = personAnlegen(b, "Paul", "Roth", "M")
+ereignisSetzen(kind.ereignisse, "BIRT", "datum", "12 MAR 1900")
+ereignisSetzen(kind.ereignisse, "DEAT", "datum", "BET 1960 AND 1970")
+' der Vater: nichts eingetragen, aber laengst tot -- geschaetzt nach dem Sohn
+DIM vater AS Person = elternteilAnlegen(b, kind, "M")
+vater.vornamen = "Jakob"
+' die Mutter: nur ihr Begraebnis
+DIM mutter AS Person = elternteilAnlegen(b, kind, "F")
+mutter.vornamen = "Maria"
+ereignisSetzen(mutter.ereignisse, "BURI", "datum", "1931")
+' eine Enkelin, die lebt, ohne Daten: sie steht nicht in der Zeit
+DIM tochter AS Person = kindAnlegen(b, kind, NIL)
+tochter.vornamen = "Ilse"
+ereignisSetzen(tochter.ereignisse, "BIRT", "datum", "ABT 1935")
+DIM enkelin AS Person = kindAnlegen(b, tochter, NIL)
+enkelin.vornamen = "Lotte"
+' eine Tochter, die verstorben ist, ohne Datum: ihre Linie laeuft aus
+DIM tante AS Person = kindAnlegen(b, kind, NIL)
+tante.vornamen = "Erna"
+ereignisSetzen(tante.ereignisse, "CHR", "datum", "1938")
+ereignisSetzen(tante.ereignisse, "DEAT", "wert", "Y")
+DIM z AS Zeitleiste = zeitleisteAnordnen(b, kind, 2, 2, FALSE, tagGregor(1, 7, 2026))
+DIM l AS Lebenslinie
+FOR EACH l IN z.linien
+    PRINT vollerName$(personVon(b, l.person)); ": "; FORMAT$(l.von, "%.1f"); " - "; FORMAT$(l.bis, "%.1f"); IIF(l.vonSicher, "", " von?"); IIF(l.bisSicher, "", " bis?"); IIF(l.geschaetzt, " geschaetzt", ""); IIF(l.lebt, " lebt", ""); IIF(l.auslauf, " laeuft aus", ""); " | "; lebensWort$(b, l)
+NEXT
+DIM id AS STRING
+FOR EACH id IN z.ohneJahr
+    PRINT "nicht in der Zeit: "; vollerName$(personVon(b, id))
+NEXT
+PRINT "Geschichte "; LEN(z.geschichte); ", Kopf "; z.kopf
+' ein Kind, das am Tag der Geburt starb, hat trotzdem eine Linie
+DIM klein AS Person = kindAnlegen(b, kind, NIL)
+ereignisSetzen(klein.ereignisse, "BIRT", "datum", "3 MAY 1940")
+ereignisSetzen(klein.ereignisse, "DEAT", "datum", "3 MAY 1940")
+l = linieVon(zeitleisteAnordnen(b, kind, 2, 2, FALSE, tagGregor(1, 7, 2026)), klein.id)
+PRINT "am ersten Tag: "; FORMAT$(l.bis - l.von, "%.1f"); " Jahre lang"
+' nur ein Tod, niemand, aus dem sich die Geburt schaetzen liesse: sie laeuft davor aus
+DIM allein AS Person = personAnlegen(b, "Georg", "Allein", "M")
+ereignisSetzen(allein.ereignisse, "DEAT", "datum", "4 FEB 1870")
+l = zeitleisteAnordnen(b, allein, 2, 2, FALSE, tagGregor(1, 7, 2026)).linien[0]
+PRINT vollerName$(allein); ": "; FORMAT$(l.von, "%.1f"); " - "; FORMAT$(l.bis, "%.1f"); IIF(l.geschaetzt, " geschaetzt", ""); " | "; lebensWort$(b, l)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Jakob Roth: 1875.5 - 1935.5 von? bis? geschaetzt laeuft aus | geschätzt um 1875 – ?
+Maria: 1875.5 - 1931.5 von? geschaetzt | geschätzt um 1875 – 1931
+Paul Roth: 1900.2 - 1965.5 bis? | 1900 – ~1960, ca. 60 Jahre
+Ilse Roth: 1935.5 - 2026.5 von? bis? lebt | seit ~1935, lebt vermutlich
+Erna Roth: 1938.5 - 1998.5 bis? laeuft aus | 1938 – ?
+nicht in der Zeit: Lotte Roth
+Geschichte 0, Kopf 44.0
+am ersten Tag: 0.6 Jahre lang
+Georg Allein: 1810.1 - 1870.1 geschaetzt | geschätzt um 1810 – 1870
+
+=== geschichte in spuren
+IMPORT "ag.dh"
+SUB zeigen(von AS INTEGER, bis AS INTEGER)
+    PRINT von; "-"; bis; ":"
+    DIM a AS Zeitabschnitt
+    FOR EACH a IN geschichteIn(von, bis, 0.9)
+        PRINT "  "; a.spur; " "; a.von; "-"; a.bis; " "; a.name
+    NEXT
+END SUB
+zeigen(1600, 1800)
+zeigen(1900, 1950)
+zeigen(1500, 1600)
+' kein Name deckt einen anderen in derselben Spur
+DIM alle AS ARRAY OF Zeitabschnitt = geschichteIn(1500, 2100, 0.9)
+DIM decken AS INTEGER = 0
+DIM i, j AS INTEGER
+FOR i = 0 TO LEN(alle) - 1
+    FOR j = i + 1 TO LEN(alle) - 1
+        IF alle[i].spur = alle[j].spur AND alle[j].von < MAX(alle[i].bis + 1.0, alle[i].von + LEN(alle[i].name) * 0.9) THEN decken = decken + 1
+    NEXT
+NEXT
+PRINT LEN(alle); " Zeiten, gedeckt "; decken
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+1600-1800:
+  0 1618-1648 Dreißigjähriger Krieg
+  0 1756-1763 Siebenjähriger Krieg
+1900-1950:
+  0 1914-1918 Erster Weltkrieg
+  1 1918-1920 Spanische Grippe
+  2 1923-1923 Inflation
+  3 1929-1932 Weltwirtschaftskrise
+  0 1933-1945 Nationalsozialismus
+  1 1939-1945 Zweiter Weltkrieg
+  2 1945-1950 Flucht und Vertreibung
+  3 1949-1990 Deutsche Teilung
+1500-1600:
+18 Zeiten, gedeckt 0
+
+=== was unter der maus liegt
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM z AS Zeitleiste = zeitleisteAnordnen(b, personVon(b, b.stammperson), 3, 2, TRUE, tagGregor(16, 12, 2026))
+DIM fw AS Lebenslinie = linieVon(z, wer(b, "Friedrich Wilhelm Brenner").id)
+DIM y AS FLOAT = fw.y + ZL_ZEILE / 2
+FUNCTION zeig$(b AS Stammbaum, z AS Zeitleiste, x AS FLOAT, y AS FLOAT) AS STRING
+    DIM h AS STRING = zeitHinweis$(b, z, x, y)
+    RETURN IIF(h = "", "-", REPLACE$(h, !"\n", " / "))
+END FUNCTION
+' die Heirat 1925, der Militaerdienst 1916 bis 1918, der Sohn 1929
+PRINT zeig$(b, z, z.x(1925.5), fw.y + (ZL_ZEILE - ZL_BALKEN) / 2)
+PRINT zeig$(b, z, z.x(1917.2), y)
+PRINT zeig$(b, z, z.x(1929.6) + 3, y)
+' Heirat 1984 und Sohn 1985 liegen dicht: die naehere gilt
+DIM th AS Lebenslinie = linieVon(z, wer(b, "Thomas Brenner").id)
+PRINT zeig$(b, z, z.x(1985.0), th.y + ZL_ZEILE / 2); " | "; zeig$(b, z, z.x(1985.4), th.y + ZL_ZEILE / 2)
+' ueber dem Balken, in der Zeile: keine Marke, die Person
+PRINT zeig$(b, z, z.x(1925.5), fw.y + 1)
+' die Linie, wo keine Marke ist, und der Name davor
+PRINT zeig$(b, z, z.x(1905), y)
+PRINT zeig$(b, z, z.x(fw.von) - 60, y)
+' daneben: vor dem Namen, hinter dem Ende, zwischen den Zeilen ueber der ersten
+PRINT zeig$(b, z, z.x(fw.von) - ZL_NAME_B - 30, y); " "; zeig$(b, z, z.x(fw.bis) + 30, y); " "; zeig$(b, z, z.x(1920), z.kopf - 5)
+PRINT "Linie bei 1930, Zeile 2: "; vollerName$(personVon(b, linieBei(z, z.x(1930), z.kopf + ZL_ZEILE + 3).person))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+1925 Heirat mit Anna Brenner in Gotha
+1916–1918 Militärdienst
+1929 Sohn Walter Brenner
+1984 Heirat mit Sabine Kühn in Erfurt | 1985 Sohn Jonas Brenner
+Friedrich Wilhelm Brenner / 1898 – vor 1945, ca. 47 Jahre
+Friedrich Wilhelm Brenner / 1898 – vor 1945, ca. 47 Jahre
+Friedrich Wilhelm Brenner / 1898 – vor 1945, ca. 47 Jahre
+- - -
+Linie bei 1930, Zeile 2: Friedrich Wilhelm Brenner
+
+=== weitergeben: lebende stehen nicht in der zeit
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM k AS Stammbaum = zumWeitergeben(b, 2026, "daten")
+DIM z AS Zeitleiste = zeitleisteAnordnen(k, personVon(k, k.stammperson), 3, 2, TRUE, tagGregor(16, 12, 2026))
+DIM namen AS ARRAY OF STRING
+DIM id AS STRING
+FOR EACH id IN z.ohneJahr
+    ARRAY_PUSH(namen, vollerName$(personVon(k, id)))
+NEXT
+PRINT LEN(z.linien); " Linien; nicht in der Zeit: "; JOIN$(namen, ", ")
+' keine Marke verraet ein Kind, das lebt
+DIM l AS Lebenslinie
+DIM m AS Zeitmarke
+DIM verraten AS INTEGER = 0
+FOR EACH l IN z.linien
+    FOR EACH m IN l.marken
+        IF m.wer <> "" THEN
+            IF lebensstand(b, personVon(b, m.wer), 2026).lebend THEN verraten = verraten + 1
+        END IF
+    NEXT
+NEXT
+PRINT "Marken mit Lebenden: "; verraten
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+11 Linien; nicht in der Zeit: Lena Brenner, Thomas Brenner, Sabine Kühn, Felix Wagner, Emil Wagner, Mia Wagner
+Marken mit Lebenden: 0

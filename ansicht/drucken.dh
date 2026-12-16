@@ -285,7 +285,7 @@ SUB posterNeu()
         GTK_REDRAW(dSeiten)
         RETURN
     END IF
-    GTK_SET_TEXT(dFuer, ausgabeTitel$() + " – " + IIF(baumArt = "faecher", "als Fächer", IIF(baumArt = "sanduhr", "als Sanduhr", IIF(baumArt = "ahnen", "als Ahnenbaum", "als Nachfahrenbaum"))) + ", wie auf dem Tisch")
+    GTK_SET_TEXT(dFuer, ausgabeTitel$() + " – " + IIF(baumArt = "zeitleiste", "als Zeitleiste", IIF(baumArt = "faecher", "als Fächer", IIF(baumArt = "sanduhr", "als Sanduhr", IIF(baumArt = "ahnen", "als Ahnenbaum", "als Nachfahrenbaum")))) + ", wie auf dem Tisch")
     TRY
         druckSatz = posterSetzen(posterFormat, GTK_GET_CHECKED(dTeilen))
         druckSeitenform = PDF_PAGE_HEIGHT(druckSatz.p) / PDF_PAGE_WIDTH(druckSatz.p)

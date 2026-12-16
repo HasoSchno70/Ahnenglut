@@ -1,0 +1,420 @@
+' Ahnenglut -- die Zeitleiste: Lebenslinien in der Zeit
+'
+' Jede Person aus dem Baum (Vorfahren, Nachfahren und deren Partner) bekommt
+' eine Linie von der Geburt bis zum Tod, ueber einer Achse der Jahre; die
+' Linien stehen nach der Geburt untereinander. Darauf die Heirat, die Kinder
+' und die anderen Ereignisse als Marken, dahinter die Zeiten der Geschichte
+' (Kriege, Seuchen, Teilung).
+'
+' Was nicht genau bekannt ist, bleibt sichtbar ungenau: eine Geburt "um 1900"
+' laeuft weich an, ein Tod ohne Datum laeuft aus, wer vermutlich lebt, reicht
+' bis heute. Fehlt die eigene Geburt, schaetzt Ahnenglut sie aus den
+' Verwandten -- aber nur bei Verstorbenen: wer vermutlich lebt und keine
+' eigenen Daten hat, steht nicht in der Zeit (beim Weitergeben fehlen die
+' Daten der Lebenden, dann wird auch nichts aus den Verwandten geschaetzt).
+'
+' Ohne Oberflaeche; braucht stammbaum, datum, kalender, pruefung, lebende,
+' ereignisse, statistik (ortKurz$) und baumlage (die Knoten).
+
+CONST ZL_JAHR = 7.0                 ' so breit ist ein Jahr
+CONST ZL_ZEILE = 30.0               ' von Linie zu Linie
+CONST ZL_BALKEN = 18.0              ' so hoch ist eine Linie
+CONST ZL_ACHSE = 34.0               ' oben: die Jahreszahlen
+CONST ZL_SPUR = 17.0                ' darunter je Spur die Namen der Zeiten
+CONST ZL_NAME_B = 190.0             ' vor jeder Linie: Platz fuer den Namen
+CONST ZL_AUSLAUF = 60               ' Tod unbekannt: so viele Jahre laeuft die Linie aus
+CONST ZL_FUSS = 34.0                ' unten: wer nicht in der Zeit steht
+
+' Die Zeiten der Geschichte: von | bis | Name (von = bis: ein Ereignis)
+DIM GESCHICHTE AS ARRAY OF STRING = ["1618|1648|Dreißigjähriger Krieg", "1756|1763|Siebenjähriger Krieg", "1803|1815|Napoleonische Kriege", "1816|1817|Jahr ohne Sommer", "1846|1847|Hungerjahre", "1848|1849|Revolution", "1866|1866|Deutscher Krieg", "1870|1871|Deutsch-Französischer Krieg", "1914|1918|Erster Weltkrieg", "1918|1920|Spanische Grippe", "1923|1923|Inflation", "1929|1932|Weltwirtschaftskrise", "1933|1945|Nationalsozialismus", "1939|1945|Zweiter Weltkrieg", "1945|1950|Flucht und Vertreibung", "1949|1990|Deutsche Teilung", "1961|1961|Mauerbau", "1989|1989|Mauerfall"]
+
+CLASS Zeitmarke
+    DIM art AS STRING               ' GEDCOM (MARR, RESI ...) oder "KIND"
+    DIM jahr AS FLOAT
+    DIM bis AS FLOAT                ' eine Zeitspanne (FROM 1916 TO 1918), sonst = jahr
+    DIM sicher AS BOOLEAN
+    DIM wort AS STRING              ' "1952 Heirat mit Karin Kühn in Jena"
+    DIM wer AS STRING               ' Partner oder Kind, "" = keiner
+END CLASS
+
+CLASS Lebenslinie
+    DIM person AS STRING
+    DIM rolle AS STRING             ' "fokus", "ahn", "nachfahr", "partner"
+    DIM generation AS INTEGER       ' 0 = die Person, -1 Eltern, 1 Kinder
+    DIM von AS FLOAT                ' Jahre mit Bruchteil
+    DIM bis AS FLOAT
+    DIM vonSicher AS BOOLEAN        ' auf ein Jahr genau
+    DIM bisSicher AS BOOLEAN
+    DIM geschaetzt AS BOOLEAN       ' die Geburt aus den Verwandten geschaetzt
+    DIM lebt AS BOOLEAN             ' vermutlich lebend: reicht bis heute
+    DIM auslauf AS BOOLEAN          ' verstorben, aber wann?
+    DIM marken AS ARRAY OF Zeitmarke
+    DIM y AS FLOAT                  ' oberer Rand der Zeile
+END CLASS
+
+CLASS Zeitabschnitt
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM name AS STRING
+    DIM spur AS INTEGER             ' 0 = oben; wo der Name steht, ohne andere zu decken
+END CLASS
+
+CLASS Zeitleiste
+    DIM linien AS ARRAY OF Lebenslinie
+    DIM ohneJahr AS ARRAY OF STRING ' Ids: im Baum, aber nicht in der Zeit
+    DIM geschichte AS ARRAY OF Zeitabschnitt
+    DIM spuren AS INTEGER
+    DIM vonJahr AS INTEGER          ' die Achse, auf Jahrzehnte gerundet
+    DIM bisJahr AS INTEGER
+    DIM heute AS FLOAT
+    DIM kopf AS FLOAT               ' wo die erste Linie beginnt
+    DIM links AS FLOAT
+    DIM oben AS FLOAT
+    DIM rechts AS FLOAT
+    DIM unten AS FLOAT
+    FUNCTION x(jahr AS FLOAT) AS FLOAT
+        RETURN (jahr - vonJahr) * ZL_JAHR
+    END FUNCTION
+END CLASS
+
+' --- Jahre aus Tagen ----------------------------------------------------------
+
+' Ein Tag als Jahr mit Bruchteil: 1. Juli 1900 = 1900,5
+FUNCTION jahrVonTag(t AS INTEGER) AS FLOAT
+    DIM j AS INTEGER = ausTagGregor(t)[2]
+    RETURN j + (t - tagGregor(1, 1, j)) / 365.25
+END FUNCTION
+
+' Wo eine Spanne liegt (die Mitte, oder die Grenze, die sie hat); -1 = nirgends
+FUNCTION spannenPunkt(s AS ARRAY OF INTEGER) AS FLOAT
+    IF LEN(s) = 0 THEN RETURN -1
+    IF s[0] = TAG_FRUEHESTENS AND s[1] = TAG_SPAETESTENS THEN RETURN -1
+    IF s[0] = TAG_FRUEHESTENS THEN RETURN jahrVonTag(s[1])
+    IF s[1] = TAG_SPAETESTENS THEN RETURN jahrVonTag(s[0])
+    RETURN jahrVonTag((s[0] + s[1]) \ 2)
+END FUNCTION
+
+' Auf ein Jahr genau: beide Grenzen, nicht weiter auseinander als ein Jahr
+FUNCTION spanneGenau(s AS ARRAY OF INTEGER) AS BOOLEAN
+    IF LEN(s) = 0 THEN RETURN FALSE
+    RETURN s[0] > TAG_FRUEHESTENS AND s[1] < TAG_SPAETESTENS AND s[1] - s[0] < 400
+END FUNCTION
+
+' --- Wer hineinkommt ------------------------------------------------------------
+
+' Die Personen des Baums um p: Ahnen bis `ahnen`, Nachfahren bis `nach`
+' Generationen, mit Partnern; jede einmal. Je Person [id, rolle, generation]
+FUNCTION zeitPersonen(b AS Stammbaum, p AS Person, ahnen AS INTEGER, nach AS INTEGER) AS ARRAY OF Lebenslinie
+    DIM aus AS ARRAY OF Lebenslinie
+    DIM da AS MAP OF BOOLEAN
+    DIM n AS Bknoten
+    FOR EACH n IN ahnenKnoten(b, p, ahnen)
+        IF n.person <> "" AND NOT MAPHAS(da, n.person) THEN
+            da[n.person] = TRUE
+            DIM l AS Lebenslinie = NEW Lebenslinie()
+            l.person = n.person
+            l.rolle = n.rolle
+            l.generation = -n.ebene
+            ARRAY_PUSH(aus, l)
+        END IF
+    NEXT
+    FOR EACH n IN nachfahrenKnoten(b, p, nach)
+        DIM ids AS ARRAY OF STRING = [n.person]
+        DIM q AS STRING
+        FOR EACH q IN n.partner
+            ARRAY_PUSH(ids, q)
+        NEXT
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(ids) - 1
+            IF NOT MAPHAS(da, ids[i]) THEN
+                da[ids[i]] = TRUE
+                DIM m AS Lebenslinie = NEW Lebenslinie()
+                m.person = ids[i]
+                m.rolle = IIF(i = 0, n.rolle, "partner")
+                m.generation = n.ebene
+                ARRAY_PUSH(aus, m)
+            END IF
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Marken ---------------------------------------------------------------------
+
+FUNCTION markeNeu(art AS STRING, s AS ARRAY OF INTEGER, wort AS STRING, wer AS STRING) AS Zeitmarke
+    DIM m AS Zeitmarke = NEW Zeitmarke()
+    m.art = art
+    m.wer = wer
+    m.sicher = spanneGenau(s)
+    ' eine Zeitspanne mit zwei Grenzen, laenger als ein Jahr: von bis
+    IF s[0] > TAG_FRUEHESTENS AND s[1] < TAG_SPAETESTENS AND s[1] - s[0] > 400 AND s[1] - s[0] < 365 * 40 THEN
+        m.jahr = jahrVonTag(s[0])
+        m.bis = jahrVonTag(s[1])
+        m.sicher = TRUE
+    ELSE
+        m.jahr = spannenPunkt(s)
+        m.bis = m.jahr
+    END IF
+    m.wort = wort
+    RETURN m
+END FUNCTION
+
+' Was bei einem Ereignis in der Marke steht: "Konfirmation in Jena", "Beruf: Schlosser"
+FUNCTION markenWort$(e AS Ereignis) AS STRING
+    DIM w AS STRING = ereignisTitel$(e)
+    IF istMerkmal(e.art) AND e.wert <> "" THEN w = w + ": " + e.wert
+    IF e.ort <> "" THEN w = w + " in " + ortKurz$(e.ort)
+    RETURN w
+END FUNCTION
+
+' Die Marken eines Lebens: eigene Ereignisse (ohne Geburt, Taufe, Tod und
+' Begraebnis -- die sind Anfang und Ende), Heiraten, die Geburt der Kinder
+FUNCTION markenVon(b AS Stammbaum, p AS Person) AS ARRAY OF Zeitmarke
+    DIM aus AS ARRAY OF Zeitmarke
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        IF ARRAY_INDEXOF(KERN_EREIGNISSE, e.art) >= 0 THEN CONTINUE
+        DIM s AS ARRAY OF INTEGER = datumSpanne(e.datum)
+        IF spannenPunkt(s) < 0 THEN CONTINUE
+        DIM m AS Zeitmarke = markeNeu(e.art, s, markenWort$(e), "")
+        m.wort = IIF(m.bis > m.jahr, STR$(INT(m.jahr)) + "–" + STR$(INT(m.bis)), kurzJahr$(e.datum)) + " " + m.wort
+        ARRAY_PUSH(aus, m)
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        DIM q AS Person = partnerIn(b, f, p)
+        DIM qid AS STRING = IIF(q = NIL, "", q.id)
+        FOR EACH e IN f.ereignisse
+            DIM fs AS ARRAY OF INTEGER = datumSpanne(e.datum)
+            IF spannenPunkt(fs) < 0 THEN CONTINUE
+            DIM w AS STRING = ereignisName$(e.art)
+            IF q <> NIL AND (e.art = "MARR" OR e.art = "ENGA" OR e.art = "DIV") THEN w = w + IIF(e.art = "DIV", " von ", " mit ") + vollerName$(q)
+            IF e.ort <> "" THEN w = w + " in " + ortKurz$(e.ort)
+            ARRAY_PUSH(aus, markeNeu(e.art, fs, kurzJahr$(e.datum) + " " + w, qid))
+        NEXT
+        DIM kid AS STRING
+        FOR EACH kid IN f.kinder
+            DIM k AS Person = personVon(b, kid)
+            IF k = NIL THEN CONTINUE
+            DIM ks AS ARRAY OF INTEGER = geburtSpanne(k)
+            IF spannenPunkt(ks) < 0 THEN CONTINUE
+            DIM ke AS Ereignis = ereignisVon(k.ereignisse, "BIRT")
+            IF ke = NIL THEN ke = ereignisVon(k.ereignisse, "CHR")
+            ARRAY_PUSH(aus, markeNeu("KIND", ks, kurzJahr$(ke.datum) + " " + nachGeschlecht$(k, "Sohn", "Tochter", "Kind") + " " + vollerName$(k), k.id))
+        NEXT
+    NEXT
+    ' nach der Zeit
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(aus) - 1
+        ARRAY_PUSH(schluessel, PADL$(STR$(INT(aus[i].jahr * 1000)), 9, "0") + "|" + STR$(i))
+    NEXT
+    SORT(schluessel)
+    DIM sortiert AS ARRAY OF Zeitmarke
+    DIM sk AS STRING
+    FOR EACH sk IN schluessel
+        ARRAY_PUSH(sortiert, aus[INT(VAL(SPLIT$(sk, "|")[1]))])
+    NEXT
+    RETURN sortiert
+END FUNCTION
+
+' --- Die Lebenslinie ----------------------------------------------------------------
+
+' Anfang und Ende einer Linie; FALSE = sie hat keinen Platz in der Zeit
+FUNCTION linieLegen(b AS Stammbaum, l AS Lebenslinie, heuteTag AS INTEGER) AS BOOLEAN
+    DIM p AS Person = personVon(b, l.person)
+    IF p = NIL THEN RETURN FALSE
+    DIM heute AS FLOAT = jahrVonTag(heuteTag)
+    DIM gs AS ARRAY OF INTEGER = geburtSpanne(p)
+    DIM ts AS ARRAY OF INTEGER = todSpanne(p)
+    DIM tod AS FLOAT = spannenPunkt(ts)
+    DIM st AS Lebensstand = lebensstand(b, p, ausTagGregor(heuteTag)[2])
+    l.von = spannenPunkt(gs)
+    l.vonSicher = spanneGenau(gs)
+    IF l.von < 0 THEN
+        ' keine eigene Geburt: aus den Verwandten, aber nur bei Verstorbenen
+        DIM woher AS ARRAY OF STRING
+        DIM schaetzung AS INTEGER = geburtsjahrSchaetzen(b, p, woher)
+        IF schaetzung > 0 AND (tod >= 0 OR NOT st.lebend) THEN
+            l.von = schaetzung + 0.5
+            l.geschaetzt = TRUE
+        ELSEIF tod >= 0 THEN
+            l.von = tod - ZL_AUSLAUF
+            l.geschaetzt = TRUE
+        ELSE
+            RETURN FALSE
+        END IF
+    END IF
+    IF tod >= 0 THEN
+        l.bis = tod
+        l.bisSicher = spanneGenau(ts)
+    ELSEIF st.lebend THEN
+        l.bis = heute
+        l.lebt = TRUE
+    ELSE
+        l.bis = MIN(l.von + ZL_AUSLAUF, heute)
+        l.auslauf = TRUE
+    END IF
+    ' auch ein Kind, das am ersten Tag starb, hat eine sichtbare Linie
+    l.bis = MAX(l.bis, l.von + 0.6)
+    l.marken = markenVon(b, p)
+    RETURN TRUE
+END FUNCTION
+
+' --- Die Zeiten der Geschichte ------------------------------------------------------
+
+' Die Zeiten, die in die Achse fallen; jede in einer Spur, in der ihr Name
+' keinen anderen deckt (ein Name braucht etwa `zeichenJahre` Jahre je Zeichen)
+FUNCTION geschichteIn(vonJahr AS INTEGER, bisJahr AS INTEGER, zeichenJahre AS FLOAT) AS ARRAY OF Zeitabschnitt
+    DIM aus AS ARRAY OF Zeitabschnitt
+    DIM frei AS ARRAY OF FLOAT      ' je Spur: bis wohin sie belegt ist
+    DIM zeile AS STRING
+    FOR EACH zeile IN GESCHICHTE
+        DIM t AS ARRAY OF STRING = SPLIT$(zeile, "|")
+        DIM a AS Zeitabschnitt = NEW Zeitabschnitt()
+        a.von = INT(VAL(t[0]))
+        a.bis = INT(VAL(t[1]))
+        a.name = t[2]
+        IF a.bis < vonJahr OR a.von > bisJahr THEN CONTINUE
+        DIM ende AS FLOAT = MAX(a.bis + 1.0, a.von + LEN(a.name) * zeichenJahre) + 2
+        a.spur = -1
+        DIM s AS INTEGER
+        FOR s = 0 TO LEN(frei) - 1
+            IF frei[s] <= a.von THEN
+                a.spur = s
+                frei[s] = ende
+                EXIT FOR
+            END IF
+        NEXT
+        IF a.spur < 0 THEN
+            a.spur = LEN(frei)
+            ARRAY_PUSH(frei, ende)
+        END IF
+        ARRAY_PUSH(aus, a)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Die ganze Zeitleiste ---------------------------------------------------------------
+
+' Die Lebenslinien um p, nach der Geburt untereinander; `mitGeschichte` legt
+' die Zeiten dahinter. heuteTag: der Tag von heute (die Probe rechnet mit einem festen)
+FUNCTION zeitleisteAnordnen(b AS Stammbaum, p AS Person, ahnen AS INTEGER, nach AS INTEGER, mitGeschichte AS BOOLEAN, heuteTag AS INTEGER) AS Zeitleiste
+    DIM z AS Zeitleiste = NEW Zeitleiste()
+    z.heute = jahrVonTag(heuteTag)
+    IF p = NIL THEN RETURN z
+    DIM gelegt AS ARRAY OF Lebenslinie
+    DIM l AS Lebenslinie
+    FOR EACH l IN zeitPersonen(b, p, ahnen, nach)
+        IF linieLegen(b, l, heuteTag) THEN
+            ARRAY_PUSH(gelegt, l)
+        ELSE
+            ARRAY_PUSH(z.ohneJahr, l.person)
+        END IF
+    NEXT
+    ' nach der Geburt; gleich alt: wie im Baum (erst die Ahnen)
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(gelegt) - 1
+        ARRAY_PUSH(schluessel, PADL$(STR$(INT(gelegt[i].von * 100)), 7, "0") + "|" + PADL$(STR$(i), 5, "0"))
+    NEXT
+    SORT(schluessel)
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        ARRAY_PUSH(z.linien, gelegt[INT(VAL(SPLIT$(s, "|")[1]))])
+    NEXT
+    IF LEN(z.linien) = 0 THEN RETURN z
+    ' die Achse: vom ersten Namen (er steht vor der Linie) bis heute
+    DIM erst AS FLOAT = z.linien[0].von
+    DIM letzt AS FLOAT = z.heute
+    FOR EACH l IN z.linien
+        letzt = MAX(letzt, l.bis)
+    NEXT
+    z.vonJahr = INT(FLOOR((erst - (ZL_NAME_B + 12) / ZL_JAHR) / 10)) * 10
+    z.bisJahr = INT(CEIL((letzt + 1) / 10)) * 10
+    IF mitGeschichte THEN
+        z.geschichte = geschichteIn(z.vonJahr, z.bisJahr, 6.2 / ZL_JAHR)
+        DIM a AS Zeitabschnitt
+        FOR EACH a IN z.geschichte
+            z.spuren = MAX(z.spuren, a.spur + 1)
+        NEXT
+    END IF
+    z.kopf = ZL_ACHSE + z.spuren * ZL_SPUR + 10
+    FOR i = 0 TO LEN(z.linien) - 1
+        z.linien[i].y = z.kopf + i * ZL_ZEILE
+    NEXT
+    z.links = 0
+    z.oben = 0
+    z.rechts = z.x(z.bisJahr)
+    z.unten = z.kopf + LEN(z.linien) * ZL_ZEILE + IIF(LEN(z.ohneJahr) > 0, ZL_FUSS, 6)
+    RETURN z
+END FUNCTION
+
+' --- Fragen an die Zeitleiste ------------------------------------------------------
+
+' Die Linie unter einem Punkt (der Balken oder der Name davor); NIL = keine
+FUNCTION linieBei(z AS Zeitleiste, x AS FLOAT, y AS FLOAT) AS Lebenslinie
+    DIM l AS Lebenslinie
+    FOR EACH l IN z.linien
+        IF y >= l.y AND y < l.y + ZL_ZEILE AND x >= z.x(l.von) - ZL_NAME_B - 8 AND x <= z.x(l.bis) + 4 THEN RETURN l
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+FUNCTION linieVon(z AS Zeitleiste, id AS STRING) AS Lebenslinie
+    DIM l AS Lebenslinie
+    FOR EACH l IN z.linien
+        IF l.person = id THEN RETURN l
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Die Marke unter einem Punkt; NIL = keine (eine Marke ist 4 Einheiten breit,
+' eine Zeitspanne so breit wie ihre Jahre)
+FUNCTION markeBei(z AS Zeitleiste, x AS FLOAT, y AS FLOAT) AS Zeitmarke
+    DIM l AS Lebenslinie = linieBei(z, x, y)
+    IF l = NIL THEN RETURN NIL
+    DIM oben AS FLOAT = l.y + (ZL_ZEILE - ZL_BALKEN) / 2
+    IF y < oben - 3 OR y > oben + ZL_BALKEN + 3 THEN RETURN NIL
+    DIM m AS Zeitmarke
+    DIM beste AS Zeitmarke = NIL
+    DIM abstand AS FLOAT = 1000000
+    FOR EACH m IN l.marken
+        DIM a AS FLOAT = z.x(m.jahr)
+        DIM e AS FLOAT = z.x(m.bis)
+        DIM d AS FLOAT = IIF(x < a, a - x, IIF(x > e, x - e, 0))
+        IF d <= 5 AND d < abstand THEN
+            beste = m
+            abstand = d
+        END IF
+    NEXT
+    RETURN beste
+END FUNCTION
+
+' Was beim Zeigen auf einen Punkt erscheint: die Marke, sonst die Person
+FUNCTION zeitHinweis$(b AS Stammbaum, z AS Zeitleiste, x AS FLOAT, y AS FLOAT) AS STRING
+    DIM m AS Zeitmarke = markeBei(z, x, y)
+    IF m <> NIL THEN RETURN m.wort
+    DIM l AS Lebenslinie = linieBei(z, x, y)
+    IF l = NIL THEN RETURN ""
+    RETURN vollerName$(personVon(b, l.person)) + !"\n" + lebensWort$(b, l)
+END FUNCTION
+
+' "1898 – vor 1945, ca. 46 Jahre", "seit 1988, lebt", "geschätzt um 1870 – 1931"
+FUNCTION lebensWort$(b AS Stammbaum, l AS Lebenslinie) AS STRING
+    DIM p AS Person = personVon(b, l.person)
+    DIM ge AS Ereignis = ereignisVon(p.ereignisse, "BIRT")
+    IF ge = NIL THEN ge = ereignisVon(p.ereignisse, "CHR")
+    DIM te AS Ereignis = ereignisVon(p.ereignisse, "DEAT")
+    IF te = NIL THEN te = ereignisVon(p.ereignisse, "BURI")
+    DIM von AS STRING = IIF(l.geschaetzt, "geschätzt um " + STR$(INT(l.von)), IIF(ge = NIL, "", kurzJahr$(ge.datum)))
+    IF l.lebt THEN RETURN "seit " + von + ", lebt vermutlich"
+    DIM bis AS STRING = IIF(te = NIL, "", kurzJahr$(te.datum))
+    IF bis = "" THEN RETURN von + " – ?"
+    DIM w AS STRING = von + " – " + bis
+    IF ge <> NIL AND te <> NIL THEN
+        DIM a AS STRING = alter$(ge.datum, te.datum)
+        IF a <> "" THEN w = w + ", " + a
+    END IF
+    RETURN w
+END FUNCTION

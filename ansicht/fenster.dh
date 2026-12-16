@@ -121,6 +121,7 @@ DIM kAhnen AS GTKWIDGET = bereichKnopf("go-up-symbolic", "Ahnen", "Die Vorfahren
 DIM kNach AS GTKWIDGET = bereichKnopf("go-down-symbolic", "Nachfahren", "Die Nachfahren: Kinder, Enkel … (F6)", "baum", baumArt = "nachfahren")
 DIM kSand AS GTKWIDGET = bereichKnopf("view-dual-symbolic", "Sanduhr", "Vorfahren und Nachfahren zugleich (F7)", "baum", baumArt = "sanduhr")
 DIM kFaecher AS GTKWIDGET = bereichKnopf("daytime-sunrise-symbolic", "Fächer", "Die Ahnen als Fächer: Ring um Ring um die Person, die Linien der vier Großeltern in eigenen Farben (F4)", "baum", baumArt = "faecher")
+DIM kZeit AS GTKWIDGET = bereichKnopf("document-open-recent-symbolic", "Zeitleiste", "Lebenslinien in der Zeit: wer wann lebte, Heirat und Kinder, dahinter die Geschichte (F3)", "baum", baumArt = "zeitleiste")
 DIM kQuellen AS GTKWIDGET = bereichKnopf("accessories-dictionary-symbolic", "Quellen", "Kirchenbücher, Register, Urkunden – und wo sie genannt sind (F10)", "quellen", FALSE)
 DIM kOrte AS GTKWIDGET = bereichKnopf("mark-location-symbolic", "Orte", "Alle Orte, was dort geschah, Schreibweisen zusammenführen (F11)", "orte", FALSE)
 DIM kPruefen AS GTKWIDGET = bereichKnopf("emblem-important-symbolic", "Prüfen", "Was nicht stimmen kann: Tod vor der Geburt, Mutter mit acht Jahren … (F12)", "pruefen", FALSE)
@@ -135,6 +136,7 @@ GTK_ADD(schiene, kAhnen)
 GTK_ADD(schiene, kNach)
 GTK_ADD(schiene, kSand)
 GTK_ADD(schiene, kFaecher)
+GTK_ADD(schiene, kZeit)
 GTK_ADD(schiene, kQuellen)
 GTK_ADD(schiene, kOrte)
 GTK_ADD(schiene, kPruefen)
@@ -212,6 +214,14 @@ GTK_SET_PROPERTY(dFWinkel, "no-show-all", TRUE)
 GTK_SET_PROPERTY(dFWinkel, "focus-on-click", FALSE)
 GTK_ADD(baumLeiste, dFWinkel)
 GTK_CONNECT(dFWinkel, "changed", fWinkelGeaendert)
+' in der Zeitleiste: die Zeiten der Geschichte dahinter
+DIM kGeschichte AS GTKWIDGET = GTK_TOGGLE_BUTTON("Geschichte", "view-paged-symbolic", mitGeschichte)
+GTK_SET_PROPERTY(kGeschichte, "always-show-image", TRUE)
+GTK_SET_PROPERTY(kGeschichte, "tooltip-text", "Kriege, Seuchen, Teilung: die Zeiten der Geschichte hinter den Lebenslinien")
+GTK_SET_PROPERTY(kGeschichte, "no-show-all", TRUE)
+GTK_SET_PROPERTY(kGeschichte, "focus-on-click", FALSE)
+GTK_ADD(baumLeiste, kGeschichte)
+GTK_CONNECT(kGeschichte, "toggled", geschichteGeklickt)
 GTK_ADD(baumLeiste, GTK_BOX(FALSE, 0), expand: TRUE)
 FUNCTION kKleinerGeklickt(w AS GTKWIDGET) AS BOOLEAN
     zoomUm(1 / 1.25)
@@ -301,6 +311,7 @@ SUB schieneSetzen()
     GTK_SET_CHECKED(kNach, mitte = "baum" AND baumArt = "nachfahren")
     GTK_SET_CHECKED(kSand, mitte = "baum" AND baumArt = "sanduhr")
     GTK_SET_CHECKED(kFaecher, mitte = "baum" AND baumArt = "faecher")
+    GTK_SET_CHECKED(kZeit, mitte = "baum" AND baumArt = "zeitleiste")
     GTK_SET_CHECKED(kQuellen, mitte = "quellen")
     GTK_SET_CHECKED(kOrte, mitte = "orte")
     GTK_SET_CHECKED(kPruefen, mitte = "pruefen")
@@ -360,8 +371,10 @@ SUB artSetzen(art AS STRING)
     GTK_SET_PROPERTY(lAhnen, "sensitive", art <> "nachfahren")
     GTK_SET_PROPERTY(sNach, "sensitive", art <> "ahnen" AND art <> "faecher")
     GTK_SET_PROPERTY(lNach, "sensitive", art <> "ahnen" AND art <> "faecher")
-    GTK_SET_PROPERTY(kQuer, "visible", art <> "faecher")
+    GTK_SET_PROPERTY(kQuer, "visible", art <> "faecher" AND art <> "zeitleiste")
     GTK_SET_PROPERTY(dFWinkel, "visible", art = "faecher")
+    GTK_SET_PROPERTY(kGeschichte, "visible", art = "zeitleiste")
+    zeitHinweisSetzen(0, -1000)
     baumNeu("fokus")
 END SUB
 
@@ -400,6 +413,7 @@ FUNCTION artGeklickt(w AS GTKWIDGET) AS BOOLEAN
     IF w = kAhnen THEN art = "ahnen"
     IF w = kNach THEN art = "nachfahren"
     IF w = kFaecher THEN art = "faecher"
+    IF w = kZeit THEN art = "zeitleiste"
     artSetzen(art)
     RETURN FALSE
 END FUNCTION
@@ -407,6 +421,7 @@ GTK_CONNECT(kAhnen, "toggled", artGeklickt)
 GTK_CONNECT(kNach, "toggled", artGeklickt)
 GTK_CONNECT(kSand, "toggled", artGeklickt)
 GTK_CONNECT(kFaecher, "toggled", artGeklickt)
+GTK_CONNECT(kZeit, "toggled", artGeklickt)
 GTK_CONNECT(kQuellen, "toggled", artGeklickt)
 GTK_CONNECT(kOrte, "toggled", artGeklickt)
 GTK_CONNECT(kPruefen, "toggled", artGeklickt)
@@ -468,6 +483,9 @@ GTK_CONNECT(kQuer, "toggled", querGeklickt)
 ' Die Tasten F5 bis F12 gelten im ganzen Fenster
 FUNCTION fensterTaste(w AS GTKWIDGET) AS BOOLEAN
     SELECT CASE GTK_EVENT_GET_KEY$()
+        CASE "F3"
+            artSetzen("zeitleiste")
+            RETURN TRUE
         CASE "F4"
             artSetzen("faecher")
             RETURN TRUE

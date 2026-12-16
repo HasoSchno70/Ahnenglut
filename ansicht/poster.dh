@@ -50,6 +50,18 @@ END SUB
 
 ' Das Poster setzen: ein Satz wie ein Bericht (p, seiten, bilder)
 FUNCTION posterSetzen(format AS STRING, teilen AS BOOLEAN) AS Satz
+    ausgabeZeitleiste(TRUE)
+    TRY
+        DIM s AS Satz = posterSatz(format, teilen)
+        ausgabeZeitleiste(FALSE)
+        RETURN s
+    CATCH e
+        ausgabeZeitleiste(FALSE)
+        THROW e
+    END TRY
+END FUNCTION
+
+FUNCTION posterSatz(format AS STRING, teilen AS BOOLEAN) AS Satz
     DIM pl AS Posterplan = posterPlanen(format, posterQuer(format), teilen)
     posterPlan = pl
     ausgabeLegen(pl.b * MM_PT, pl.h * MM_PT, posterSchrift(pl))
@@ -98,6 +110,13 @@ END FUNCTION
 ' Ein ungeteiltes Poster verlustfrei als PDF (gezeichnet wie der Baum, ohne Bild dazwischen)
 SUB posterPdfSichern(ziel AS STRING)
     DIM pl AS Posterplan = posterPlan
-    ausgabeLegen(pl.b * MM_PT, pl.h * MM_PT, posterSchrift(pl))
-    ausgabeSichern(ziel, pl.b * MM_PT, pl.h * MM_PT, 1)
+    ausgabeZeitleiste(TRUE)
+    TRY
+        ausgabeLegen(pl.b * MM_PT, pl.h * MM_PT, posterSchrift(pl))
+        ausgabeSichern(ziel, pl.b * MM_PT, pl.h * MM_PT, 1)
+    CATCH e
+        ausgabeZeitleiste(FALSE)
+        THROW e
+    END TRY
+    ausgabeZeitleiste(FALSE)
 END SUB

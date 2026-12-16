@@ -24,6 +24,7 @@ probe: ahnen: 29 Kaesten, 0 Ueberlappungen
 probe: nachfahren: 4 Kaesten, 0 Ueberlappungen
 probe: sanduhr: 32 Kaesten, 0 Ueberlappungen
 probe: faecher: 15 Stuecke
+probe: zeitleiste: 21 Kaesten, 0 Ueberlappungen
 probe: liegend: 32 Kaesten, 0 Ueberlappungen
 probe: klick: gewaehlt Thomas Brenner, Mitte bleibt Lena Brenner
 probe: karte Thomas / Brenner | Vater von Lena Brenner
@@ -192,4 +193,15 @@ probe: als PDF: TRUE %PDF-, gross TRUE, gezeichnet statt Bild im Drucksatz TRUE
 probe: A4: A4 liegend · 1 Seite | teilen geht FALSE
 probe: sanduhr: Lena Brenner – Vorfahren und Nachfahren – als Sanduhr, wie auf dem Tisch | A1 liegend, auf 15 A4-Blättern (5 × 3)
 probe: gedruckt: 15 Seiten
+probe: zeitleiste: 18 Linien, 0 ohne Jahr, Achse 1860-2030, 12 Zeiten in 4 Spuren | Knopf TRUE, Geschichte zu sehen TRUE, Liegend FALSE, Nachfahren TRUE
+probe: zuerst Karl Kühn, zuletzt Mia Wagner, Kaesten 18
+probe: Klick: gewählt Walter Brenner, Mitte Lena Brenner
+probe: hinab: Heinz Kühn
+probe: zweimal hinauf: Gustav Kranz, geschätzt um 1912 – ?
+probe: Hinweis: 1916–1918 Militärdienst
+probe: Hinweis: Friedrich Wilhelm Brenner / 1898 – vor 1945, ca. 47 Jahre
+probe: Doppelklick: Mitte Thomas Brenner, 19 Linien, zuletzt Mia Wagner
+probe: ohne Geschichte: 0 Zeiten, Kopf 112 -> 44
+probe: als Bild: TRUE Zeitleiste | Lena Brenner und die Familie in der Zeit | darin 13 Linien, danach wieder 18
+probe: Poster: Lena Brenner und die Familie in der Zeit – als Zeitleiste, wie auf dem Tisch | A3 liegend, auf 4 A4-Blättern (2 × 2, quer) | darin 13 Linien, danach wieder 18
 probe: ende

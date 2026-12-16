@@ -44,9 +44,14 @@ DIM ausgabeVersatzY AS FLOAT = 0.0
 SUB baumNeu(ziel AS STRING)
     DIM f AS Person = personVon(b, fokusId)
     ' ohne Ahnen gaebe es in den Ahnen nur die Person selbst
+    zeitleiste = NEW Zeitleiste()
     IF baumArt = "faecher" THEN
         faecher = faecherAnordnen(b, f, ahnenGen, faecherWinkel)
         bild = faecherBild(faecher)
+    ELSEIF baumArt = "zeitleiste" THEN
+        faecher = NEW Faecher()
+        zeitleiste = zeitleisteAnordnen(b, f, ahnenGen, nachGen, mitGeschichte, zeitHeute())
+        bild = zeitleisteBild(zeitleiste)
     ELSE
         faecher = NEW Faecher()
         bild = baumAnordnen(b, f, baumArt, baumHoch, ahnenGen, nachGen)
@@ -282,6 +287,8 @@ FUNCTION baumWort$() AS STRING
             RETURN "Nachfahren"
         CASE "faecher"
             RETURN "Ahnenfächer"
+        CASE "zeitleiste"
+            RETURN "Zeitleiste"
     END SELECT
     RETURN "Stammbaum"
 END FUNCTION
@@ -294,6 +301,8 @@ FUNCTION ausgabeTitel$() AS STRING
             RETURN "Die Ahnen von " + vollerName$(f)
         CASE "nachfahren"
             RETURN "Die Nachfahren von " + vollerName$(f)
+        CASE "zeitleiste"
+            RETURN vollerName$(f) + " und die Familie in der Zeit"
     END SELECT
     RETURN vollerName$(f) + " – Vorfahren und Nachfahren"
 END FUNCTION
@@ -323,6 +332,10 @@ FUNCTION baumMalen(w AS GTKWIDGET) AS BOOLEAN
     END IF
     IF baumArt = "faecher" THEN
         faecherMalen()
+        RETURN FALSE
+    END IF
+    IF baumArt = "zeitleiste" THEN
+        zeitleisteMalen()
         RETURN FALSE
     END IF
     DIM l AS Baumlinie
@@ -404,6 +417,7 @@ FUNCTION baumBewegt(w AS GTKWIDGET) AS BOOLEAN
         GTK_REDRAW(flaeche)
         RETURN TRUE
     END IF
+    zeitHinweisSetzen(weltX(x), weltY(y))
     DIM ueber AS BOOLEAN = trefferBei(weltX(x), weltY(y)) <> NIL
     IF ueber <> ueberKarte THEN
         ueberKarte = ueber
@@ -463,7 +477,12 @@ END SUB
 FUNCTION baumTaste(w AS GTKWIDGET) AS BOOLEAN
     DIM taste AS STRING = GTK_EVENT_GET_KEY$()
     ' liegend zeigen die Ahnen nach rechts (in der Sanduhr nach links)
-    IF NOT baumHoch AND baumArt <> "faecher" THEN
+    ' in der Zeitleiste: hinauf und hinab von Linie zu Linie
+    IF baumArt = "zeitleiste" AND (taste = "Up" OR taste = "Down") THEN
+        zeitSchritt(IIF(taste = "Up", -1, 1))
+        RETURN TRUE
+    END IF
+    IF NOT baumHoch AND baumArt <> "faecher" AND baumArt <> "zeitleiste" THEN
         DIM ahnenRechts AS BOOLEAN = baumArt = "ahnen"
         SELECT CASE taste
             CASE "Left"
@@ -507,6 +526,24 @@ GTK_CONNECT(flaeche, "scroll-event", baumRad)
 GTK_CONNECT(flaeche, "key-press-event", baumTaste)
 
 ' --- Als Bild ---------------------------------------------------------------------
+
+' Fuer eine Ausgabe rechnet die Zeitleiste mit der Kopie, in der Lebende
+' geschuetzt sind: wo eine Linie liegt, verriete sonst ihre Jahre. Danach
+' (an = FALSE) wieder mit dem eigenen Stammbaum.
+DIM ausgabeLinien AS INTEGER = 0     ' so viele Lebenslinien hatte die letzte Ausgabe
+SUB ausgabeZeitleiste(an AS BOOLEAN)
+    IF baumArt <> "zeitleiste" THEN RETURN
+    IF NOT an THEN
+        baumNeu("")
+        RETURN
+    END IF
+    DIM echt AS Stammbaum = b
+    b = weitergabeBaum()
+    zeitleiste = zeitleisteAnordnen(b, personVon(b, fokusId), ahnenGen, nachGen, mitGeschichte, zeitHeute())
+    bild = zeitleisteBild(zeitleiste)
+    ausgabeLinien = LEN(zeitleiste.linien)
+    b = echt
+END SUB
 
 ' Wie der Baum auf einer Seite von seiteB mal seiteH Punkten liegt: so gross
 ' wie moeglich, in der Mitte unter dem Titel; k = wie gross Titel und Raender
@@ -553,6 +590,7 @@ END SUB
 ' PNG, SVG oder PDF, nach der Endung; FALSE = es ging nicht
 FUNCTION bildSichern(ziel AS STRING) AS BOOLEAN
     IF baumLeer() THEN RETURN FALSE
+    ausgabeZeitleiste(TRUE)
     ' so gross wie der Baum; der Titel braucht Platz, auch ueber einem schmalen
     ausgabeLegen(MAX((bild.rechts - bild.links) + 2 * BILD_RAND, 620.0), (bild.unten - bild.oben) + 2 * BILD_RAND + BILD_TITEL + BILD_FUSS, 1.0)
     DIM endung AS STRING = LOWER$(RIGHT$(ziel, 4))
@@ -561,9 +599,11 @@ FUNCTION bildSichern(ziel AS STRING) AS BOOLEAN
         ' doppelt so fein: gedruckt bleibt es scharf
         ausgabeSichern(ziel, ausgabeB, ausgabeH, IIF(endung = ".png", 2, 1))
     CATCH e
+        ausgabeZeitleiste(FALSE)
         melden("Nicht gesichert: " + e)
         RETURN FALSE
     END TRY
+    ausgabeZeitleiste(FALSE)
     GTK_REDRAW(flaeche)
     RETURN TRUE
 END FUNCTION

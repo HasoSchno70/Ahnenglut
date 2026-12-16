@@ -50,13 +50,14 @@ IMPORT "kern/bericht.dh"
 IMPORT "kern/berichtsatz.dh"
 IMPORT "kern/verbinden.dh"
 IMPORT "kern/baumlage.dh"
+IMPORT "kern/zeitleiste.dh"
 IMPORT "kern/sicherung.dh"
 IMPORT "ansicht/stil.dh"
 
 CONST PROGRAMM = "Ahnenglut"
 CONST FILTER_GED = "GEDCOM-Stammbäume|*.ged;*.GED;*.gedcom"
 CONST BEISPIEL = "beispiel/familie-brenner.ged"
-DIM BAUMARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "sanduhr", "faecher"]
+DIM BAUMARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "sanduhr", "faecher", "zeitleiste"]
 
 ' --- Aufruf ------------------------------------------------------------
 DIM probe AS BOOLEAN = FALSE
@@ -103,6 +104,7 @@ DIM nachGen AS INTEGER = CLAMP(einstZahl("ansicht.nachfahren", 2), 0, 12)
 DIM FAECHER_WINKEL AS ARRAY OF INTEGER = [180, 240, 360]
 DIM faecherWinkel AS INTEGER = einstZahl("ansicht.faecher", 240)
 IF ARRAY_INDEXOF(FAECHER_WINKEL, faecherWinkel) < 0 THEN faecherWinkel = 240
+DIM mitGeschichte AS BOOLEAN = einstJa("ansicht.geschichte", TRUE)
 DIM listeAn AS BOOLEAN = einstJa("ansicht.liste", TRUE)
 DIM personAn AS BOOLEAN = einstJa("ansicht.person", TRUE)
 DIM bilderImBaum AS BOOLEAN = einstJa("ansicht.bilder", TRUE)
@@ -150,6 +152,7 @@ GTK_CSS(stilCss$())
 IMPORT "ansicht/fenster.dh"
 IMPORT "ansicht/baum.dh"
 IMPORT "ansicht/faecher.dh"
+IMPORT "ansicht/zeitleiste.dh"
 IMPORT "ansicht/liste.dh"
 IMPORT "ansicht/medien.dh"
 IMPORT "ansicht/person.dh"
@@ -356,7 +359,12 @@ END SUB
 
 ' Das Jahr von heute (die Probe rechnet mit einem festen Tag)
 FUNCTION jetztJahr() AS INTEGER
-    RETURN ausTagGregor(IIF(pruefHeute > 0, pruefHeute, heuteTag()))[2]
+    RETURN ausTagGregor(zeitHeute())[2]
+END FUNCTION
+
+' ... und der Tag von heute
+FUNCTION zeitHeute() AS INTEGER
+    RETURN IIF(pruefHeute > 0, pruefHeute, heuteTag())
 END FUNCTION
 
 ' Der Stammbaum, wie er hinausgeht: bei "aus" er selbst, sonst eine Kopie
@@ -525,6 +533,7 @@ SUB einstellungenSichern()
     einstSetzen("ansicht.ahnen", STR$(ahnenGen))
     einstSetzen("ansicht.nachfahren", STR$(nachGen))
     einstSetzen("ansicht.faecher", STR$(faecherWinkel))
+    einstSetzenJa("ansicht.geschichte", mitGeschichte)
     einstSetzenJa("ansicht.liste", listeAn)
     einstSetzenJa("ansicht.person", personAn)
     IF NOT probe AND fotoZiel = "" THEN

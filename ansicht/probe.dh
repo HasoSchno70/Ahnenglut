@@ -679,6 +679,55 @@ FUNCTION probeWeiter() AS BOOLEAN
             druckLos()
             pz("gedruckt: " + STR$(probePdfSeiten(druckNach)) + " Seiten")
             artSetzen("sanduhr")
+        CASE 48
+            ' die Zeitleiste (F3): drei Generationen hinauf, zwei hinab
+            setzend = TRUE
+            GTK_SET_VALUE(sAhnen, 3)
+            GTK_SET_VALUE(sNach, 2)
+            setzend = FALSE
+            ahnenGen = 3
+            nachGen = 2
+            GTK_EVENT_SEND(fenster, "key-press-event", 0, 0, 1, 1, "F3")
+            pz("zeitleiste: " + STR$(LEN(zeitleiste.linien)) + " Linien, " + STR$(LEN(zeitleiste.ohneJahr)) + " ohne Jahr, Achse " + STR$(zeitleiste.vonJahr) + "-" + STR$(zeitleiste.bisJahr) + ", " + STR$(LEN(zeitleiste.geschichte)) + " Zeiten in " + STR$(zeitleiste.spuren) + " Spuren | Knopf " + STR$(GTK_GET_CHECKED(kZeit)) + ", Geschichte zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(kGeschichte, "visible")) + ", Liegend " + STR$(GTK_GET_PROPERTY_BOOL(kQuer, "visible")) + ", Nachfahren " + STR$(GTK_GET_PROPERTY_BOOL(sNach, "sensitive")))
+            pz("zuerst " + vollerName$(personVon(b, zeitleiste.linien[0].person)) + ", zuletzt " + vollerName$(personVon(b, zeitleiste.linien[LEN(zeitleiste.linien) - 1].person)) + ", Kaesten " + STR$(LEN(bild.kaestchen)))
+        CASE 49
+            GTK_SNAPSHOT(flaeche, datenOrdner + "/zeitleiste.png")
+            ' ein Klick auf die Linie von Walter, dann eine Zeile hinab
+            ka = kastenVon(bild, werHeisst$("Walter Brenner"))
+            GTK_EVENT_SEND(flaeche, "button-press-event", sichtX + (zeitleiste.x(linieVon(zeitleiste, ka.person).von) + 20) * sichtMass, schirmY(ka))
+            GTK_EVENT_SEND(flaeche, "button-release-event", 0, 0)
+            pz("Klick: gewählt " + vollerName$(gewaehlte()) + ", Mitte " + vollerName$(personVon(b, fokusId)))
+            GTK_EVENT_SEND(flaeche, "key-press-event", 0, 0, 1, 1, "Down")
+            pz("hinab: " + vollerName$(gewaehlte()))
+            GTK_EVENT_SEND(flaeche, "key-press-event", 0, 0, 1, 1, "Up")
+            GTK_EVENT_SEND(flaeche, "key-press-event", 0, 0, 1, 1, "Up")
+            ' ueber Walter steht Gustav Kranz: ohne Daten, geschaetzt wie seine Frau
+            pz("zweimal hinauf: " + vollerName$(gewaehlte()) + ", " + lebensWort$(b, linieVon(zeitleiste, wahlId)))
+            ' auf den Militaerdienst von Friedrich Wilhelm gezeigt, dann auf seinen Namen
+            DIM fw AS Lebenslinie = linieVon(zeitleiste, werHeisst$("Friedrich Wilhelm Brenner"))
+            DIM mitte AS FLOAT = fw.y + ZL_ZEILE / 2
+            GTK_EVENT_SEND(flaeche, "motion-notify-event", sichtX + zeitleiste.x(1917) * sichtMass, sichtY + mitte * sichtMass, 0)
+            pz("Hinweis: " + GTK_GET_PROPERTY$(flaeche, "tooltip-text"))
+            GTK_EVENT_SEND(flaeche, "motion-notify-event", sichtX + (zeitleiste.x(fw.von) - 40) * sichtMass, sichtY + mitte * sichtMass, 0)
+            pz("Hinweis: " + REPLACE$(GTK_GET_PROPERTY$(flaeche, "tooltip-text"), !"\n", " / "))
+        CASE 50
+            ' ein Doppelklick stellt die Zeitleiste um Thomas
+            ka = kastenVon(bild, werHeisst$("Thomas Brenner"))
+            GTK_EVENT_SEND(flaeche, "button-press-event", sichtX + (zeitleiste.x(linieVon(zeitleiste, ka.person).von) + 20) * sichtMass, schirmY(ka), 1, 2)
+            pz("Doppelklick: Mitte " + vollerName$(personVon(b, fokusId)) + ", " + STR$(LEN(zeitleiste.linien)) + " Linien, zuletzt " + vollerName$(personVon(b, zeitleiste.linien[LEN(zeitleiste.linien) - 1].person)))
+            fokusSetzen(b.stammperson)
+            ' ohne Geschichte: die Linien ruecken hinauf
+            DIM kopfVorher AS FLOAT = zeitleiste.kopf
+            GTK_SET_CHECKED(kGeschichte, FALSE)
+            pz("ohne Geschichte: " + STR$(LEN(zeitleiste.geschichte)) + " Zeiten, Kopf " + STR$(INT(kopfVorher)) + " -> " + STR$(INT(zeitleiste.kopf)))
+            GTK_SET_CHECKED(kGeschichte, TRUE)
+            ' fuer andere: wer vermutlich lebt, steht nicht in der Zeit (die Lage verriete die Jahre)
+            pz("als Bild: " + STR$(bildSichern(datenOrdner + "/zeitleiste-bild.png")) + " " + baumWort$() + " | " + ausgabeTitel$() + " | darin " + STR$(ausgabeLinien) + " Linien, danach wieder " + STR$(LEN(zeitleiste.linien)))
+            ausgabeLinien = 0
+            GTK_SET_SELECTED(dPapier, 1)
+            druckZeigen("poster")
+            pz("Poster: " + GTK_GET_TEXT$(dFuer) + " | " + GTK_GET_TEXT$(dStand) + " | darin " + STR$(ausgabeLinien) + " Linien, danach wieder " + STR$(LEN(zeitleiste.linien)))
+            artSetzen("sanduhr")
         CASE ELSE
             pz("ende")
             beenden()

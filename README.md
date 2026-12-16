@@ -14,8 +14,8 @@ das Schreibprogramm [Rauchzeichen](https://github.com/HasoSchno70/Rauchzeichen).
 
 ## Die Oberfläche
 
-Ganz links stehen die **Bereiche**, jeder in seiner Farbe: die vier Arten des
-Baums (*Ahnen*, *Nachfahren*, *Sanduhr*, *Fächer*), die Liste der *Personen* und die
+Ganz links stehen die **Bereiche**, jeder in seiner Farbe: die fünf Arten des
+Baums (*Ahnen*, *Nachfahren*, *Sanduhr*, *Fächer*, *Zeitleiste*), die Liste der *Personen* und die
 Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
 
 - **Der Baum** auf dem Tisch in der Mitte: als Ahnentafel (die Vorfahren, nach
@@ -31,6 +31,19 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   Halbkreis, Dreiviertel- oder Vollkreis; Klick, Doppelklick und das Sichern
   als Bild gehen wie im Baum, ein leeres Stück legt den fehlenden Elternteil
   an.
+- **Die Zeitleiste** (`F3`): jede Person aus dem Baum als Lebenslinie
+  über den Jahren, nach der Geburt untereinander – wer wann lebte und wer
+  wessen Zeitgenosse war. Darauf die Heirat (Ring), die Kinder (Punkt) und
+  die anderen Ereignisse; was Jahre dauerte, wie ein Militärdienst, als
+  Band. Dahinter die Zeiten der Geschichte (Kriege, Spanische Grippe,
+  Inflation, Teilung), mit *Geschichte* ein- und auszuschalten. Was
+  ungenau ist, bleibt sichtbar ungenau: „um 1900“ läuft weich an, ein Tod
+  ohne Datum läuft aus, wer vermutlich lebt, reicht bis heute. Fehlt einem
+  Verstorbenen die Geburt, wird sie aus den Verwandten geschätzt. Zeigt
+  die Maus auf eine Marke, steht dort, was es war; die Pfeiltasten gehen
+  von Linie zu Linie. Beim Weitergeben (Bild, Poster) stehen Lebende nicht
+  in der Zeit, nur unten mit dem Namen – die Lage ihrer Linie verriete
+  sonst die Jahre.
 - **Fehlt ein Elternteil**, steht ein gestrichelter Kasten da: ein Klick
   darauf legt Vater oder Mutter an.
 - **Die Karte** rechts: Namen, Geschlecht, Geburt, Taufe, Tod, Begräbnis (je
@@ -180,9 +193,9 @@ als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
   Namensverzeichnis; in der Mitte steht die Vorschau, die jeder Änderung im
   Stammbaum folgt. *Drucken* geht an den gewählten Drucker, *Als PDF …*
   sichert die Datei.
-- **Poster** (unter *Drucken*): der Baum oder Fächer, wie er auf dem Tisch
-  steht, auf A4 bis A0 – stehend oder liegend, je nachdem, wie er größer
-  wird; Titel und Ränder wachsen mit. Für den Drucker zu Hause verteilt auf
+- **Poster** (unter *Drucken*): Baum, Fächer oder Zeitleiste, wie sie auf
+  dem Tisch stehen, auf A4 bis A0 – stehend oder liegend, je nachdem, wie
+  sie größer werden; Titel und Ränder wachsen mit. Für den Drucker zu Hause verteilt auf
   A4-Blätter mit Schnittmarken und dem Hinweis, wohin jedes gehört; ein
   ganzes Blatt sichert *Als PDF …* verlustfrei für die Druckerei.
 - Im Menü liegt eine **Beispielfamilie** zum Ausprobieren – die Familie
@@ -206,7 +219,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Poster, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Zeitleiste, Poster, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

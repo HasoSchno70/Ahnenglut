@@ -1,0 +1,182 @@
+' Ahnenglut -- die Zeitleiste auf dem Tisch (die fuenfte Art des Baums)
+'
+' Gerechnet wird in kern/zeitleiste.dh, gezeichnet hier, auf dieselbe Flaeche
+' wie der Baum: Zoom, Verschieben, Klicks, "als Bild sichern" und das Poster
+' gehen wie dort. Jede Zeile ist eine Kachel des Baums (bild.kaestchen), so
+' finden Klick, Wahl und "in Sicht" die Person ohne Sonderweg.
+'
+'   Linie           von der Geburt bis zum Tod, in der Farbe des Geschlechts;
+'                   ungenau: der Rand laeuft weich aus, wer lebt: ein Pfeil
+'   Ring oben       Heirat (Verlobung, Scheidung)
+'   Punkt unten     ein Kind kommt zur Welt
+'   Raute oben      ein anderes Ereignis; ueber Jahre: ein Band
+'   dahinter        die Zeiten der Geschichte, gestrichelt: heute
+'
+' Zeigt die Maus auf eine Marke, sagt der Hinweis, was es war.
+
+DIM zeitleiste AS Zeitleiste = NEW Zeitleiste()
+DIM zeitHinweisJetzt AS STRING = ""
+
+' Die Zeilen als Kaestchen des Baums: Name und Linie
+FUNCTION zeitleisteBild(z AS Zeitleiste) AS Baumbild
+    DIM bb AS Baumbild = NEW Baumbild()
+    bb.links = z.links
+    bb.oben = z.oben
+    bb.rechts = z.rechts
+    bb.unten = z.unten
+    bb.hoch = TRUE
+    DIM l AS Lebenslinie
+    FOR EACH l IN z.linien
+        DIM ka AS Kaestchen = NEW Kaestchen()
+        ka.person = l.person
+        ka.rolle = l.rolle
+        ka.generation = l.generation
+        ka.x = z.x(l.von) - ZL_NAME_B - 8
+        ka.y = l.y
+        ka.b = z.x(l.bis) + 4 - ka.x
+        ka.h = ZL_ZEILE
+        ARRAY_PUSH(bb.kaestchen, ka)
+    NEXT
+    RETURN bb
+END FUNCTION
+
+' Ein weicher Rand: von x ueber `breite` in Stufen vom Balken (und seinem
+' Rand in der Farbe `rand`) zum Grund
+SUB zeitAuslauf(x AS FLOAT, y AS FLOAT, breite AS FLOAT, balken AS STRING, rand AS STRING, grund AS STRING, nachRechts AS BOOLEAN)
+    DIM stufen AS INTEGER = 8
+    DIM sb AS FLOAT = breite / stufen
+    DIM k AS INTEGER
+    FOR k = 0 TO stufen - 1
+        DIM teil AS FLOAT = (k + 1) / (stufen + 1)
+        DIM sx AS FLOAT = IIF(nachRechts, x + k * sb, x + breite - (k + 1) * sb)
+        GTK_DRAW_RECT(sx, y - 2, sb + 0.6, ZL_BALKEN + 4, misch$(balken, grund, teil))
+        GTK_DRAW_LINE(sx, y + 0.6, sx + sb + 0.6, y + 0.6, misch$(rand, grund, teil), 1.2)
+        GTK_DRAW_LINE(sx, y + ZL_BALKEN - 0.6, sx + sb + 0.6, y + ZL_BALKEN - 0.6, misch$(rand, grund, teil), 1.2)
+    NEXT
+END SUB
+
+SUB lebenslinieMalen(z AS Zeitleiste, l AS Lebenslinie, grund AS STRING)
+    DIM t AS STRING = malThema$()
+    DIM p AS Person = personVon(b, l.person)
+    IF p = NIL THEN RETURN
+    DIM y0 AS FLOAT = l.y + (ZL_ZEILE - ZL_BALKEN) / 2
+    DIM x0 AS FLOAT = z.x(l.von)
+    DIM x1 AS FLOAT = z.x(l.bis)
+    DIM w AS FLOAT = x1 - x0
+    DIM gf AS STRING = farbe$(t, "g_" + LOWER$(IIF(p.geschlecht = "M" OR p.geschlecht = "F", p.geschlecht, "U")))
+    DIM balken AS STRING = misch$(farbe$(t, "seite"), gf, IIF(t = "nacht", 0.22, 0.16))
+    ' die Person, um die es geht, mit dem Schein der Glut
+    IF l.person = fokusId AND NOT ausgabe THEN GTK_DRAW_RECT(x0 - 4, y0 - 4, w + 8, ZL_BALKEN + 8, misch$(grund, farbe$(t, "akzent"), 0.28), 7)
+    GTK_DRAW_RECT(x0, y0, w, ZL_BALKEN, balken, 4)
+    GTK_DRAW_RECT(x0, y0, w, ZL_BALKEN, gf, 4, 1.2)
+    ' was nicht genau bekannt ist, laeuft weich aus
+    IF NOT l.vonSicher THEN zeitAuslauf(x0 - 1, y0, MIN(w / 2, IIF(l.geschaetzt, 16, 7) * ZL_JAHR), balken, gf, grund, FALSE)
+    IF l.auslauf THEN
+        zeitAuslauf(x1 - MIN(w / 2, 22 * ZL_JAHR), y0, MIN(w / 2, 22 * ZL_JAHR) + 1, balken, gf, grund, TRUE)
+    ELSEIF NOT l.bisSicher AND NOT l.lebt THEN
+        zeitAuslauf(x1 - MIN(w / 2, 7 * ZL_JAHR), y0, MIN(w / 2, 7 * ZL_JAHR) + 1, balken, gf, grund, TRUE)
+    END IF
+    ' wer lebt: ein Pfeil an der Linie von heute
+    IF l.lebt THEN GTK_DRAW_POLYGON([x1 + 1, y0 + 2, x1 + 8, y0 + ZL_BALKEN / 2, x1 + 1, y0 + ZL_BALKEN - 2], gf)
+    ' Zeitspannen (Militaerdienst ...) als Band, darueber die Marken
+    DIM m AS Zeitmarke
+    FOR EACH m IN l.marken
+        IF m.bis > m.jahr THEN GTK_DRAW_RECT(z.x(m.jahr), y0 + 2, MAX(2.0, z.x(m.bis) - z.x(m.jahr)), ZL_BALKEN - 4, misch$(balken, farbe$(t, "linie3"), 0.45), 2)
+    NEXT
+    ' die Lebensjahre in der Linie, wenn Platz ist
+    IF w > 64 THEN GTK_DRAW_TEXT(lebensjahre$(p), x0 + 8, y0 + 2, farbe$(t, "leise"), ZEICHEN_SANS + "11px", w - 16)
+    FOR EACH m IN l.marken
+        IF m.bis > m.jahr THEN CONTINUE
+        DIM mx AS FLOAT = z.x(m.jahr)
+        SELECT CASE m.art
+            CASE "MARR", "ENGA", "DIV", "MARB", "MARC"
+                GTK_DRAW_CIRCLE(mx, y0, 4.5, balken)
+                GTK_DRAW_CIRCLE(mx, y0, 4.5, farbe$(t, "ehe"), 1.6)
+            CASE "KIND"
+                GTK_DRAW_CIRCLE(mx, y0 + ZL_BALKEN, 3.4, farbe$(t, "ast"))
+            CASE ELSE
+                GTK_DRAW_POLYGON([mx, y0 - 4.5, mx + 4, y0, mx, y0 + 4.5, mx - 4, y0], farbe$(t, "linie3"))
+        END SELECT
+    NEXT
+    ' der Name davor
+    DIM fokus AS BOOLEAN = l.person = fokusId
+    GTK_DRAW_TEXT(vollerName$(p), x0 - ZL_NAME_B - 10, y0, farbe$(t, "tinte"), ZEICHEN_SERIF + IIF(fokus, "Bold ", "") + "14px", ZL_NAME_B, "right")
+    IF l.person = wahlId AND wahlId <> "" AND NOT ausgabe THEN GTK_DRAW_RECT(x0 - 2, y0 - 2, w + 4, ZL_BALKEN + 4, farbe$(t, "akzent"), 5, 2.5)
+END SUB
+
+SUB zeitleisteMalen()
+    DIM t AS STRING = malThema$()
+    DIM z AS Zeitleiste = zeitleiste
+    DIM grund AS STRING = farbe$(t, IIF(ausgabe, "seite", "tisch"))
+    DIM unten AS FLOAT = z.kopf + LEN(z.linien) * ZL_ZEILE
+    ' die Zeiten der Geschichte
+    DIM a AS Zeitabschnitt
+    FOR EACH a IN z.geschichte
+        DIM ax AS FLOAT = z.x(a.von)
+        DIM ay AS FLOAT = ZL_ACHSE + a.spur * ZL_SPUR
+        IF a.bis = a.von AND (a.name = "Mauerbau" OR a.name = "Mauerfall") THEN
+            ax = z.x(a.von + 0.6)
+            GTK_DRAW_LINE(ax, ay + 4, ax, unten, misch$(grund, farbe$(t, "ast"), 0.55), 1, 3)
+        ELSE
+            GTK_DRAW_RECT(ax, ay + 4, z.x(a.bis + 1) - ax, unten - ay - 4, misch$(grund, farbe$(t, "ast"), IIF(t = "nacht", 0.09, 0.06)))
+        END IF
+    NEXT
+    ' die Namen erst danach: kein Band deckt einen
+    FOR EACH a IN z.geschichte
+        DIM nx AS FLOAT = z.x(a.von) + IIF(a.bis = a.von, 4, 3)
+        GTK_DRAW_TEXT(a.name, nx, ZL_ACHSE + a.spur * ZL_SPUR + 1, farbe$(t, "leise"), ZEICHEN_SANS + "Italic 11px")
+    NEXT
+    ' die Jahrzehnte
+    DIM j AS INTEGER
+    FOR j = z.vonJahr TO z.bisJahr STEP 10
+        DIM jx AS FLOAT = z.x(j)
+        DIM hundert AS BOOLEAN = j MOD 100 = 0
+        GTK_DRAW_LINE(jx, ZL_ACHSE - 6, jx, unten, misch$(grund, farbe$(t, "ast"), IIF(hundert, 0.45, 0.22)), IIF(hundert, 1.4, 1))
+        GTK_DRAW_TEXT(STR$(j), jx - 30, 8, farbe$(t, IIF(hundert, "tinte", "leise")), ZEICHEN_SANS + IIF(hundert, "Bold ", "") + "12px", 60, "center")
+    NEXT
+    ' heute
+    DIM hx AS FLOAT = z.x(z.heute)
+    GTK_DRAW_LINE(hx, ZL_ACHSE - 6, hx, unten, farbe$(t, "akzent"), 1.2, 4)
+    DIM l AS Lebenslinie
+    FOR EACH l IN z.linien
+        lebenslinieMalen(z, l, grund)
+    NEXT
+    ' wer im Baum steht, aber nicht in der Zeit
+    IF LEN(z.ohneJahr) > 0 THEN
+        DIM namen AS ARRAY OF STRING
+        DIM id AS STRING
+        FOR EACH id IN z.ohneJahr
+            ARRAY_PUSH(namen, vollerName$(personVon(b, id)))
+        NEXT
+        GTK_DRAW_TEXT(IIF(ausgabe, "Ohne Jahreszahlen oder geschützt: ", "Ohne Jahreszahlen: ") + JOIN$(namen, ", "), z.x(z.vonJahr) + 4, unten + 10, farbe$(t, "leise"), ZEICHEN_SANS + "Italic 12px", z.rechts - 8)
+    END IF
+END SUB
+
+' Der Hinweis unter der Maus; nur wenn er sich aendert, bekommt GTK einen neuen
+SUB zeitHinweisSetzen(x AS FLOAT, y AS FLOAT)
+    DIM h AS STRING = ""
+    IF baumArt = "zeitleiste" THEN h = zeitHinweis$(b, zeitleiste, x, y)
+    IF h = zeitHinweisJetzt THEN RETURN
+    zeitHinweisJetzt = h
+    GTK_SET_PROPERTY(flaeche, "tooltip-text", h)
+END SUB
+
+' Hinauf und hinab: zur Linie darueber oder darunter
+SUB zeitSchritt(richtung AS INTEGER)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeitleiste.linien) - 1
+        IF zeitleiste.linien[i].person = wahlId THEN
+            DIM n AS INTEGER = i + richtung
+            IF n >= 0 AND n < LEN(zeitleiste.linien) THEN personWaehlen(zeitleiste.linien[n].person, "taste")
+            RETURN
+        END IF
+    NEXT
+    IF LEN(zeitleiste.linien) > 0 THEN personWaehlen(zeitleiste.linien[0].person, "taste")
+END SUB
+
+FUNCTION geschichteGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    mitGeschichte = GTK_GET_CHECKED(w)
+    baumNeu("")
+    RETURN FALSE
+END FUNCTION
