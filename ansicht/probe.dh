@@ -887,6 +887,17 @@ FUNCTION probeWeiter() AS BOOLEAN
             druckNeu()
             pz("ohne Zeitgeschehen: " + STR$(INSTR(berichtText$(druckBericht), "(In ihre Lebenszeit fielen") >= 0) + " | " + GTK_GET_TEXT$(dStand))
             GTK_SET_CHECKED(dZeit, TRUE)
+            ' als Word-Datei zum Weiterschreiben
+            druckNeu()
+            DIM alsWord AS STRING = datenOrdner + "/chronik.docx"
+            pz("Word: " + STR$(GTK_GET_PROPERTY_BOOL(kDruckWord, "sensitive")) + " " + STR$(druckWordNach(alsWord)) + " | " + GTK_GET_TEXT$(statusLinks))
+            DIM wortlaut AS STRING = ZIP_READ$(alsWord, "word/document.xml")
+            DIM bilderDrin AS INTEGER = 0
+            DIM teil AS STRING
+            FOR EACH teil IN ZIP_LIST(alsWord)
+                IF LEFT$(teil, 11) = "word/media/" THEN bilderDrin = bilderDrin + 1
+            NEXT
+            pz("im Word: Walter " + STR$(INSTR(wortlaut, "Walter Brenner wurde am 9. Juli 1929 in Gotha geboren") >= 0) + ", Generationen " + STR$(LEN(SPLIT$(wortlaut, "w:val=" + CHR$(34) + "Heading1")) - 1) + ", Bilder " + STR$(bilderDrin))
         CASE 64
             GTK_SNAPSHOT(fenster, datenOrdner + "/chronik.png")
             ' die Nachfahren von Johann Georg; das Menue nimmt danach wieder diese Chronik
@@ -897,6 +908,9 @@ FUNCTION probeWeiter() AS BOOLEAN
             mitteZeigen("baum")
             beiSignal("chronik", "activate")
             pz("wieder aus dem Menü: " + druckArt + " | " + mitte)
+            GTK_SET_SELECTED(dArt, ARRAY_INDEXOF(DRUCK_ARTEN, "poster"))
+            druckNeu()
+            pz("Poster: Als Word zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(kDruckWord, "visible")))
             GTK_SET_SELECTED(dArt, 0)
             druckNeu()
             pz("Ahnenliste: Zeitgeschehen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dZeit, "visible")))

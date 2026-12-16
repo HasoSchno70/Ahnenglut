@@ -138,10 +138,12 @@ GTK_ADD(dLinks, dKopienZeile)
 DIM dKnoepfe AS GTKWIDGET = GTK_BOX(FALSE, 6)
 GTK_SET_PROPERTY(dKnoepfe, "margin-top", 8)
 DIM kDruckPdf AS GTKWIDGET = auftragKnopf("Als PDF …", "document-save-symbolic", "druck:pdf", "Den Bericht als PDF-Datei sichern", "")
+DIM kDruckWord AS GTKWIDGET = auftragKnopf("Als Word …", "x-office-document-symbolic", "druck:word", "Den Bericht als Word-Datei (.docx) sichern, zum Weiterschreiben – mit Vorlagen für Überschriften, Namen und Text", "")
 DIM kDruckLos AS GTKWIDGET = auftragKnopf("Drucken", "document-print-symbolic", "druck:los", "An den gewählten Drucker schicken", "suggested-action")
 GTK_ADD(dKnoepfe, kDruckPdf, expand: TRUE)
-GTK_ADD(dKnoepfe, kDruckLos, expand: TRUE)
+GTK_ADD(dKnoepfe, kDruckWord, expand: TRUE)
 GTK_ADD(dLinks, dKnoepfe)
+GTK_ADD(dLinks, kDruckLos)
 DIM dStand AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(dStand, "leise")
 GTK_SET_PROPERTY(dStand, "xalign", 0.0)
@@ -235,6 +237,8 @@ SUB druckNeu()
     GTK_SET_PROPERTY(dLebende, "visible", NOT fl)
     GTK_SET_PROPERTY(dSchutz, "visible", NOT fl)
     GTK_SET_PROPERTY(dSchutzHinweis, "visible", NOT fl)
+    ' ein Poster ist ein Bild, kein Text zum Weiterschreiben
+    GTK_SET_PROPERTY(kDruckWord, "visible", NOT po)
     setzend = vorher
     IF druckSatz <> NIL THEN
         satzFrei(druckSatz)
@@ -248,6 +252,7 @@ SUB druckNeu()
     schutzHinweisSetzen()
     GTK_SET_PROPERTY(kDruckLos, "sensitive", FALSE)
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", FALSE)
+    GTK_SET_PROPERTY(kDruckWord, "sensitive", FALSE)
     druckSeitenform = SEITE_H / SEITE_B
     IF po THEN
         posterNeu()
@@ -279,6 +284,7 @@ SUB druckNeu()
     END IF
     GTK_SET_TEXT(dStand, t)
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", TRUE)
+    GTK_SET_PROPERTY(kDruckWord, "sensitive", TRUE)
     GTK_SET_PROPERTY(kDruckLos, "sensitive", LEN(druckDrucker) > 0 OR druckNach <> "")
     GTK_REDRAW(dSeiten)
 END SUB
@@ -451,12 +457,38 @@ FUNCTION druckPdfNach(ziel AS STRING) AS BOOLEAN
     RETURN TRUE
 END FUNCTION
 
+SUB druckWordFragen()
+    IF druckBericht = NIL OR druckArt = "poster" THEN RETURN
+    DIM name AS STRING = druckDateiName$()
+    name = LEFT$(name, LEN(name) - 4) + ".docx"
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Bericht als Word-Datei sichern", name, "Word-Dokument|*.docx", einstText$("drucken.ordner", IIF(pfad = "", "", PATH_DIR(pfad))))
+    IF ziel = "" THEN RETURN
+    IF LOWER$(RIGHT$(ziel, 5)) <> ".docx" THEN ziel = ziel + ".docx"
+    druckWordNach(ziel)
+END SUB
+
+FUNCTION druckWordNach(ziel AS STRING) AS BOOLEAN
+    DIM fehlen AS ARRAY OF STRING
+    TRY
+        fehlen = berichtWord(druckBericht, ziel)
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht sichern:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    einstSetzen("drucken.ordner", PATH_DIR(ziel))
+    einstSpeichern()
+    melden("Gesichert: " + BASENAME(ziel) + IIF(LEN(fehlen) = 0, "", " – ohne " + IIF(LEN(fehlen) = 1, "ein Bild, das", STR$(LEN(fehlen)) + " Bilder, die") + " sich nicht laden ließ" + IIF(LEN(fehlen) = 1, "", "en")))
+    RETURN TRUE
+END FUNCTION
+
 SUB druckTun(auftrag AS STRING)
     SELECT CASE auftrag
         CASE "druck:los"
             druckLos()
         CASE "druck:pdf"
             druckPdfFragen()
+        CASE "druck:word"
+            druckWordFragen()
     END SELECT
 END SUB
 

@@ -85,7 +85,8 @@ CLASS Satz
     DIM bilder AS MAP OF IMAGE      ' Pfad -> das geladene Bild
     DIM kaputt AS ARRAY OF STRING   ' Bilder, die sich nicht laden liessen
     DIM ersetzt AS INTEGER          ' Zeichen, die keine Schrift hat
-    DIM nameX AS FLOAT              ' wo der Name des letzten Eintrags steht (fuer seine Partner)
+    DIM nameX AS MAP OF FLOAT       ' je Einzug: wo der Name des letzten Eintrags steht (fuer seine Partner;
+                                    ' eine zweite Ehe steht erst nach den Nachfahren der ersten)
 END CLASS
 
 FUNCTION textBreite() AS FLOAT
@@ -275,7 +276,7 @@ FUNCTION teilBloecke(s AS Satz, t AS BerichtTeil, nr AS INTEGER, voriger AS STRI
             DIM nt AS STRING = druckbar$(s, t.nr, "sans-fett")
             DIM nw AS FLOAT = breite(s, nt, "sans-fett", 9)
             DIM x AS FLOAT = ein + MAX(NR_BREIT, nw + 2.5)
-            s.nameX = x
+            s.nameX[STR$(t.einzug)] = x
             textStueck(s, bl, nt, x - 2.5 - nw, 0.55, "sans-fett", 9, "leise")
             DIM rechts AS FLOAT = voll
             DIM bh AS FLOAT = bildHoehe(s, t.bild, LISTENBILD_B)
@@ -314,7 +315,7 @@ FUNCTION teilBloecke(s AS Satz, t AS BerichtTeil, nr AS INTEGER, voriger AS STRI
             ARRAY_PUSH(aus, bl)
         CASE "partner"
             bl = blockNeu(nr, 1.2)
-            DIM px AS FLOAT = IIF(s.nameX > 0, s.nameX, MIN(t.einzug, EINZUG_HOECHSTENS) * EINZUG_MM + NR_BREIT) + 4
+            DIM px AS FLOAT = IIF(MAPHAS(s.nameX, STR$(t.einzug)), s.nameX[STR$(t.einzug)], MIN(t.einzug, EINZUG_HOECHSTENS) * EINZUG_MM + NR_BREIT) + 4
             DIM kopf AS STRING = "⚭" + IIF(t.zusatz = "", "", " " + t.zusatz)
             DIM kw AS FLOAT = textStueck(s, bl, kopf, px, 0.4, "sans", 9.5, "akzent")
             DIM pz AS ARRAY OF STRING = umbrechen(s, t.name, "serif-fett", 10.5, voll - px - kw - 2.5)

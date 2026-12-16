@@ -1,0 +1,150 @@
+' Hilfen fuer word.dhtest: eine Word-Datei, wie Word sie liest, als Text.
+' XML_PARSE prueft dabei, dass jeder Teil sauberes XML ist.
+IMPORT "xml"
+
+' Je Absatz "[Vorlage] Text" (dazu "links 15.0" bei eigenem Einzug), ein
+' Tabulator als " → ", ein Umbruch als " ⏎ ", ein Lauf mit Zeichenvorlage als
+' «Vorlage:Text», ein Bild als [Bild …], eine Tabelle mit ihren Zellen, ein
+' Abschnittsende als "-- Abschnitt …"
+FUNCTION wordInhalt$(datei AS STRING) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM k AS XML_HANDLE = XML_PARSE(ZIP_READ$(datei, "word/document.xml"))
+    wlBlock(XML_CHILD(k, 0), aus, "")
+    RETURN JOIN$(aus, LF)
+END FUNCTION
+
+FUNCTION wlMm$(twips AS STRING) AS STRING
+    RETURN FORMAT$(VAL(twips) * 25.4 / 1440.0, "%.1f")
+END FUNCTION
+
+FUNCTION wlEmu$(emu AS STRING) AS STRING
+    RETURN FORMAT$(VAL(emu) / 36000.0, "%.1f")
+END FUNCTION
+
+' das erste Kind dieses Namens; NIL = keins
+FUNCTION wlKind(k AS XML_HANDLE, name AS STRING) AS XML_HANDLE
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        IF XML_NAME$(XML_CHILD(k, i)) = name THEN RETURN XML_CHILD(k, i)
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' irgendwo darunter
+FUNCTION wlSuche(k AS XML_HANDLE, name AS STRING) AS XML_HANDLE
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        IF XML_NAME$(c) = name THEN RETURN c
+        DIM tiefer AS XML_HANDLE = wlSuche(c, name)
+        IF tiefer <> NIL THEN RETURN tiefer
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+SUB wlBlock(k AS XML_HANDLE, aus AS ARRAY OF STRING, ein AS STRING)
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        SELECT CASE XML_NAME$(c)
+            CASE "w:p"
+                ARRAY_PUSH(aus, ein + wlAbsatz$(c))
+            CASE "w:tbl"
+                DIM einzug AS XML_HANDLE = wlSuche(c, "w:tblInd")
+                ARRAY_PUSH(aus, ein + "Tabelle, links " + wlMm$(XML_ATTR$(einzug, "w:w")))
+                DIM zeile AS XML_HANDLE = wlKind(c, "w:tr")
+                DIM j AS INTEGER
+                FOR j = 0 TO XML_CHILD_COUNT(zeile) - 1
+                    IF XML_NAME$(XML_CHILD(zeile, j)) = "w:tc" THEN wlBlock(XML_CHILD(zeile, j), aus, ein + "  | ")
+                NEXT
+            CASE "w:sectPr"
+                ARRAY_PUSH(aus, ein + wlAbschnitt$(c))
+        END SELECT
+    NEXT
+END SUB
+
+FUNCTION wlAbschnitt$(s AS XML_HANDLE) AS STRING
+    DIM spalten AS XML_HANDLE = wlKind(s, "w:cols")
+    DIM art AS XML_HANDLE = wlKind(s, "w:type")
+    RETURN "-- Abschnitt: " + XML_ATTR$(spalten, "w:num") + " Spalte(n)" + IIF(art = NIL, "", ", " + XML_ATTR$(art, "w:val")) + IIF(wlKind(s, "w:titlePg") = NIL, "", ", erste Seite ohne Kopf") + IIF(wlKind(s, "w:footerReference") = NIL, "", ", mit Fuß")
+END FUNCTION
+
+FUNCTION wlAbsatz$(p AS XML_HANDLE) AS STRING
+    DIM vorn AS STRING = "[]"
+    DIM pp AS XML_HANDLE = wlKind(p, "w:pPr")
+    IF pp <> NIL THEN
+        DIM st AS XML_HANDLE = wlKind(pp, "w:pStyle")
+        IF st <> NIL THEN vorn = "[" + XML_ATTR$(st, "w:val") + "]"
+        DIM ind AS XML_HANDLE = wlKind(pp, "w:ind")
+        IF ind <> NIL THEN vorn = vorn + " (links " + wlMm$(XML_ATTR$(ind, "w:left")) + ")"
+        DIM sp AS XML_HANDLE = wlKind(pp, "w:spacing")
+        IF sp <> NIL THEN vorn = vorn + " (dicht)"
+        DIM ab AS XML_HANDLE = wlKind(pp, "w:sectPr")
+        IF ab <> NIL THEN RETURN wlAbschnitt$(ab)
+    END IF
+    DIM text AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(p) - 1
+        DIM r AS XML_HANDLE = XML_CHILD(p, i)
+        IF XML_NAME$(r) = "w:r" THEN
+            text = text + wlLauf$(r)
+        ELSEIF XML_NAME$(r) = "w:fldSimple" THEN
+            text = text + "{" + TRIM$(XML_ATTR$(r, "w:instr")) + "}"
+        END IF
+    NEXT
+    RETURN vorn + " " + text
+END FUNCTION
+
+FUNCTION wlLauf$(r AS XML_HANDLE) AS STRING
+    DIM text AS STRING = ""
+    DIM vorlage AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(r) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(r, i)
+        SELECT CASE XML_NAME$(c)
+            CASE "w:rPr"
+                DIM st AS XML_HANDLE = wlKind(c, "w:rStyle")
+                IF st <> NIL THEN vorlage = XML_ATTR$(st, "w:val")
+            CASE "w:t"
+                text = text + XML_TEXT$(c)
+            CASE "w:tab"
+                text = text + " → "
+            CASE "w:br"
+                text = text + " ⏎ "
+            CASE "w:drawing"
+                text = text + wlBild$(XML_CHILD(c, 0)) + " "
+        END SELECT
+    NEXT
+    RETURN IIF(vorlage = "", text, "«" + vorlage + ":" + text + "»")
+END FUNCTION
+
+FUNCTION wlBild$(d AS XML_HANDLE) AS STRING
+    DIM gross AS XML_HANDLE = wlKind(d, "wp:extent")
+    DIM blip AS XML_HANDLE = wlSuche(d, "a:blip")
+    DIM wo AS STRING = ""
+    IF XML_NAME$(d) = "wp:anchor" THEN wo = ", rechts, Text " + XML_ATTR$(wlKind(d, "wp:wrapSquare"), "wrapText")
+    RETURN "[Bild " + XML_ATTR$(blip, "r:embed") + " " + wlEmu$(XML_ATTR$(gross, "cx")) + "×" + wlEmu$(XML_ATTR$(gross, "cy")) + " mm" + wo + "]"
+END FUNCTION
+
+' Die Bilder der Datei: Verweis -> Datei, Groesse
+FUNCTION wordBilder$(datei AS STRING) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM k AS XML_HANDLE = XML_PARSE(ZIP_READ$(datei, "word/_rels/document.xml.rels"))
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        IF RIGHT$(XML_ATTR$(c, "Type"), 6) = "/image" THEN ARRAY_PUSH(aus, XML_ATTR$(c, "Id") + " -> " + XML_ATTR$(c, "Target"))
+    NEXT
+    RETURN JOIN$(aus, ", ")
+END FUNCTION
+
+' Jeder Teil ist sauberes XML; liefert ihre Namen
+FUNCTION wordTeile$(datei AS STRING) AS STRING
+    DIM n AS STRING
+    DIM aus AS ARRAY OF STRING
+    FOR EACH n IN ZIP_LIST(datei)
+        IF RIGHT$(n, 4) = ".xml" OR RIGHT$(n, 5) = ".rels" THEN XML_PARSE(ZIP_READ$(datei, n))
+        ARRAY_PUSH(aus, n)
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION

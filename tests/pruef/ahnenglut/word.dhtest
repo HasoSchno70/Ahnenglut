@@ -1,0 +1,302 @@
+' Berichte als Word-Datei zum Weiterschreiben (kern/word.dh); _word.dh liest
+' die Datei wieder, wie Word sie sieht.
+
+=== die chronik als word
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("chronik", wer(b, "Lena Brenner").id)
+w.generationen = 4
+w.jahr = 2026
+w.stand = "16. Dezember 2026"
+w.ordner = PATH_DIR(BEISPIEL_GED)
+DIM fehlen AS ARRAY OF STRING = berichtWord(berichtBauen(b, w), "chronik.docx")
+PRINT "fehlen: "; LEN(fehlen)
+PRINT wordTeile$("chronik.docx")
+PRINT wordBilder$("chronik.docx")
+PRINT wordInhalt$("chronik.docx")
+PRINT "Kopf: "; XML_TEXT$(XML_PARSE(ZIP_READ$("chronik.docx", "word/header1.xml"))); " | erste Seite: '"; XML_TEXT$(XML_PARSE(ZIP_READ$("chronik.docx", "word/header2.xml"))); "'"
+PRINT "Fuß: "; wlAbsatz$(XML_CHILD(XML_PARSE(ZIP_READ$("chronik.docx", "word/footer1.xml")), 0))
+PRINT "Titel: "; XML_TEXT$(XML_PARSE(ZIP_READ$("chronik.docx", "docProps/core.xml")), "dc:title")
+' die Bilder unveraendert, wo sie klein genug sind
+ZIP_EXTRACT("chronik.docx", "ausgepackt")
+PRINT "Porträt gleich: "; SHA256_FILE$(w.ordner + "/medien/walter-1950.png") = SHA256_FILE$("ausgepackt/word/media/bild4.png")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+fehlen: 0
+[Content_Types].xml _rels/.rels docProps/core.xml word/document.xml word/styles.xml word/settings.xml word/header1.xml word/header2.xml word/footer1.xml word/media/bild1.png word/media/bild2.png word/media/bild3.png word/media/bild4.png word/media/bild5.png word/media/bild6.png word/_rels/document.xml.rels
+rIdBild1 -> media/bild1.png, rIdBild2 -> media/bild2.png, rIdBild3 -> media/bild3.png, rIdBild4 -> media/bild4.png, rIdBild5 -> media/bild5.png, rIdBild6 -> media/bild6.png
+[Title] Chronik der Familie Brenner
+[Subtitle] Die Vorfahren von Lena Brenner · 4 Generationen · 14 Personen
+[] Diese Chronik erzählt von 15 Menschen aus vier Generationen. Am frühesten geboren wurde Karl Kühn (um 1895), zuletzt Lena Brenner (1988). Ihre Wege führen vor allem nach Gotha, Arnstadt und Ilmenau.
+[Heading1] Generation IV · Die Urgroßeltern
+[Zeitgeschehen] (links 0.0) In ihre Lebenszeit fielen: Erster Weltkrieg (1914–1918), Spanische Grippe (1918–1920), Inflation (1923), Weltwirtschaftskrise (1929–1932), Nationalsozialismus (1933–1945), Zweiter Weltkrieg (1939–1945), Flucht und Vertreibung (1945–1950), Deutsche Teilung (1949–1990) und Mauerbau (1961).
+[Eintrag] (links 15.0) [Bild rIdBild1 13.0×16.2 mm, rechts, Text left]  → «Nummer:8» → «Name:Friedrich Wilhelm Brenner»«Zusatz:1898 – vor 1945»
+[Erzaehlung] Friedrich Wilhelm Brenner wurde am 12. März 1898 in Gotha geboren, als Sohn von Johann Georg Brenner und Christiane Sauer. Er war Bäcker. Von 1916 bis 1918 leistete er Militärdienst. Infanterie, an der Westfront. Er starb vor 1945. Im Krieg vermisst.
+[Beleg] Geburt: Standesamt Gotha, Geburtsregister, Geburtsregister 1898, Nr. 212
+[Eintrag] (links 15.0) [Bild rIdBild2 13.0×16.2 mm, rechts, Text left]  → «Nummer:9» → «Name:Anna Brenner geb. Möller»«Zusatz:~1900 – 1971»
+[Erzaehlung] Anna Brenner geb. Möller wurde um 1900 in Waltershausen geboren, als Tochter von Heinrich Möller und Luise Fischer. Sie starb 1971 in Gotha, mit etwa 71 Jahren.
+[Beleg] Geburt: Ev. Kirchenbuch Waltershausen, Taufen 1890-1910, Taufen 1900, S. 112, Nr. 7
+[Erzaehlung] (links 15.0) Friedrich Wilhelm und Anna heirateten 1925 in Gotha. Sie hatten einen Sohn, Walter (1929 – 2004, Nr. 4).
+Tabelle, links 15.0
+  | [Bild] [Bild rIdBild3 32.0×40.0 mm] 
+  | [Bildunterschrift] Hochzeit Friedrich Wilhelm und Anna, Gotha 1925
+[Eintrag] (links 15.0)  → «Nummer:10» → «Name:Otto Schulz»«Zusatz:1901 – 1960»
+[Erzaehlung] Otto Schulz wurde 1901 in Ohrdruf geboren. Er starb 1960, mit etwa 59 Jahren.
+[Eintrag] (links 15.0)  → «Nummer:11» → «Name:Martha Schulz geb. Lange»«Zusatz:1905 – 1988»
+[Erzaehlung] Martha Schulz geb. Lange wurde 1905 geboren. Sie starb 1988, mit etwa 83 Jahren.
+[Erzaehlung] (links 15.0) Otto und Martha hatten eine Tochter, Erika (1932 – 2019, Nr. 5).
+[Eintrag] (links 15.0)  → «Nummer:12» → «Name:Karl Kühn»«Zusatz:* ~1895»
+[Erzaehlung] Karl Kühn wurde um 1895 geboren.
+[Eintrag] (links 15.0)  → «Nummer:13» → «Name:Frieda Ritter»«Zusatz:* 1899»
+[Erzaehlung] Frieda Ritter wurde 1899 geboren.
+[Erzaehlung] (links 15.0) Karl und Frieda hatten einen Sohn, Heinz (1930 – 1998, Nr. 6).
+[Eintrag] (links 15.0)  → «Nummer:15» → «Name:Elisabeth Vogel»«Zusatz:* 1912»
+[Erzaehlung] Elisabeth Vogel wurde 1912 in Ilmenau geboren.
+[Erzaehlung] (links 15.0) Sie hatte eine Tochter, Gertrud (1934 – 2011, Nr. 7).
+[Heading1] Generation III · Die Großeltern
+[Zeitgeschehen] (links 0.0) In ihre Lebenszeit fielen: Weltwirtschaftskrise (1929–1932), Nationalsozialismus (1933–1945), Zweiter Weltkrieg (1939–1945), Flucht und Vertreibung (1945–1950), Deutsche Teilung (1949–1990), Mauerbau (1961) und Mauerfall (1989).
+[Eintrag] (links 15.0) [Bild rIdBild4 13.0×16.2 mm, rechts, Text left]  → «Nummer:4» → «Name:Walter Brenner»«Zusatz:1929 – 2004»
+[Erzaehlung] Walter Brenner wurde am 9. Juli 1929 in Gotha geboren, als Sohn von Friedrich Wilhelm Brenner (Nr. 8) und Anna Brenner geb. Möller (Nr. 9). Er war Schlosser. Er starb am 21. November 2004 in Gotha, im Alter von 75 Jahren. Am 26. November 2004 wurde er in Gotha, Hauptfriedhof begraben.
+[Eintrag] (links 15.0)  → «Nummer:5» → «Name:Erika Schulz»«Zusatz:1932 – 2019»
+[Erzaehlung] Erika Schulz wurde am 3. April 1932 in Ohrdruf geboren, als Tochter von Otto Schulz (Nr. 10) und Martha Schulz geb. Lange (Nr. 11). Sie starb am 12. Januar 2019 in Gotha, im Alter von 86 Jahren.
+[Erzaehlung] (links 15.0) Walter und Erika heirateten 1954 in Gotha. Trauzeugen waren Otto Schulz (Nr. 10) und Gerhard Lange. Sie hatten zwei Kinder: Karin (* 1955) und Thomas (* 1958, Nr. 2).
+[Eintrag] (links 15.0)  → «Nummer:6» → «Name:Heinz Kühn»«Zusatz:1930 – 1998»
+[Erzaehlung] Heinz Kühn wurde 1930 in Arnstadt geboren, als Sohn von Karl Kühn (Nr. 12) und Frieda Ritter (Nr. 13). Er war Glasbläser. Er starb 1998 in Arnstadt, mit etwa 68 Jahren.
+[Eintrag] (links 15.0) [Bild rIdBild5 13.0×16.2 mm, rechts, Text left]  → «Nummer:7» → «Name:Gertrud Vogel»«Zusatz:1934 – 2011»
+[Erzaehlung] Gertrud Vogel wurde am 2. Dezember 1934 in Ilmenau geboren, als Tochter von Elisabeth Vogel (Nr. 15). Sie starb 2011 in Arnstadt, mit etwa 77 Jahren.
+[Beleg] Person: Familienstammbuch Kühn, Seite 2 und 3
+[Erzaehlung] (links 15.0) Heinz und Gertrud heirateten 1958 in Arnstadt. Sie hatten eine Tochter, Sabine (* 1961, Nr. 3).
+[Heading1] Generation II · Die Eltern
+[Zeitgeschehen] (links 0.0) In ihre Lebenszeit fielen: Deutsche Teilung (1949–1990), Mauerbau (1961) und Mauerfall (1989).
+[Eintrag] (links 15.0) [Bild rIdBild6 13.0×16.2 mm, rechts, Text left]  → «Nummer:2» → «Name:Thomas Brenner»«Zusatz:* 1958»
+[Erzaehlung] Thomas Brenner wurde am 2. Februar 1958 in Gotha geboren, als Sohn von Walter Brenner (Nr. 4) und Erika Schulz (Nr. 5). Am 23. Februar 1958 wurde er in Gotha, St. Margarethen getauft. Paten waren Heinz Kühn (Nr. 6) und Margarete Fischer. Er ist Lokführer.
+[Eintrag] (links 15.0)  → «Nummer:3» → «Name:Sabine Kühn»«Zusatz:* 1961»
+[Erzaehlung] Sabine Kühn wurde am 23. Oktober 1961 in Arnstadt geboren, als Tochter von Heinz Kühn (Nr. 6) und Gertrud Vogel (Nr. 7). Sie ist Krankenschwester.
+[Erzaehlung] (links 15.0) Thomas und Sabine heirateten am 6. Juni 1984 in Erfurt. Sie haben zwei Kinder: Jonas (* 1985) und Lena (* 1988, Nr. 1).
+[Heading1] Lena Brenner
+[Zeitgeschehen] (links 0.0) In ihre Lebenszeit fielen: Deutsche Teilung (1949–1990) und Mauerfall (1989).
+[Eintrag] (links 15.0)  → «Nummer:1» → «Name:Lena Brenner»«Zusatz:* 1988»
+[Erzaehlung] Lena Brenner wurde am 4. Juni 1988 in Erfurt geboren, als Tochter von Thomas Brenner (Nr. 2) und Sabine Kühn (Nr. 3). Sie ist Bibliothekarin.
+[Erzaehlung] (links 15.0) Diese Familie ist erfunden. Sie zeigt, was Ahnenglut kann. ⏎ Alle Namen und Daten sind ausgedacht.
+[Partner] (links 19.0) «Heirat:⚭ 22.08.2015 Erfurt»«Name:Felix Wagner»
+[PartnerText] (links 19.0) Er wurde am 11. Januar 1986 in Weimar geboren.
+[Erzaehlung] (links 15.0) Felix und Lena heirateten am 22. August 2015 in Erfurt. Sie haben zwei Kinder: Emil (* 2017) und Mia (* 2020).
+[Heading1] Namensverzeichnis
+-- Abschnitt: 1 Spalte(n), erste Seite ohne Kopf, mit Fuß
+[Register] Brenner, Anna geb. Möller (~1900 – 1971) → «Nummer:9»
+[Register] Brenner, Friedrich Wilhelm (1898 – vor 1945) → «Nummer:8»
+[Register] Brenner, Lena (* 1988) → «Nummer:1»
+[Register] Brenner, Thomas (* 1958) → «Nummer:2»
+[Register] Brenner, Walter (1929 – 2004) → «Nummer:4»
+[Register] Kühn, Heinz (1930 – 1998) → «Nummer:6»
+[Register] Kühn, Karl (* ~1895) → «Nummer:12»
+[Register] Kühn, Sabine (* 1961) → «Nummer:3»
+[Register] Ritter, Frieda (* 1899) → «Nummer:13»
+[Register] Schulz, Erika (1932 – 2019) → «Nummer:5»
+[Register] Schulz, Martha geb. Lange (1905 – 1988) → «Nummer:11»
+[Register] Schulz, Otto (1901 – 1960) → «Nummer:10»
+[Register] Vogel, Elisabeth (* 1912) → «Nummer:15»
+[Register] Vogel, Gertrud (1934 – 2011) → «Nummer:7»
+[Register] Wagner, Felix (* 1986) → «Nummer:(1)»
+-- Abschnitt: 2 Spalte(n), continuous
+-- Abschnitt: 1 Spalte(n), continuous
+Kopf: Chronik der Familie Brenner · Die Vorfahren von Lena Brenner | erste Seite: ''
+Fuß: [Footer] Ahnenglut · Stand 16. Dezember 2026 → Seite{PAGE}von{NUMPAGES}
+Titel: Chronik der Familie Brenner
+Porträt gleich: TRUE
+
+=== vorlagen
+IMPORT "ag.dh"
+' jede Vorlage, die das Dokument nennt, steht in styles.xml
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("nachfahren", wer(b, "Georg Adam Brenner").id)
+w.generationen = 6
+w.ordner = PATH_DIR(BEISPIEL_GED)
+berichtWord(berichtBauen(b, w), "n.docx")
+DIM st AS XML_HANDLE = XML_PARSE(ZIP_READ$("n.docx", "word/styles.xml"))
+DIM da AS ARRAY OF STRING
+DIM i AS INTEGER
+FOR i = 0 TO XML_CHILD_COUNT(st) - 1
+    DIM c AS XML_HANDLE = XML_CHILD(st, i)
+    IF XML_NAME$(c) = "w:style" THEN ARRAY_PUSH(da, XML_ATTR$(c, "w:styleId"))
+NEXT
+PRINT JOIN$(da, " ")
+DIM doc AS STRING = ZIP_READ$("n.docx", "word/document.xml") + ZIP_READ$("n.docx", "word/header1.xml") + ZIP_READ$("n.docx", "word/footer1.xml")
+DIM genannt AS ARRAY OF STRING = REGEX_FIND_ALL(doc, "w:(?:pStyle|rStyle) w:val=.([A-Za-z0-9]+)")
+DIM fehlt AS INTEGER = 0
+DIM g AS STRING
+FOR EACH g IN genannt
+    DIM id AS STRING = REGEX_REPLACE(g, ".*w:val=.", "")
+    IF ARRAY_INDEXOF(da, id) < 0 THEN
+        PRINT "fehlt: "; id
+        fehlt = fehlt + 1
+    END IF
+NEXT
+PRINT LEN(genannt); " genannt, "; fehlt; " fehlen"
+' Ueberschrift 1 ist die eingebaute (Word zeigt sie im Navigationsbereich)
+FOR i = 0 TO XML_CHILD_COUNT(st) - 1
+    IF XML_ATTR$(XML_CHILD(st, i), "w:styleId", "") = "Heading1" THEN PRINT XML_ATTR$(XML_CHILD(XML_CHILD(st, i), 0), "w:val")
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+Normal Title Subtitle Heading1 Eintrag Erzaehlung Beleg Partner PartnerText Zeitgeschehen Daten Bild Bildunterschrift Register Header Footer Nummer Name Zusatz Heirat Bezeichnung
+125 genannt, 0 fehlen
+heading 1
+
+=== nachfahrenliste mit zweiter ehe
+IMPORT "ag.dh"
+' die zweite Ehe von Georg Adam steht nach allen Nachfahren der ersten --
+' eingerueckt wie er, nicht wie der letzte Name davor
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("nachfahren", wer(b, "Georg Adam Brenner").id)
+w.generationen = 6
+w.ordner = PATH_DIR(BEISPIEL_GED)
+w.register = FALSE
+berichtWord(berichtBauen(b, w), "n.docx")
+DIM z AS STRING
+FOR EACH z IN SPLIT$(wordInhalt$("n.docx"), LF)
+    IF LEFT$(z, 9) = "[Eintrag]" OR LEFT$(z, 9) = "[Partner]" OR INSTR(z, "Georg Adam") >= 0 THEN PRINT z
+    ' die Zeilen unter einem Namen dicht, nur die letzte nicht
+    IF LEFT$(z, 12) = "[Erzaehlung]" AND (INSTR(z, "1832") >= 0 OR INSTR(z, "Bäcker") >= 0) THEN PRINT z
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+[Subtitle] Georg Adam Brenner · 6 Generationen · 8 Nachfahren
+[Eintrag] (links 15.0)  → «Nummer:1» → «Name:Georg Adam Brenner»
+[Erzaehlung] (dicht) * 1832 Friedrichroda
+[Erzaehlung] Beruf: Bäcker
+[Partner] (links 19.0) «Heirat:⚭ 1862 Friedrichroda»«Name:Maria Elisabeth Hartung»
+[Eintrag] (links 21.0)  → «Nummer:1.1» → «Name:Johann Georg Brenner»
+[Erzaehlung] (links 21.0) Beruf: Bäckermeister
+[Partner] (links 25.0) «Heirat:⚭ 1893 Gotha»«Name:Christiane Sauer»
+[Eintrag] (links 27.0) [Bild rIdBild1 13.0×16.2 mm, rechts, Text left]  → «Nummer:1.1.1» → «Name:Friedrich Wilhelm Brenner»
+[Erzaehlung] (links 27.0) Beruf: Bäcker
+[Partner] (links 31.0) «Heirat:⚭ 1925 Gotha»«Name:Anna Brenner geb. Möller»
+[Eintrag] (links 33.0) [Bild rIdBild2 13.0×16.2 mm, rechts, Text left]  → «Nummer:1.1.1.1» → «Name:Walter Brenner»
+[Partner] (links 37.0) «Heirat:⚭ 1954 Gotha»«Name:Erika Schulz»
+[Eintrag] (links 39.0)  → «Nummer:1.1.1.1.1» → «Name:Karin Brenner»
+[Eintrag] (links 39.0) [Bild rIdBild3 13.0×16.2 mm, rechts, Text left]  → «Nummer:1.1.1.1.2» → «Name:Thomas Brenner»
+[Partner] (links 43.0) «Heirat:⚭ 06.06.1984 Erfurt»«Name:Sabine Kühn»
+[Eintrag] (links 45.0)  → «Nummer:1.1.1.1.2.1» → «Name:Jonas Brenner»
+[Partner] (links 49.0) «Heirat:⚭ 2010 Jena»«Name:Anna Hoffmann»
+[Eintrag] (links 45.0)  → «Nummer:1.1.1.1.2.2» → «Name:Lena Brenner»
+[Partner] (links 49.0) «Heirat:⚭ 22.08.2015 Erfurt»«Name:Felix Wagner»
+[Partner] (links 19.0) «Heirat:⚭ 1882 Gotha»«Name:Dorothea Kirchner»
+[Eintrag] (links 21.0)  → «Nummer:1.2» → «Name:Karl Brenner»
+
+=== personenblatt
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("person", wer(b, "Walter Brenner").id)
+w.ordner = PATH_DIR(BEISPIEL_GED)
+berichtWord(berichtBauen(b, w), "p.docx")
+PRINT wordInhalt$("p.docx")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+[Title] Walter Brenner
+[Subtitle] 1929 – 2004 · Großvater von Lena Brenner
+[Daten] [Bild rIdBild1 42.0×52.5 mm, rechts, Text left] «Bezeichnung:Vornamen» → Walter
+[Daten] «Bezeichnung:Nachname» → Brenner
+[Daten] «Bezeichnung:Geschlecht» → männlich
+[Daten] «Bezeichnung:Geburt» → 09.07.1929, Gotha
+[Daten] «Bezeichnung:Tod» → 21.11.2004, Gotha
+[Daten] «Bezeichnung:Begräbnis» → 26.11.2004, Gotha, Hauptfriedhof
+[Daten] «Bezeichnung:Beruf» → Schlosser
+[Daten] «Bezeichnung:Alter» → 75 Jahre
+[Heading1] Eltern
+[Daten] «Bezeichnung:Vater» → Friedrich Wilhelm Brenner (1898 – vor 1945)
+[Daten] «Bezeichnung:Mutter» → Anna Brenner geb. Möller (~1900 – 1971)
+[Daten] «Bezeichnung:Heirat» → 1925, Gotha
+[Heading1] Ehe mit Erika Schulz
+[Daten] «Bezeichnung:Ehefrau» → Erika Schulz (1932 – 2019)
+[Daten]  → Tochter von Otto Schulz und Martha Schulz geb. Lange
+[Daten] «Bezeichnung:Heirat» → 1954, Gotha
+[Daten]  → Trauzeugen: Otto Schulz, Gerhard Lange
+[Daten] «Bezeichnung:Kinder» → Karin Brenner (* 1955)
+[Daten]  → Thomas Brenner (* 1958)
+[Heading1] Bilder und Dokumente
+Tabelle, links 0.0
+  | [Bild] [Bild rIdBild1 32.0×40.0 mm] 
+  | [Bildunterschrift] Walter Brenner, um 1950
+-- Abschnitt: 1 Spalte(n), erste Seite ohne Kopf, mit Fuß
+
+=== sonderzeichen und bilder jeder art
+IMPORT "ag.dh"
+' Text mit allem, was XML stoert; Bilder: zu gross, kein JPEG/PNG, kaputt, fehlt
+IMAGE_SAVE(IMAGE_NEW(3000, 1500, RGB(200, 120, 40)), "gross.jpg")
+IMAGE_SAVE(IMAGE_NEW(300, 200, RGB(20, 120, 40)), "alt.bmp")
+IMAGE_SAVE(IMAGE_NEW(2000, 1000, RGB(20, 20, 140)), "gross.png")
+WRITEALL("kaputt.jpg", "kein Bild")
+DIM r AS Bericht = NEW Bericht()
+r.titel = "Müller & Söhne <seit 1850>"
+r.untertitel = "„Anführung“ und " + CHR$(34) + "gerade" + CHR$(34) + " und 'einfach'"
+r.kurz = "A&B"
+DIM t AS BerichtTeil = NEW BerichtTeil("absatz", "Zeile eins" + LF + "Zeile zwei" + CHR$(1) + CHR$(9) + "<w:p> & ]]>")
+ARRAY_PUSH(r.teile, t)
+DIM e AS BerichtTeil = NEW BerichtTeil("eintrag", "Anna " + CHR$(34) + "Änne" + CHR$(34) + " <Müller>")
+e.nr = "1"
+e.bild = "gross.jpg"
+ARRAY_PUSH(r.teile, e)
+DIM reihe AS BerichtTeil = NEW BerichtTeil("bilder", "")
+reihe.bilder = ["alt.bmp", "kaputt.jpg", "fehlt.png", "gross.png", "gross.jpg"]
+reihe.zeilen = ["Alt & neu", "kaputt", "fehlt", "groß", "dasselbe"]
+ARRAY_PUSH(r.teile, reihe)
+DIM fehlen AS ARRAY OF STRING = berichtWord(r, "s.docx")
+PRINT "fehlen: "; JOIN$(fehlen, ", ")
+PRINT wordTeile$("s.docx")
+PRINT wordBilder$("s.docx")
+PRINT wordInhalt$("s.docx")
+PRINT "Kopf: "; XML_TEXT$(XML_PARSE(ZIP_READ$("s.docx", "word/header1.xml")))
+DIM roh AS STRING = ZIP_READ$("s.docx", "word/document.xml")
+PRINT "geschützt: "; INSTR(roh, "Müller &amp; Söhne &lt;seit 1850&gt;") >= 0; " "; INSTR(roh, "descr=" + CHR$(34) + "Anna &quot;Änne&quot; &lt;Müller&gt;" + CHR$(34)) >= 0
+' was hineinkommt: verkleinert auf hoechstens 1400 Punkte, BMP als JPEG
+ZIP_EXTRACT("s.docx", "ausgepackt")
+DIM n AS STRING
+FOR EACH n IN ZIP_LIST("s.docx")
+    IF LEFT$(n, 11) = "word/media/" THEN
+        DIM bild AS IMAGE = LOADIMAGE("ausgepackt/" + n)
+        PRINT n; ": "; IMAGE_WIDTH(bild); "×"; IMAGE_HEIGHT(bild)
+    END IF
+NEXT
+' eine alte Datei wird ersetzt, nicht ergaenzt
+berichtWord(r, "s.docx")
+PRINT LEN(ZIP_LIST("s.docx")); " Teile"
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+fehlen: kaputt.jpg, fehlt.png
+[Content_Types].xml _rels/.rels docProps/core.xml word/document.xml word/styles.xml word/settings.xml word/header1.xml word/header2.xml word/footer1.xml word/media/bild1.jpg word/media/bild2.jpg word/media/bild3.png word/_rels/document.xml.rels
+rIdBild1 -> media/bild1.jpg, rIdBild2 -> media/bild2.jpg, rIdBild3 -> media/bild3.png
+[Title] Müller & Söhne <seit 1850>
+[Subtitle] „Anführung“ und "gerade" und 'einfach'
+[] Zeile eins ⏎ Zeile zwei → <w:p> & ]]>
+[Eintrag] (links 15.0) [Bild rIdBild1 13.0×6.5 mm, rechts, Text left]  → «Nummer:1» → «Name:Anna "Änne" <Müller>»
+Tabelle, links 0.0
+  | [Bild] [Bild rIdBild2 60.0×40.0 mm] 
+  | [Bildunterschrift] Alt & neu
+  | [Bild] [Bild rIdBild3 80.0×40.0 mm] 
+  | [Bildunterschrift] groß
+Tabelle, links 0.0
+  | [Bild] [Bild rIdBild1 80.0×40.0 mm] 
+  | [Bildunterschrift] dasselbe
+-- Abschnitt: 1 Spalte(n), erste Seite ohne Kopf, mit Fuß
+Kopf: A&B
+geschützt: TRUE TRUE
+word/media/bild1.jpg: 1400×700
+word/media/bild2.jpg: 300×200
+word/media/bild3.png: 1400×700
+13 Teile

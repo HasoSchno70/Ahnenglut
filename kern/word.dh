@@ -1,0 +1,421 @@
+' Ahnenglut -- ein Bericht als Word-Datei (.docx) zum Weiterschreiben
+'
+' Dieselben Teile wie auf dem Papier (kern/bericht.dh), aber als Absaetze mit
+' Vorlagen: "Überschrift 1" fuer die Generationen (Word zeigt sie im
+' Navigationsbereich), "Eintrag" fuer einen Namen mit seiner Nummer,
+' "Erzählung" fuer den Text darunter, "Beleg", "Zeitgeschehen" … -- wer eine
+' Vorlage aendert, aendert alle Absaetze dieser Art. Porträts stehen rechts
+' neben dem Namen, Bilderreihen in einer Tabelle ohne Linien, das
+' Namensverzeichnis zweispaltig. Unten auf jeder Seite der Stand und die
+' Seitenzahl, oben ab der zweiten der kurze Titel.
+'
+' Ohne Oberflaeche; braucht bericht (die Teile) und berichtsatz (die Masse).
+
+CONST WD_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+CONST WD_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+CONST WD_ART = "application/vnd.openxmlformats-officedocument.wordprocessingml."
+CONST WD_A = "http://schemas.openxmlformats.org/drawingml/2006/"
+CONST WD_KOPF = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"
+CONST WD_BILD_PX = 1400             ' breiter wird kein Bild eingesetzt
+CONST WD_SERIF = "Georgia"
+CONST WD_SANS = "Calibri"
+
+' Was beim Schreiben anfaellt: die Bilder (je Datei einmal) und wie viele
+' Zeichnungen schon stehen
+CLASS WordBau
+    DIM pfade AS ARRAY OF STRING
+    DIM daten AS ARRAY OF BUFFER
+    DIM endungen AS ARRAY OF STRING
+    DIM breiten AS ARRAY OF INTEGER
+    DIM hoehen AS ARRAY OF INTEGER
+    DIM kaputt AS ARRAY OF STRING   ' Bilder, die sich nicht laden liessen
+    DIM zeichnungen AS INTEGER
+    DIM spalten AS BOOLEAN          ' das Namensverzeichnis hat seinen Abschnitt
+END CLASS
+
+' --- Bausteine ---------------------------------------------------------------------
+
+' Im Geruest stehen einfache Anfuehrungen; hier werden doppelte daraus. Text
+' kommt nie hindurch (wdText$ schuetzt ihn selbst).
+FUNCTION wq$(t AS STRING) AS STRING
+    RETURN REPLACE$(t, "'", CHR$(34))
+END FUNCTION
+
+' Text sicher im XML, auch in einem Attribut; Steuerzeichen fallen weg
+FUNCTION wdText$(t AS STRING) AS STRING
+    DIM s AS STRING = REGEX_REPLACE(t, "[\x00-\x08\x0B\x0C\x0E-\x1F]", "")
+    s = REPLACE$(s, "&", "&amp;")
+    s = REPLACE$(s, "<", "&lt;")
+    s = REPLACE$(s, ">", "&gt;")
+    RETURN REPLACE$(s, CHR$(34), "&quot;")
+END FUNCTION
+
+FUNCTION wdTwips$(mm AS FLOAT) AS STRING
+    RETURN STR$(INT(mm * 1440.0 / 25.4 + 0.5))
+END FUNCTION
+
+FUNCTION wdEmu$(mm AS FLOAT) AS STRING
+    RETURN STR$(MAX(1, INT(mm * 36000.0)))
+END FUNCTION
+
+' Ein Lauf; wie = die Eigenschaften (<w:b/> …); ein Zeilenende im Text wird
+' ein Umbruch in der Zeile, ein Tabulator ein Tabulator
+FUNCTION wdLauf$(text AS STRING, wie AS STRING = "") AS STRING
+    IF text = "" THEN RETURN ""
+    DIM teile AS ARRAY OF STRING = SPLIT$(REPLACE$(text, CHR$(13), ""), LF)
+    DIM innen AS ARRAY OF STRING
+    DIM t AS STRING
+    FOR EACH t IN teile
+        ARRAY_PUSH(innen, wq$("<w:t xml:space='preserve'>") + REPLACE$(wdText$(t), CHR$(9), wq$("</w:t><w:tab/><w:t xml:space='preserve'>")) + "</w:t>")
+    NEXT
+    RETURN "<w:r>" + IIF(wie = "", "", "<w:rPr>" + wq$(wie) + "</w:rPr>") + JOIN$(innen, "<w:br/>") + "</w:r>"
+END FUNCTION
+
+FUNCTION wdTab$() AS STRING
+    RETURN "<w:r><w:tab/></w:r>"
+END FUNCTION
+
+' Ein Absatz in einer Vorlage; dazu = weitere Absatz-Eigenschaften
+FUNCTION wdAbsatz$(vorlage AS STRING, dazu AS STRING, innen AS STRING) AS STRING
+    DIM wie AS STRING = IIF(vorlage = "", "", "<w:pStyle w:val='" + vorlage + "'/>") + dazu
+    RETURN "<w:p>" + IIF(wie = "", "", "<w:pPr>" + wq$(wie) + "</w:pPr>") + innen + "</w:p>" + LF
+END FUNCTION
+
+' Eingerueckt um mm (und haengend um mm, die erste Zeile steht weiter links)
+FUNCTION wdEinzug$(links AS FLOAT, haengend AS FLOAT = 0) AS STRING
+    RETURN "<w:ind w:left='" + wdTwips$(links) + "'" + IIF(haengend > 0, " w:hanging='" + wdTwips$(haengend) + "'", "") + "/>"
+END FUNCTION
+
+' --- Bilder ------------------------------------------------------------------------
+
+' Der Platz eines Bildes unter den Bildern der Datei; -1 = laesst sich nicht
+' laden. Ein JPEG oder PNG, das nicht zu gross ist, kommt unveraendert hinein,
+' alles andere verkleinert als JPEG (PNG bleibt PNG, wegen der Durchsicht).
+FUNCTION wdBild(bau AS WordBau, pfad AS STRING) AS INTEGER
+    IF pfad = "" THEN RETURN -1
+    DIM i AS INTEGER = ARRAY_INDEXOF(bau.pfade, pfad)
+    IF i >= 0 THEN RETURN i
+    IF ARRAY_INDEXOF(bau.kaputt, pfad) >= 0 THEN RETURN -1
+    TRY
+        DIM b AS IMAGE = LOADIMAGE(pfad)
+        DIM w AS INTEGER = IMAGE_WIDTH(b)
+        DIM h AS INTEGER = IMAGE_HEIGHT(b)
+        DIM punkt AS INTEGER = INSTRREV(pfad, ".")
+        DIM endung AS STRING = IIF(punkt >= 0, LOWER$(MID$(pfad, punkt + 1)), "")
+        DIM daten AS BUFFER
+        IF (endung = "jpg" OR endung = "jpeg" OR endung = "png") AND w <= WD_BILD_PX AND h <= WD_BILD_PX THEN
+            daten = FILE_READ_BYTES(pfad)
+            endung = IIF(endung = "png", "png", "jpg")
+        ELSE
+            IF w > WD_BILD_PX OR h > WD_BILD_PX THEN
+                DIM f AS FLOAT = WD_BILD_PX / MAX(w, h)
+                DIM klein AS IMAGE = IMAGE_SCALE(b, MAX(1, INT(w * f)), MAX(1, INT(h * f)))
+                IMAGE_FREE(b)
+                b = klein
+                w = IMAGE_WIDTH(b)
+                h = IMAGE_HEIGHT(b)
+            END IF
+            IF endung = "png" THEN
+                daten = IMAGE_TO_BUFFER(b)
+            ELSE
+                endung = "jpg"
+                DIM zwischen AS STRING = TEMPFILE$("ahnenglut", ".jpg")
+                IMAGE_SAVE(b, zwischen, FALSE)
+                daten = FILE_READ_BYTES(zwischen)
+                FILE_DELETE(zwischen)
+            END IF
+        END IF
+        IMAGE_FREE(b)
+        ARRAY_PUSH(bau.pfade, pfad)
+        ARRAY_PUSH(bau.daten, daten)
+        ARRAY_PUSH(bau.endungen, endung)
+        ARRAY_PUSH(bau.breiten, w)
+        ARRAY_PUSH(bau.hoehen, h)
+        RETURN LEN(bau.pfade) - 1
+    CATCH e
+        ARRAY_PUSH(bau.kaputt, pfad)
+    END TRY
+    RETURN -1
+END FUNCTION
+
+FUNCTION wdBildName$(bau AS WordBau, platz AS INTEGER) AS STRING
+    RETURN "bild" + STR$(platz + 1) + "." + bau.endungen[platz]
+END FUNCTION
+
+' Die Grafik selbst (in einer Zeile oder frei liegend gleich)
+FUNCTION wdGrafik$(bau AS WordBau, platz AS INTEGER, cx AS STRING, cy AS STRING, nr AS STRING) AS STRING
+    RETURN wq$("<a:graphic xmlns:a='" + WD_A + "main'><a:graphicData uri='" + WD_A + "picture'><pic:pic xmlns:pic='" + WD_A + "picture'><pic:nvPicPr><pic:cNvPr id='" + nr + "' name='" + wdBildName$(bau, platz) + "'/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed='rIdBild" + STR$(platz + 1) + "'/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='" + cx + "' cy='" + cy + "'/></a:xfrm><a:prstGeom prst='rect'><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>")
+END FUNCTION
+
+' Ein Bild in der Zeile, breit mm (die Hoehe nach dem Seitenverhaeltnis)
+FUNCTION wdBildInZeile$(bau AS WordBau, platz AS INTEGER, breit AS FLOAT, text AS STRING) AS STRING
+    bau.zeichnungen = bau.zeichnungen + 1
+    DIM nr AS STRING = STR$(bau.zeichnungen)
+    DIM cx AS STRING = wdEmu$(breit)
+    DIM cy AS STRING = wdEmu$(breit * bau.hoehen[platz] / MAX(1, bau.breiten[platz]))
+    RETURN wq$("<w:r><w:drawing><wp:inline distT='0' distB='0' distL='0' distR='0'><wp:extent cx='" + cx + "' cy='" + cy + "'/><wp:docPr id='" + nr + "' name='Bild " + nr + "' descr='") + wdText$(text) + wq$("'/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a='" + WD_A + "main' noChangeAspect='1'/></wp:cNvGraphicFramePr>") + wdGrafik$(bau, platz, cx, cy, nr) + "</wp:inline></w:drawing></w:r>"
+END FUNCTION
+
+' Ein Bild rechts am Rand, der Text fliesst links daran vorbei (das Porträt
+' neben dem Namen)
+FUNCTION wdBildRechts$(bau AS WordBau, platz AS INTEGER, breit AS FLOAT, text AS STRING) AS STRING
+    bau.zeichnungen = bau.zeichnungen + 1
+    DIM nr AS STRING = STR$(bau.zeichnungen)
+    DIM cx AS STRING = wdEmu$(breit)
+    DIM cy AS STRING = wdEmu$(breit * bau.hoehen[platz] / MAX(1, bau.breiten[platz]))
+    DIM s AS STRING = wq$("<w:r><w:drawing><wp:anchor distT='0' distB='36000' distL='144000' distR='0' simplePos='0' relativeHeight='" + STR$(bau.zeichnungen) + "' behindDoc='0' locked='0' layoutInCell='1' allowOverlap='0'><wp:simplePos x='0' y='0'/><wp:positionH relativeFrom='margin'><wp:align>right</wp:align></wp:positionH><wp:positionV relativeFrom='paragraph'><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx='" + cx + "' cy='" + cy + "'/><wp:effectExtent l='0' t='0' r='0' b='0'/><wp:wrapSquare wrapText='left'/><wp:docPr id='" + nr + "' name='Bild " + nr + "' descr='")
+    RETURN s + wdText$(text) + wq$("'/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a='" + WD_A + "main' noChangeAspect='1'/></wp:cNvGraphicFramePr>") + wdGrafik$(bau, platz, cx, cy, nr) + "</wp:anchor></w:drawing></w:r>"
+END FUNCTION
+
+' Eine Reihe Bilder gleicher Hoehe als Tabelle ohne Linien, unter jedem seine
+' Unterschrift; links eingerueckt um ein (mm)
+FUNCTION wdBildReihe$(bau AS WordBau, plaetze AS ARRAY OF INTEGER, texte AS ARRAY OF STRING, breiten AS ARRAY OF FLOAT, ein AS FLOAT) AS STRING
+    DIM s AS STRING = wq$("<w:tbl><w:tblPr><w:tblInd w:w='" + wdTwips$(ein) + "' w:type='dxa'/><w:tblLayout w:type='fixed'/><w:tblCellMar><w:left w:w='0' w:type='dxa'/><w:right w:w='" + wdTwips$(5) + "' w:type='dxa'/></w:tblCellMar><w:tblLook w:val='0000'/></w:tblPr><w:tblGrid>")
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(plaetze) - 1
+        s = s + wq$("<w:gridCol w:w='" + wdTwips$(breiten[i] + 5) + "'/>")
+    NEXT
+    s = s + "</w:tblGrid><w:tr>" + wq$("<w:trPr><w:cantSplit/></w:trPr>")
+    FOR i = 0 TO LEN(plaetze) - 1
+        s = s + wq$("<w:tc><w:tcPr><w:tcW w:w='" + wdTwips$(breiten[i] + 5) + "' w:type='dxa'/></w:tcPr>")
+        s = s + wdAbsatz$("Bild", "<w:keepNext/>", wdBildInZeile$(bau, plaetze[i], breiten[i], texte[i]))
+        s = s + wdAbsatz$("Bildunterschrift", "", wdLauf$(texte[i])) + "</w:tc>"
+    NEXT
+    ' nach einer Tabelle braucht Word einen Absatz, bevor es weitergeht
+    RETURN s + "</w:tr></w:tbl>" + LF
+END FUNCTION
+
+' --- Die Teile ----------------------------------------------------------------------
+
+' Wie weit ein Eintrag der Nachfahrenliste einrueckt (wie auf dem Papier)
+FUNCTION wdGeneration(t AS BerichtTeil) AS FLOAT
+    RETURN MIN(t.einzug, EINZUG_HOECHSTENS) * EINZUG_MM
+END FUNCTION
+
+FUNCTION wdTeile$(r AS Bericht, bau AS WordBau) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM nameX AS MAP OF FLOAT           ' je Einzug: wo der Name des letzten Eintrags steht
+    DIM t AS BerichtTeil
+    DIM z AS STRING
+    FOR EACH t IN r.teile
+        SELECT CASE t.art
+            CASE "ueber"
+                ARRAY_PUSH(aus, wdAbsatz$("Heading1", "", wdLauf$(t.name)))
+            CASE "eintrag"
+                DIM ein AS FLOAT = wdGeneration(t)
+                DIM nx AS FLOAT = ein + NR_BREIT
+                nameX[STR$(t.einzug)] = nx
+                ' die Nummer rechtsbuendig vor dem Namen (Tabulator), dann der Name
+                DIM kopf AS STRING = wdTab$() + wdLauf$(t.nr, "<w:rStyle w:val='Nummer'/>") + wdTab$() + wdLauf$(t.name, "<w:rStyle w:val='Name'/>")
+                IF t.zusatz <> "" THEN kopf = kopf + wdLauf$("  " + t.zusatz, "<w:rStyle w:val='Zusatz'/>")
+                DIM platz AS INTEGER = wdBild(bau, t.bild)
+                IF platz >= 0 THEN kopf = wdBildRechts$(bau, platz, LISTENBILD_B, t.name) + kopf
+                DIM tabs AS STRING = "<w:tabs><w:tab w:val='right' w:pos='" + wdTwips$(nx - 2.5) + "'/><w:tab w:val='left' w:pos='" + wdTwips$(nx) + "'/></w:tabs>"
+                ARRAY_PUSH(aus, wdAbsatz$("Eintrag", tabs + wdEinzug$(nx, nx), kopf))
+                ' Zeilen einer Liste ("* 1832 Gotha") dicht, erst nach der letzten Luft
+                DIM zi AS INTEGER
+                FOR zi = 0 TO LEN(t.zeilen) - 1
+                    ARRAY_PUSH(aus, wdAbsatz$("Erzaehlung", IIF(zi < LEN(t.zeilen) - 1, "<w:spacing w:after='0'/>", "") + IIF(ein > 0, wdEinzug$(nx), ""), wdLauf$(t.zeilen[zi])))
+                NEXT
+                FOR EACH z IN t.klein
+                    ARRAY_PUSH(aus, wdAbsatz$("Beleg", IIF(ein > 0, wdEinzug$(nx), ""), wdLauf$(z)))
+                NEXT
+            CASE "partner"
+                DIM px AS FLOAT = IIF(MAPHAS(nameX, STR$(t.einzug)), nameX[STR$(t.einzug)], wdGeneration(t) + NR_BREIT) + 4
+                ARRAY_PUSH(aus, wdAbsatz$("Partner", wdEinzug$(px), wdLauf$("⚭" + IIF(t.zusatz = "", "", " " + t.zusatz) + " ", "<w:rStyle w:val='Heirat'/>") + wdLauf$(t.name, "<w:rStyle w:val='Name'/>")))
+                FOR EACH z IN t.zeilen
+                    ARRAY_PUSH(aus, wdAbsatz$("PartnerText", wdEinzug$(px), wdLauf$(z)))
+                NEXT
+            CASE "daten"
+                DIM dplatz AS INTEGER = wdBild(bau, t.bild)
+                DIM k AS INTEGER
+                FOR k = 0 TO LEN(t.zeilen) - 1
+                    DIM tab AS INTEGER = INSTR(t.zeilen[k], CHR$(9))
+                    DIM was AS STRING = IIF(tab >= 0, LEFT$(t.zeilen[k], MAX(0, tab)), "")
+                    DIM wert AS STRING = IIF(tab >= 0, MID$(t.zeilen[k], tab + 1), t.zeilen[k])
+                    DIM innen AS STRING = wdLauf$(was, "<w:rStyle w:val='Bezeichnung'/>") + wdTab$() + wdLauf$(wert)
+                    IF k = 0 AND dplatz >= 0 THEN innen = wdBildRechts$(bau, dplatz, BLATTBILD_B, "") + innen
+                    ARRAY_PUSH(aus, wdAbsatz$("Daten", "", innen))
+                NEXT
+            CASE "absatz"
+                ARRAY_PUSH(aus, wdAbsatz$("", "", wdLauf$(t.name)))
+            CASE "text"
+                IF t.name = "" THEN CONTINUE
+                DIM tv AS STRING = IIF(t.zusatz = "klein", "Zeitgeschehen", IIF(t.einzug > 0, "Erzaehlung", ""))
+                DIM te AS STRING = IIF(t.einzug > 0, wdEinzug$(NR_BREIT), IIF(tv = "", "", wdEinzug$(0)))
+                ARRAY_PUSH(aus, wdAbsatz$(tv, te, wdLauf$(t.name)))
+            CASE "bilder"
+                ' Reihen gleicher Hoehe wie auf dem Papier
+                DIM rein AS FLOAT = IIF(t.einzug > 0, NR_BREIT, 0.0)
+                DIM rvoll AS FLOAT = textBreite() - rein
+                DIM plaetze AS ARRAY OF INTEGER
+                DIM texte AS ARRAY OF STRING
+                DIM breiten AS ARRAY OF FLOAT
+                DIM rb AS FLOAT = 0
+                DIM m AS INTEGER
+                FOR m = 0 TO LEN(t.bilder) - 1
+                    DIM bp AS INTEGER = wdBild(bau, t.bilder[m])
+                    IF bp < 0 THEN CONTINUE
+                    DIM bw AS FLOAT = MIN(rvoll - 5, REIHENBILD_H * bau.breiten[bp] / MAX(1, bau.hoehen[bp]))
+                    IF LEN(plaetze) > 0 AND rb + bw + 5 > rvoll THEN
+                        ARRAY_PUSH(aus, wdBildReihe$(bau, plaetze, texte, breiten, rein))
+                        plaetze = []
+                        texte = []
+                        breiten = []
+                        rb = 0
+                    END IF
+                    ARRAY_PUSH(plaetze, bp)
+                    ARRAY_PUSH(texte, IIF(m < LEN(t.zeilen), t.zeilen[m], ""))
+                    ARRAY_PUSH(breiten, bw)
+                    rb = rb + bw + 5
+                NEXT
+                IF LEN(plaetze) > 0 THEN ARRAY_PUSH(aus, wdBildReihe$(bau, plaetze, texte, breiten, rein))
+            CASE "register"
+                ' das Verzeichnis zweispaltig: hier endet der Abschnitt davor
+                IF NOT bau.spalten THEN
+                    bau.spalten = TRUE
+                    ARRAY_PUSH(aus, "<w:p><w:pPr>" + wdAbschnitt$(r, 1, FALSE) + "</w:pPr></w:p>" + LF)
+                END IF
+                ARRAY_PUSH(aus, wdAbsatz$("Register", "", wdLauf$(t.name + IIF(t.zusatz = "", "", " (" + t.zusatz + ")")) + wdTab$() + wdLauf$(t.nr, "<w:rStyle w:val='Nummer'/>")))
+        END SELECT
+    NEXT
+    RETURN JOIN$(aus, "")
+END FUNCTION
+
+' Die Seite eines Abschnitts: A4 mit den Raendern des Papiers, Kopf und Fuss;
+' im ersten steht oben auf der ersten Seite nichts (dort steht der Titel)
+FUNCTION wdAbschnitt$(r AS Bericht, spalten AS INTEGER, folgend AS BOOLEAN) AS STRING
+    DIM s AS STRING = "<w:sectPr>"
+    IF NOT folgend THEN s = s + "<w:headerReference w:type='default' r:id='rIdKopf'/><w:headerReference w:type='first' r:id='rIdKopfLeer'/><w:footerReference w:type='default' r:id='rIdFuss'/><w:footerReference w:type='first' r:id='rIdFuss'/>"
+    IF folgend THEN s = s + "<w:type w:val='continuous'/>"
+    s = s + "<w:pgSz w:w='" + wdTwips$(SEITE_B) + "' w:h='" + wdTwips$(SEITE_H) + "'/><w:pgMar w:top='" + wdTwips$(RAND_OBEN) + "' w:right='" + wdTwips$(RAND_RECHTS) + "' w:bottom='" + wdTwips$(RAND_UNTEN) + "' w:left='" + wdTwips$(RAND_LINKS) + "' w:header='" + wdTwips$(10) + "' w:footer='" + wdTwips$(10) + "' w:gutter='0'/>"
+    s = s + "<w:cols w:num='" + STR$(spalten) + "' w:space='" + wdTwips$(SPALTEN_LUECKE) + "'/>"
+    IF NOT folgend THEN s = s + "<w:titlePg/>"
+    RETURN wq$(s + "</w:sectPr>")
+END FUNCTION
+
+FUNCTION wdDokument$(r AS Bericht, bau AS WordBau) AS STRING
+    DIM s AS STRING = WD_KOPF + LF + wq$("<w:document xmlns:w='" + WD_W + "' xmlns:r='" + WD_R + "' xmlns:wp='" + WD_A + "wordprocessingDrawing'><w:body>") + LF
+    s = s + wdAbsatz$("Title", "", wdLauf$(r.titel))
+    IF r.untertitel <> "" THEN s = s + wdAbsatz$("Subtitle", "", wdLauf$(r.untertitel))
+    s = s + wdTeile$(r, bau)
+    ' das Verzeichnis endet mit einem eigenen Abschnitt: nur dann gleicht Word
+    ' die beiden Spalten aus, statt erst die linke zu fuellen
+    IF bau.spalten THEN s = s + "<w:p><w:pPr>" + wdAbschnitt$(r, 2, TRUE) + "</w:pPr></w:p>" + LF
+    RETURN s + wdAbschnitt$(r, 1, bau.spalten) + "</w:body></w:document>" + LF
+END FUNCTION
+
+' --- Vorlagen, Kopf und Fuss ---------------------------------------------------------
+
+' Eine Absatzvorlage; absatz und schrift sind Eigenschaften (pPr, rPr)
+FUNCTION wdVorlage$(id AS STRING, name AS STRING, absatz AS STRING, schrift AS STRING, danach AS STRING = "") AS STRING
+    DIM s AS STRING = "<w:style w:type='paragraph'" + IIF(id = "Normal", " w:default='1'", "") + IIF(INSTR(" Normal Title Subtitle Heading1 Caption Header Footer ", " " + id + " ") < 0, " w:customStyle='1'", "") + " w:styleId='" + id + "'><w:name w:val='" + name + "'/>"
+    IF id <> "Normal" THEN s = s + "<w:basedOn w:val='Normal'/>"
+    IF danach <> "" THEN s = s + "<w:next w:val='" + danach + "'/>"
+    s = s + "<w:qFormat/>"
+    IF absatz <> "" THEN s = s + "<w:pPr>" + absatz + "</w:pPr>"
+    IF schrift <> "" THEN s = s + "<w:rPr>" + schrift + "</w:rPr>"
+    RETURN s + "</w:style>" + LF
+END FUNCTION
+
+' Eine Zeichenvorlage (fuer einen Teil eines Absatzes)
+FUNCTION wdZeichen$(id AS STRING, name AS STRING, schrift AS STRING) AS STRING
+    RETURN "<w:style w:type='character' w:customStyle='1' w:styleId='" + id + "'><w:name w:val='" + name + "'/><w:qFormat/><w:rPr>" + schrift + "</w:rPr></w:style>" + LF
+END FUNCTION
+
+FUNCTION wdFarbe$(name AS STRING) AS STRING
+    DIM f AS INTEGER = druckFarbe(name)
+    RETURN "<w:color w:val='" + RIGHT$("000000" + HEX$(f BAND 16777215), 6) + "'/>"
+END FUNCTION
+
+FUNCTION wdSchrift$(familie AS STRING, pt AS FLOAT) AS STRING
+    DIM halb AS STRING = STR$(INT(pt * 2 + 0.5))
+    RETURN "<w:rFonts w:ascii='" + familie + "' w:hAnsi='" + familie + "' w:cs='" + familie + "'/><w:sz w:val='" + halb + "'/><w:szCs w:val='" + halb + "'/>"
+END FUNCTION
+
+FUNCTION wdVorlagen$() AS STRING
+    DIM nachName AS STRING = wdTwips$(NR_BREIT)
+    DIM s AS STRING = WD_KOPF + LF + "<w:styles xmlns:w='" + WD_W + "'><w:docDefaults><w:rPrDefault><w:rPr>" + wdSchrift$(WD_SANS, 10.5) + "<w:lang w:val='de-DE'/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after='0' w:line='264' w:lineRule='auto'/></w:pPr></w:pPrDefault></w:docDefaults>" + LF
+    s = s + wdVorlage$("Normal", "Normal", "<w:widowControl/><w:spacing w:after='100'/>", wdFarbe$("tinte"))
+    s = s + wdVorlage$("Title", "Title", "<w:spacing w:after='60'/>", wdSchrift$(WD_SERIF, 22) + "<w:b/>" + wdFarbe$("tinte"))
+    s = s + wdVorlage$("Subtitle", "Subtitle", "<w:pBdr><w:bottom w:val='single' w:sz='4' w:space='4' w:color='CEC4B4'/></w:pBdr><w:spacing w:after='240'/>", wdSchrift$(WD_SANS, 9.5) + wdFarbe$("leise"))
+    s = s + wdVorlage$("Heading1", "heading 1", "<w:keepNext/><w:keepLines/><w:pBdr><w:bottom w:val='single' w:sz='4' w:space='2' w:color='CEC4B4'/></w:pBdr><w:spacing w:before='320' w:after='120'/><w:outlineLvl w:val='0'/>", wdSchrift$(WD_SERIF, 13) + "<w:b/>" + wdFarbe$("akzent"))
+    s = s + wdVorlage$("Eintrag", "Eintrag", "<w:keepNext/><w:keepLines/><w:spacing w:before='160' w:after='20'/><w:ind w:left='" + nachName + "' w:hanging='" + nachName + "'/>", "", "Erzaehlung")
+    s = s + wdVorlage$("Erzaehlung", "Erzählung", "<w:spacing w:after='80'/><w:ind w:left='" + nachName + "'/>", "")
+    s = s + wdVorlage$("Beleg", "Beleg", "<w:spacing w:after='40'/><w:ind w:left='" + nachName + "'/>", wdSchrift$(WD_SANS, 8.5) + "<w:i/>" + wdFarbe$("leise"))
+    s = s + wdVorlage$("Partner", "Ehepartner", "<w:keepNext/><w:spacing w:before='60' w:after='20'/>", "")
+    s = s + wdVorlage$("PartnerText", "Ehepartner Text", "<w:spacing w:after='60'/>", wdSchrift$(WD_SANS, 9.5) + wdFarbe$("leise"))
+    s = s + wdVorlage$("Zeitgeschehen", "Zeitgeschehen", "<w:spacing w:after='120'/>", wdSchrift$(WD_SANS, 9) + "<w:i/>" + wdFarbe$("leise"))
+    s = s + wdVorlage$("Daten", "Daten", "<w:tabs><w:tab w:val='left' w:pos='" + wdTwips$(BEZEICHNUNG_B) + "'/></w:tabs><w:spacing w:after='40'/><w:ind w:left='" + wdTwips$(BEZEICHNUNG_B) + "' w:hanging='" + wdTwips$(BEZEICHNUNG_B) + "'/>", "")
+    s = s + wdVorlage$("Bild", "Bild", "<w:spacing w:before='80' w:after='20'/>", "")
+    s = s + wdVorlage$("Bildunterschrift", "Bildunterschrift", "<w:spacing w:after='120'/>", wdSchrift$(WD_SANS, 8) + "<w:i/>" + wdFarbe$("leise"))
+    s = s + wdVorlage$("Register", "Namensverzeichnis", "<w:tabs><w:tab w:val='right' w:leader='dot' w:pos='" + wdTwips$((textBreite() - SPALTEN_LUECKE) / 2) + "'/></w:tabs><w:spacing w:after='0'/><w:ind w:left='" + wdTwips$(4) + "' w:hanging='" + wdTwips$(4) + "'/>", wdSchrift$(WD_SANS, 9))
+    s = s + wdVorlage$("Header", "header", "<w:tabs><w:tab w:val='right' w:pos='" + wdTwips$(textBreite()) + "'/></w:tabs>", wdSchrift$(WD_SANS, 8) + wdFarbe$("leise"))
+    s = s + wdVorlage$("Footer", "footer", "<w:tabs><w:tab w:val='right' w:pos='" + wdTwips$(textBreite()) + "'/></w:tabs>", wdSchrift$(WD_SANS, 8) + wdFarbe$("leise"))
+    s = s + wdZeichen$("Nummer", "Nummer", wdSchrift$(WD_SANS, 9) + "<w:b/>" + wdFarbe$("leise"))
+    s = s + wdZeichen$("Name", "Name", wdSchrift$(WD_SERIF, 11) + "<w:b/>" + wdFarbe$("tinte"))
+    s = s + wdZeichen$("Zusatz", "Zusatz", wdSchrift$(WD_SANS, 9) + "<w:i/>" + wdFarbe$("leise"))
+    s = s + wdZeichen$("Heirat", "Heirat", wdFarbe$("akzent"))
+    s = s + wdZeichen$("Bezeichnung", "Bezeichnung", wdSchrift$(WD_SANS, 8.5) + wdFarbe$("leise"))
+    RETURN wq$(s + "</w:styles>") + LF
+END FUNCTION
+
+' Kopf (ab der zweiten Seite der kurze Titel) und Fuss (Stand, Seitenzahl)
+FUNCTION wdRand$(art AS STRING, innen AS STRING) AS STRING
+    RETURN WD_KOPF + LF + wq$("<w:" + art + " xmlns:w='" + WD_W + "' xmlns:r='" + WD_R + "'>") + innen + "</w:" + art + ">" + LF
+END FUNCTION
+
+FUNCTION wdFeld$(was AS STRING) AS STRING
+    RETURN wq$("<w:fldSimple w:instr=' " + was + " '><w:r><w:t>1</w:t></w:r></w:fldSimple>")
+END FUNCTION
+
+' --- Die Datei ---------------------------------------------------------------------
+
+' Was in die Datei gehoert: Namen und Inhalte (fuer ZIP_WRITE); bau sammelt
+' die Bilder
+SUB wdTeileDerDatei(r AS Bericht, bau AS WordBau, namen AS ARRAY OF STRING, inhalte AS ARRAY OF BUFFER)
+    DIM dokument AS STRING = wdDokument$(r, bau)
+    DIM s AS STRING = WD_KOPF + LF + "<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'><Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/><Default Extension='xml' ContentType='application/xml'/><Default Extension='jpg' ContentType='image/jpeg'/><Default Extension='png' ContentType='image/png'/>"
+    DIM t AS STRING
+    FOR EACH t IN ["document", "styles", "settings", "header1", "header2", "footer1"]
+        s = s + "<Override PartName='/word/" + t + ".xml' ContentType='" + WD_ART + IIF(t = "document", "document.main", IIF(LEFT$(t, 6) = "header", "header", IIF(LEFT$(t, 6) = "footer", "footer", t))) + "+xml'/>"
+    NEXT
+    s = s + "<Override PartName='/docProps/core.xml' ContentType='application/vnd.openxmlformats-package.core-properties+xml'/></Types>"
+    wdDazu(namen, inhalte, "[Content_Types].xml", wq$(s) + LF)
+    wdDazu(namen, inhalte, "_rels/.rels", wq$(WD_KOPF + LF + "<Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='" + WD_R + "/officeDocument' Target='word/document.xml'/><Relationship Id='rId2' Type='http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties' Target='docProps/core.xml'/></Relationships>") + LF)
+    DIM jetzt AS STRING = DATE$()
+    s = wq$(WD_KOPF + LF + "<cp:coreProperties xmlns:cp='http://schemas.openxmlformats.org/package/2006/metadata/core-properties' xmlns:dc='http://purl.org/dc/elements/1.1/' xmlns:dcterms='http://purl.org/dc/terms/' xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'>")
+    s = s + "<dc:title>" + wdText$(r.titel) + "</dc:title>" + IIF(r.untertitel = "", "", "<dc:subject>" + wdText$(r.untertitel) + "</dc:subject>")
+    wdDazu(namen, inhalte, "docProps/core.xml", s + wq$("<dcterms:created xsi:type='dcterms:W3CDTF'>" + jetzt + "</dcterms:created><dcterms:modified xsi:type='dcterms:W3CDTF'>" + jetzt + "</dcterms:modified></cp:coreProperties>") + LF)
+    wdDazu(namen, inhalte, "word/document.xml", dokument)
+    wdDazu(namen, inhalte, "word/styles.xml", wdVorlagen$())
+    wdDazu(namen, inhalte, "word/settings.xml", wq$(WD_KOPF + LF + "<w:settings xmlns:w='" + WD_W + "'><w:defaultTabStop w:val='709'/><w:hyphenationZone w:val='357'/><w:characterSpacingControl w:val='doNotCompress'/><w:compat><w:compatSetting w:name='compatibilityMode' w:uri='http://schemas.microsoft.com/office/word' w:val='15'/></w:compat></w:settings>") + LF)
+    wdDazu(namen, inhalte, "word/header1.xml", wdRand$("hdr", wdAbsatz$("Header", "", wdLauf$(r.kurz))))
+    wdDazu(namen, inhalte, "word/header2.xml", wdRand$("hdr", wdAbsatz$("Header", "", "")))
+    DIM fuss AS STRING = wdLauf$("Ahnenglut" + IIF(r.stand = "", "", " · Stand " + r.stand)) + wdTab$() + wdLauf$("Seite ") + wdFeld$("PAGE") + wdLauf$(" von ") + wdFeld$("NUMPAGES")
+    wdDazu(namen, inhalte, "word/footer1.xml", wdRand$("ftr", wdAbsatz$("Footer", "", fuss)))
+    s = WD_KOPF + LF + "<Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='" + WD_R + "/styles' Target='styles.xml'/><Relationship Id='rId2' Type='" + WD_R + "/settings' Target='settings.xml'/><Relationship Id='rIdKopf' Type='" + WD_R + "/header' Target='header1.xml'/><Relationship Id='rIdKopfLeer' Type='" + WD_R + "/header' Target='header2.xml'/><Relationship Id='rIdFuss' Type='" + WD_R + "/footer' Target='footer1.xml'/>"
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bau.pfade) - 1
+        ARRAY_PUSH(namen, "word/media/" + wdBildName$(bau, i))
+        ARRAY_PUSH(inhalte, bau.daten[i])
+        s = s + "<Relationship Id='rIdBild" + STR$(i + 1) + "' Type='" + WD_R + "/image' Target='media/" + wdBildName$(bau, i) + "'/>"
+    NEXT
+    wdDazu(namen, inhalte, "word/_rels/document.xml.rels", wq$(s + "</Relationships>") + LF)
+END SUB
+
+SUB wdDazu(namen AS ARRAY OF STRING, inhalte AS ARRAY OF BUFFER, name AS STRING, text AS STRING)
+    ARRAY_PUSH(namen, name)
+    ARRAY_PUSH(inhalte, BUFFER_FROM_STRING(text))
+END SUB
+
+' Den Bericht als .docx nach ziel schreiben; liefert die Bilder, die sich
+' nicht laden liessen (sie fehlen in der Datei)
+FUNCTION berichtWord(r AS Bericht, ziel AS STRING) AS ARRAY OF STRING
+    DIM bau AS WordBau = NEW WordBau()
+    DIM namen AS ARRAY OF STRING
+    DIM inhalte AS ARRAY OF BUFFER
+    wdTeileDerDatei(r, bau, namen, inhalte)
+    ZIP_WRITE(ziel, namen, inhalte)
+    RETURN bau.kaputt
+END FUNCTION

@@ -378,6 +378,33 @@ Kinder | Karin Brenner (* 1955)
 == Bilder und Dokumente
 Bild | Walter Brenner, um 1950 (walter-1950.png)
 
+=== die zweite ehe steht beim stammvater
+IMPORT "ag.dh"
+' Georg Adams zweite Ehe kommt nach allen Nachfahren der ersten: auf dem
+' Papier steht sie eingerueckt wie die erste, nicht wie der Name davor
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("nachfahren", wer(b, "Georg Adam Brenner").id)
+w.generationen = 6
+w.register = FALSE
+DIM s AS Satz = berichtSetzen(berichtBauen(b, w))
+DIM st AS Stueck
+FOR EACH st IN s.stuecke
+    IF LEFT$(st.text, 1) = "⚭" THEN PRINT st.text; " bei "; FORMAT$(st.x - RAND_LINKS, "%.1f")
+NEXT
+satzFrei(s)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+⚭ 1862 Friedrichroda bei 19.0
+⚭ 1893 Gotha bei 25.0
+⚭ 1925 Gotha bei 31.0
+⚭ 1954 Gotha bei 37.0
+⚭ 06.06.1984 Erfurt bei 46.4
+⚭ 2010 Jena bei 55.8
+⚭ 22.08.2015 Erfurt bei 55.8
+⚭ 1882 Gotha bei 19.0
+
 === der satz haelt die seite ein
 IMPORT "ag.dh"
 DIM b AS Stammbaum = beispiel()

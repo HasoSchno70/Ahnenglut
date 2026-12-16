@@ -241,7 +241,10 @@ probe: noch einmal: Nichts mehr rückgängig zu machen | wie geladen: TRUE
 probe: chronik: chronik | Die Vorfahren von Lena Brenner · 4 Generationen · 14 Personen · 3 Seiten | Zeitgeschehen zu sehen TRUE | Chronik der Vorfahren Lena Brenner.pdf
 probe: erzählt: Walter TRUE, Zeitgeschehen TRUE, Lena geschützt TRUE
 probe: ohne Zeitgeschehen: FALSE | Die Vorfahren von Lena Brenner · 4 Generationen · 14 Personen · 2 Seiten
+probe: Word: TRUE TRUE | Gesichert: chronik.docx
+probe: im Word: Walter TRUE, Generationen 5, Bilder 5
 probe: Nachfahren-Chronik: Die Nachfahren von Johann Georg Brenner · 4 Generationen · 4 Nachfahren · 2 Seiten | Chronik der Nachfahren Johann Georg Brenner.pdf | Generationen zu sehen TRUE
 probe: wieder aus dem Menü: nachchronik | drucken
+probe: Poster: Als Word zu sehen FALSE
 probe: Ahnenliste: Zeitgeschehen zu sehen FALSE
 probe: ende
