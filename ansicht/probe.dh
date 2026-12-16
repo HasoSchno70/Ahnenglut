@@ -874,6 +874,33 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("bis zum Anfang: " + STR$(n) + " Schritte, " + zahlText$() + " | " + GTK_GET_TEXT$(statusLinks) + " | " + GTK_GET_PROPERTY$(kZurueck, "tooltip-text"))
             GTK_BUTTON_CLICK(kZurueck)
             pz("noch einmal: " + GTK_GET_TEXT$(statusLinks) + " | wie geladen: " + STR$(gedcomText$(b, "", "") = probeGeladen))
+        CASE 63
+            ' die Familienchronik aus dem Menue: die Vorfahren von Lena, mit Zeitgeschehen
+            personWaehlen(werHeisst$("Lena Brenner"), "liste")
+            beiSignal("chronik", "activate")
+            GTK_SET_VALUE(dGen, 4)
+            druckNeu()
+            pz("chronik: " + DRUCK_ARTEN[GTK_GET_SELECTED(dArt)] + " | " + GTK_GET_TEXT$(dStand) + " | Zeitgeschehen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dZeit, "visible")) + " | " + druckDateiName$())
+            DIM chronikText AS STRING = berichtText$(druckBericht)
+            pz("erzählt: Walter " + STR$(INSTR(chronikText, "Walter Brenner wurde am 9. Juli 1929 in Gotha geboren, als Sohn von Friedrich Wilhelm Brenner (Nr. 8)") >= 0) + ", Zeitgeschehen " + STR$(INSTR(chronikText, "(In ihre Lebenszeit fielen") >= 0) + ", Lena geschützt " + STR$(INSTR(chronikText, "Lena Brenner ist die Tochter von Thomas Brenner (Nr. 2) und Sabine Kühn (Nr. 3). Sie lebt vermutlich noch") >= 0))
+            GTK_SET_CHECKED(dZeit, FALSE)
+            druckNeu()
+            pz("ohne Zeitgeschehen: " + STR$(INSTR(berichtText$(druckBericht), "(In ihre Lebenszeit fielen") >= 0) + " | " + GTK_GET_TEXT$(dStand))
+            GTK_SET_CHECKED(dZeit, TRUE)
+        CASE 64
+            GTK_SNAPSHOT(fenster, datenOrdner + "/chronik.png")
+            ' die Nachfahren von Johann Georg; das Menue nimmt danach wieder diese Chronik
+            personWaehlen(werHeisst$("Johann Georg Brenner"), "liste")
+            GTK_SET_SELECTED(dArt, ARRAY_INDEXOF(DRUCK_ARTEN, "nachchronik"))
+            druckNeu()
+            pz("Nachfahren-Chronik: " + GTK_GET_TEXT$(dStand) + " | " + druckDateiName$() + " | Generationen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dGenZeile, "visible")))
+            mitteZeigen("baum")
+            beiSignal("chronik", "activate")
+            pz("wieder aus dem Menü: " + druckArt + " | " + mitte)
+            GTK_SET_SELECTED(dArt, 0)
+            druckNeu()
+            pz("Ahnenliste: Zeitgeschehen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dZeit, "visible")))
+            mitteZeigen("baum")
         CASE ELSE
             pz("ende")
             beenden()

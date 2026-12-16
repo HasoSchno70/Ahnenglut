@@ -1,6 +1,7 @@
 ' Ahnenglut -- Berichte drucken (in der Mitte statt des Baums, Strg+P)
 '
-' Links, was gedruckt wird: Ahnenliste, Nachfahrenliste oder Personenblatt,
+' Links, was gedruckt wird: Ahnenliste, Nachfahrenliste, Personenblatt oder
+' die Familienchronik (Vorfahren oder Nachfahren, in ganzen Saetzen),
 ' fuer die gewaehlte Person, wie viele Generationen, mit Quellen, Bildern
 ' und Namensverzeichnis; darunter der Drucker. In der Mitte die Seiten, wie
 ' sie aus dem Drucker kommen. Gesetzt wird in kern/bericht.dh und
@@ -14,7 +15,7 @@ CONST DRUCK_VORSCHAU_PX = 1100      ' so breit wird jede Seite gerechnet
 CONST DRUCK_RAND = 24               ' um die Seiten herum
 CONST DRUCK_LUECKE = 20             ' zwischen zwei Seiten
 CONST DRUCK_HOECHSTENS = 760        ' so breit wird eine Seite hoechstens gezeigt
-DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person", "forschung", "poster"]
+DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person", "chronik", "nachchronik", "forschung", "poster"]
 
 DIM druckArt AS STRING = einstText$("drucken.art", "ahnen")
 IF ARRAY_INDEXOF(DRUCK_ARTEN, druckArt) < 0 THEN druckArt = "ahnen"
@@ -58,8 +59,8 @@ GTK_ADD(dLinksRoll, dLinks)
 GTK_ADD(druckInnen, dLinksRoll)
 
 GTK_ADD(dLinks, zwischentitel("Bericht"))
-DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt", "Forschungsliste", "Poster vom Baum"])
-GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person · Forschungsliste: was noch zu suchen ist, nach dem Ort · Poster: der Baum oder Fächer, wie er auf dem Tisch steht, auf A4 bis A0")
+DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt", "Chronik der Vorfahren", "Chronik der Nachfahren", "Forschungsliste", "Poster vom Baum"])
+GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person · Chronik: die Familie erzählt, Generation für Generation, in ganzen Sätzen · Forschungsliste: was noch zu suchen ist, nach dem Ort · Poster: der Baum oder Fächer, wie er auf dem Tisch steht, auf A4 bis A0")
 GTK_ADD(dLinks, dArt)
 DIM dFuer AS GTKWIDGET = GTK_LABEL("")
 GTK_SET_PROPERTY(dFuer, "xalign", 0.0)
@@ -106,6 +107,9 @@ GTK_ADD(dLinks, dBilder)
 DIM dRegister AS GTKWIDGET = GTK_CHECKBOX("Namensverzeichnis", einstJa("drucken.register", TRUE))
 GTK_SET_PROPERTY(dRegister, "tooltip-text", "Am Ende alle Namen nach dem Alphabet, mit ihren Nummern")
 GTK_ADD(dLinks, dRegister)
+DIM dZeit AS GTKWIDGET = GTK_CHECKBOX("Zeitgeschehen", einstJa("drucken.zeit", TRUE))
+GTK_SET_PROPERTY(dZeit, "tooltip-text", "Vor jeder Generation der Chronik, was in ihre Lebenszeit fiel: Kriege, Inflation, Teilung …")
+GTK_ADD(dLinks, dZeit)
 
 DIM dLebende AS GTKWIDGET = zwischentitel("Lebende Personen")
 GTK_ADD(dLinks, dLebende)
@@ -192,6 +196,7 @@ FUNCTION druckWahl() AS BerichtWahl
     w.quellen = GTK_GET_CHECKED(dQuellen)
     w.bilder = GTK_GET_CHECKED(dBilder)
     w.register = GTK_GET_CHECKED(dRegister)
+    w.zeitgeschehen = GTK_GET_CHECKED(dZeit)
     w.ordner = medienOrdner$()
     w.stand = IIF(probe, "", datumAnzeige$(gedHeute$()))
     RETURN w
@@ -218,6 +223,7 @@ SUB druckNeu()
     DIM po AS BOOLEAN = druckArt = "poster"
     GTK_SET_PROPERTY(dGenZeile, "visible", druckArt <> "person" AND NOT fl AND NOT po)
     GTK_SET_PROPERTY(dRegister, "visible", druckArt <> "person" AND NOT fl AND NOT po)
+    GTK_SET_PROPERTY(dZeit, "visible", druckArt = "chronik" OR druckArt = "nachchronik")
     GTK_SET_PROPERTY(dFuerHinweis, "visible", NOT fl)
     GTK_SET_PROPERTY(dFuerHinweis, "label", IIF(po, "Art und Generationen stellt man im Baum ein; die Bilder nach „Bilder im Baum“ im Menü.", "Eine andere Person: in der Liste oder im Baum wählen."))
     GTK_SET_PROPERTY(dMit, "visible", NOT fl AND NOT po)
@@ -394,7 +400,7 @@ FUNCTION druckDateiName$() AS STRING
     IF druckBericht = NIL THEN RETURN "Bericht.pdf"
     DIM p AS Person = personVon(b, wahlId)
     IF druckArt = "forschung" THEN RETURN "Forschungsliste.pdf"
-    DIM wort AS STRING = IIF(druckArt = "ahnen", "Ahnenliste", IIF(druckArt = "nachfahren", "Nachfahren", "Personenblatt"))
+    DIM wort AS STRING = IIF(druckArt = "ahnen", "Ahnenliste", IIF(druckArt = "nachfahren", "Nachfahren", IIF(druckArt = "chronik", "Chronik der Vorfahren", IIF(druckArt = "nachchronik", "Chronik der Nachfahren", "Personenblatt"))))
     RETURN REGEX_REPLACE(wort + " " + vollerName$(p), "[\\/:*?""<>|]", "") + ".pdf"
 END FUNCTION
 
@@ -462,6 +468,7 @@ SUB druckWahlMerken()
     einstSetzenJa("drucken.quellen", GTK_GET_CHECKED(dQuellen))
     einstSetzenJa("drucken.bilder", GTK_GET_CHECKED(dBilder))
     einstSetzenJa("drucken.register", GTK_GET_CHECKED(dRegister))
+    einstSetzenJa("drucken.zeit", GTK_GET_CHECKED(dZeit))
     einstSetzen("drucken.papier", posterFormat)
     einstSetzenJa("drucken.teilen", GTK_GET_CHECKED(dTeilen))
 END SUB
@@ -494,6 +501,7 @@ GTK_CONNECT(dGen, "value-changed", dWahlGeaendert)
 GTK_CONNECT(dQuellen, "toggled", dWahlGeaendert)
 GTK_CONNECT(dBilder, "toggled", dWahlGeaendert)
 GTK_CONNECT(dRegister, "toggled", dWahlGeaendert)
+GTK_CONNECT(dZeit, "toggled", dWahlGeaendert)
 GTK_CONNECT(dPapier, "changed", dWahlGeaendert)
 GTK_CONNECT(dTeilen, "toggled", dWahlGeaendert)
 GTK_CONNECT(dDrucker, "changed", dDruckerGeaendert)

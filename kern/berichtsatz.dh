@@ -367,17 +367,36 @@ FUNCTION teilBloecke(s AS Satz, t AS BerichtTeil, nr AS INTEGER, voriger AS STRI
                 bl.mitNaechstem = j = 0 AND LEN(az) > 1
                 ARRAY_PUSH(aus, bl)
             NEXT
+        CASE "text"
+            ' ein Absatz, Zeile fuer Zeile (kann ueber die Seite gehen); eingerueckt unter den Namen
+            IF t.name = "" THEN RETURN aus
+            DIM tx AS FLOAT = IIF(t.einzug > 0, NR_BREIT, 0.0)
+            DIM klein AS BOOLEAN = t.zusatz = "klein"
+            DIM tschrift AS STRING = IIF(klein, "sans-kursiv", "sans")
+            DIM tgroesse AS FLOAT = IIF(klein, 8.5, 9.5)
+            DIM tz AS ARRAY OF STRING = umbrechen(s, t.name, tschrift, tgroesse, voll - tx)
+            DIM ti AS INTEGER
+            FOR ti = 0 TO LEN(tz) - 1
+                bl = blockNeu(nr, IIF(ti = 0 AND voriger <> "ueber" AND voriger <> "", 1.8, 0.0))
+                textStueck(s, bl, tz[ti], tx, 0, tschrift, tgroesse, IIF(klein, "leise", "tinte"))
+                bl.hoehe = zeilenHoehe(tgroesse)
+                ' nicht eine Zeile allein unten oder oben auf einer Seite
+                bl.mitNaechstem = (ti = 0 AND LEN(tz) > 1) OR ti = LEN(tz) - 2
+                ARRAY_PUSH(aus, bl)
+            NEXT
         CASE "bilder"
             ' Reihen von Bildern gleicher Hoehe, darunter die Unterschrift
+            ' (mit einzug 1 unter dem Namen davor, wie ein Text)
             DIM reihe AS ARRAY OF INTEGER
             DIM rb AS FLOAT = 0
+            DIM rvoll AS FLOAT = voll - IIF(t.einzug > 0, NR_BREIT, 0.0)
             DIM m AS INTEGER
             FOR m = 0 TO LEN(t.bilder) - 1
                 DIM h0 AS FLOAT = bildHoehe(s, t.bilder[m], 100)
                 IF h0 <= 0 THEN CONTINUE
                 DIM bw AS FLOAT = REIHENBILD_H * 100 / h0
-                IF bw > voll THEN bw = voll
-                IF LEN(reihe) > 0 AND rb + 5 + bw > voll THEN
+                IF bw > rvoll THEN bw = rvoll
+                IF LEN(reihe) > 0 AND rb + 5 + bw > rvoll THEN
                     ARRAY_PUSH(aus, bildReihe(s, t, nr, reihe))
                     reihe = []
                     rb = 0
@@ -420,11 +439,11 @@ END FUNCTION
 
 FUNCTION bildReihe(s AS Satz, t AS BerichtTeil, nr AS INTEGER, reihe AS ARRAY OF INTEGER) AS Block
     DIM bl AS Block = blockNeu(nr, 2.0)
-    DIM x AS FLOAT = 0
+    DIM x AS FLOAT = IIF(t.einzug > 0, NR_BREIT, 0.0)
     DIM unten AS FLOAT = REIHENBILD_H
     DIM m AS INTEGER
     FOR EACH m IN reihe
-        DIM bw AS FLOAT = MIN(textBreite(), REIHENBILD_H * 100 / bildHoehe(s, t.bilder[m], 100))
+        DIM bw AS FLOAT = MIN(textBreite() - IIF(t.einzug > 0, NR_BREIT, 0.0), REIHENBILD_H * 100 / bildHoehe(s, t.bilder[m], 100))
         DIM bh AS FLOAT = bildHoehe(s, t.bilder[m], bw)
         DIM st AS Stueck = stueck(bl, "bild", x, 0, bw, bh)
         st.text = t.bilder[m]

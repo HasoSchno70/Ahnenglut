@@ -240,6 +240,20 @@ der Standard es will, unter jedem `PLAC` (`3 MAP` / `4 LATI N50.9489` /
   sie größer werden; Titel und Ränder wachsen mit. Für den Drucker zu Hause verteilt auf
   A4-Blätter mit Schnittmarken und dem Hinweis, wohin jedes gehört; ein
   ganzes Blatt sichert *Als PDF …* verlustfrei für die Druckerei.
+- **Familienchronik** (im Menü oder unter *Drucken*): der Stammbaum erzählt
+  in ganzen Sätzen – „Friedrich Wilhelm Brenner wurde am 12. März 1898 in
+  Gotha geboren, als Sohn von Johann Georg Brenner (Nr. 16) und Christiane
+  Sauer (Nr. 17). Er war Bäcker. Von 1916 bis 1918 leistete er
+  Militärdienst.“ Die **Chronik der Vorfahren** beginnt bei den ältesten
+  Ahnen und geht Generation für Generation bis zur gewählten Person, je
+  Paar die beiden Leben und dann ihre Ehe mit den Kindern; die **Chronik der
+  Nachfahren** geht vom Stammvater zu Kindern und Enkeln, die Ehepartner
+  kurz. Vorn eine Einleitung (wie viele Menschen, wer am frühesten geboren
+  wurde, wo die Familie vor allem lebte), vor jeder Generation auf Wunsch
+  das **Zeitgeschehen** ihrer Lebenszeit, dazu Bilder, Quellen und das
+  Namensverzeichnis. Wer vermutlich noch lebt, steht in der Gegenwart („Sie
+  ist Bibliothekarin“) – und ohne Lebensdaten, wie es unter *Lebende
+  Personen* eingestellt ist.
 - Im Menü liegt eine **Beispielfamilie** zum Ausprobieren – die Familie
   Brenner aus Thüringen, vollständig erfunden; ihre Orte haben schon eine
   Lage, bis auf zwei zum Suchen.
@@ -262,7 +276,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Zeitleiste, Poster, Website, Karte, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

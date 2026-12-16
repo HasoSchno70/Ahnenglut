@@ -109,6 +109,7 @@ GTK_MENU_ITEM(menue, "Person _suchen", "suchen", "<Control>f")
 GTK_MENU_ITEM(menue, "Baum als _Bild oder PDF sichern …", "bild", "<Control>e")
 GTK_MENU_ITEM(menue, "Als _Website sichern, Lebende geschützt …", "website")
 GTK_MENU_ITEM(menue, "_Drucken: Ahnenliste, Personenblatt …", "drucken", "<Control>p")
+GTK_MENU_ITEM(menue, "Familien_chronik: die Familie erzählt …", "chronik")
 GTK_MENU_ITEM(menue, "-")
 GTK_MENU_ITEM(menue, "_Quellen (F10)", "quellen")
 GTK_MENU_ITEM(menue, "_Orte (F11)", "orte")
@@ -274,7 +275,7 @@ FUNCTION kDruckenGeklickt(w AS GTKWIDGET) AS BOOLEAN
     druckZeigen("")
     RETURN FALSE
 END FUNCTION
-DIM kDrucken AS GTKWIDGET = knopf("document-print-symbolic", "Drucken: Ahnenliste, Nachfahrenliste, Personenblatt (Strg+P)", kDruckenGeklickt)
+DIM kDrucken AS GTKWIDGET = knopf("document-print-symbolic", "Drucken: Ahnenliste, Nachfahrenliste, Personenblatt, Familienchronik (Strg+P)", kDruckenGeklickt)
 GTK_ADD(baumLeiste, kMitte)
 GTK_ADD(baumLeiste, kKleiner)
 GTK_ADD(baumLeiste, lZoom)

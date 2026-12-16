@@ -54,6 +54,7 @@ IMPORT "kern/berichtsatz.dh"
 IMPORT "kern/verbinden.dh"
 IMPORT "kern/baumlage.dh"
 IMPORT "kern/zeitleiste.dh"
+IMPORT "kern/chronik.dh"
 IMPORT "kern/website.dh"
 IMPORT "kern/sicherung.dh"
 IMPORT "ansicht/stil.dh"
@@ -708,6 +709,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             personNeu()
         CASE "drucken"
             druckZeigen("")
+        CASE "chronik"
+            druckZeigen(IIF(druckArt = "nachchronik", "nachchronik", "chronik"))
         CASE "bild"
             bildSichernFragen()
         CASE "nacht"

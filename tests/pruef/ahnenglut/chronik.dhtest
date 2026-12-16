@@ -1,0 +1,416 @@
+' Die Familienchronik: was sie erzaehlt (kern/chronik.dh) und wie es auf die
+' Seiten kommt (kern/berichtsatz.dh, Teile "text" und eingerueckte Bilder).
+
+=== vorfahren der beispielfamilie
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("chronik", wer(b, "Lena Brenner").id)
+w.generationen = 6
+w.jahr = 2026
+w.ordner = PATH_DIR(BEISPIEL_GED)
+PRINT berichtText$(berichtBauen(b, w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Chronik der Familie Brenner
+## Die Vorfahren von Lena Brenner · 6 Generationen · 20 Personen
+Diese Chronik erzählt von 21 Menschen aus sechs Generationen. Am frühesten geboren wurde Georg Adam Brenner (1832), zuletzt Lena Brenner (1988). Ihre Wege führen vor allem nach Gotha, Arnstadt und Ilmenau.
+== Generation VI · Die Urururgroßeltern
+(In ihre Lebenszeit fielen: Hungerjahre (1846–1847), Revolution (1848–1849), Deutscher Krieg (1866) und Deutsch-Französischer Krieg (1870–1871).)
+32  Georg Adam Brenner – 1832 – 1901
+    Georg Adam Brenner wurde 1832 in Friedrichroda geboren. Er war Bäcker. 1882 heiratete er in Gotha Dorothea Kirchner. Sie hatten einen Sohn, Karl (* 1884). Er starb 1901 in Gotha, mit etwa 69 Jahren.
+33  Maria Elisabeth Hartung – 1838 – 1880
+    Maria Elisabeth Hartung wurde 1838 geboren. Sie starb 1880 in Gotha, mit etwa 42 Jahren.
+    Georg Adam und Maria Elisabeth heirateten 1862 in Friedrichroda. Sie hatten einen Sohn, Johann Georg (1865 – 1930, Nr. 16).
+== Generation V · Die Ururgroßeltern
+(In ihre Lebenszeit fielen: Deutscher Krieg (1866), Deutsch-Französischer Krieg (1870–1871), Erster Weltkrieg (1914–1918), Spanische Grippe (1918–1920), Inflation (1923), Weltwirtschaftskrise (1929–1932), Nationalsozialismus (1933–1945) und Zweiter Weltkrieg (1939–1945).)
+16  Johann Georg Brenner – 1865 – 1930
+    Johann Georg Brenner wurde am 5. Mai 1865 in Gotha geboren, als Sohn von Georg Adam Brenner (Nr. 32) und Maria Elisabeth Hartung (Nr. 33). Am 14. Mai 1865 wurde er in Gotha, St. Margarethen getauft. Paten waren Johann Christoph Sauer, Bäckermeister und Maria Dorothea Hartung. Er war Bäckermeister. 1879 wurde er in Gotha, St. Margarethen konfirmiert. Er starb 1930 in Gotha, mit etwa 65 Jahren.
+17  Christiane Sauer – 1869 – 1941
+    Christiane Sauer wurde 1869 geboren. Sie starb 1941, mit etwa 72 Jahren.
+    Johann Georg und Christiane heirateten 1893 in Gotha. Sie hatten einen Sohn, Friedrich Wilhelm (1898 – vor 1945, Nr. 8).
+18  Heinrich Möller – * ~1868
+    Heinrich Möller wurde zwischen 1868 und 1870 geboren. Er war Hufschmied und Anspänner.
+19  Luise Fischer
+    Mehr ist über sie noch nicht bekannt.
+    Heinrich und Luise hatten eine Tochter, Anna (~1900 – 1971, Nr. 9).
+== Generation IV · Die Urgroßeltern
+(In ihre Lebenszeit fielen: Erster Weltkrieg (1914–1918), Spanische Grippe (1918–1920), Inflation (1923), Weltwirtschaftskrise (1929–1932), Nationalsozialismus (1933–1945), Zweiter Weltkrieg (1939–1945), Flucht und Vertreibung (1945–1950), Deutsche Teilung (1949–1990) und Mauerbau (1961).)
+8  Friedrich Wilhelm Brenner – 1898 – vor 1945 [Bild friedrich-wilhelm-1925.png]
+    Friedrich Wilhelm Brenner wurde am 12. März 1898 in Gotha geboren, als Sohn von Johann Georg Brenner (Nr. 16) und Christiane Sauer (Nr. 17). Er war Bäcker. Von 1916 bis 1918 leistete er Militärdienst. Infanterie, an der Westfront. Er starb vor 1945. Im Krieg vermisst.
+    (Geburt: Standesamt Gotha, Geburtsregister, Geburtsregister 1898, Nr. 212)
+9  Anna Brenner geb. Möller – ~1900 – 1971 [Bild anna-1925.png]
+    Anna Brenner geb. Möller wurde um 1900 in Waltershausen geboren, als Tochter von Heinrich Möller (Nr. 18) und Luise Fischer (Nr. 19). Sie starb 1971 in Gotha, mit etwa 71 Jahren.
+    (Geburt: Ev. Kirchenbuch Waltershausen, Taufen 1890-1910, Taufen 1900, S. 112, Nr. 7)
+    Friedrich Wilhelm und Anna heirateten 1925 in Gotha. Sie hatten einen Sohn, Walter (1929 – 2004, Nr. 4).
+[Bild hochzeit-1925.png] Hochzeit Friedrich Wilhelm und Anna, Gotha 1925
+10  Otto Schulz – 1901 – 1960
+    Otto Schulz wurde 1901 in Ohrdruf geboren. Er starb 1960, mit etwa 59 Jahren.
+11  Martha Schulz geb. Lange – 1905 – 1988
+    Martha Schulz geb. Lange wurde 1905 geboren. Sie starb 1988, mit etwa 83 Jahren.
+    Otto und Martha hatten eine Tochter, Erika (1932 – 2019, Nr. 5).
+12  Karl Kühn – * ~1895
+    Karl Kühn wurde um 1895 geboren.
+13  Frieda Ritter – * 1899
+    Frieda Ritter wurde 1899 geboren.
+    Karl und Frieda hatten einen Sohn, Heinz (1930 – 1998, Nr. 6).
+15  Elisabeth Vogel – * 1912
+    Elisabeth Vogel wurde 1912 in Ilmenau geboren.
+    Sie hatte eine Tochter, Gertrud (1934 – 2011, Nr. 7).
+== Generation III · Die Großeltern
+(In ihre Lebenszeit fielen: Weltwirtschaftskrise (1929–1932), Nationalsozialismus (1933–1945), Zweiter Weltkrieg (1939–1945), Flucht und Vertreibung (1945–1950), Deutsche Teilung (1949–1990), Mauerbau (1961) und Mauerfall (1989).)
+4  Walter Brenner – 1929 – 2004 [Bild walter-1950.png]
+    Walter Brenner wurde am 9. Juli 1929 in Gotha geboren, als Sohn von Friedrich Wilhelm Brenner (Nr. 8) und Anna Brenner geb. Möller (Nr. 9). Er war Schlosser. Er starb am 21. November 2004 in Gotha, im Alter von 75 Jahren. Am 26. November 2004 wurde er in Gotha, Hauptfriedhof begraben.
+5  Erika Schulz – 1932 – 2019
+    Erika Schulz wurde am 3. April 1932 in Ohrdruf geboren, als Tochter von Otto Schulz (Nr. 10) und Martha Schulz geb. Lange (Nr. 11). Sie starb am 12. Januar 2019 in Gotha, im Alter von 86 Jahren.
+    Walter und Erika heirateten 1954 in Gotha. Trauzeugen waren Otto Schulz (Nr. 10) und Gerhard Lange. Sie hatten zwei Kinder: Karin (* 1955) und Thomas (* 1958, Nr. 2).
+6  Heinz Kühn – 1930 – 1998
+    Heinz Kühn wurde 1930 in Arnstadt geboren, als Sohn von Karl Kühn (Nr. 12) und Frieda Ritter (Nr. 13). Er war Glasbläser. Er starb 1998 in Arnstadt, mit etwa 68 Jahren.
+7  Gertrud Vogel – 1934 – 2011 [Bild gertrud-1955.png]
+    Gertrud Vogel wurde am 2. Dezember 1934 in Ilmenau geboren, als Tochter von Elisabeth Vogel (Nr. 15). Sie starb 2011 in Arnstadt, mit etwa 77 Jahren.
+    (Person: Familienstammbuch Kühn, Seite 2 und 3)
+    Heinz und Gertrud heirateten 1958 in Arnstadt. Sie hatten eine Tochter, Sabine (* 1961, Nr. 3).
+== Generation II · Die Eltern
+(In ihre Lebenszeit fielen: Deutsche Teilung (1949–1990), Mauerbau (1961) und Mauerfall (1989).)
+2  Thomas Brenner – * 1958 [Bild thomas-1980.png]
+    Thomas Brenner wurde am 2. Februar 1958 in Gotha geboren, als Sohn von Walter Brenner (Nr. 4) und Erika Schulz (Nr. 5). Am 23. Februar 1958 wurde er in Gotha, St. Margarethen getauft. Paten waren Heinz Kühn (Nr. 6) und Margarete Fischer. Er ist Lokführer.
+3  Sabine Kühn – * 1961
+    Sabine Kühn wurde am 23. Oktober 1961 in Arnstadt geboren, als Tochter von Heinz Kühn (Nr. 6) und Gertrud Vogel (Nr. 7). Sie ist Krankenschwester.
+    Thomas und Sabine heirateten am 6. Juni 1984 in Erfurt. Sie haben zwei Kinder: Jonas (* 1985) und Lena (* 1988, Nr. 1).
+== Lena Brenner
+(In ihre Lebenszeit fielen: Deutsche Teilung (1949–1990) und Mauerfall (1989).)
+1  Lena Brenner – * 1988
+    Lena Brenner wurde am 4. Juni 1988 in Erfurt geboren, als Tochter von Thomas Brenner (Nr. 2) und Sabine Kühn (Nr. 3). Sie ist Bibliothekarin.
+    Diese Familie ist erfunden. Sie zeigt, was Ahnenglut kann.
+Alle Namen und Daten sind ausgedacht.
+  ⚭ 22.08.2015 Erfurt Felix Wagner
+      Er wurde am 11. Januar 1986 in Weimar geboren.
+    Felix und Lena heirateten am 22. August 2015 in Erfurt. Sie haben zwei Kinder: Emil (* 2017) und Mia (* 2020).
+== Namensverzeichnis
+Brenner, Anna geb. Möller (~1900 – 1971) … 9
+Brenner, Friedrich Wilhelm (1898 – vor 1945) … 8
+Brenner, Georg Adam (1832 – 1901) … 32
+Brenner, Johann Georg (1865 – 1930) … 16
+Brenner, Lena (* 1988) … 1
+Brenner, Thomas (* 1958) … 2
+Brenner, Walter (1929 – 2004) … 4
+Fischer, Luise … 19
+Hartung, Maria Elisabeth (1838 – 1880) … 33
+Kühn, Heinz (1930 – 1998) … 6
+Kühn, Karl (* ~1895) … 12
+Kühn, Sabine (* 1961) … 3
+Möller, Heinrich (* ~1868) … 18
+Ritter, Frieda (* 1899) … 13
+Sauer, Christiane (1869 – 1941) … 17
+Schulz, Erika (1932 – 2019) … 5
+Schulz, Martha geb. Lange (1905 – 1988) … 11
+Schulz, Otto (1901 – 1960) … 10
+Vogel, Elisabeth (* 1912) … 15
+Vogel, Gertrud (1934 – 2011) … 7
+Wagner, Felix (* 1986) … (1)
+
+=== nachfahren der beispielfamilie
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("nachchronik", wer(b, "Johann Georg Brenner").id)
+w.generationen = 6
+w.jahr = 2026
+w.ordner = PATH_DIR(BEISPIEL_GED)
+PRINT berichtText$(berichtBauen(b, w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Chronik der Familie Brenner
+## Die Nachfahren von Johann Georg Brenner · 6 Generationen · 9 Nachfahren
+Diese Chronik erzählt von 16 Menschen aus sechs Generationen. Am frühesten geboren wurde Johann Georg Brenner (1865), zuletzt Mia Wagner (2020). Ihre Wege führen vor allem nach Gotha, Erfurt und Jena.
+== Johann Georg Brenner
+(In ihre Lebenszeit fielen: Deutscher Krieg (1866), Deutsch-Französischer Krieg (1870–1871), Erster Weltkrieg (1914–1918), Spanische Grippe (1918–1920), Inflation (1923) und Weltwirtschaftskrise (1929–1932).)
+1  Johann Georg Brenner – 1865 – 1930
+    Johann Georg Brenner wurde am 5. Mai 1865 in Gotha geboren, als Sohn von Georg Adam Brenner und Maria Elisabeth Hartung. Am 14. Mai 1865 wurde er in Gotha, St. Margarethen getauft. Paten waren Johann Christoph Sauer, Bäckermeister und Maria Dorothea Hartung. Er war Bäckermeister. 1879 wurde er in Gotha, St. Margarethen konfirmiert. Er starb 1930 in Gotha, mit etwa 65 Jahren.
+  ⚭ 1893 Gotha Christiane Sauer
+      Sie wurde 1869 geboren. Sie starb 1941, mit etwa 72 Jahren.
+    Johann Georg und Christiane heirateten 1893 in Gotha. Sie hatten einen Sohn, Friedrich Wilhelm (1898 – vor 1945, Nr. 1.1).
+== Generation II · Die Kinder
+(In ihre Lebenszeit fielen: Erster Weltkrieg (1914–1918), Spanische Grippe (1918–1920), Inflation (1923), Weltwirtschaftskrise (1929–1932), Nationalsozialismus (1933–1945), Zweiter Weltkrieg (1939–1945) und Flucht und Vertreibung (1945–1950).)
+1.1  Friedrich Wilhelm Brenner – 1898 – vor 1945 [Bild friedrich-wilhelm-1925.png]
+    Friedrich Wilhelm Brenner wurde am 12. März 1898 in Gotha geboren, als Sohn von Johann Georg Brenner (Nr. 1) und Christiane Sauer. Er war Bäcker. Von 1916 bis 1918 leistete er Militärdienst. Infanterie, an der Westfront. Er starb vor 1945. Im Krieg vermisst.
+    (Geburt: Standesamt Gotha, Geburtsregister, Geburtsregister 1898, Nr. 212)
+  ⚭ 1925 Gotha Anna Brenner geb. Möller
+      Sie wurde um 1900 in Waltershausen geboren, als Tochter von Heinrich Möller und Luise Fischer. Sie starb 1971 in Gotha, mit etwa 71 Jahren.
+    Friedrich Wilhelm und Anna heirateten 1925 in Gotha. Sie hatten einen Sohn, Walter (1929 – 2004, Nr. 1.1.1).
+[Bild hochzeit-1925.png] Hochzeit Friedrich Wilhelm und Anna, Gotha 1925
+== Generation III · Die Enkel
+(In ihre Lebenszeit fielen: Weltwirtschaftskrise (1929–1932), Nationalsozialismus (1933–1945), Zweiter Weltkrieg (1939–1945), Flucht und Vertreibung (1945–1950), Deutsche Teilung (1949–1990), Mauerbau (1961) und Mauerfall (1989).)
+1.1.1  Walter Brenner – 1929 – 2004 [Bild walter-1950.png]
+    Walter Brenner wurde am 9. Juli 1929 in Gotha geboren, als Sohn von Friedrich Wilhelm Brenner (Nr. 1.1) und Anna Brenner geb. Möller. Er war Schlosser. Er starb am 21. November 2004 in Gotha, im Alter von 75 Jahren. Am 26. November 2004 wurde er in Gotha, Hauptfriedhof begraben.
+  ⚭ 1954 Gotha Erika Schulz
+      Sie wurde am 3. April 1932 in Ohrdruf geboren, als Tochter von Otto Schulz und Martha Schulz geb. Lange. Sie starb am 12. Januar 2019 in Gotha, im Alter von 86 Jahren.
+    Walter und Erika heirateten 1954 in Gotha. Trauzeugen waren Otto Schulz und Gerhard Lange. Sie hatten zwei Kinder: Karin (* 1955, Nr. 1.1.1.1) und Thomas (* 1958, Nr. 1.1.1.2).
+== Generation IV · Die Urenkel
+(In ihre Lebenszeit fielen: Deutsche Teilung (1949–1990), Mauerbau (1961) und Mauerfall (1989).)
+1.1.1.1  Karin Brenner – * 1955
+    Karin Brenner wurde am 15. August 1955 in Gotha geboren, als Tochter von Walter Brenner (Nr. 1.1.1) und Erika Schulz.
+1.1.1.2  Thomas Brenner – * 1958 [Bild thomas-1980.png]
+    Thomas Brenner wurde am 2. Februar 1958 in Gotha geboren, als Sohn von Walter Brenner (Nr. 1.1.1) und Erika Schulz. Am 23. Februar 1958 wurde er in Gotha, St. Margarethen getauft. Paten waren Heinz Kühn und Margarete Fischer. Er ist Lokführer.
+  ⚭ 06.06.1984 Erfurt Sabine Kühn
+      Sie wurde am 23. Oktober 1961 in Arnstadt geboren, als Tochter von Heinz Kühn und Gertrud Vogel. Sie ist Krankenschwester.
+    Thomas und Sabine heirateten am 6. Juni 1984 in Erfurt. Sie haben zwei Kinder: Jonas (* 1985, Nr. 1.1.1.2.1) und Lena (* 1988, Nr. 1.1.1.2.2).
+== Generation V · Die Ururenkel
+(In ihre Lebenszeit fielen: Deutsche Teilung (1949–1990) und Mauerfall (1989).)
+1.1.1.2.1  Jonas Brenner – * 1985
+    Jonas Brenner wurde am 17. September 1985 in Erfurt geboren, als Sohn von Thomas Brenner (Nr. 1.1.1.2) und Sabine Kühn. Er ist Tischler.
+  ⚭ 2010 Jena Anna Hoffmann
+      Sie wurde 1987 in Jena geboren.
+    Jonas und Anna heirateten 2010 in Jena. Sie haben einen Sohn, Paul (* 2012, Nr. 1.1.1.2.1.1).
+1.1.1.2.2  Lena Brenner – * 1988
+    Lena Brenner wurde am 4. Juni 1988 in Erfurt geboren, als Tochter von Thomas Brenner (Nr. 1.1.1.2) und Sabine Kühn. Sie ist Bibliothekarin.
+    Diese Familie ist erfunden. Sie zeigt, was Ahnenglut kann.
+Alle Namen und Daten sind ausgedacht.
+  ⚭ 22.08.2015 Erfurt Felix Wagner
+      Er wurde am 11. Januar 1986 in Weimar geboren.
+    Felix und Lena heirateten am 22. August 2015 in Erfurt. Sie haben zwei Kinder: Emil (* 2017, Nr. 1.1.1.2.2.1) und Mia (* 2020, Nr. 1.1.1.2.2.2).
+== Generation VI · Die Urururenkel
+1.1.1.2.1.1  Paul Brenner – * 2012
+    Paul Brenner wurde am 14. Mai 2012 in Jena geboren, als Sohn von Jonas Brenner (Nr. 1.1.1.2.1) und Anna Hoffmann.
+1.1.1.2.2.1  Emil Wagner – * 2017
+    Emil Wagner wurde am 30. März 2017 in Erfurt geboren, als Sohn von Felix Wagner und Lena Brenner (Nr. 1.1.1.2.2).
+1.1.1.2.2.2  Mia Wagner – * 2020
+    Mia Wagner wurde am 8. August 2020 in Erfurt geboren, als Tochter von Felix Wagner und Lena Brenner (Nr. 1.1.1.2.2).
+== Namensverzeichnis
+Brenner, Anna geb. Möller (~1900 – 1971) … (1.1)
+Brenner, Friedrich Wilhelm (1898 – vor 1945) … 1.1
+Brenner, Johann Georg (1865 – 1930) … 1
+Brenner, Jonas (* 1985) … 1.1.1.2.1
+Brenner, Karin (* 1955) … 1.1.1.1
+Brenner, Lena (* 1988) … 1.1.1.2.2
+Brenner, Paul (* 2012) … 1.1.1.2.1.1
+Brenner, Thomas (* 1958) … 1.1.1.2
+Brenner, Walter (1929 – 2004) … 1.1.1
+Hoffmann, Anna (* 1987) … (1.1.1.2.1)
+Kühn, Sabine (* 1961) … (1.1.1.2)
+Sauer, Christiane (1869 – 1941) … (1)
+Schulz, Erika (1932 – 2019) … (1.1.1)
+Wagner, Emil (* 2017) … 1.1.1.2.2.1
+Wagner, Felix (* 1986) … (1.1.1.2.2)
+Wagner, Mia (* 2020) … 1.1.1.2.2.2
+
+=== wann im satz
+IMPORT "ag.dh"
+DIM d AS STRING
+FOR EACH d IN ["12 MAR 1898", "MAR 1898", "1898", "ABT 1900", "ABT 12 MAR 1900", "EST 1900", "BEF 1945", "BEF 12 MAR 1945", "AFT JUN 1880", "BET 1868 AND 1870", "FROM 1916 TO 1918", "FROM 1 MAR 1916 TO 2 MAY 1918", "FROM 1916", "TO 1918", "TO 3 MAY 1918", "(Sommer 1850)", "@#DJULIAN@ 1 JAN 1700", "INT 1850 (laut Kirchenbuch)", ""]
+    PRINT d; " -> '"; wannImSatz$(d); "'"
+NEXT
+PRINT datumPunkt("ABT 1900"); " "; datumPunkt("BEF 1945"); " "; datumPunkt("FROM 1916 TO 1918"); " "; datumPunkt("1898")
+PRINT "|"; alterWort$("75 Jahre"); "|"; alterWort$("ca. 70 Jahre"); "|"; alterWort$("1 Jahr"); "|"; alterWort$("0 Jahre"); "|"; alterWort$("ca. 0 Jahre"); "|"; alterWort$(""); "|"
+PRINT aufzaehlung$([]); "|"; aufzaehlung$(["A"]); "|"; aufzaehlung$(["A", "B"]); "|"; aufzaehlung$(["A", "B", "C"])
+PRINT ganzerSatz$("  er war da  "); "|"; ganzerSatz$("schon gesagt."); "|"; ganzerSatz$("Wirklich?"); "|"; ganzerSatz$("")
+PRINT zahlWort$(0); " "; zahlWort$(3); " "; zahlWort$(12); " "; zahlWort$(13)
+PRINT ahnenKapitel$(3); " | "; ahnenKapitel$(7); " | "; nachKapitel$(2); " | "; nachKapitel$(8)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+12 MAR 1898 -> 'am 12. März 1898'
+MAR 1898 -> 'im März 1898'
+1898 -> '1898'
+ABT 1900 -> 'um 1900'
+ABT 12 MAR 1900 -> 'etwa am 12. März 1900'
+EST 1900 -> 'um 1900'
+BEF 1945 -> 'vor 1945'
+BEF 12 MAR 1945 -> 'vor dem 12. März 1945'
+AFT JUN 1880 -> 'nach Juni 1880'
+BET 1868 AND 1870 -> 'zwischen 1868 und 1870'
+FROM 1916 TO 1918 -> 'von 1916 bis 1918'
+FROM 1 MAR 1916 TO 2 MAY 1918 -> 'vom 1. März 1916 bis zum 2. Mai 1918'
+FROM 1916 -> 'ab 1916'
+TO 1918 -> 'bis 1918'
+TO 3 MAY 1918 -> 'bis zum 3. Mai 1918'
+(Sommer 1850) -> 'Sommer 1850'
+@#DJULIAN@ 1 JAN 1700 -> 'am 1. Januar 1700 (julianisch)'
+INT 1850 (laut Kirchenbuch) -> '1850'
+ -> ''
+TRUE FALSE FALSE TRUE
+|, im Alter von 75 Jahren|, mit etwa 70 Jahren|, im Alter von einem Jahr|, noch im ersten Lebensjahr|||
+|A|A und B|A, B und C
+Er war da.|Schon gesagt.|Wirklich?|
+kein drei zwölf 13
+Die Großeltern | Die 4fachen Urgroßeltern | Die Kinder | Die 5fachen Urenkel
+
+=== eine kleine familie voller sonderfaelle
+IMPORT "ag.dh"
+' Hans in zwei Ehen, drei Soehne aus der ersten (einer stirbt mit einem Jahr,
+' einer im ersten), ein Kind ohne Geschlecht aus der zweiten; zwei Enkel,
+' Vetter und Base, heiraten -- ihre Tochter Ida hat Hans und Erna zweimal
+' als Urgrosseltern und ist "immer geschuetzt"
+DIM z AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8"]
+FUNCTION satz(z AS ARRAY OF STRING, zeilen AS ARRAY OF STRING) AS INTEGER
+    DIM t AS STRING
+    FOR EACH t IN zeilen
+        ARRAY_PUSH(z, t)
+    NEXT
+    RETURN 0
+END FUNCTION
+satz(z, ["0 @I1@ INDI", "1 NAME Hans /Kern/", "1 SEX M", "1 BIRT", "2 DATE 1 JAN 1890", "2 PLAC Jena", "1 OCCU Knecht", "1 OCCU Bauer", "1 OCCU Ortsvorsteher", "1 RELI evangelisch", "1 RESI", "2 DATE 1930", "2 PLAC Weimar", "1 EMIG", "2 DATE 1950", "2 PLAC Hamburg", "2 NOTE Nach Kanada", "1 EVEN", "2 TYPE Hochwasser", "2 DATE 1909", "2 PLAC Jena", "1 EVEN", "2 DATE 1912", "2 NOTE Brand im Haus", "1 CENS", "2 DATE 1925", "2 PLAC Jena", "1 DEAT", "2 DATE 1965", "2 PLAC Toronto", "1 CREM", "2 PLAC Toronto", "1 FAMS @F1@", "1 FAMS @F2@"])
+satz(z, ["0 @I2@ INDI", "1 NAME Erna /Lot/", "1 SEX F", "1 BIRT", "2 DATE 1895", "1 FAMS @F1@"])
+satz(z, ["0 @I3@ INDI", "1 NAME Grete /Moos/", "1 SEX F", "1 FAMS @F2@"])
+satz(z, ["0 @I5@ INDI", "1 NAME Otto /Kern/", "1 SEX M", "1 BIRT", "2 DATE 3 MAR 1920", "1 CHR", "2 DATE 7 MAR 1920", "2 _ASSO Frieda Lot", "3 RELA Patin", "1 FAMC @F1@", "1 FAMS @F3@"])
+satz(z, ["0 @I6@ INDI", "1 NAME Ernst /Kern/", "1 SEX M", "1 BIRT", "2 DATE 3 MAR 1922", "1 DEAT", "2 DATE 5 MAY 1923", "1 FAMC @F1@"])
+satz(z, ["0 @I7@ INDI", "1 NAME Max /Kern/", "1 SEX M", "1 BIRT", "2 DATE 3 MAR 1924", "1 DEAT", "2 DATE 1 JUN 1924", "1 FAMC @F1@", "1 FAMS @F4@"])
+satz(z, ["0 @I8@ INDI", "1 NAME Kim /Kern/", "1 SEX U", "1 FAMC @F2@"])
+satz(z, ["0 @I11@ INDI", "1 NAME Paul /Kern/", "1 SEX M", "1 BIRT", "2 DATE 1950", "1 FAMC @F3@", "1 FAMS @F5@"])
+satz(z, ["0 @I12@ INDI", "1 NAME Rosa /Kern/", "1 SEX F", "1 BIRT", "2 DATE 1952", "1 FAMC @F4@", "1 FAMS @F5@"])
+satz(z, ["0 @I13@ INDI", "1 NAME Ida /Kern/", "1 SEX F", "1 RESN privacy", "1 FAMC @F5@"])
+satz(z, ["0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 ENGA", "2 DATE 1918", "1 MARR", "2 DATE 1919", "2 PLAC Jena", "1 DIV", "2 DATE 1925", "1 CHIL @I5@", "1 CHIL @I6@", "1 CHIL @I7@"])
+satz(z, ["0 @F2@ FAM", "1 HUSB @I1@", "1 WIFE @I3@", "1 MARR", "2 DATE 1930", "2 PLAC Weimar", "1 CHIL @I8@"])
+satz(z, ["0 @F3@ FAM", "1 HUSB @I5@", "1 MARR", "2 DATE 1949", "1 CHIL @I11@"])
+satz(z, ["0 @F4@ FAM", "1 HUSB @I7@", "1 CHIL @I12@"])
+satz(z, ["0 @F5@ FAM", "1 HUSB @I11@", "1 WIFE @I12@", "1 CHIL @I13@", "0 TRLR"])
+DIM b AS Stammbaum = gedcomLesen(JOIN$(z, LF) + LF)
+DIM w AS BerichtWahl = NEW BerichtWahl("chronik", "I13")
+w.jahr = 2026
+w.quellen = FALSE
+w.zeitgeschehen = FALSE
+w.register = FALSE
+PRINT berichtText$(berichtBauen(b, w))
+w.art = "nachchronik"
+w.person = "I1"
+PRINT berichtText$(berichtBauen(b, w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Chronik der Familie Kern
+## Die Vorfahren von Ida Kern · 4 Generationen · 7 Personen
+Diese Chronik erzählt von 7 Menschen aus vier Generationen. Am frühesten geboren wurde Hans Kern (1890), zuletzt Rosa Kern (1952).
+== Generation IV · Die Urgroßeltern
+8  Hans Kern – 1890 – 1965
+    Hans Kern wurde am 1. Januar 1890 in Jena geboren. Er war Knecht, später Bauer und Ortsvorsteher. Er war evangelisch. Hochwasser 1909 in Jena. 1912: Brand im Haus. Bei der Volkszählung 1925 lebte er in Jena. 1930 wohnte er in Weimar. 1950 wanderte er über Hamburg aus. Nach Kanada. 1930 heiratete er in Weimar Grete Moos. Sie hatten ein Kind, Kim. Er starb 1965 in Toronto, mit etwa 75 Jahren. Er wurde in Toronto eingeäschert.
+9  Erna Lot – * 1895
+    Erna Lot wurde 1895 geboren.
+    1918 verlobten sie sich. Hans und Erna heirateten 1919 in Jena. 1925 wurde die Ehe geschieden. Sie hatten drei Söhne: Otto (* 1920, Nr. 4), Ernst (1922 – 1923) und Max (1924 – 1924, Nr. 6).
+12  Hans Kern – siehe Nr. 8
+13  Erna Lot – siehe Nr. 9
+== Generation III · Die Großeltern
+4  Otto Kern – * 1920
+    Otto Kern wurde am 3. März 1920 geboren, als Sohn von Hans Kern (Nr. 8) und Erna Lot (Nr. 9). Am 7. März 1920 wurde er getauft. Patin war Frieda Lot.
+    Er hat einen Sohn, Paul (* 1950, Nr. 2).
+6  Max Kern – 1924 – 1924
+    Max Kern wurde am 3. März 1924 geboren, als Sohn von Hans Kern (Nr. 8) und Erna Lot (Nr. 9). Er starb am 1. Juni 1924, noch im ersten Lebensjahr.
+    Er hatte eine Tochter, Rosa (* 1952, Nr. 3).
+== Generation II · Die Eltern
+2  Paul Kern – * 1950
+    Paul Kern wurde 1950 geboren, als Sohn von Otto Kern (Nr. 4).
+3  Rosa Kern – * 1952
+    Rosa Kern wurde 1952 geboren, als Tochter von Max Kern (Nr. 6).
+    Paul und Rosa haben eine Tochter, Ida (Nr. 1).
+== Ida Kern
+1  Ida Kern
+    Ida Kern ist die Tochter von Paul Kern (Nr. 2) und Rosa Kern (Nr. 3). Sie lebt vermutlich noch, darum stehen ihre Lebensdaten nicht hier.
+# Chronik der Familie Kern
+## Die Nachfahren von Hans Kern · 4 Generationen · 7 Nachfahren
+Diese Chronik erzählt von 10 Menschen aus vier Generationen. Am frühesten geboren wurde Hans Kern (1890), zuletzt Rosa Kern (1952).
+== Hans Kern
+1  Hans Kern – 1890 – 1965
+    Hans Kern wurde am 1. Januar 1890 in Jena geboren. Er war Knecht, später Bauer und Ortsvorsteher. Er war evangelisch. Hochwasser 1909 in Jena. 1912: Brand im Haus. Bei der Volkszählung 1925 lebte er in Jena. 1930 wohnte er in Weimar. 1950 wanderte er über Hamburg aus. Nach Kanada. Er starb 1965 in Toronto, mit etwa 75 Jahren. Er wurde in Toronto eingeäschert.
+  ⚭ 1919 Jena Erna Lot
+      Sie wurde 1895 geboren.
+    1918 verlobten sie sich. Hans und Erna heirateten 1919 in Jena. 1925 wurde die Ehe geschieden. Sie hatten drei Söhne: Otto (* 1920, Nr. 1.1), Ernst (1922 – 1923, Nr. 1.2) und Max (1924 – 1924, Nr. 1.3).
+  ⚭ 1930 Weimar Grete Moos
+    Hans und Grete heirateten 1930 in Weimar. Sie hatten ein Kind, Kim (Nr. 1.4).
+== Generation II · Die Kinder
+1.1  Otto Kern – * 1920
+    Otto Kern wurde am 3. März 1920 geboren, als Sohn von Hans Kern (Nr. 1) und Erna Lot. Am 7. März 1920 wurde er getauft. Patin war Frieda Lot.
+    Er hat einen Sohn, Paul (* 1950, Nr. 1.1.1).
+1.2  Ernst Kern – 1922 – 1923
+    Ernst Kern wurde am 3. März 1922 geboren, als Sohn von Hans Kern (Nr. 1) und Erna Lot. Er starb am 5. Mai 1923, im Alter von einem Jahr.
+1.3  Max Kern – 1924 – 1924
+    Max Kern wurde am 3. März 1924 geboren, als Sohn von Hans Kern (Nr. 1) und Erna Lot. Er starb am 1. Juni 1924, noch im ersten Lebensjahr.
+    Er hatte eine Tochter, Rosa (* 1952, Nr. 1.3.1).
+1.4  Kim Kern
+    Kim Kern war das Kind von Hans Kern (Nr. 1) und Grete Moos.
+== Generation III · Die Enkel
+1.1.1  Paul Kern – * 1950
+    Paul Kern wurde 1950 geboren, als Sohn von Otto Kern (Nr. 1.1).
+  ⚭ Rosa Kern (Nr. 1.3.1)
+    Paul und Rosa haben eine Tochter, Ida (Nr. 1.1.1.1).
+1.3.1  Rosa Kern – * 1952
+    Rosa Kern wurde 1952 geboren, als Tochter von Max Kern (Nr. 1.3).
+  ⚭ Paul Kern (Nr. 1.1.1)
+== Generation IV · Die Urenkel
+1.1.1.1  Ida Kern
+    Ida Kern ist die Tochter von Paul Kern (Nr. 1.1.1) und Rosa Kern (Nr. 1.3.1). Sie lebt vermutlich noch, darum stehen ihre Lebensdaten nicht hier.
+1.3.1.1  Ida Kern – siehe 1.1.1.1
+
+=== lebende in der chronik fuer andere
+IMPORT "ag.dh"
+' wie beim Drucken: der Baum zum Weitergeben, Lebende ohne Daten
+DIM b AS Stammbaum = zumWeitergeben(beispiel(), 2026, "daten")
+DIM w AS BerichtWahl = NEW BerichtWahl("chronik", wer(b, "Lena Brenner").id)
+w.generationen = 2
+w.jahr = 2026
+w.quellen = FALSE
+w.register = FALSE
+PRINT berichtText$(berichtBauen(b, w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Chronik der Familie Brenner
+## Die Vorfahren von Lena Brenner · 2 Generationen · 3 Personen
+Diese Chronik erzählt von 4 Menschen aus zwei Generationen.
+== Generation II · Die Eltern
+2  Thomas Brenner
+    Thomas Brenner ist der Sohn von Walter Brenner und Erika Schulz. Er lebt vermutlich noch, darum stehen seine Lebensdaten nicht hier.
+3  Sabine Kühn
+    Sabine Kühn ist die Tochter von Heinz Kühn und Gertrud Vogel. Sie lebt vermutlich noch, darum stehen ihre Lebensdaten nicht hier.
+    Thomas und Sabine haben zwei Kinder: Jonas und Lena (Nr. 1).
+== Lena Brenner
+1  Lena Brenner
+    Lena Brenner ist die Tochter von Thomas Brenner (Nr. 2) und Sabine Kühn (Nr. 3). Sie lebt vermutlich noch, darum stehen ihre Lebensdaten nicht hier.
+  ⚭ Felix Wagner
+      Er lebt vermutlich noch, darum stehen seine Lebensdaten nicht hier.
+    Felix und Lena haben zwei Kinder: Emil und Mia.
+
+=== auf den seiten
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("chronik", wer(b, "Lena Brenner").id)
+w.generationen = 6
+w.jahr = 2026
+w.ordner = PATH_DIR(BEISPIEL_GED)
+DIM r AS Bericht = berichtBauen(b, w)
+DIM s AS Satz = berichtSetzen(r)
+PRINT "Seiten: "; s.seiten
+' die Zeilen eines Textes: eingerueckt unter den Namen, das Zeitgeschehen klein
+DIM st AS Stueck
+DIM hochzeit AS Stueck = NIL
+DIM einleitung AS Stueck = NIL
+DIM familie AS Stueck = NIL
+DIM zeit AS Stueck = NIL
+FOR EACH st IN s.stuecke
+    IF st.art = "bild" AND INSTR(st.text, "hochzeit") >= 0 THEN hochzeit = st
+    IF st.art = "text" AND LEFT$(st.text, 14) = "Diese Chronik " AND einleitung = NIL THEN einleitung = st
+    IF st.art = "text" AND LEFT$(st.text, 18) = "Friedrich Wilhelm " AND INSTR(st.text, "heirateten") >= 0 AND familie = NIL THEN familie = st
+    IF st.art = "text" AND LEFT$(st.text, 13) = "In ihre Leben" AND zeit = NIL THEN zeit = st
+NEXT
+PRINT "Einleitung bei "; FORMAT$(einleitung.x - RAND_LINKS, "%.1f"); ", Familie bei "; FORMAT$(familie.x - RAND_LINKS, "%.1f"); ", Hochzeitsbild bei "; FORMAT$(hochzeit.x - RAND_LINKS, "%.1f"); " auf Seite "; hochzeit.seite
+PRINT "Zeitgeschehen: "; zeit.schrift; " "; zeit.farbe
+' ohne Zeitgeschehen: kein Teil davon
+w.zeitgeschehen = FALSE
+DIM t AS BerichtTeil
+DIM klein AS INTEGER = 0
+FOR EACH t IN berichtBauen(b, w).teile
+    IF t.art = "text" AND t.zusatz = "klein" THEN klein = klein + 1
+NEXT
+PRINT "ohne Zeitgeschehen: "; klein
+satzFrei(s)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Seiten: 4
+Einleitung bei 0.0, Familie bei 15.0, Hochzeitsbild bei 15.0 auf Seite 2
+Zeitgeschehen: sans-kursiv leise
+ohne Zeitgeschehen: 0

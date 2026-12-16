@@ -1,6 +1,6 @@
 ' Ahnenglut -- was in einem Bericht steht
 '
-' Drei Berichte zum Drucken:
+' Berichte zum Drucken (dazu die Familienchronik in kern/chronik.dh):
 '   Ahnenliste       die Vorfahren nach Kekulé, nach Generationen: 1 die
 '                    Person, 2 ihr Vater, 3 ihre Mutter, 4 der Vater des
 '                    Vaters ... Wer zweimal vorkommt (Ahnenschwund), steht
@@ -17,16 +17,18 @@
 '
 ' Ohne Oberflaeche; braucht text, datum, stammbaum, quellen, medien, verwandt.
 
-CONST BERICHT_ARTEN = "ahnen nachfahren person"
+CONST BERICHT_ARTEN = "ahnen nachfahren person chronik nachchronik"
 
 ' Was man im Dialog waehlt
 CLASS BerichtWahl
-    DIM art AS STRING               ' "ahnen", "nachfahren", "person"
+    DIM art AS STRING               ' "ahnen", "nachfahren", "person", "chronik", "nachchronik"
     DIM person AS STRING            ' fuer wen
     DIM generationen AS INTEGER     ' samt der Person selbst
     DIM quellen AS BOOLEAN          ' die Belege angeben
     DIM bilder AS BOOLEAN           ' Porträts und Bilder
     DIM register AS BOOLEAN         ' ein Namensverzeichnis am Ende
+    DIM zeitgeschehen AS BOOLEAN    ' in der Chronik: was in die Lebenszeit einer Generation fiel
+    DIM jahr AS INTEGER             ' das Jahr heute: wer vermutlich noch lebt, steht in der Gegenwart
     DIM ordner AS STRING            ' der Ordner des Stammbaums (fuer die Bilder)
     DIM stand AS STRING             ' "15. Dezember 2026" -- steht unten auf jeder Seite
     SUB Init(a AS STRING, p AS STRING)
@@ -36,6 +38,8 @@ CLASS BerichtWahl
         quellen = TRUE
         bilder = TRUE
         register = TRUE
+        zeitgeschehen = TRUE
+        jahr = datumJahr(gedHeute$())
     END SUB
 END CLASS
 
@@ -45,6 +49,7 @@ END CLASS
 '   "partner"   ein Ehepartner unter einem Eintrag: name, zusatz (die Heirat), zeilen
 '   "daten"     Zeilen "Bezeichnung<TAB>Wert", links die Bezeichnung; bild rechts daneben
 '   "absatz"    ein Text, der umbrochen wird (name)
+'   "text"      dasselbe, mit einzug 1 unter dem Namen davor; zusatz "klein": leise und kursiv
 '   "bilder"    eine Reihe Bilder (bilder) mit Unterschriften (zeilen)
 '   "register"  ein Name im Namensverzeichnis: name, zusatz (Jahre), nr (die Nummern)
 CLASS BerichtTeil
@@ -217,6 +222,8 @@ FUNCTION berichtBauen(b AS Stammbaum, w AS BerichtWahl) AS Bericht
             RETURN nachfahrenBericht(b, p, w)
         CASE "person"
             RETURN personenBlatt(b, p, w)
+        CASE "chronik", "nachchronik"
+            RETURN chronikBericht(b, p, w)
     END SELECT
     THROW "Einen Bericht „" + w.art + "“ gibt es nicht"
 END FUNCTION
@@ -605,6 +612,8 @@ FUNCTION berichtText$(r AS Bericht) AS STRING
                 NEXT
             CASE "absatz"
                 ARRAY_PUSH(aus, t.name)
+            CASE "text"
+                IF t.name <> "" THEN ARRAY_PUSH(aus, IIF(t.einzug > 0, "    ", "") + IIF(t.zusatz = "klein", "(" + t.name + ")", t.name))
             CASE "bilder"
                 DIM i AS INTEGER
                 FOR i = 0 TO LEN(t.bilder) - 1

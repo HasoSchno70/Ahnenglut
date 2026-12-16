@@ -1,0 +1,906 @@
+' Ahnenglut -- die Familienchronik: der Stammbaum erzaehlt
+'
+' Zwei Chroniken zum Drucken:
+'   Vorfahren   von den aeltesten Ahnen Generation fuer Generation bis zur
+'               Person: je Paar die beiden Leben, dann ihre Ehe und Kinder
+'   Nachfahren  vom Stammvater zu Kindern, Enkeln …: je Nachfahre sein Leben,
+'               die Ehepartner kurz, die Kinder mit ihrer Nummer
+' Jedes Leben steht in ganzen Saetzen ("Friedrich Wilhelm Brenner wurde am
+' 12. März 1898 in Gotha geboren, als Sohn von …"); vor jeder Generation,
+' was in ihre Lebenszeit fiel (GESCHICHTE aus kern/zeitleiste.dh).
+'
+' Hier steht nur, was erzaehlt wird -- in Teilen wie in jedem Bericht
+' (kern/bericht.dh); auf die Seiten kommt es in kern/berichtsatz.dh.
+'
+' Ohne Oberflaeche; braucht text, datum, stammbaum, ereignisse, quellen,
+' medien, lebende, verwandt, bericht und zeitleiste.
+
+DIM chronikJahr AS INTEGER = 0           ' das Jahr heute (wer lebt noch?)
+DIM chronikLebt AS MAP OF BOOLEAN        ' je Person: lebt vermutlich noch
+DIM chronikErzaehlt AS MAP OF BOOLEAN    ' welche Familien schon erzaehlt sind (zwei Nachfahren heiraten)
+DIM chronikGezeigt AS MAP OF BOOLEAN   ' welche Bilder die Chronik schon zeigt (ein Hochzeitsbild haengt an beiden)
+DIM ZAHLWOERTER AS ARRAY OF STRING = ["kein", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"]
+
+' Ein Platz in der Nachfahren-Chronik
+CLASS ChronikPlatz
+    DIM person AS Person
+    DIM nr AS STRING                ' "1.2.1"
+    DIM generation AS INTEGER
+    DIM siehe AS STRING             ' schon weiter oben: dessen Nummer
+END CLASS
+
+' --- Worte und Saetze --------------------------------------------------------------
+
+FUNCTION zahlWort$(n AS INTEGER) AS STRING
+    IF n >= 0 AND n < LEN(ZAHLWOERTER) THEN RETURN ZAHLWOERTER[n]
+    RETURN STR$(n)
+END FUNCTION
+
+FUNCTION grossAnfang$(t AS STRING) AS STRING
+    IF t = "" THEN RETURN t
+    RETURN UPPER$(LEFT$(t, 1)) + MID$(t, 1)
+END FUNCTION
+
+' Ein Satz: vorn gross, hinten ein Punkt (wenn nicht schon ein Satzzeichen)
+FUNCTION ganzerSatz$(t AS STRING) AS STRING
+    DIM s AS STRING = einfach$(t)
+    IF s = "" THEN RETURN ""
+    DIM ende AS STRING = RIGHT$(s, 1)
+    IF ende <> "." AND ende <> "!" AND ende <> "?" AND ende <> "…" THEN s = s + "."
+    RETURN grossAnfang$(s)
+END FUNCTION
+
+' "A", "A und B", "A, B und C"
+FUNCTION aufzaehlung$(teile AS ARRAY OF STRING) AS STRING
+    IF LEN(teile) = 0 THEN RETURN ""
+    IF LEN(teile) = 1 THEN RETURN teile[0]
+    DIM vorn AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(teile) - 2
+        ARRAY_PUSH(vorn, teile[i])
+    NEXT
+    RETURN JOIN$(vorn, ", ") + " und " + teile[LEN(teile) - 1]
+END FUNCTION
+
+' "er", "sie" -- bei unbekanntem Geschlecht der Vorname
+FUNCTION pron$(p AS Person) AS STRING
+    RETURN nachGeschlecht$(p, "er", "sie", vorname$(p))
+END FUNCTION
+
+FUNCTION vorname$(p AS Person) AS STRING
+    IF p = NIL THEN RETURN ""
+    IF TRIM$(p.vornamen) <> "" THEN RETURN TRIM$(p.vornamen)
+    RETURN vollerName$(p)
+END FUNCTION
+
+' Lebt sie vermutlich noch (mit einem Geburtsjahr, wenigstens geschaetzt)? Dann
+' steht ihr Leben in der Gegenwart: "Sie ist Bibliothekarin."
+FUNCTION lebtNoch(b AS Stammbaum, p AS Person) AS BOOLEAN
+    IF p = NIL OR chronikJahr = 0 THEN RETURN FALSE
+    IF NOT MAPHAS(chronikLebt, p.id) THEN
+        DIM st AS Lebensstand = lebensstand(b, p, chronikJahr)
+        chronikLebt[p.id] = st.lebend AND st.jahr > 0
+    END IF
+    RETURN chronikLebt[p.id]
+END FUNCTION
+
+FUNCTION istWar$(b AS Stammbaum, p AS Person) AS STRING
+    RETURN IIF(lebtNoch(b, p), " ist ", " war ")
+END FUNCTION
+
+' Der Name, und wo er in der Chronik seinen eigenen Abschnitt hat
+FUNCTION mitNr$(p AS Person, nummern AS MAP OF STRING) AS STRING
+    IF p = NIL THEN RETURN ""
+    RETURN nameMitGeburt$(p) + IIF(MAPHAS(nummern, p.id), " (Nr. " + MAPGETOR(nummern, p.id, "") + ")", "")
+END FUNCTION
+
+' --- Wann und wo im Satz -------------------------------------------------------------
+
+' [tag, monat, jahr] -> "12. März 1898", "März 1898", "1898"
+FUNCTION langDatum$(d AS ARRAY OF INTEGER) AS STRING
+    IF d[0] > 0 THEN RETURN STR$(d[0]) + ". " + DE_MONATE[d[1] - 1] + " " + STR$(d[2])
+    IF d[1] > 0 THEN RETURN DE_MONATE[d[1] - 1] + " " + STR$(d[2])
+    RETURN STR$(d[2])
+END FUNCTION
+
+' Ein einzelnes Datum mit dem Wort davor, wie es der Satz verlangt:
+'   wie "am"   am 12. März 1898 · im März 1898 · 1898
+'   wie "dem"  (vor/nach/zwischen) dem 12. März 1898 · März 1898 · 1898
+'   wie "von"  vom 12. März 1898 · von März 1898 · von 1898
+'   wie "bis"  bis zum 12. März 1898 · bis März 1898 · bis 1898
+'   wie "ab"   ab dem 12. März 1898 · ab März 1898 · ab 1898
+FUNCTION datumMit$(teil AS STRING, wie AS STRING) AS STRING
+    DIM d AS ARRAY OF INTEGER = gedTeil(teil)
+    IF LEN(d) = 0 THEN
+        IF wie = "von" OR wie = "bis" OR wie = "ab" THEN RETURN wie + " " + TRIM$(teil)
+        RETURN TRIM$(teil)
+    END IF
+    DIM lang AS STRING = langDatum$(d)
+    IF d[0] > 0 THEN
+        SELECT CASE wie
+            CASE "am"
+                RETURN "am " + lang
+            CASE "dem"
+                RETURN "dem " + lang
+            CASE "von"
+                RETURN "vom " + lang
+            CASE "bis"
+                RETURN "bis zum " + lang
+            CASE "ab"
+                RETURN "ab dem " + lang
+        END SELECT
+        RETURN lang
+    END IF
+    IF wie = "am" AND d[1] > 0 THEN RETURN "im " + lang
+    IF wie = "von" OR wie = "bis" OR wie = "ab" THEN RETURN wie + " " + lang
+    RETURN lang
+END FUNCTION
+
+' Wann, wie es im Satz steht: "am 12. März 1898", "um 1900", "vor 1945",
+' "zwischen 1890 und 1900", "von 1916 bis 1918"; "" = unbekannt
+FUNCTION wannImSatz$(ged AS STRING) AS STRING
+    DIM s AS STRING = TRIM$(ged)
+    IF s = "" THEN RETURN ""
+    IF LEFT$(s, 1) = "(" AND RIGHT$(s, 1) = ")" THEN RETURN MID$(s, 1, LEN(s) - 2)
+    DIM jul AS STRING = IIF(INSTR(s, JULIANISCH) >= 0, " (julianisch)", "")
+    s = einfach$(REPLACE$(s, JULIANISCH, ""))
+    DIM w AS ARRAY OF STRING = SPLIT$(s, " ")
+    DIM rest AS STRING = TRIM$(MID$(s, LEN(w[0])))
+    SELECT CASE w[0]
+        CASE "ABT", "CAL", "EST"
+            DIM ungefaehr AS ARRAY OF INTEGER = gedTeil(rest)
+            IF LEN(ungefaehr) > 0 AND ungefaehr[1] = 0 THEN RETURN "um " + STR$(ungefaehr[2]) + jul
+            RETURN "etwa " + datumMit$(rest, "am") + jul
+        CASE "BEF"
+            RETURN "vor " + datumMit$(rest, "dem") + jul
+        CASE "AFT"
+            RETURN "nach " + datumMit$(rest, "dem") + jul
+        CASE "TO"
+            RETURN datumMit$(rest, "bis") + jul
+        CASE "BET"
+            DIM und AS INTEGER = INSTR(rest, " AND ")
+            IF und > 0 THEN RETURN "zwischen " + datumMit$(LEFT$(rest, und), "dem") + " und " + datumMit$(MID$(rest, und + 5), "dem") + jul
+        CASE "FROM"
+            DIM bis AS INTEGER = INSTR(rest, " TO ")
+            IF bis > 0 THEN RETURN datumMit$(LEFT$(rest, bis), "von") + " " + datumMit$(MID$(rest, bis + 4), "bis") + jul
+            RETURN datumMit$(rest, "ab") + jul
+        CASE "INT"
+            DIM auf AS INTEGER = INSTR(rest, "(")
+            IF auf > 0 THEN RETURN datumMit$(TRIM$(LEFT$(rest, auf)), "am") + jul
+            RETURN datumMit$(rest, "am") + jul
+    END SELECT
+    RETURN datumMit$(s, "am") + jul
+END FUNCTION
+
+FUNCTION wo$(ort AS STRING) AS STRING
+    IF TRIM$(ort) = "" THEN RETURN ""
+    RETURN "in " + TRIM$(ort)
+END FUNCTION
+
+' Ein Satz mit dem Wann vorn, wenn es eins gibt:
+'   "1879 wurde er in Gotha konfirmiert." / "Er wurde in Gotha konfirmiert."
+FUNCTION satzMitWann$(wannText AS STRING, wer AS STRING, verb AS STRING, rest AS STRING) AS STRING
+    IF wannText <> "" THEN RETURN ganzerSatz$(wannText + " " + verb + " " + wer + " " + rest)
+    RETURN ganzerSatz$(wer + " " + verb + " " + rest)
+END FUNCTION
+
+' "um 1835", "1988", "vor 1945" -- nur das Jahr
+FUNCTION jahrWort$(ged AS STRING) AS STRING
+    DIM k AS STRING = kurzJahr$(ged)
+    IF LEFT$(k, 1) = "~" THEN RETURN "um " + MID$(k, 1)
+    RETURN k
+END FUNCTION
+
+' --- Ein Leben -----------------------------------------------------------------------
+
+' "Sohn von Johann Georg Brenner (Nr. 16) und Christiane Brenner (Nr. 17)"
+FUNCTION elternWort$(b AS Stammbaum, p AS Person, nummern AS MAP OF STRING) AS STRING
+    DIM v AS Person = vaterVon(b, p)
+    DIM m AS Person = mutterVon(b, p)
+    IF v = NIL AND m = NIL THEN RETURN ""
+    DIM namen AS ARRAY OF STRING
+    IF v <> NIL THEN ARRAY_PUSH(namen, mitNr$(v, nummern))
+    IF m <> NIL THEN ARRAY_PUSH(namen, mitNr$(m, nummern))
+    RETURN nachGeschlecht$(p, "Sohn", "Tochter", "Kind") + " von " + aufzaehlung$(namen)
+END FUNCTION
+
+' "Paten waren Johann Sauer und Maria Hartung." / "Trauzeugin war Frieda Ritter."
+FUNCTION beteiligteSatz$(b AS Stammbaum, e AS Ereignis, nummern AS MAP OF STRING) AS STRING
+    DIM gruppen AS ARRAY OF STRING
+    DIM einzeln AS ARRAY OF STRING
+    DIM namen AS ARRAY OF STRING
+    DIM t AS Beteiligter
+    FOR EACH t IN e.beteiligte
+        DIM g AS STRING = rollenGruppe$(t.rolle)
+        DIM wer AS STRING = beteiligterName$(b, t)
+        IF t.person <> "" AND MAPHAS(nummern, t.person) THEN wer = wer + " (Nr. " + MAPGETOR(nummern, t.person, "") + ")"
+        DIM i AS INTEGER = ARRAY_INDEXOF(gruppen, g)
+        IF i < 0 THEN
+            ARRAY_PUSH(gruppen, g)
+            ARRAY_PUSH(einzeln, IIF(t.rolle = "", "Dabei", t.rolle))
+            ARRAY_PUSH(namen, wer)
+        ELSE
+            namen[i] = namen[i] + CHR$(1) + wer
+        END IF
+    NEXT
+    DIM saetze AS ARRAY OF STRING
+    DIM j AS INTEGER
+    FOR j = 0 TO LEN(gruppen) - 1
+        DIM liste AS ARRAY OF STRING = SPLIT$(namen[j], CHR$(1))
+        IF gruppen[j] = "Beteiligt" THEN
+            ARRAY_PUSH(saetze, ganzerSatz$("Dabei " + IIF(LEN(liste) = 1, "war ", "waren ") + aufzaehlung$(liste)))
+        ELSEIF LEN(liste) = 1 THEN
+            ARRAY_PUSH(saetze, ganzerSatz$(einzeln[j] + " war " + liste[0]))
+        ELSE
+            ARRAY_PUSH(saetze, ganzerSatz$(gruppen[j] + " waren " + aufzaehlung$(liste)))
+        END IF
+    NEXT
+    RETURN JOIN$(saetze, " ")
+END FUNCTION
+
+' Was zu einem Ereignis noch dasteht: seine Notiz, wer dabei war
+FUNCTION dazuSaetze$(b AS Stammbaum, e AS Ereignis, nummern AS MAP OF STRING) AS STRING
+    DIM teile AS ARRAY OF STRING
+    IF TRIM$(e.notiz) <> "" THEN ARRAY_PUSH(teile, ganzerSatz$(e.notiz))
+    DIM bt AS STRING = beteiligteSatz$(b, e, nummern)
+    IF bt <> "" THEN ARRAY_PUSH(teile, bt)
+    RETURN JOIN$(teile, " ")
+END FUNCTION
+
+' Ein Ereignis im Leben als Satz (ohne Geburt, Taufe, Beruf, Tod, Begraebnis)
+FUNCTION ereignisSatz$(b AS Stammbaum, p AS Person, e AS Ereignis, nummern AS MAP OF STRING) AS STRING
+    DIM er AS STRING = pron$(p)
+    DIM wt AS STRING = wannImSatz$(e.datum)
+    DIM ort AS STRING = wo$(e.ort)
+    DIM s AS STRING = ""
+    DIM notizGesagt AS BOOLEAN = FALSE
+    SELECT CASE e.art
+        CASE "CONF"
+            s = satzMitWann$(wt, er, "wurde", ort + " konfirmiert")
+        CASE "FCOM"
+            s = satzMitWann$(wt, er, "ging", ort + " zur Erstkommunion")
+        CASE "RESI"
+            IF ort <> "" THEN s = satzMitWann$(wt, er, "wohnte", ort)
+        CASE "EMIG"
+            s = satzMitWann$(wt, er, "wanderte", IIF(e.ort = "", "aus", "über " + e.ort + " aus"))
+        CASE "IMMI"
+            s = satzMitWann$(wt, er, "wanderte", ort + " ein")
+        CASE "NATU"
+            s = satzMitWann$(wt, er, "wurde", ort + " eingebürgert")
+        CASE "RETI"
+            s = satzMitWann$(wt, er, "ging", "in den Ruhestand")
+        CASE "ADOP"
+            s = satzMitWann$(wt, er, "wurde", ort + " adoptiert")
+        CASE "WILL"
+            s = satzMitWann$(wt, er, "machte", ort + " ein Testament")
+        CASE "GRAD"
+            s = satzMitWann$(wt, er, "machte", ort + " den Schulabschluss")
+        CASE "CENS"
+            IF ort <> "" THEN s = ganzerSatz$("Bei der Volkszählung " + wt + " lebte " + er + " " + ort)
+        CASE "RELI"
+            IF TRIM$(e.wert) <> "" THEN s = ganzerSatz$(er + istWar$(b, p) + TRIM$(e.wert))
+        CASE "TITL"
+            IF TRIM$(e.wert) <> "" THEN s = ganzerSatz$(er + " trug den Titel „" + TRIM$(e.wert) + "“")
+        CASE "EVEN"
+            IF e.typ = "Militärdienst" THEN s = satzMitWann$(wt, er, "leistete", ort + " Militärdienst")
+    END SELECT
+    IF s = "" THEN
+        ' sonst: "Militärdienst von 1916 bis 1918.", "Ausbildung: Lehre als Bäcker, 1950 in Gotha."
+        DIM titel AS STRING = ereignisTitel$(e)
+        DIM wert AS STRING = IIF(istMerkmal(e.art), TRIM$(e.wert), "")
+        DIM angaben AS STRING = einfach$(wt + " " + ort)
+        IF wert = "" AND angaben = "" AND TRIM$(e.notiz) = "" THEN RETURN ""
+        IF e.art = "EVEN" AND artIndex(e) = ART_SONSTIGES AND TRIM$(e.notiz) <> "" AND titel = "Ereignis" THEN
+            ' ein Ereignis ohne Namen: die Notiz sagt, was es war
+            s = ganzerSatz$(IIF(angaben = "", "", angaben + ": ") + e.notiz)
+            notizGesagt = TRUE
+        ELSE
+            s = ganzerSatz$(titel + IIF(wert = "", "", ": " + wert) + IIF(angaben = "", "", IIF(wert = "", " ", ", ") + angaben))
+        END IF
+    END IF
+    IF notizGesagt THEN RETURN einfach$(s + " " + beteiligteSatz$(b, e, nummern))
+    RETURN einfach$(s + " " + dazuSaetze$(b, e, nummern))
+END FUNCTION
+
+' "Er war Bäcker." / "Er war Bäcker, später Bäckermeister."
+FUNCTION berufSatz$(b AS Stammbaum, p AS Person) AS STRING
+    DIM berufe AS ARRAY OF STRING
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        IF e.art = "OCCU" AND TRIM$(e.wert) <> "" AND ARRAY_INDEXOF(berufe, TRIM$(e.wert)) < 0 THEN ARRAY_PUSH(berufe, TRIM$(e.wert))
+    NEXT
+    IF LEN(berufe) = 0 THEN RETURN ""
+    IF LEN(berufe) = 1 THEN RETURN ganzerSatz$(pron$(p) + istWar$(b, p) + berufe[0])
+    DIM spaeter AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 1 TO LEN(berufe) - 1
+        ARRAY_PUSH(spaeter, berufe[i])
+    NEXT
+    RETURN ganzerSatz$(pron$(p) + istWar$(b, p) + berufe[0] + ", später " + aufzaehlung$(spaeter))
+END FUNCTION
+
+' "Er starb am 21. November 2004 in Gotha, im Alter von 75 Jahren."
+FUNCTION todSatz$(b AS Stammbaum, p AS Person, nummern AS MAP OF STRING) AS STRING
+    DIM saetze AS ARRAY OF STRING
+    DIM er AS STRING = pron$(p)
+    DIM tod AS Ereignis = ereignisVon(p.ereignisse, "DEAT")
+    IF tod <> NIL THEN
+        DIM angaben AS STRING = einfach$(wannImSatz$(tod.datum) + " " + wo$(tod.ort))
+        IF angaben = "" THEN
+            ARRAY_PUSH(saetze, ganzerSatz$(er + " ist verstorben"))
+        ELSE
+            DIM geburt AS STRING = ereignisDatum$(p.ereignisse, "BIRT")
+            IF geburt = "" THEN geburt = ereignisDatum$(p.ereignisse, "CHR")
+            DIM alt AS STRING = IIF(datumPunkt(geburt) AND datumPunkt(tod.datum), alter$(geburt, tod.datum), "")
+            ARRAY_PUSH(saetze, ganzerSatz$(er + " starb " + angaben + alterWort$(alt)))
+        END IF
+        DIM dz AS STRING = dazuSaetze$(b, tod, nummern)
+        IF dz <> "" THEN ARRAY_PUSH(saetze, dz)
+    END IF
+    DIM art AS STRING
+    FOR EACH art IN ["BURI", "CREM"]
+        DIM e AS Ereignis = ereignisVon(p.ereignisse, art)
+        IF e = NIL THEN CONTINUE
+        DIM wie AS STRING = IIF(art = "BURI", "begraben", "eingeäschert")
+        ARRAY_PUSH(saetze, satzMitWann$(wannImSatz$(e.datum), er, "wurde", wo$(e.ort) + " " + wie))
+        DIM ez AS STRING = dazuSaetze$(b, e, nummern)
+        IF ez <> "" THEN ARRAY_PUSH(saetze, ez)
+    NEXT
+    RETURN JOIN$(saetze, " ")
+END FUNCTION
+
+' Ein Zeitpunkt, wenigstens ungefaehr -- nicht "vor 1945", "zwischen …", "von … bis"
+FUNCTION datumPunkt(ged AS STRING) AS BOOLEAN
+    DIM w AS STRING = SPLIT$(einfach$(REPLACE$(ged, JULIANISCH, "")) + " ", " ")[0]
+    RETURN ARRAY_INDEXOF(["BEF", "AFT", "BET", "FROM", "TO"], w) < 0
+END FUNCTION
+
+' "75 Jahre" -> ", im Alter von 75 Jahren"; "ca. 70 Jahre" -> ", mit etwa 70 Jahren"
+FUNCTION alterWort$(a AS STRING) AS STRING
+    IF a = "" THEN RETURN ""
+    DIM etwa AS BOOLEAN = LEFT$(a, 4) = "ca. "
+    DIM n AS INTEGER = INT(VAL(IIF(etwa, MID$(a, 4), a)))
+    IF n = 0 THEN RETURN IIF(etwa, "", ", noch im ersten Lebensjahr")
+    DIM jahre AS STRING = IIF(n = 1, "einem Jahr", STR$(n) + " Jahren")
+    IF etwa THEN RETURN ", mit etwa " + jahre
+    RETURN ", im Alter von " + jahre
+END FUNCTION
+
+' "Sie hatten drei Kinder: Walter (1929 – 2004, Nr. 4), Hans und Gertrud."
+FUNCTION kinderSatz$(b AS Stammbaum, kinder AS ARRAY OF Person, wer AS STRING, mehrere AS BOOLEAN, lebt AS BOOLEAN, nummern AS MAP OF STRING) AS STRING
+    IF LEN(kinder) = 0 THEN RETURN ""
+    DIM namen AS ARRAY OF STRING
+    DIM soehne AS INTEGER = 0
+    DIM toechter AS INTEGER = 0
+    DIM k AS Person
+    FOR EACH k IN kinder
+        IF k.geschlecht = "M" THEN soehne = soehne + 1
+        IF k.geschlecht = "F" THEN toechter = toechter + 1
+        DIM dazu AS ARRAY OF STRING
+        IF lebensjahre$(k) <> "" THEN ARRAY_PUSH(dazu, lebensjahre$(k))
+        IF MAPHAS(nummern, k.id) THEN ARRAY_PUSH(dazu, "Nr. " + MAPGETOR(nummern, k.id, ""))
+        ARRAY_PUSH(namen, vorname$(k) + IIF(LEN(dazu) = 0, "", " (" + JOIN$(dazu, ", ") + ")"))
+    NEXT
+    DIM n AS INTEGER = LEN(kinder)
+    DIM was AS STRING
+    IF n = 1 THEN
+        was = IIF(soehne = 1, "einen Sohn", IIF(toechter = 1, "eine Tochter", "ein Kind"))
+    ELSEIF soehne = n THEN
+        was = zahlWort$(n) + " Söhne"
+    ELSEIF toechter = n THEN
+        was = zahlWort$(n) + " Töchter"
+    ELSE
+        was = zahlWort$(n) + " Kinder"
+    END IF
+    DIM verb AS STRING = IIF(lebt, IIF(mehrere, " haben ", " hat "), IIF(mehrere, " hatten ", " hatte "))
+    RETURN ganzerSatz$(wer + verb + was + IIF(n = 1, ", ", ": ") + aufzaehlung$(namen))
+END FUNCTION
+
+' Das Leben einer Person in Saetzen. `ohne`: welche ihrer Ehen hier nicht
+' erzaehlt wird, weil die Chronik sie eigens erzaehlt ("*" = keine); `kurz`:
+' nur Geburt, Beruf und Tod (fuer Ehepartner)
+FUNCTION lebenErzaehlt$(b AS Stammbaum, p AS Person, nummern AS MAP OF STRING, ohne AS STRING, kurz AS BOOLEAN) AS STRING
+    DIM saetze AS ARRAY OF STRING
+    DIM er AS STRING = pron$(p)
+    DIM wer AS STRING = IIF(kurz, er, nameMitGeburt$(p))
+    DIM eltern AS STRING = elternWort$(b, p, nummern)
+    DIM geb AS Ereignis = ereignisVon(p.ereignisse, "BIRT")
+    DIM taufe AS Ereignis = ereignisVon(p.ereignisse, "CHR")
+    IF taufe = NIL THEN taufe = ereignisVon(p.ereignisse, "BAPM")
+    DIM taufeGesagt AS BOOLEAN = FALSE
+    DIM gebAngaben AS STRING = IIF(geb = NIL, "", einfach$(wannImSatz$(geb.datum) + " " + wo$(geb.ort)))
+    DIM taufAngaben AS STRING = IIF(taufe = NIL, "", einfach$(wannImSatz$(taufe.datum) + " " + wo$(taufe.ort)))
+    IF gebAngaben <> "" THEN
+        ARRAY_PUSH(saetze, ganzerSatz$(wer + " wurde " + gebAngaben + " geboren" + IIF(eltern = "", "", ", als " + eltern)))
+        DIM gz AS STRING = dazuSaetze$(b, geb, nummern)
+        IF gz <> "" THEN ARRAY_PUSH(saetze, gz)
+    ELSEIF taufAngaben <> "" THEN
+        ARRAY_PUSH(saetze, ganzerSatz$(wer + " wurde " + taufAngaben + " getauft" + IIF(eltern = "", "", ", als " + eltern)))
+        taufeGesagt = TRUE
+    ELSEIF eltern <> "" THEN
+        ARRAY_PUSH(saetze, ganzerSatz$(wer + istWar$(b, p) + nachGeschlecht$(p, "der ", "die ", "das ") + eltern))
+    END IF
+    IF taufe <> NIL AND NOT kurz THEN
+        IF NOT taufeGesagt AND taufAngaben <> "" THEN ARRAY_PUSH(saetze, satzMitWann$(wannImSatz$(taufe.datum), er, "wurde", wo$(taufe.ort) + " getauft"))
+        DIM tz AS STRING = dazuSaetze$(b, taufe, nummern)
+        IF tz <> "" AND (taufAngaben <> "" OR taufeGesagt) THEN ARRAY_PUSH(saetze, tz)
+    END IF
+    DIM beruf AS STRING = berufSatz$(b, p)
+    IF beruf <> "" THEN ARRAY_PUSH(saetze, beruf)
+    IF NOT kurz THEN
+        ' die anderen Ereignisse nach der Zeit: Merkmale ohne Datum (Religion,
+        ' Titel) gleich nach dem Beruf, andere ohne Datum am Ende
+        DIM schluessel AS ARRAY OF STRING
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(p.ereignisse) - 1
+            DIM e AS Ereignis = p.ereignisse[i]
+            IF ARRAY_INDEXOF(["BIRT", "CHR", "BAPM", "DEAT", "BURI", "CREM", "OCCU"], e.art) >= 0 THEN CONTINUE
+            DIM zeitWert AS INTEGER = datumSchluessel(e.datum)
+            DIM rang AS STRING = IIF(zeitWert > 0, "1", IIF(istMerkmal(e.art), "0", "2"))
+            ARRAY_PUSH(schluessel, rang + PADL$(STR$(zeitWert), 8, "0") + PADL$(STR$(i), 4, "0"))
+        NEXT
+        SORT(schluessel)
+        DIM s AS STRING
+        FOR EACH s IN schluessel
+            DIM es AS STRING = ereignisSatz$(b, p, p.ereignisse[INT(VAL(RIGHT$(s, 4)))], nummern)
+            IF es <> "" THEN ARRAY_PUSH(saetze, es)
+        NEXT
+        ' Ehen, die die Chronik nicht eigens erzaehlt
+        IF ohne <> "*" THEN
+            DIM f AS Familie
+            FOR EACH f IN eigeneFamilien(b, p)
+                IF f.id = ohne THEN CONTINUE
+                DIM eh AS STRING = eheSatz$(b, p, f, nummern)
+                IF eh <> "" THEN ARRAY_PUSH(saetze, eh)
+            NEXT
+        END IF
+    END IF
+    DIM ts AS STRING = todSatz$(b, p, nummern)
+    IF ts <> "" THEN ARRAY_PUSH(saetze, ts)
+    IF LEN(saetze) = 0 OR (LEN(p.ereignisse) = 0 AND immerSchuetzen(p)) THEN
+        IF immerSchuetzen(p) AND LEN(p.ereignisse) = 0 THEN
+            ARRAY_PUSH(saetze, ganzerSatz$(er + " lebt vermutlich noch, darum stehen " + nachGeschlecht$(p, "seine", "ihre", "die") + " Lebensdaten nicht hier"))
+        ELSEIF NOT kurz THEN
+            ARRAY_PUSH(saetze, ganzerSatz$("Mehr ist über " + nachGeschlecht$(p, "ihn", "sie", vorname$(p)) + " noch nicht bekannt"))
+        END IF
+    END IF
+    RETURN JOIN$(saetze, " ")
+END FUNCTION
+
+' Eine Ehe im Leben einer Person: "1950 heiratete er in Erfurt Maria Kühn.
+' Sie hatten zwei Kinder: …"
+FUNCTION eheSatz$(b AS Stammbaum, p AS Person, f AS Familie, nummern AS MAP OF STRING) AS STRING
+    DIM q AS Person = partnerIn(b, f, p)
+    DIM kinder AS ARRAY OF Person = kinderVon(b, f)
+    DIM er AS STRING = pron$(p)
+    DIM teile AS ARRAY OF STRING
+    DIM marr AS Ereignis = ereignisVon(f.ereignisse, "MARR")
+    IF q <> NIL THEN
+        IF marr <> NIL THEN
+            ARRAY_PUSH(teile, satzMitWann$(wannImSatz$(marr.datum), er, "heiratete", wo$(marr.ort) + " " + mitNr$(q, nummern)))
+        ELSE
+            ARRAY_PUSH(teile, ganzerSatz$(er + " war mit " + mitNr$(q, nummern) + " verheiratet"))
+        END IF
+    END IF
+    DIM ks AS STRING = kinderSatz$(b, kinder, IIF(q = NIL, er, "sie"), q <> NIL, lebtNoch(b, p) OR lebtNoch(b, q), nummern)
+    IF ks <> "" THEN ARRAY_PUSH(teile, ks)
+    RETURN JOIN$(teile, " ")
+END FUNCTION
+
+' Was eine Familie gemeinsam hat: Verlobung, Heirat, Kinder, Scheidung
+FUNCTION familieErzaehlt$(b AS Stammbaum, f AS Familie, nummern AS MAP OF STRING) AS STRING
+    DIM m AS Person = personVon(b, f.mann)
+    DIM w AS Person = personVon(b, f.frau)
+    DIM beide AS BOOLEAN = m <> NIL AND w <> NIL
+    DIM einer AS Person = IIF(m <> NIL, m, w)
+    IF einer = NIL THEN RETURN ""
+    DIM paar AS STRING = IIF(beide, vorname$(m) + " und " + vorname$(w), vorname$(einer))
+    DIM sie AS STRING = IIF(beide, "sie", pron$(einer))
+    DIM saetze AS ARRAY OF STRING
+    ' die Ereignisse der Familie nach der Zeit, ohne Datum am Ende; die Scheidung zuletzt
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(f.ereignisse) - 1
+        DIM zeitWert AS INTEGER = datumSchluessel(f.ereignisse[i].datum)
+        DIM rang AS INTEGER = IIF(f.ereignisse[i].art = "DIV", 2, IIF(zeitWert = 0 AND f.ereignisse[i].art <> "MARR", 1, 0))
+        ARRAY_PUSH(schluessel, STR$(rang) + PADL$(STR$(zeitWert), 8, "0") + PADL$(STR$(i), 4, "0"))
+    NEXT
+    SORT(schluessel)
+    DIM heiratGesagt AS BOOLEAN = FALSE
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        DIM e AS Ereignis = f.ereignisse[INT(VAL(RIGHT$(s, 4)))]
+        DIM wt AS STRING = wannImSatz$(e.datum)
+        DIM ort AS STRING = wo$(e.ort)
+        DIM es AS STRING = ""
+        SELECT CASE e.art
+            CASE "MARR"
+                IF NOT beide THEN CONTINUE
+                DIM angaben AS STRING = einfach$(wt + " " + ort)
+                es = ganzerSatz$(paar + IIF(angaben = "", " waren verheiratet", " heirateten " + angaben))
+                heiratGesagt = TRUE
+            CASE "ENGA"
+                es = satzMitWann$(wt, sie, IIF(beide, "verlobten", "verlobte"), "sich " + ort)
+            CASE "MARB"
+                es = satzMitWann$(wt, "das Aufgebot", "wurde", ort + " bestellt")
+            CASE "DIV"
+                es = satzMitWann$(wt, "die Ehe", "wurde", ort + " geschieden")
+            CASE ELSE
+                DIM ang AS STRING = einfach$(wt + " " + ort)
+                IF ang <> "" OR TRIM$(e.notiz) <> "" THEN es = ganzerSatz$(ereignisTitel$(e) + IIF(ang = "", "", " " + ang))
+        END SELECT
+        IF es = "" THEN CONTINUE
+        DIM dz AS STRING = dazuSaetze$(b, e, nummern)
+        ARRAY_PUSH(saetze, einfach$(es + " " + dz))
+    NEXT
+    DIM wer AS STRING = IIF(heiratGesagt OR NOT beide, sie, paar)
+    DIM ks AS STRING = kinderSatz$(b, kinderVon(b, f), wer, beide, lebtNoch(b, m) OR lebtNoch(b, w), nummern)
+    IF ks <> "" THEN ARRAY_PUSH(saetze, ks)
+    RETURN JOIN$(saetze, " ")
+END FUNCTION
+
+' --- Was in ihre Zeit fiel -----------------------------------------------------------
+
+' Von wann bis wann eine Generation lebte: [von, bis], 0 = unbekannt. Wer
+' kein Todesjahr hat, zaehlt mit 70 Jahren.
+FUNCTION lebenszeit(leute AS ARRAY OF Person) AS ARRAY OF INTEGER
+    DIM von AS INTEGER = 0
+    DIM bis AS INTEGER = 0
+    DIM p AS Person
+    FOR EACH p IN leute
+        DIM g AS INTEGER = datumJahr(ereignisDatum$(p.ereignisse, "BIRT"))
+        IF g = 0 THEN g = datumJahr(ereignisDatum$(p.ereignisse, "CHR"))
+        DIM t AS INTEGER = datumJahr(ereignisDatum$(p.ereignisse, "DEAT"))
+        IF t = 0 THEN t = datumJahr(ereignisDatum$(p.ereignisse, "BURI"))
+        IF t = 0 AND g > 0 THEN t = g + 70
+        IF g > 0 AND (von = 0 OR g < von) THEN von = g
+        IF t > bis THEN bis = t
+    NEXT
+    IF von = 0 THEN RETURN [0, 0]
+    RETURN [von, MAX(von, bis)]
+END FUNCTION
+
+' "In ihre Lebenszeit fielen: Erster Weltkrieg (1914–1918), Inflation (1923) …"
+FUNCTION zeitgeschehen$(leute AS ARRAY OF Person) AS STRING
+    DIM z AS ARRAY OF INTEGER = lebenszeit(leute)
+    IF z[0] = 0 THEN RETURN ""
+    DIM was AS ARRAY OF STRING
+    DIM g AS STRING
+    FOR EACH g IN GESCHICHTE
+        DIM t AS ARRAY OF STRING = SPLIT$(g, "|")
+        DIM a AS INTEGER = INT(VAL(t[0]))
+        DIM e AS INTEGER = INT(VAL(t[1]))
+        IF a <= z[1] AND e >= z[0] THEN ARRAY_PUSH(was, t[2] + " (" + IIF(a = e, t[0], t[0] + "–" + t[1]) + ")")
+    NEXT
+    IF LEN(was) = 0 THEN RETURN ""
+    RETURN "In ihre Lebenszeit fielen: " + aufzaehlung$(was) + "."
+END FUNCTION
+
+' --- Die Chronik bauen ---------------------------------------------------------------
+
+' "Die Urgroßeltern", "Die 4fachen Urgroßeltern"
+FUNCTION ahnenKapitel$(g AS INTEGER) AS STRING
+    IF g > 6 THEN RETURN "Die " + STR$(g - 3) + "fachen Urgroßeltern"
+    RETURN "Die " + generationName$(g)
+END FUNCTION
+
+FUNCTION nachKapitel$(g AS INTEGER) AS STRING
+    IF g > 6 THEN RETURN "Die " + STR$(g - 3) + "fachen Urenkel"
+    RETURN "Die " + nachfahrenName$(g)
+END FUNCTION
+
+FUNCTION chronikBericht(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS Bericht
+    DIM leer AS MAP OF BOOLEAN
+    chronikGezeigt = leer
+    DIM leer2 AS MAP OF BOOLEAN
+    chronikLebt = leer2
+    DIM leer3 AS MAP OF BOOLEAN
+    chronikErzaehlt = leer3
+    chronikJahr = w.jahr
+    IF w.art = "nachchronik" THEN RETURN nachChronik(b, p, w)
+    RETURN ahnenChronik(b, p, w)
+END FUNCTION
+
+FUNCTION chronikNeu(b AS Stammbaum, p AS Person, w AS BerichtWahl, wer AS STRING) AS Bericht
+    DIM name AS STRING = TRIM$(geburtsname$(p))
+    DIM r AS Bericht = berichtNeu(w.art, IIF(name = "", "Familienchronik", "Chronik der Familie " + name), wer, w)
+    r.kurz = r.titel + " · " + wer
+    RETURN r
+END FUNCTION
+
+' Eine Person mit ihrem Leben, darunter ihre Notiz und (wenn `mitBildern`)
+' ihre anderen Bilder -- sonst setzt sie der Aufrufer nach ihren Ehen
+SUB personErzaehlen(b AS Stammbaum, r AS Bericht, w AS BerichtWahl, p AS Person, nr AS STRING, nummern AS MAP OF STRING, ohne AS STRING, mitBildern AS BOOLEAN)
+    DIM t AS BerichtTeil = teil(r, "eintrag", nameMitGeburt$(p))
+    t.nr = nr
+    t.person = p.id
+    t.zusatz = lebensjahre$(p)
+    t.zeilen = [lebenErzaehlt$(b, p, nummern, ohne, FALSE)]
+    IF w.quellen THEN t.klein = belegeAlsZeilen(b, p)
+    t.bild = bildFuer$(b, p, w)
+    IF TRIM$(p.notiz) <> "" THEN
+        DIM nt AS BerichtTeil = teil(r, "text", TRIM$(p.notiz))
+        nt.einzug = 1
+    END IF
+    IF mitBildern THEN bilderErzaehlen(b, r, w, p.id, portraitId$(b, p))
+END SUB
+
+' Ein Ehepartner, der nicht selbst in der Chronik steht: kurz
+SUB partnerErzaehlen(b AS Stammbaum, r AS Bericht, w AS BerichtWahl, q AS Person, f AS Familie, nr AS STRING, nummern AS MAP OF STRING)
+    DIM t AS BerichtTeil = teil(r, "partner", mitNr$(q, nummern))
+    t.person = q.id
+    t.nr = nr
+    t.zusatz = heiratWann$(f)
+    IF NOT MAPHAS(nummern, q.id) THEN
+        DIM l AS STRING = lebenErzaehlt$(b, q, nummern, "*", TRUE)
+        IF l <> "" THEN ARRAY_PUSH(t.zeilen, l)
+    END IF
+END SUB
+
+' Heirat und Kinder, die Notiz der Familie
+SUB familieDazu(b AS Stammbaum, r AS Bericht, w AS BerichtWahl, f AS Familie, nummern AS MAP OF STRING)
+    IF f = NIL THEN RETURN
+    IF MAPHAS(chronikErzaehlt, f.id) THEN RETURN
+    chronikErzaehlt[f.id] = TRUE
+    DIM erzaehlt AS STRING = familieErzaehlt$(b, f, nummern)
+    IF erzaehlt <> "" THEN
+        DIM t AS BerichtTeil = teil(r, "text", erzaehlt)
+        t.einzug = 1
+    END IF
+    IF TRIM$(f.notiz) <> "" THEN
+        DIM nt AS BerichtTeil = teil(r, "text", TRIM$(f.notiz))
+        nt.einzug = 1
+    END IF
+END SUB
+
+' Die Bilder (ausser dem Portraet) als Reihe; jedes nur einmal in der Chronik
+SUB bilderErzaehlen(b AS Stammbaum, r AS Bericht, w AS BerichtWahl, besitzer AS STRING, ohne AS STRING)
+    IF NOT w.bilder THEN RETURN
+    DIM reihe AS BerichtTeil = NIL
+    DIM m AS Medium
+    FOR EACH m IN medienVon(b, besitzer)
+        IF m.id = ohne OR NOT istBild(m) OR NOT dateiDa(m, w.ordner) OR MAPHAS(chronikGezeigt, m.id) THEN CONTINUE
+        chronikGezeigt[m.id] = TRUE
+        IF reihe = NIL THEN
+            reihe = teil(r, "bilder", "")
+            reihe.einzug = 1
+        END IF
+        ARRAY_PUSH(reihe.bilder, medienPfad$(m, w.ordner))
+        ARRAY_PUSH(reihe.zeilen, mediumName$(m))
+    NEXT
+END SUB
+
+SUB zeitDazu(r AS Bericht, w AS BerichtWahl, leute AS ARRAY OF Person)
+    IF NOT w.zeitgeschehen THEN RETURN
+    DIM z AS STRING = zeitgeschehen$(leute)
+    IF z = "" THEN RETURN
+    DIM t AS BerichtTeil = teil(r, "text", z)
+    t.zusatz = "klein"
+END SUB
+
+' --- Die Vorfahren: von den aeltesten bis zur Person ---
+
+FUNCTION ahnenChronik(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS Bericht
+    DIM gen AS INTEGER = CLAMP(w.generationen, 1, MAX_TIEFE)
+    DIM ahnen AS ARRAY OF Ahn = ahnenliste(b, p, gen)
+    ' je Nummer der Ahn; je Person die erste Nummer (Ahnenschwund: spaeter "siehe")
+    DIM proNr AS MAP OF INTEGER
+    DIM nummern AS MAP OF STRING
+    DIM bisGen AS INTEGER = 1
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ahnen) - 1
+        proNr[STR$(ahnen[i].nr)] = i
+        ARRAY_PUSH(schluessel, PADL$(STR$(ahnen[i].nr), 14, "0"))
+        bisGen = MAX(bisGen, ahnen[i].generation)
+    NEXT
+    SORT(schluessel)
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        DIM a AS Ahn = ahnen[proNr[STR$(INT(VAL(s)))]]
+        IF NOT MAPHAS(nummern, a.person.id) THEN nummern[a.person.id] = STR$(a.nr)
+    NEXT
+    DIM r AS Bericht = chronikNeu(b, p, w, "Die Vorfahren von " + vollerName$(p))
+    DIM einleitung AS BerichtTeil = teil(r, "text", "")
+    DIM g AS INTEGER
+    FOR g = bisGen TO 1 STEP -1
+        teil(r, "ueber", IIF(g = 1, vollerName$(p), "Generation " + roemisch$(g) + " · " + ahnenKapitel$(g)))
+        DIM leute AS ARRAY OF Person
+        DIM nrn AS ARRAY OF INTEGER
+        FOR EACH s IN schluessel
+            DIM ag AS Ahn = ahnen[proNr[STR$(INT(VAL(s)))]]
+            IF ag.generation <> g THEN CONTINUE
+            ARRAY_PUSH(nrn, ag.nr)
+            IF nummern[ag.person.id] = STR$(ag.nr) THEN ARRAY_PUSH(leute, ag.person)
+        NEXT
+        zeitDazu(r, w, leute)
+        IF g = 1 THEN
+            personErzaehlen(b, r, w, p, "1", nummern, "*", FALSE)
+            DIM f AS Familie
+            FOR EACH f IN eigeneFamilien(b, p)
+                DIM q AS Person = partnerIn(b, f, p)
+                IF q <> NIL THEN partnerErzaehlen(b, r, w, q, f, "1", nummern)
+                familieDazu(b, r, w, f, nummern)
+            NEXT
+            bilderErzaehlen(b, r, w, p.id, portraitId$(b, p))
+            CONTINUE
+        END IF
+        ' Paar fuer Paar: der Vater (gerade Nummer), die Mutter, dann ihre Familie
+        DIM k AS INTEGER
+        DIM gesehenKind AS MAP OF BOOLEAN
+        FOR EACH k IN nrn
+            DIM kindNr AS INTEGER = k \ 2
+            IF MAPHAS(gesehenKind, STR$(kindNr)) THEN CONTINUE
+            gesehenKind[STR$(kindNr)] = TRUE
+            DIM kind AS Ahn = ahnen[proNr[STR$(kindNr)]]
+            DIM fam AS Familie = herkunft(b, kind.person)
+            DIM neu AS INTEGER = 0
+            DIM erzaehlte AS ARRAY OF Person
+            DIM elternNr AS INTEGER
+            FOR EACH elternNr IN [kindNr * 2, kindNr * 2 + 1]
+                IF NOT MAPHAS(proNr, STR$(elternNr)) THEN CONTINUE
+                DIM e AS Person = ahnen[proNr[STR$(elternNr)]].person
+                IF nummern[e.id] <> STR$(elternNr) THEN
+                    ' Ahnenschwund: dieselbe Person steht schon weiter oben
+                    DIM st AS BerichtTeil = teil(r, "eintrag", nameMitGeburt$(e))
+                    st.nr = STR$(elternNr)
+                    st.person = e.id
+                    st.zusatz = "siehe Nr. " + nummern[e.id]
+                ELSE
+                    personErzaehlen(b, r, w, e, STR$(elternNr), nummern, IIF(fam = NIL, "", fam.id), FALSE)
+                    ARRAY_PUSH(erzaehlte, e)
+                    neu = neu + 1
+                END IF
+            NEXT
+            IF neu > 0 THEN familieDazu(b, r, w, fam, nummern)
+            ' die Bilder der beiden nach ihrer Familie (ein Hochzeitsbild gehoert beiden)
+            DIM eb AS Person
+            FOR EACH eb IN erzaehlte
+                bilderErzaehlen(b, r, w, eb.id, portraitId$(b, eb))
+            NEXT
+        NEXT
+    NEXT
+    einleitung.name = einleitungText$(b, r, bisGen)
+    r.untertitel = r.untertitel + " · " + generationenWort$(bisGen) + " · " + anzahlWort$(LEN(MAPKEYS(nummern)), "Person", "Personen")
+    IF w.register THEN registerAnhaengen(b, r)
+    RETURN r
+END FUNCTION
+
+' --- Die Nachfahren: vom Stammvater zu Kindern und Enkeln ---
+
+' Wer in welcher Generation mit welcher Nummer steht (wie in der Nachfahrenliste)
+SUB nachfahrenPlaetze(b AS Stammbaum, p AS Person, nr AS STRING, g AS INTEGER, bis AS INTEGER, gesehen AS MAP OF STRING, plaetze AS ARRAY OF ChronikPlatz)
+    DIM pl AS ChronikPlatz = NEW ChronikPlatz()
+    pl.person = p
+    pl.nr = nr
+    pl.generation = g
+    ARRAY_PUSH(plaetze, pl)
+    IF MAPHAS(gesehen, p.id) THEN
+        pl.siehe = gesehen[p.id]
+        RETURN
+    END IF
+    gesehen[p.id] = nr
+    IF g >= bis THEN RETURN
+    DIM k AS INTEGER = 0
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        DIM c AS Person
+        FOR EACH c IN kinderVon(b, f)
+            k = k + 1
+            nachfahrenPlaetze(b, c, nr + "." + STR$(k), g + 1, bis, gesehen, plaetze)
+        NEXT
+    NEXT
+END SUB
+
+FUNCTION nachChronik(b AS Stammbaum, p AS Person, w AS BerichtWahl) AS Bericht
+    DIM gen AS INTEGER = CLAMP(w.generationen, 1, MAX_TIEFE)
+    DIM nummern AS MAP OF STRING
+    DIM plaetze AS ARRAY OF ChronikPlatz
+    nachfahrenPlaetze(b, p, "1", 1, gen, nummern, plaetze)
+    DIM tiefe AS INTEGER = 1
+    DIM pl AS ChronikPlatz
+    FOR EACH pl IN plaetze
+        tiefe = MAX(tiefe, pl.generation)
+    NEXT
+    DIM r AS Bericht = chronikNeu(b, p, w, "Die Nachfahren von " + vollerName$(p))
+    DIM einleitung AS BerichtTeil = teil(r, "text", "")
+    DIM g AS INTEGER
+    FOR g = 1 TO tiefe
+        teil(r, "ueber", IIF(g = 1, vollerName$(p), "Generation " + roemisch$(g) + " · " + nachKapitel$(g)))
+        DIM leute AS ARRAY OF Person
+        FOR EACH pl IN plaetze
+            IF pl.generation = g AND pl.siehe = "" THEN ARRAY_PUSH(leute, pl.person)
+        NEXT
+        zeitDazu(r, w, leute)
+        FOR EACH pl IN plaetze
+            IF pl.generation <> g THEN CONTINUE
+            IF pl.siehe <> "" THEN
+                DIM st AS BerichtTeil = teil(r, "eintrag", nameMitGeburt$(pl.person))
+                st.nr = pl.nr
+                st.person = pl.person.id
+                st.zusatz = "siehe " + pl.siehe
+                CONTINUE
+            END IF
+            personErzaehlen(b, r, w, pl.person, pl.nr, nummern, "*", FALSE)
+            DIM f AS Familie
+            FOR EACH f IN eigeneFamilien(b, pl.person)
+                DIM q AS Person = partnerIn(b, f, pl.person)
+                IF q <> NIL THEN partnerErzaehlen(b, r, w, q, f, pl.nr, nummern)
+                familieDazu(b, r, w, f, nummern)
+            NEXT
+            bilderErzaehlen(b, r, w, pl.person.id, portraitId$(b, pl.person))
+        NEXT
+    NEXT
+    einleitung.name = einleitungText$(b, r, tiefe)
+    r.untertitel = r.untertitel + " · " + generationenWort$(tiefe) + " · " + anzahlWort$(LEN(MAPKEYS(nummern)) - 1, "Nachfahre", "Nachfahren")
+    IF w.register THEN registerAnhaengen(b, r)
+    RETURN r
+END FUNCTION
+
+' --- Die Einleitung ---
+
+' "Diese Chronik erzählt von 24 Menschen aus sechs Generationen. Am frühesten
+' geboren wurde Georg Adam Brenner (um 1835), zuletzt Lena Brenner (1988).
+' Ihre Wege führen vor allem nach Gotha, Arnstadt und Erfurt."
+FUNCTION einleitungText$(b AS Stammbaum, r AS Bericht, generationen AS INTEGER) AS STRING
+    DIM ids AS ARRAY OF STRING
+    DIM t AS BerichtTeil
+    FOR EACH t IN r.teile
+        IF (t.art = "eintrag" OR t.art = "partner") AND t.person <> "" AND ARRAY_INDEXOF(ids, t.person) < 0 THEN ARRAY_PUSH(ids, t.person)
+    NEXT
+    DIM saetze AS ARRAY OF STRING
+    ARRAY_PUSH(saetze, "Diese Chronik erzählt von " + IIF(LEN(ids) = 1, "einem Menschen", STR$(LEN(ids)) + " Menschen") + IIF(generationen > 1, " aus " + zahlWort$(generationen) + " Generationen", "") + ".")
+    ' wer am fruehesten, wer zuletzt geboren wurde
+    DIM erster AS Person = NIL
+    DIM letzter AS Person = NIL
+    DIM erstWert AS INTEGER = 0
+    DIM letztWert AS INTEGER = 0
+    DIM orte AS MAP OF INTEGER
+    DIM id AS STRING
+    FOR EACH id IN ids
+        DIM p AS Person = personVon(b, id)
+        DIM geb AS STRING = gebDatum$(p)
+        DIM wert AS INTEGER = datumSchluessel(geb)
+        IF wert > 0 AND (erster = NIL OR wert < erstWert) THEN
+            erster = p
+            erstWert = wert
+        END IF
+        IF wert > 0 AND (letzter = NIL OR wert > letztWert) THEN
+            letzter = p
+            letztWert = wert
+        END IF
+        ' an welchen Orten sie lebten: jeder Ort einmal je Person
+        DIM hier AS ARRAY OF STRING
+        DIM e AS Ereignis
+        FOR EACH e IN p.ereignisse
+            DIM o AS STRING = TRIM$(SPLIT$(e.ort + ",", ",")[0])
+            IF o <> "" AND ARRAY_INDEXOF(hier, o) < 0 THEN ARRAY_PUSH(hier, o)
+        NEXT
+        FOR EACH o IN hier
+            orte[o] = MAPGETOR(orte, o, 0) + 1
+        NEXT
+    NEXT
+    IF erster <> NIL AND letzter <> NIL AND erster <> letzter THEN
+        ARRAY_PUSH(saetze, "Am frühesten geboren wurde " + vollerName$(erster) + " (" + jahrWort$(gebDatum$(erster)) + "), zuletzt " + vollerName$(letzter) + " (" + jahrWort$(gebDatum$(letzter)) + ").")
+    END IF
+    ' die Orte, die bei mindestens zwei Menschen vorkommen, die haeufigsten zuerst
+    DIM reihe AS ARRAY OF STRING
+    DIM o2 AS STRING
+    FOR EACH o2 IN MAPKEYS(orte)
+        IF orte[o2] >= 2 THEN ARRAY_PUSH(reihe, PADL$(STR$(9999 - orte[o2]), 4, "0") + sortierText$(o2) + CHR$(1) + o2)
+    NEXT
+    SORT(reihe)
+    DIM haeufig AS ARRAY OF STRING
+    DIM z AS STRING
+    FOR EACH z IN reihe
+        IF LEN(haeufig) < 3 THEN ARRAY_PUSH(haeufig, SPLIT$(z, CHR$(1))[1])
+    NEXT
+    IF LEN(haeufig) > 0 THEN ARRAY_PUSH(saetze, "Ihre Wege führen vor allem nach " + aufzaehlung$(haeufig) + ".")
+    RETURN JOIN$(saetze, " ")
+END FUNCTION
+
+FUNCTION gebDatum$(p AS Person) AS STRING
+    DIM d AS STRING = ereignisDatum$(p.ereignisse, "BIRT")
+    IF d = "" THEN d = ereignisDatum$(p.ereignisse, "CHR")
+    RETURN d
+END FUNCTION
