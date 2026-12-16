@@ -348,9 +348,11 @@ liefert die Lizenztexte nicht mit, die zum Weitergeben dazugehören.
 
 Auf GitHub macht das der Workflow *Installer*, von Hand oder für ein Tag
 `v<Fassung>` samt Release-Entwurf. `installer/probe.ps1` installiert das
-Ergebnis. Dann lässt es die Selbstprobe an der mitgelieferten Beispielfamilie
-laufen, startet das Programm ohne fremdes GTK im Suchweg und entfernt es
-wieder. Das Symbol, eine glühende Ahnentafel, zeichnet `installer/symbol.dh`
+Ergebnis. Dann lässt es die kurze Selbstprobe (`--probe-start`) an der
+mitgelieferten Beispielfamilie laufen, startet das Programm ohne fremdes GTK
+im Suchweg und entfernt es wieder. Die kurze Probe endet vor dem ersten
+Bericht: dessen Seiten brauchen OpenGL, und das hat der Rechner von GitHub
+nicht. Das Symbol, eine glühende Ahnentafel, zeichnet `installer/symbol.dh`
 aus `installer/symbol.svg`.
 
 ## Prüfungen
@@ -363,7 +365,7 @@ Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Er
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben, was der Installer von GTK mitnimmt) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es
-sieht.
+sieht; `--probe-start` tut dasselbe kurz, bis vor den ersten Bericht.
 
 ## Lizenz
 

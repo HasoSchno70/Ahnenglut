@@ -94,30 +94,14 @@ jobs:
           GTK: ${{ steps.msys2.outputs.msys2-location }}\ucrt64
         run: dhrt run installer/bauen.dh -- --gtk $env:GTK --quellen pakete-gtk.txt
 
-      # Erst nach dem Bauen: sonst zoege die Huelle der DLLs Mesa samt LLVM
-      # in den Installer (62 statt 29 MB), und PAKETE.txt nennte es.
-      - name: Mesa fuer die Probe
-        shell: msys2 {0}
-        run: pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
-
-      - name: Mesa zusammenlegen
-        shell: pwsh
-        env:
-          BIN: ${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin
-        run: dhrt run installer/mesa_leihen.dh -- $env:BIN mesa
-
       # So, wie es ein Nutzer hat: installiert, ohne MSYS2 und Drachenhauch im
-      # Suchweg. Der Laeufer hat kein OpenGL, die Bilder der Laufzeit (Seiten
-      # der Berichte) brauchen es: fuer die Selbstprobe leiht sie sich Mesa
-      # (llvmpipe, in Software) neben das Programm, die Pruefung der Herkunft
-      # laeuft ohne.
+      # Suchweg. Die Selbstprobe ist die kurze (wie bei Rauchzeichen): der
+      # Laeufer hat kein OpenGL, und die Seiten der Berichte brauchen es.
       - name: Installieren und starten
         shell: pwsh
         env:
           SETUP: installer\output\Ahnenglut-Setup-${{ steps.fassung.outputs.version }}.exe
-          MESA: mesa
-          BIN: ${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin
-        run: installer/probe.ps1 -Setup $env:SETUP -OpenGL $env:MESA -OpenGLSuchweg $env:BIN
+        run: installer/probe.ps1 -Setup $env:SETUP
 
       - uses: actions/upload-artifact@v7
         with:

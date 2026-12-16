@@ -4,6 +4,8 @@
 '   dhrt run main.dh -- familie.ged      eine GEDCOM-Datei oeffnen
 '   dhrt run main.dh -- --probe datei.ged   bedient sich selbst an einer KOPIE der
 '                                        Datei, schreibt ein Protokoll und endet
+'   dhrt run main.dh -- --probe-start datei.ged   dasselbe kurz, bis vor den
+'                                        ersten Bericht (die Probe des Installers)
 '   dhrt run main.dh -- --foto ziel.png [datei.ged]   ein Bildschirmfoto und Ende
 '
 ' Personen, Familien und was ihnen geschah (Geburt, Taufe, Tod, Begraebnis,
@@ -71,12 +73,16 @@ DIM BAUMARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "sanduhr", "faecher",
 
 ' --- Aufruf ------------------------------------------------------------
 DIM probe AS BOOLEAN = FALSE
+DIM probeKurz AS BOOLEAN = FALSE     ' --probe-start: nur bis vor den ersten Bericht
 DIM fotoZiel AS STRING = ""
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER = 0
 WHILE ai < ARGC()
     IF ARG$(ai) = "--probe" THEN
         probe = TRUE
+    ELSEIF ARG$(ai) = "--probe-start" THEN
+        probe = TRUE
+        probeKurz = TRUE
     ELSEIF ARG$(ai) = "--foto" AND ai + 1 < ARGC() THEN
         ai = ai + 1
         fotoZiel = ARGPATH$(ai)

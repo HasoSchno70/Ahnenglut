@@ -6,6 +6,11 @@
 ' Gearbeitet wird an einer Kopie der Datei im Datenordner.
 
 DIM probeSchritt AS INTEGER = 0
+' Die kurze Probe (--probe-start, die des Installers) endet vor dem ersten
+' Bericht: dessen Seiten sind Bilder der Laufzeit, und die brauchen OpenGL --
+' das hat nicht jeder Rechner, der Laeufer von GitHub etwa nicht. Wie bei
+' Rauchzeichen: Starten, Baum, Karte, Bearbeiten, Sichern, Bilder, Quellen.
+CONST PROBE_START_BIS = 20
 DIM probeNeu AS STRING = ""
 DIM probeDruckNr AS INTEGER = 0
 DIM probeMerk AS STRING = ""
@@ -54,6 +59,7 @@ END FUNCTION
 FUNCTION probeWeiter() AS BOOLEAN
     IF beendet THEN RETURN FALSE
     probeSchritt = probeSchritt + 1
+    IF probeKurz AND probeSchritt > PROBE_START_BIS THEN probeSchritt = 1000000
     DIM p AS Person
     DIM ka AS Kaestchen
     SELECT CASE probeSchritt
