@@ -225,6 +225,23 @@ DIM belegFuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
 GTK_ADD(belegFuss, GTK_BOX(FALSE, 0), expand: TRUE)
 GTK_ADD(belegFeld, belegFuss)
 
+' --- Forschung: was bei ihr noch zu suchen ist (ansicht/forschung.dh) ------------------
+GTK_ADD(karte, zwischentitel("Forschung"))
+DIM aufgabenHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(karte, aufgabenHalter)
+DIM aufgabenInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(aufgabenHalter, aufgabenInnen)
+DIM eKarteAufgabe AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eKarteAufgabe, "placeholder-text", "Noch zu suchen … (Eingabe notiert es)")
+GTK_SET_PROPERTY(eKarteAufgabe, "primary-icon-name", "list-add-symbolic")
+GTK_SET_PROPERTY(eKarteAufgabe, "tooltip-text", "Eine Aufgabe für die Forschungsliste (Strg+T zeigt alle)")
+GTK_ADD(karte, eKarteAufgabe)
+FUNCTION karteAufgabeEingabe(w AS GTKWIDGET) AS BOOLEAN
+    forschTun("kaufgabeneu")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eKarteAufgabe, "activate", karteAufgabeEingabe)
+
 GTK_ADD(karte, zwischentitel("Familie"))
 
 ' Die Auswahl einer Person, die schon im Stammbaum steht (statt der Familie,
@@ -431,6 +448,7 @@ SUB personZeigen()
     GTK_SET_TEXT(eBeruf, ereignisWert$(p.ereignisse, "OCCU"))
     berufHinweis(p)
     lebtZeigen(p)
+    aufgabenKarte(p)
     GTK_SET_TEXT(tNotiz, p.notiz)
     setzend = FALSE
     kopfNachziehen()
@@ -1034,6 +1052,8 @@ SUB karteTun(auftrag AS STRING)
             pruefTun(auftrag)
         CASE "dubperson", "dubzus", "dubnein", "dubealle"
             dubTun(auftrag)
+        CASE "aufgabeneu", "kaufgabeneu", "kaufgabeok", "aufgabeperson", "aufgabeok", "aufgabeauf", "aufgabeweg", "luecke"
+            forschTun(auftrag)
         CASE "netz"
             netzSuchen(t[1])
         CASE "ortstelle"

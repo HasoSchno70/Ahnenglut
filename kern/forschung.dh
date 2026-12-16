@@ -1,0 +1,380 @@
+' Ahnenglut -- Forschungsliste: was noch zu suchen ist
+'
+' Eine Aufgabe gehoert zu einer Person und steht in der Datei bei ihr:
+'   1 _TODO Eltern von Johann Georg Brenner suchen
+'   2 PLAC Kirchenbuch Gotha, St. Margarethen      (wo man suchen will)
+'   2 DATE 16 DEC 2026                             (notiert am)
+'   2 STAT DONE                                    (erledigt)
+' Andere Programme schreiben dasselbe Wort; was Ahnenglut darunter nicht
+' kennt, bleibt stehen.
+'
+' Dazu Vorschlaege: was bei den Vorfahren einer Person fehlt -- Eltern,
+' Geburt, Heirat, Tod, eine Quelle --, die nahen Generationen zuerst, mit
+' einem Hinweis, wo es stehen koennte (die Eltern im Taufeintrag, getraut
+' wurde meist im Ort der Braut).
+'
+' Ohne Oberflaeche; braucht stammbaum, datum, verwandt, pruefung und lebende.
+
+CONST AUFGABE_TAG = "_TODO"
+CONST LUECKEN_GENERATIONEN = 8      ' so weit hinauf wird nach Luecken gesucht
+
+CLASS Aufgabe
+    DIM person AS STRING
+    DIM nr AS INTEGER               ' die wievielte Aufgabe der Person (0 = die erste)
+    DIM text AS STRING
+    DIM wo AS STRING
+    DIM notiert AS STRING           ' GEDCOM-Datum
+    DIM erledigt AS BOOLEAN
+END CLASS
+
+CLASS Luecke
+    DIM person AS STRING
+    DIM nr AS INTEGER               ' nach Kekule, von der Ausgangsperson aus
+    DIM generation AS INTEGER       ' 1 = die Person selbst
+    DIM art AS STRING               ' eltern, vater, mutter, geburt, heirat, tod, quelle
+    DIM text AS STRING              ' "Eltern von Johann Georg Brenner suchen"
+    DIM warum AS STRING             ' "im Taufeintrag 1865 in Gotha stehen die Eltern"
+    DIM wo AS STRING                ' "Gotha" -- wo man suchen koennte
+END CLASS
+
+' --- Aufgaben in der Datei ---------------------------------------------------------
+
+' Der Wert eines Kindes ("" = keins)
+FUNCTION kindWert$(k AS Knoten, tag AS STRING) AS STRING
+    DIM c AS Knoten
+    FOR EACH c IN k.kinder
+        IF c.tag = tag THEN RETURN c.wert
+    NEXT
+    RETURN ""
+END FUNCTION
+
+SUB kindSetzen(k AS Knoten, tag AS STRING, wert AS STRING)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(k.kinder) - 1
+        IF k.kinder[i].tag = tag THEN
+            IF wert = "" THEN
+                ARRAY_REMOVE_AT(k.kinder, i)
+            ELSE
+                k.kinder[i].wert = wert
+            END IF
+            RETURN
+        END IF
+    NEXT
+    IF wert <> "" THEN ARRAY_PUSH(k.kinder, NEW Knoten(k.ebene + 1, tag, wert))
+END SUB
+
+' Die Aufgaben einer Person, in ihrer Reihenfolge
+FUNCTION aufgabenDer(p AS Person) AS ARRAY OF Aufgabe
+    DIM aus AS ARRAY OF Aufgabe
+    DIM n AS INTEGER = 0
+    DIM k AS Knoten
+    FOR EACH k IN p.fremd
+        IF k.tag = AUFGABE_TAG THEN
+            DIM a AS Aufgabe = NEW Aufgabe()
+            a.person = p.id
+            a.nr = n
+            a.text = TRIM$(REPLACE$(k.wert, LF, " "))
+            a.wo = TRIM$(kindWert$(k, "PLAC"))
+            a.notiert = TRIM$(kindWert$(k, "DATE"))
+            a.erledigt = UPPER$(TRIM$(kindWert$(k, "STAT"))) = "DONE"
+            ARRAY_PUSH(aus, a)
+            n = n + 1
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION offeneDer(p AS Person) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM a AS Aufgabe
+    FOR EACH a IN aufgabenDer(p)
+        IF NOT a.erledigt THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Wonach die Liste geordnet ist: offen vor erledigt, dann der Ort (ohne Ort
+' zuletzt), dann die Person
+FUNCTION aufgabeSchluessel$(b AS Stammbaum, a AS Aufgabe) AS STRING
+    DIM f AS STRING = CHR$(SORT_FUGE)
+    DIM wo AS STRING = IIF(a.wo = "", "~", sortierText$(a.wo))
+    RETURN IIF(a.erledigt, "1", "0") + f + wo + f + sortSchluessel$(personVon(b, a.person)) + f + PADL$(STR$(a.nr), 4, "0")
+END FUNCTION
+
+' Alle Aufgaben im Stammbaum, geordnet
+FUNCTION alleAufgaben(b AS Stammbaum) AS ARRAY OF Aufgabe
+    DIM roh AS ARRAY OF Aufgabe
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        DIM a AS Aufgabe
+        FOR EACH a IN aufgabenDer(p)
+            ARRAY_PUSH(roh, a)
+        NEXT
+    NEXT
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(roh) - 1
+        ARRAY_PUSH(schluessel, aufgabeSchluessel$(b, roh[i]) + CHR$(SORT_FUGE) + STR$(i))
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Aufgabe
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        DIM t AS ARRAY OF STRING = SPLIT$(s, CHR$(SORT_FUGE))
+        ARRAY_PUSH(aus, roh[INT(VAL(t[LEN(t) - 1]))])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Der Knoten einer Aufgabe in der Person (NIL = gibt es nicht mehr)
+FUNCTION aufgabeKnoten(b AS Stammbaum, a AS Aufgabe) AS Knoten
+    DIM p AS Person = personVon(b, a.person)
+    IF p = NIL THEN RETURN NIL
+    DIM n AS INTEGER = 0
+    DIM k AS Knoten
+    FOR EACH k IN p.fremd
+        IF k.tag = AUFGABE_TAG THEN
+            IF n = a.nr THEN RETURN k
+            n = n + 1
+        END IF
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Eine neue Aufgabe; heute in GEDCOM-Form ("16 DEC 2026")
+FUNCTION aufgabeAnlegen(b AS Stammbaum, p AS Person, text AS STRING, wo AS STRING, heute AS STRING) AS Aufgabe
+    DIM t AS STRING = einfach$(text)
+    IF t = "" THEN THROW "Eine Aufgabe braucht einen Text"
+    DIM k AS Knoten = NEW Knoten(1, AUFGABE_TAG, t)
+    IF TRIM$(wo) <> "" THEN ARRAY_PUSH(k.kinder, NEW Knoten(2, "PLAC", TRIM$(wo)))
+    IF heute <> "" THEN ARRAY_PUSH(k.kinder, NEW Knoten(2, "DATE", heute))
+    ARRAY_PUSH(p.fremd, k)
+    DIM alle AS ARRAY OF Aufgabe = aufgabenDer(p)
+    RETURN alle[LEN(alle) - 1]
+END FUNCTION
+
+SUB aufgabeErledigen(b AS Stammbaum, a AS Aufgabe, ja AS BOOLEAN)
+    DIM k AS Knoten = aufgabeKnoten(b, a)
+    IF k = NIL THEN RETURN
+    kindSetzen(k, "STAT", IIF(ja, "DONE", ""))
+    a.erledigt = ja
+END SUB
+
+SUB aufgabeLoeschen(b AS Stammbaum, a AS Aufgabe)
+    DIM p AS Person = personVon(b, a.person)
+    IF p = NIL THEN RETURN
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.fremd) - 1
+        IF p.fremd[i].tag = AUFGABE_TAG THEN
+            IF n = a.nr THEN
+                ARRAY_REMOVE_AT(p.fremd, i)
+                RETURN
+            END IF
+            n = n + 1
+        END IF
+    NEXT
+END SUB
+
+' Steht die Aufgabe schon da (offen oder erledigt)? Verglichen wird der Anfang
+FUNCTION aufgabeDa(p AS Person, text AS STRING) AS BOOLEAN
+    DIM s AS STRING = sortierText$(text)
+    DIM a AS Aufgabe
+    FOR EACH a IN aufgabenDer(p)
+        IF LEFT$(sortierText$(a.text), LEN(s)) = s THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' --- Was fehlt ---------------------------------------------------------------------
+
+' Hat das Ereignis ein Datum? ("Y" allein zaehlt nicht)
+FUNCTION hatDatum(liste AS ARRAY OF Ereignis, art AS STRING) AS BOOLEAN
+    RETURN LEN(datumSpanne(ereignisDatum$(liste, art))) = 2
+END FUNCTION
+
+' Irgendein Ort aus einer Liste von Ereignissen, in dieser Folge
+FUNCTION ortAus$(liste AS ARRAY OF Ereignis, arten AS STRING) AS STRING
+    DIM a AS STRING
+    FOR EACH a IN SPLIT$(arten, " ")
+        DIM o AS STRING = TRIM$(ereignisOrt$(liste, a))
+        IF o <> "" THEN RETURN o
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' "1865" oder "um 1865": das Jahr der Geburt, sonst geschaetzt
+FUNCTION geburtWann$(b AS Stammbaum, p AS Person) AS STRING
+    DIM eigen AS STRING = ereignisDatum$(p.ereignisse, "BIRT")
+    IF NOT hatDatum(p.ereignisse, "BIRT") THEN eigen = ereignisDatum$(p.ereignisse, "CHR")
+    IF LEN(datumSpanne(eigen)) = 2 THEN RETURN datumAnzeige$(eigen)
+    DIM woher AS ARRAY OF STRING
+    DIM j AS INTEGER = geburtsjahrSchaetzen(b, p, woher)
+    IF j > 0 THEN RETURN "um " + STR$(j)
+    RETURN ""
+END FUNCTION
+
+' Wo die Person zuerst gelebt hat: Geburt, Taufe, sonst die erste Heirat,
+' sonst wo das erste Kind zur Welt kam
+FUNCTION herkunftsOrt$(b AS Stammbaum, p AS Person) AS STRING
+    DIM o AS STRING = ortAus$(p.ereignisse, "BIRT CHR")
+    IF o <> "" THEN RETURN o
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        o = ortAus$(f.ereignisse, "MARR")
+        IF o <> "" THEN RETURN o
+    NEXT
+    DIM k AS Person
+    FOR EACH k IN alleKinder(b, p)
+        o = ortAus$(k.ereignisse, "BIRT CHR")
+        IF o <> "" THEN RETURN o
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Wo sie zuletzt war: Begraebnis, Tod, Wohnort, sonst wo das letzte Kind zur Welt kam
+FUNCTION letzterOrt$(b AS Stammbaum, p AS Person) AS STRING
+    DIM o AS STRING = ortAus$(p.ereignisse, "BURI DEAT RESI")
+    IF o <> "" THEN RETURN o
+    DIM kinder AS ARRAY OF Person = alleKinder(b, p)
+    DIM i AS INTEGER
+    FOR i = LEN(kinder) - 1 TO 0 STEP -1
+        o = ortAus$(kinder[i].ereignisse, "BIRT CHR")
+        IF o <> "" THEN RETURN o
+    NEXT
+    RETURN herkunftsOrt$(b, p)
+END FUNCTION
+
+' Gibt es fuer die Person irgendeine Quelle?
+FUNCTION hatQuelle(b AS Stammbaum, p AS Person) AS BOOLEAN
+    IF LEN(p.belege) > 0 THEN RETURN TRUE
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        IF LEN(e.belege) > 0 THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Weiss man irgendetwas ueber sie ausser dem Namen?
+FUNCTION hatAngaben(p AS Person) AS BOOLEAN
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        IF e.datum <> "" OR e.ort <> "" THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+SUB lueckeDazu(aus AS ARRAY OF Luecke, a AS Ahn, art AS STRING, text AS STRING, warum AS STRING, wo AS STRING)
+    IF aufgabeDa(a.person, text) THEN RETURN
+    DIM l AS Luecke = NEW Luecke()
+    l.person = a.person.id
+    l.nr = a.nr
+    l.generation = a.generation
+    l.art = art
+    l.text = text
+    l.warum = warum
+    l.wo = wo
+    ARRAY_PUSH(aus, l)
+END SUB
+
+' Was bei den Vorfahren von p fehlt (p selbst mitgezaehlt), die nahen
+' Generationen zuerst und in jeder nach Kekule-Nummer, fehlende Quellen
+' zuletzt. Was schon als Aufgabe notiert ist, fehlt hier.
+FUNCTION lueckenFinden(b AS Stammbaum, p AS Person, bis AS INTEGER, heuteJahr AS INTEGER) AS ARRAY OF Luecke
+    DIM aus AS ARRAY OF Luecke
+    IF p = NIL THEN RETURN aus
+    DIM ahnen AS ARRAY OF Ahn = ahnenliste(b, p, bis)
+    ' nach Generation, dann Nummer (ahnenliste geht schon so, bis auf Ahnenschwund)
+    DIM gesehen AS MAP OF BOOLEAN
+    DIM heiratGesehen AS MAP OF BOOLEAN
+    DIM a AS Ahn
+    FOR EACH a IN ahnen
+        DIM x AS Person = a.person
+        IF MAPHAS(gesehen, x.id) THEN CONTINUE
+        gesehen[x.id] = TRUE
+        DIM name AS STRING = nameMitGeburt$(x)
+        DIM wann AS STRING = geburtWann$(b, x)
+        DIM her AS STRING = herkunftsOrt$(b, x)
+        ' die Eltern: im Tauf- oder Heiratseintrag
+        IF a.generation < bis THEN
+            DIM v AS Person = vaterVon(b, x)
+            DIM m AS Person = mutterVon(b, x)
+            DIM fehlt AS STRING = IIF(v = NIL AND m = NIL, "Eltern", IIF(v = NIL, "Vater", IIF(m = NIL, "Mutter", "")))
+            IF fehlt <> "" THEN
+                DIM warum AS STRING
+                IF ortAus$(x.ereignisse, "BIRT CHR") <> "" THEN
+                    warum = "im Taufeintrag" + IIF(wann = "", "", " " + wann) + " in " + ortAus$(x.ereignisse, "BIRT CHR") + " stehen die Eltern"
+                ELSEIF her <> "" THEN
+                    warum = "im Heiratseintrag in " + her + " stehen oft die Eltern"
+                ELSE
+                    warum = "erst Geburt oder Heirat finden – dort stehen die Eltern"
+                END IF
+                lueckeDazu(aus, a, LOWER$(LEFT$(fehlt, 1)) + MID$(fehlt, 1), fehlt + " von " + name + " suchen", warum, her)
+            END IF
+        END IF
+        ' Geburt oder Taufe
+        IF NOT hatDatum(x.ereignisse, "BIRT") AND NOT hatDatum(x.ereignisse, "CHR") THEN
+            DIM wg AS STRING
+            IF wann <> "" THEN
+                wg = "geschätzt " + wann + IIF(her = "", "", ", vermutlich in " + her)
+            ELSE
+                wg = IIF(her = "", "noch kein Anhaltspunkt", "vermutlich in " + her)
+            END IF
+            lueckeDazu(aus, a, "geburt", "Geburt oder Taufe von " + name + " suchen", wg, her)
+        END IF
+        ' die Heirat der Eltern -- einmal je Paar, getraut wurde meist im Ort der Braut
+        DIM fe AS Familie = herkunft(b, x)
+        IF fe <> NIL AND a.generation < bis THEN
+            IF fe.mann <> "" AND fe.frau <> "" AND NOT MAPHAS(heiratGesehen, fe.id) THEN
+                heiratGesehen[fe.id] = TRUE
+                IF NOT hatDatum(fe.ereignisse, "MARR") AND NOT hatDatum(fe.ereignisse, "MARB") THEN
+                    DIM braut AS Person = personVon(b, fe.frau)
+                    DIM ehemann AS Person = personVon(b, fe.mann)
+                    DIM ortBraut AS STRING = ortAus$(braut.ereignisse, "BIRT CHR")
+                    DIM erstes AS STRING = ""
+                    DIM k AS Person
+                    FOR EACH k IN kinderVon(b, fe)
+                        IF erstes = "" AND hatDatum(k.ereignisse, "BIRT") THEN erstes = kurzJahr$(ereignisDatum$(k.ereignisse, "BIRT"))
+                        IF erstes = "" AND hatDatum(k.ereignisse, "CHR") THEN erstes = kurzJahr$(ereignisDatum$(k.ereignisse, "CHR"))
+                    NEXT
+                    DIM wh AS STRING = IIF(erstes = "", "", "das erste Kind kam " + REPLACE$(erstes, "~", "um ") + " zur Welt")
+                    IF ortBraut <> "" THEN wh = wh + IIF(wh = "", "", ", ") + "meist im Ort der Braut: " + ortBraut
+                    DIM ah AS Ahn = NEW Ahn(a.nr * 2, a.generation + 1, ehemann)
+                    lueckeDazu(aus, ah, "heirat", "Heirat von " + vollerName$(ehemann) + " und " + einfach$(braut.vornamen + " " + geburtsname$(braut)) + " suchen", wh, IIF(ortBraut <> "", ortBraut, her))
+                END IF
+            END IF
+        END IF
+        ' der Tod -- nur bei denen, die nicht mehr leben
+        DIM st AS Lebensstand = lebensstand(b, x, heuteJahr)
+        IF NOT st.lebend AND NOT hatDatum(x.ereignisse, "DEAT") AND NOT hatDatum(x.ereignisse, "BURI") AND NOT hatDatum(x.ereignisse, "CREM") THEN
+            DIM zuletzt AS STRING = letzterOrt$(b, x)
+            lueckeDazu(aus, a, "tod", "Tod oder Begräbnis von " + name + " suchen", IIF(zuletzt = "", "zuletzt bekannt: nichts", "im Sterbebuch von " + zuletzt), zuletzt)
+        END IF
+        ' eine Quelle fuer das, was man schon weiss
+        IF hatAngaben(x) AND NOT hatQuelle(b, x) AND NOT st.lebend THEN
+            lueckeDazu(aus, a, "quelle", "Quelle für die Daten von " + name + " finden", "bisher ist nichts belegt", her)
+        END IF
+    NEXT
+    ' nahe Generationen zuerst, in jeder nach der Nummer; je Person Eltern, Geburt, Heirat, Tod;
+    ' die fehlenden Quellen danach (sie suchen sich am besten zusammen mit dem Rest)
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(aus) - 1
+        DIM rang AS INTEGER = MAX(0, ARRAY_INDEXOF(SPLIT$("eltern vater mutter geburt heirat tod quelle", " "), aus[i].art))
+        ARRAY_PUSH(schluessel, IIF(aus[i].art = "quelle", "1", "0") + PADL$(STR$(aus[i].generation), 3, "0") + PADL$(STR$(aus[i].nr), 12, "0") + STR$(rang) + PADL$(STR$(i), 6, "0"))
+    NEXT
+    SORT(schluessel)
+    DIM sortiert AS ARRAY OF Luecke
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        ARRAY_PUSH(sortiert, aus[INT(VAL(RIGHT$(s, 6)))])
+    NEXT
+    RETURN sortiert
+END FUNCTION
+
+' Eine Luecke als Aufgabe notieren: der Text samt Hinweis
+FUNCTION lueckeNotieren(b AS Stammbaum, l AS Luecke, heute AS STRING) AS Aufgabe
+    DIM p AS Person = personVon(b, l.person)
+    IF p = NIL THEN THROW "Die Person gibt es nicht mehr"
+    RETURN aufgabeAnlegen(b, p, l.text + IIF(l.warum = "", "", " – " + l.warum), l.wo, heute)
+END FUNCTION

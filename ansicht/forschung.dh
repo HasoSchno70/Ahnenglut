@@ -1,0 +1,283 @@
+' Ahnenglut -- die Forschungsliste (in der Mitte statt des Baums, Strg+T)
+'
+' Oben eine neue Aufgabe fuer die gewaehlte Person; darunter die offenen
+' Aufgaben, nach dem Ort geordnet (fuer den Besuch im Archiv), dann die
+' erledigten; ganz unten, was bei den Vorfahren der Stammperson noch fehlt --
+' ein Klick auf "Notieren" macht eine Aufgabe daraus. Gedruckt wird die
+' Liste auf der Seite Drucken (kern/forschung.dh, kern/bericht.dh).
+
+CONST FORSCH_VORSCHLAEGE = 30           ' so viele Luecken stehen da, die naechsten zuerst
+DIM forschAufgaben AS ARRAY OF Aufgabe  ' was die Zeilen zeigen
+DIM forschLuecken AS ARRAY OF Luecke
+DIM forschGeplant AS BOOLEAN = FALSE
+
+FUNCTION forschZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM forschSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(forschSeite, "seite")
+GTK_SET_PROPERTY(forschSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, forschSeite, expand: TRUE)
+DIM forschKopf AS GTKWIDGET = feldKopf("Forschung", forschSeite, "forschung", forschZuGeklickt)
+DIM forschRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(forschRoll, "hscrollbar-policy", "never")
+DIM forschBlatt AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(forschBlatt, "innen")
+GTK_ADD_CLASS(forschBlatt, "blatt")
+GTK_ADD(forschRoll, forschBlatt)
+GTK_ADD(forschSeite, forschRoll, expand: TRUE)
+
+DIM forschSumme AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(forschSumme, "personname")
+GTK_SET_PROPERTY(forschSumme, "xalign", 0.0)
+GTK_SET_PROPERTY(forschSumme, "wrap", TRUE)
+GTK_ADD(forschBlatt, forschSumme)
+DIM forschErklaerung AS GTKWIDGET = GTK_LABEL("Was noch zu suchen ist, und wo. Die Aufgaben stehen in der Datei bei der Person; gedruckt (Strg+P, „Forschungsliste“) nimmt man sie mit ins Archiv.")
+GTK_ADD_CLASS(forschErklaerung, "leise")
+GTK_SET_PROPERTY(forschErklaerung, "xalign", 0.0)
+GTK_SET_PROPERTY(forschErklaerung, "wrap", TRUE)
+GTK_ADD(forschBlatt, forschErklaerung)
+
+' Eine neue Aufgabe fuer die gewaehlte Person
+DIM forschNeu AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(forschNeu, "aufgabeneu")
+GTK_ADD(forschBlatt, forschNeu)
+DIM forschFuer AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(forschFuer, "xalign", 0.0)
+GTK_SET_PROPERTY(forschFuer, "wrap", TRUE)
+GTK_ADD(forschNeu, forschFuer)
+DIM forschNeuZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+DIM eForschText AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eForschText, "placeholder-text", "Was ist zu suchen? z. B. Taufe im Kirchenbuch nachsehen")
+GTK_ADD(forschNeuZeile, eForschText, expand: TRUE)
+DIM eForschWo AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eForschWo, "placeholder-text", "Wo: Archiv, Kirchenbuch, Ort")
+GTK_SET_PROPERTY(eForschWo, "width-chars", 24)
+GTK_ADD(forschNeuZeile, eForschWo)
+DIM kForschNeu AS GTKWIDGET = auftragKnopf("Notieren", "list-add-symbolic", "aufgabeneu", "Die Aufgabe bei der gewählten Person notieren (Eingabe)", "")
+GTK_ADD(forschNeuZeile, kForschNeu)
+GTK_ADD(forschNeu, forschNeuZeile)
+
+FUNCTION forschEingabe(w AS GTKWIDGET) AS BOOLEAN
+    forschTun("aufgabeneu")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eForschText, "activate", forschEingabe)
+GTK_CONNECT(eForschWo, "activate", forschEingabe)
+
+DIM forschHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(forschBlatt, forschHalter)
+DIM forschInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(forschHalter, forschInnen)
+
+' --- Fuellen ---
+
+' Heute in GEDCOM-Form, fuer "notiert am"
+FUNCTION heuteGed$() AS STRING
+    RETURN gedEinfach$(ausTagGregor(IIF(pruefHeute > 0, pruefHeute, heuteTag())))
+END FUNCTION
+
+' Fuer wen die Vorschlaege gelten: die Stammperson, sonst die gewaehlte
+FUNCTION forschAusgang() AS Person
+    DIM p AS Person = personVon(b, b.stammperson)
+    IF p = NIL THEN p = personVon(b, wahlId)
+    RETURN p
+END FUNCTION
+
+' Ein Knopf mit dem Namen der Person, ein Klick zeigt sie
+FUNCTION forschPersonKnopf(p AS Person, vorne AS STRING) AS GTKWIDGET
+    DIM j AS STRING = lebensjahre$(p)
+    DIM k AS GTKWIDGET = auftragKnopf(vorne + nameMitGeburt$(p) + IIF(j = "", "", " " + j), "", "aufgabeperson:" + p.id, "Die Person zeigen", "verwandter")
+    GTK_ADD_CLASS(k, "g_" + p.geschlecht)
+    GTK_SET_PROPERTY(k, "xalign", 0.0)
+    RETURN k
+END FUNCTION
+
+FUNCTION forschLabel(text AS STRING, klasse AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    IF klasse <> "" THEN GTK_ADD_CLASS(l, klasse)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    RETURN l
+END FUNCTION
+
+SUB forschFuellen()
+    forschAufgaben = alleAufgaben(b)
+    DIM offen AS INTEGER = 0
+    DIM a AS Aufgabe
+    FOR EACH a IN forschAufgaben
+        IF NOT a.erledigt THEN offen = offen + 1
+    NEXT
+    DIM fertig AS INTEGER = LEN(forschAufgaben) - offen
+    GTK_SET_TEXT(forschKopf, IIF(offen = 0, "Forschung", "Forschung (" + STR$(offen) + ")"))
+    IF LEN(forschAufgaben) = 0 THEN
+        GTK_SET_TEXT(forschSumme, "Noch keine Aufgaben notiert")
+    ELSE
+        GTK_SET_TEXT(forschSumme, IIF(offen = 1, "1 Aufgabe offen", STR$(offen) + " Aufgaben offen") + IIF(fertig = 0, "", ", " + STR$(fertig) + " erledigt"))
+    END IF
+    DIM gw AS Person = personVon(b, wahlId)
+    GTK_SET_TEXT(forschFuer, IIF(gw = NIL, "Für eine neue Aufgabe erst eine Person wählen.", "Neue Aufgabe für " + nameMitGeburt$(gw)))
+    GTK_SET_PROPERTY(forschNeuZeile, "sensitive", gw <> NIL)
+
+    GTK_FREE(forschInnen)
+    forschInnen = GTK_BOX(TRUE, 2)
+    GTK_ADD(forschHalter, forschInnen)
+    ' offen, nach dem Ort
+    DIM i AS INTEGER
+    DIM ort AS STRING = CHR$(1)
+    IF offen > 0 THEN GTK_ADD(forschInnen, zwischentitel("Offen"))
+    FOR i = 0 TO offen - 1
+        a = forschAufgaben[i]
+        IF sortierText$(a.wo) <> sortierText$(ort) THEN
+            ort = a.wo
+            DIM g AS GTKWIDGET = forschLabel(IIF(a.wo = "", "Ohne Ort", a.wo), "ortgruppe")
+            GTK_ADD(forschInnen, g)
+        END IF
+        DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        GTK_ADD_CLASS(z, "aufgabe")
+        GTK_ADD(z, auftragKnopf("", "object-select-symbolic", "aufgabeok:" + STR$(i), "Erledigt", "loesen"))
+        DIM sp AS GTKWIDGET = GTK_BOX(TRUE, 0)
+        GTK_ADD(sp, forschLabel(a.text, ""))
+        DIM p AS Person = personVon(b, a.person)
+        GTK_ADD(sp, forschPersonKnopf(p, ""))
+        GTK_ADD(z, sp, expand: TRUE)
+        IF a.notiert <> "" THEN GTK_ADD(z, forschLabel(datumAnzeige$(a.notiert), "leise"))
+        GTK_ADD(z, auftragKnopf("", "user-trash-symbolic", "aufgabeweg:" + STR$(i), "Die Aufgabe löschen", "loesen"))
+        GTK_ADD(forschInnen, z)
+    NEXT
+    ' erledigt
+    IF fertig > 0 THEN GTK_ADD(forschInnen, zwischentitel("Erledigt"))
+    FOR i = offen TO LEN(forschAufgaben) - 1
+        a = forschAufgaben[i]
+        DIM ze AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        GTK_ADD_CLASS(ze, "aufgabe")
+        GTK_ADD(ze, auftragKnopf("", "edit-undo-symbolic", "aufgabeauf:" + STR$(i), "Wieder offen", "loesen"))
+        DIM le AS GTKWIDGET = forschLabel(a.text + " · " + vollerName$(personVon(b, a.person)), "erledigt")
+        GTK_ADD(ze, le, expand: TRUE)
+        GTK_ADD(ze, auftragKnopf("", "user-trash-symbolic", "aufgabeweg:" + STR$(i), "Die Aufgabe löschen", "loesen"))
+        GTK_ADD(forschInnen, ze)
+    NEXT
+    ' was fehlt
+    DIM aus AS Person = forschAusgang()
+    IF aus <> NIL THEN
+        forschLuecken = lueckenFinden(b, aus, LUECKEN_GENERATIONEN, jetztJahr())
+        GTK_ADD(forschInnen, zwischentitel("Was bei den Vorfahren von " + vollerName$(aus) + " noch fehlt"))
+        IF LEN(forschLuecken) = 0 THEN
+            GTK_ADD(forschInnen, forschLabel("Nichts – oder es ist schon alles notiert.", "leise"))
+        END IF
+        FOR i = 0 TO MIN(LEN(forschLuecken), FORSCH_VORSCHLAEGE) - 1
+            DIM l AS Luecke = forschLuecken[i]
+            DIM zl AS GTKWIDGET = GTK_BOX(FALSE, 6)
+            GTK_ADD_CLASS(zl, "luecke")
+            DIM sl AS GTKWIDGET = GTK_BOX(TRUE, 0)
+            GTK_ADD(sl, forschLabel(l.text, ""))
+            IF l.warum <> "" THEN GTK_ADD(sl, forschLabel(l.warum, "leise"))
+            GTK_ADD(zl, sl, expand: TRUE)
+            GTK_ADD(zl, auftragKnopf("Notieren", "", "luecke:" + STR$(i), "Als Aufgabe in die Liste" + IIF(l.wo = "", "", " – Ort: " + l.wo), ""))
+            GTK_ADD(forschInnen, zl)
+        NEXT
+        IF LEN(forschLuecken) > FORSCH_VORSCHLAEGE THEN
+            DIM mehr AS INTEGER = LEN(forschLuecken) - FORSCH_VORSCHLAEGE
+            GTK_ADD(forschInnen, forschLabel(IIF(mehr = 1, "… und eine weitere", "… und " + STR$(mehr) + " weitere") + " in fernen Generationen", "leise"))
+        END IF
+    ELSE
+        forschLuecken = []
+    END IF
+    GTK_SHOW(forschInnen)
+END SUB
+
+FUNCTION forschJetzt() AS BOOLEAN
+    forschGeplant = FALSE
+    IF NOT beendet AND mitte = "forschung" THEN forschFuellen()
+    RETURN FALSE
+END FUNCTION
+
+' Nach einer Aenderung oder einer anderen Wahl: die Liste etwas spaeter neu
+SUB forschNachziehen()
+    IF mitte <> "forschung" OR forschGeplant THEN RETURN
+    forschGeplant = TRUE
+    GTK_TIMEOUT(250, forschJetzt)
+END SUB
+
+' --- Auf der Karte: die offenen Aufgaben der Person ----------------------------------
+
+DIM karteAufgaben AS ARRAY OF Aufgabe   ' was die Zeilen der Karte zeigen
+
+SUB aufgabenKarte(p AS Person)
+    GTK_FREE(aufgabenInnen)
+    aufgabenInnen = GTK_BOX(TRUE, 2)
+    GTK_ADD(aufgabenHalter, aufgabenInnen)
+    karteAufgaben = []
+    IF p = NIL THEN RETURN
+    DIM a AS Aufgabe
+    FOR EACH a IN aufgabenDer(p)
+        IF a.erledigt THEN CONTINUE
+        DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        GTK_ADD(z, auftragKnopf("", "object-select-symbolic", "kaufgabeok:" + STR$(LEN(karteAufgaben)), "Erledigt", "loesen"))
+        ARRAY_PUSH(karteAufgaben, a)
+        GTK_ADD(z, forschLabel(a.text + IIF(a.wo = "", "", " – " + a.wo), ""), expand: TRUE)
+        GTK_ADD(aufgabenInnen, z)
+    NEXT
+    GTK_SHOW(aufgabenInnen)
+END SUB
+
+' --- Bedienen ---
+
+SUB forschTun(auftrag AS STRING)
+    DIM t AS ARRAY OF STRING = SPLIT$(auftrag, ":")
+    SELECT CASE t[0]
+        CASE "aufgabeneu"
+            DIM p AS Person = personVon(b, wahlId)
+            IF p = NIL OR TRIM$(GTK_GET_TEXT(eForschText)) = "" THEN RETURN
+            aufgabeAnlegen(b, p, GTK_GET_TEXT(eForschText), GTK_GET_TEXT(eForschWo), heuteGed$())
+            GTK_SET_TEXT(eForschText, "")
+            aenderung()
+            forschFuellen()
+            aufgabenKarte(p)
+            melden("Notiert für " + vollerName$(p))
+        CASE "kaufgabeneu"
+            DIM pk AS Person = personVon(b, wahlId)
+            IF pk = NIL OR TRIM$(GTK_GET_TEXT(eKarteAufgabe)) = "" THEN RETURN
+            aufgabeAnlegen(b, pk, GTK_GET_TEXT(eKarteAufgabe), "", heuteGed$())
+            GTK_SET_TEXT(eKarteAufgabe, "")
+            aenderung()
+            aufgabenKarte(pk)
+            melden("In die Forschungsliste notiert")
+        CASE "kaufgabeok"
+            DIM pe AS Person = personVon(b, wahlId)
+            DIM n AS INTEGER = INT(VAL(t[1]))
+            IF pe = NIL OR n < 0 OR n >= LEN(karteAufgaben) THEN RETURN
+            DIM ka AS Aufgabe = karteAufgaben[n]
+            aufgabeErledigen(b, ka, TRUE)
+            aenderung()
+            aufgabenKarte(pe)
+            melden("Erledigt: " + ka.text)
+        CASE "aufgabeperson"
+            IF NOT personAn THEN personFeldZeigen(TRUE)
+            personWaehlen(t[1], "forschung")
+        CASE "aufgabeok", "aufgabeauf", "aufgabeweg"
+            DIM i AS INTEGER = INT(VAL(t[1]))
+            IF i < 0 OR i >= LEN(forschAufgaben) THEN RETURN
+            DIM a AS Aufgabe = forschAufgaben[i]
+            IF t[0] = "aufgabeweg" THEN
+                aufgabeLoeschen(b, a)
+                melden("Gelöscht: " + a.text)
+            ELSE
+                aufgabeErledigen(b, a, t[0] = "aufgabeok")
+                melden(IIF(t[0] = "aufgabeok", "Erledigt: ", "Wieder offen: ") + a.text)
+            END IF
+            aenderung()
+            forschFuellen()
+            IF a.person = wahlId THEN aufgabenKarte(personVon(b, wahlId))
+        CASE "luecke"
+            DIM j AS INTEGER = INT(VAL(t[1]))
+            IF j < 0 OR j >= LEN(forschLuecken) THEN RETURN
+            DIM neu AS Aufgabe = lueckeNotieren(b, forschLuecken[j], heuteGed$())
+            aenderung()
+            forschFuellen()
+            IF neu.person = wahlId THEN aufgabenKarte(personVon(b, wahlId))
+            melden("Notiert: " + neu.text)
+    END SELECT
+END SUB

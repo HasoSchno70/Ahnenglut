@@ -95,6 +95,18 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   der genauere Ort bleiben, Widersprüche stehen danach in der Notiz.
   *Verschiedene Menschen* nimmt ein Paar aus der Liste (gemerkt als
   `1 _AG_VERSCHIEDEN`).
+- **Forschungsliste** (`Strg+T`): was noch zu suchen ist, und wo. Eine
+  Aufgabe gehört zu einer Person – notiert auf ihrer Karte oder auf der
+  Seite *Forschung*, mit dem Ort, an dem man suchen will (Archiv,
+  Kirchenbuch, Standesamt). Die Liste ordnet nach diesem Ort, erledigte
+  stehen darunter. Dazu Vorschläge, was bei den Vorfahren der Stammperson
+  fehlt – Eltern, Geburt, Heirat, Tod, eine Quelle –, die nahen
+  Generationen zuerst und mit einem Hinweis, wo es stehen könnte („im
+  Taufeintrag 1901 in Ohrdruf stehen die Eltern“, „getraut wurde meist im
+  Ort der Braut“); *Notieren* macht eine Aufgabe daraus. Gedruckt
+  (`Strg+P`, *Forschungsliste*) nimmt man sie mit ins Archiv. In der Datei
+  steht jede Aufgabe als `1 _TODO` bei der Person (`2 PLAC` der Ort,
+  `2 STAT DONE` erledigt), wie bei anderen Programmen auch.
 - **Hilfen für alte Quellen** (`Strg+H`):
   - *Datum aus dem Kirchenbuch*: „Dominica Laetare 1765“, „3. Sonntag nach
     Trinitatis 1712“ (auch „Dom. 3 p. Trin.“), „Montag nach Michaelis 1790“,
@@ -147,8 +159,8 @@ als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
   der auf der Karte): die **Ahnenliste** nach Kekulé (Generation für
   Generation, wer zweimal vorkommt, steht beim zweiten Mal als „siehe Nr. 8“),
   die **Nachfahrenliste** mit Nummern wie 1.2.1 samt Ehepartnern und deren
-  Eltern, und das **Personenblatt** – alles über eine Person auf einer Seite,
-  mit Bild. Links wählt man Bericht, Generationen, Quellen, Bilder und das
+  Eltern, das **Personenblatt** – alles über eine Person auf einer Seite,
+  mit Bild – und die **Forschungsliste**. Links wählt man Bericht, Generationen, Quellen, Bilder und das
   Namensverzeichnis; in der Mitte steht die Vorschau, die jeder Änderung im
   Stammbaum folgt. *Drucken* geht an den gewählten Drucker, *Als PDF …*
   sichert die Datei.
@@ -172,7 +184,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

@@ -537,6 +537,51 @@ FUNCTION probeWeiter() AS BOOLEAN
             artSetzen("sanduhr")
             DIM bildOk AS BOOLEAN = bildSichern(datenOrdner + "/baum-fuer-andere.png")
             pz("Bild: " + STR$(bildOk) + " | kleiner als ungeschützt " + STR$(FILE_SIZE(datenOrdner + "/baum-fuer-andere.png") < FILE_SIZE(datenOrdner + "/baum-alles.png")) + " | danach " + STR$(LEN(b.personen)) + " Personen, Jonas " + ereignisDatum$(personVon(b, werHeisst$("Jonas Brenner")).ereignisse, "BIRT"))
+        CASE 36
+            ' Forschung: Vorschlaege fuer Lenas Vorfahren, eine Aufgabe von Hand, eine aus einem Vorschlag
+            GTK_SET_CHECKED(kForschung, TRUE)
+            pz("forschung: " + mitte + " | " + GTK_GET_TEXT$(forschSumme) + " | " + GTK_GET_TEXT$(forschKopf) + " | " + STR$(LEN(forschLuecken)) + " Vorschläge, zuerst: " + forschLuecken[0].text + " – " + forschLuecken[0].warum)
+            ' fuer Jonas (er lebt): die Forschungsliste ist fuer einen selbst, er wird dort nicht geschuetzt
+            personWaehlen(werHeisst$("Jonas Brenner"), "liste")
+            GTK_SET_TEXT(eForschText, "Geburtsurkunde kopieren")
+            GTK_SET_TEXT(eForschWo, "Standesamt Gotha")
+        CASE 37
+            pz("für: " + GTK_GET_TEXT$(forschFuer))
+            forschEingabe(eForschText)        ' wie Eingabe im Feld
+            pz("notiert: " + GTK_GET_TEXT$(statusLinks) + " | Feld leer " + STR$(GTK_GET_TEXT$(eForschText) = "") + " | " + GTK_GET_TEXT$(forschKopf))
+            DIM li AS INTEGER = probeLuecke("Eltern von Otto Schulz")
+            karteTun("luecke:" + STR$(li))
+            pz("aus dem Vorschlag: " + GTK_GET_TEXT$(statusLinks) + " | Ort " + forschAufgaben[0].wo + " | noch vorgeschlagen " + STR$(probeLuecke("Eltern von Otto Schulz") >= 0))
+            ' auf der Karte von Karl Kuehn
+            personWaehlen(werHeisst$("Karl Kühn"), "liste")
+            GTK_SET_TEXT(eKarteAufgabe, "Grabstein auf dem Friedhof fotografieren")
+            karteAufgabeEingabe(eKarteAufgabe)
+            pz("Karte: " + GTK_GET_TEXT$(statusLinks) + " | offen bei Karl " + STR$(offeneDer(gewaehlte())) + " | auf der Karte " + probeKarteAufgaben$())
+        CASE 38
+            pz("Liste: " + GTK_GET_TEXT$(forschSumme) + " | " + probeAufgaben$())
+            GTK_SNAPSHOT(forschSeite, datenOrdner + "/forschung.png")
+            GTK_SNAPSHOT(karte, datenOrdner + "/forschung-karte.png")
+            personWaehlen(werHeisst$("Jonas Brenner"), "liste")
+            pz("Karte von Jonas: " + probeKarteAufgaben$())
+            personWaehlen(werHeisst$("Karl Kühn"), "liste")
+            karteTun("kaufgabeok:0")
+            pz("auf der Karte erledigt: offen bei Karl " + STR$(offeneDer(gewaehlte())) + " | auf der Karte " + probeKarteAufgaben$() + " | " + GTK_GET_TEXT$(statusLinks))
+            DIM gt AS STRING = gedcomText$(b, "", "")
+            pz("in der Datei: " + STR$(INSTR(gt, "1 _TODO Geburtsurkunde kopieren" + CR + LF + "2 PLAC Standesamt Gotha") >= 0) + " | erledigt " + STR$(INSTR(gt, "2 STAT DONE") >= 0))
+        CASE 39
+            pz("nachgezogen: " + GTK_GET_TEXT$(forschSumme) + " | " + probeAufgaben$())
+            karteTun("aufgabeok:0")
+            pz("erledigt: " + GTK_GET_TEXT$(forschSumme) + " | " + GTK_GET_TEXT$(statusLinks))
+            DIM letzte AS INTEGER = LEN(forschAufgaben) - 1
+            karteTun("aufgabeauf:" + STR$(letzte))
+            pz("wieder offen: " + GTK_GET_TEXT$(forschSumme) + " | " + GTK_GET_TEXT$(statusLinks))
+            ' gedruckt: nach dem Ort, ohne Schutz der Lebenden
+            druckZeigen("forschung")
+            pz("drucken: " + GTK_GET_TEXT$(dFuer) + " | " + GTK_GET_TEXT$(dStand) + " | Generationen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dGenZeile, "visible")) + " | Schutz zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dSchutz, "visible")))
+            pz("im Bericht: Grabstein " + STR$(berichtNennt(druckBericht, "Grabstein auf dem Friedhof fotografieren")) + ", Otto " + STR$(berichtNennt(druckBericht, "Eltern von Otto Schulz")) + " (erledigt), Jonas " + STR$(berichtNennt(druckBericht, "Geburtsurkunde kopieren")) + " | Datei " + druckDateiName$())
+            druckZeigen("ahnen")
+            pz("zurück zur Ahnenliste: Generationen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dGenZeile, "visible")) + " | Schutz zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dSchutz, "visible")))
+            artSetzen("sanduhr")
         CASE ELSE
             pz("ende")
             beenden()
@@ -544,6 +589,35 @@ FUNCTION probeWeiter() AS BOOLEAN
     END SELECT
     GTK_TIMEOUT(250, probeWeiter)
     RETURN FALSE
+END FUNCTION
+
+' Welcher Vorschlag der Forschung so anfaengt (-1 = keiner)
+FUNCTION probeLuecke(anfang AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(forschLuecken) - 1
+        IF LEFT$(forschLuecken[i].text, LEN(anfang)) = anfang THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Was die Karte an Aufgaben zeigt
+FUNCTION probeKarteAufgaben$() AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM a AS Aufgabe
+    FOR EACH a IN karteAufgaben
+        ARRAY_PUSH(aus, a.text)
+    NEXT
+    RETURN "[" + JOIN$(aus, " / ") + "]"
+END FUNCTION
+
+' Die Aufgaben, wie die Seite sie ordnet: "Ort: Text (Person)"
+FUNCTION probeAufgaben$() AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM a AS Aufgabe
+    FOR EACH a IN forschAufgaben
+        ARRAY_PUSH(aus, IIF(a.erledigt, "[x] ", "") + IIF(a.wo = "", "-", a.wo) + ": " + a.text + " (" + vollerName$(personVon(b, a.person)) + ")")
+    NEXT
+    RETURN JOIN$(aus, " / ")
 END FUNCTION
 
 ' Die Paare der Seite "Doppelte Personen"

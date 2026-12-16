@@ -155,4 +155,19 @@ probe: alles zeigen: aus | 2 Lebende ungeschützt – gilt auch für das Bild de
 probe: Jonas dann: [lebt vermutlich – geboren 1985; Schutz beim Weitergeben ist aus] sichtbar TRUE, verstorben FALSE, immer FALSE
 probe: wieder geschützt: daten | 0 12 Personen ohne Lebensdaten (leben vermutlich) – gilt auch für das Bild des Baums und „Für andere speichern“
 probe: Bild: TRUE | kleiner als ungeschützt TRUE | danach 33 Personen, Jonas 17 SEP 1985
+probe: forschung: forschung | Noch keine Aufgaben notiert | Forschung | 37 Vorschläge, zuerst: Eltern von Otto Schulz suchen – im Taufeintrag 1901 in Ohrdruf stehen die Eltern
+probe: für: Neue Aufgabe für Jonas Brenner
+probe: notiert: Notiert für Jonas Brenner | Feld leer TRUE | Forschung (1)
+probe: aus dem Vorschlag: Notiert: Eltern von Otto Schulz suchen – im Taufeintrag 1901 in Ohrdruf stehen die Eltern | Ort Ohrdruf | noch vorgeschlagen FALSE
+probe: Karte: In die Forschungsliste notiert | offen bei Karl 1 | auf der Karte [Grabstein auf dem Friedhof fotografieren]
+probe: Liste: 3 Aufgaben offen | Ohrdruf: Eltern von Otto Schulz suchen – im Taufeintrag 1901 in Ohrdruf stehen die Eltern (Otto Schulz) / Standesamt Gotha: Geburtsurkunde kopieren (Jonas Brenner) / -: Grabstein auf dem Friedhof fotografieren (Karl Kühn)
+probe: Karte von Jonas: [Geburtsurkunde kopieren]
+probe: auf der Karte erledigt: offen bei Karl 0 | auf der Karte [] | Erledigt: Grabstein auf dem Friedhof fotografieren
+probe: in der Datei: TRUE | erledigt TRUE
+probe: nachgezogen: 2 Aufgaben offen, 1 erledigt | Ohrdruf: Eltern von Otto Schulz suchen – im Taufeintrag 1901 in Ohrdruf stehen die Eltern (Otto Schulz) / Standesamt Gotha: Geburtsurkunde kopieren (Jonas Brenner) / [x] -: Grabstein auf dem Friedhof fotografieren (Karl Kühn)
+probe: erledigt: 1 Aufgabe offen, 2 erledigt | Erledigt: Eltern von Otto Schulz suchen – im Taufeintrag 1901 in Ohrdruf stehen die Eltern
+probe: wieder offen: 2 Aufgaben offen, 1 erledigt | Wieder offen: Grabstein auf dem Friedhof fotografieren
+probe: drucken: Alle offenen Aufgaben, nach dem Ort geordnet – für den Weg ins Archiv. | 2 offene Aufgaben · 1 Seite | Generationen zu sehen FALSE | Schutz zu sehen FALSE
+probe: im Bericht: Grabstein TRUE, Otto FALSE (erledigt), Jonas TRUE | Datei Forschungsliste.pdf
+probe: zurück zur Ahnenliste: Generationen zu sehen TRUE | Schutz zu sehen TRUE
 probe: ende

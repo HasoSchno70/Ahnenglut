@@ -42,6 +42,7 @@ IMPORT "kern/medien.dh"
 IMPORT "kern/orte.dh"
 IMPORT "kern/gedcom.dh"
 IMPORT "kern/verwandt.dh"
+IMPORT "kern/forschung.dh"
 IMPORT "kern/bericht.dh"
 IMPORT "kern/berichtsatz.dh"
 IMPORT "kern/verbinden.dh"
@@ -109,7 +110,7 @@ DIM zuletztGeaendert AS INTEGER = 0
 DIM gesichertUm AS STRING = ""
 DIM fokusId AS STRING = ""          ' um wen der Baum steht
 DIM wahlId AS STRING = ""           ' wessen Karte rechts steht
-DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "pruefen", "dubletten", "hilfen"
+DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "pruefen", "dubletten", "hilfen", "forschung"
 ' Wie Lebende beim Weitergeben stehen: "daten", "namen" oder "aus" (kern/lebende.dh)
 DIM schutzArt AS STRING = einstText$("weitergeben.lebende", "daten")
 IF ARRAY_INDEXOF(SCHUTZ_ARTEN, schutzArt) < 0 THEN schutzArt = "daten"
@@ -151,6 +152,7 @@ IMPORT "ansicht/orte.dh"
 IMPORT "ansicht/pruefung.dh"
 IMPORT "ansicht/hilfen.dh"
 IMPORT "ansicht/dubletten.dh"
+IMPORT "ansicht/forschung.dh"
 IMPORT "ansicht/drucken.dh"
 IMPORT "ansicht/probe.dh"
 
@@ -190,6 +192,7 @@ SUB aenderung()
     druckNachziehen()
     pruefNachziehen()
     dubNachziehen()
+    forschNachziehen()
     IF NOT sichernGeplant THEN
         sichernGeplant = TRUE
         GTK_TIMEOUT(ruheMs, sichernWennRuhig)
@@ -253,6 +256,7 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     druckNachziehen()
     pruefNachziehen()
     dubNachziehen()
+    forschNachziehen()
     titelAktualisieren()
     IF pfad <> "" THEN
         einstSetzen("datei.zuletzt", pfad)
@@ -396,6 +400,7 @@ SUB personWaehlen(id AS STRING, woher AS STRING)
     wahlId = id
     personZeigen()
     hilfenNachziehen()
+    forschNachziehen()
     IF woher <> "liste" THEN listeWahlSetzen()
     IF woher <> "baum" AND kastenVon(bild, id) = NIL THEN
         fokusId = id
@@ -586,7 +591,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 GTK_REDRAW(flaeche)
                 melden(IIF(bilderImBaum, "Bilder im Baum", "Der Baum ohne Bilder"))
             END IF
-        CASE "quellen", "orte", "pruefen", "hilfen", "dubletten"
+        CASE "quellen", "orte", "pruefen", "hilfen", "dubletten", "forschung"
             mitteZeigen(tag)
         CASE "suchen"
             IF NOT listeAn THEN listeZeigen(TRUE)

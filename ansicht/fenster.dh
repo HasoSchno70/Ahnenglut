@@ -98,6 +98,7 @@ GTK_MENU_ITEM(menue, "_Quellen (F10)", "quellen")
 GTK_MENU_ITEM(menue, "_Orte (F11)", "orte")
 GTK_MENU_ITEM(menue, "An_gaben prüfen (F12)", "pruefen")
 GTK_MENU_ITEM(menue, "_Doppelte Personen finden", "dubletten", "<Control>d")
+GTK_MENU_ITEM(menue, "Forschungs_liste: was noch zu suchen ist", "forschung", "<Control>t")
 GTK_MENU_ITEM(menue, "_Hilfen: Kirchenbuch-Datum, Lexikon, Suche", "hilfen", "<Control>h")
 GTK_MENU_ITEM(menue, "-")
 GTK_MENU_ITEM(menue, "_Nacht ein und aus", "nacht", "<Control><Shift>l")
@@ -122,6 +123,7 @@ DIM kQuellen AS GTKWIDGET = bereichKnopf("accessories-dictionary-symbolic", "Que
 DIM kOrte AS GTKWIDGET = bereichKnopf("mark-location-symbolic", "Orte", "Alle Orte, was dort geschah, Schreibweisen zusammenführen (F11)", "orte", FALSE)
 DIM kPruefen AS GTKWIDGET = bereichKnopf("emblem-important-symbolic", "Prüfen", "Was nicht stimmen kann: Tod vor der Geburt, Mutter mit acht Jahren … (F12)", "pruefen", FALSE)
 DIM kDubletten AS GTKWIDGET = bereichKnopf("edit-copy-symbolic", "Doppelte", "Wer zweimal im Stammbaum steht – vergleichen und zusammenführen (Strg+D)", "dubletten", FALSE)
+DIM kForschung AS GTKWIDGET = bereichKnopf("task-due-symbolic", "Forschung", "Was noch zu suchen ist, und wo – mit Vorschlägen, was bei den Vorfahren fehlt (Strg+T)", "forschung", FALSE)
 DIM kHilfen AS GTKWIDGET = bereichKnopf("x-office-calendar-symbolic", "Hilfen", "Datum aus dem Kirchenbuch, alte Berufe und Latein, Suche bei FamilySearch und Matricula (Strg+H)", "hilfen", FALSE)
 DIM kListe AS GTKWIDGET = bereichKnopf("system-users-symbolic", "Personen", "Die Liste aller Personen (F8)", "personen", listeAn)
 DIM kPerson AS GTKWIDGET = bereichKnopf("avatar-default-symbolic", "Person", "Die Karte der gewählten Person (F9)", "person", personAn)
@@ -133,6 +135,7 @@ GTK_ADD(schiene, kQuellen)
 GTK_ADD(schiene, kOrte)
 GTK_ADD(schiene, kPruefen)
 GTK_ADD(schiene, kDubletten)
+GTK_ADD(schiene, kForschung)
 GTK_ADD(schiene, kHilfen)
 GTK_ADD(schiene, GTK_SEPARATOR())
 GTK_ADD(schiene, kListe)
@@ -288,6 +291,7 @@ SUB schieneSetzen()
     GTK_SET_CHECKED(kOrte, mitte = "orte")
     GTK_SET_CHECKED(kPruefen, mitte = "pruefen")
     GTK_SET_CHECKED(kDubletten, mitte = "dubletten")
+    GTK_SET_CHECKED(kForschung, mitte = "forschung")
     GTK_SET_CHECKED(kHilfen, mitte = "hilfen")
     setzend = vorher
 END SUB
@@ -302,6 +306,7 @@ SUB mitteZeigen(was AS STRING)
     GTK_SET_PROPERTY(pruefSeite, "no-show-all", FALSE)
     GTK_SET_PROPERTY(hilfenSeite, "no-show-all", FALSE)
     GTK_SET_PROPERTY(dubSeite, "no-show-all", FALSE)
+    GTK_SET_PROPERTY(forschSeite, "no-show-all", FALSE)
     GTK_SET_PROPERTY(druckSeite, "no-show-all", FALSE)
     IF was = "drucken" THEN GTK_SHOW(druckSeite) ELSE GTK_SET_PROPERTY(druckSeite, "visible", FALSE)
     IF was = "drucken" THEN druckNeu()
@@ -315,6 +320,8 @@ SUB mitteZeigen(was AS STRING)
     IF was = "hilfen" THEN hilfenFuellen()
     IF was = "dubletten" THEN GTK_SHOW(dubSeite) ELSE GTK_SET_PROPERTY(dubSeite, "visible", FALSE)
     IF was = "dubletten" THEN dubFuellen()
+    IF was = "forschung" THEN GTK_SHOW(forschSeite) ELSE GTK_SET_PROPERTY(forschSeite, "visible", FALSE)
+    IF was = "forschung" THEN forschFuellen()
     IF was = "baum" THEN baumNeu("")
 END SUB
 
@@ -328,6 +335,7 @@ SUB artSetzen(art AS STRING)
     GTK_SET_PROPERTY(pruefSeite, "visible", FALSE)
     GTK_SET_PROPERTY(hilfenSeite, "visible", FALSE)
     GTK_SET_PROPERTY(dubSeite, "visible", FALSE)
+    GTK_SET_PROPERTY(forschSeite, "visible", FALSE)
     GTK_SET_PROPERTY(druckSeite, "visible", FALSE)
     GTK_SET_PROPERTY(sAhnen, "sensitive", art <> "nachfahren")
     GTK_SET_PROPERTY(lAhnen, "sensitive", art <> "nachfahren")
@@ -359,6 +367,10 @@ FUNCTION artGeklickt(w AS GTKWIDGET) AS BOOLEAN
         mitteZeigen("dubletten")
         RETURN FALSE
     END IF
+    IF w = kForschung THEN
+        mitteZeigen("forschung")
+        RETURN FALSE
+    END IF
     DIM art AS STRING = "sanduhr"
     IF w = kAhnen THEN art = "ahnen"
     IF w = kNach THEN art = "nachfahren"
@@ -373,6 +385,7 @@ GTK_CONNECT(kOrte, "toggled", artGeklickt)
 GTK_CONNECT(kPruefen, "toggled", artGeklickt)
 GTK_CONNECT(kHilfen, "toggled", artGeklickt)
 GTK_CONNECT(kDubletten, "toggled", artGeklickt)
+GTK_CONNECT(kForschung, "toggled", artGeklickt)
 
 SUB listeZeigen(an AS BOOLEAN)
     listeAn = an

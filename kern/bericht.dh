@@ -207,6 +207,7 @@ END FUNCTION
 ' --- Bauen ---------------------------------------------------------------------------
 
 FUNCTION berichtBauen(b AS Stammbaum, w AS BerichtWahl) AS Bericht
+    IF w.art = "forschung" THEN RETURN forschungBericht(b, w)
     DIM p AS Person = personVon(b, w.person)
     IF p = NIL THEN THROW "Für einen Bericht braucht es eine Person"
     SELECT CASE w.art
@@ -218,6 +219,40 @@ FUNCTION berichtBauen(b AS Stammbaum, w AS BerichtWahl) AS Bericht
             RETURN personenBlatt(b, p, w)
     END SELECT
     THROW "Einen Bericht „" + w.art + "“ gibt es nicht"
+END FUNCTION
+
+' --- Forschungsliste: die offenen Aufgaben, nach dem Ort (fuer den Weg ins Archiv) ---
+
+FUNCTION forschungBericht(b AS Stammbaum, w AS BerichtWahl) AS Bericht
+    DIM offen AS ARRAY OF Aufgabe
+    DIM a AS Aufgabe
+    FOR EACH a IN alleAufgaben(b)
+        IF NOT a.erledigt THEN ARRAY_PUSH(offen, a)
+    NEXT
+    DIM r AS Bericht = berichtNeu("forschung", "Forschungsliste", IIF(LEN(offen) = 0, "keine offenen Aufgaben", anzahlWort$(LEN(offen), "offene Aufgabe", "offene Aufgaben")), w)
+    IF LEN(offen) = 0 THEN
+        teil(r, "absatz", "Keine offenen Aufgaben. Notiert werden sie auf der Karte einer Person oder auf der Seite Forschung.")
+        RETURN r
+    END IF
+    DIM ort AS STRING = CHR$(1)
+    DIM nr AS INTEGER = 0
+    FOR EACH a IN offen
+        IF sortierText$(a.wo) <> sortierText$(ort) THEN
+            ort = a.wo
+            teil(r, "ueber", IIF(a.wo = "", "Ohne Ort", a.wo))
+        END IF
+        nr = nr + 1
+        DIM p AS Person = personVon(b, a.person)
+        DIM t AS BerichtTeil = teil(r, "eintrag", a.text)
+        t.nr = STR$(nr)
+        t.person = p.id
+        DIM k AS STRING = kurzLeben$(p)
+        t.zeilen = [einfach$(nameMitGeburt$(p) + IIF(k = "", "", " (" + k + ")"))]
+        DIM kv AS STRING = kindVon$(b, p)
+        IF kv <> "" THEN ARRAY_PUSH(t.zeilen, kv)
+        IF a.notiert <> "" THEN ARRAY_PUSH(t.klein, "notiert " + datumAnzeige$(a.notiert))
+    NEXT
+    RETURN r
 END FUNCTION
 
 FUNCTION berichtNeu(art AS STRING, titel AS STRING, untertitel AS STRING, w AS BerichtWahl) AS Bericht

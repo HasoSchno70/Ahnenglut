@@ -1,0 +1,247 @@
+' Forschungsliste (kern/forschung.dh): Aufgaben als _TODO in der Datei,
+' ihre Ordnung nach dem Ort, und die Vorschlaege, was bei den Vorfahren fehlt.
+
+=== aufgaben in der datei
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM walter AS Person = wer(b, "Walter Brenner")
+DIM karl AS Person = wer(b, "Karl Kühn")
+DIM otto AS Person = wer(b, "Otto Schulz")
+aufgabeAnlegen(b, walter, "Sterbeurkunde anfordern", "Standesamt Gotha", "16 DEC 2026")
+aufgabeAnlegen(b, karl, "Grabstein fotografieren", "", "16 DEC 2026")
+aufgabeAnlegen(b, otto, "Taufbuch 1901 durchsehen", "Kirchenbuch Ohrdruf", "")
+DIM zweite AS Aufgabe = aufgabeAnlegen(b, walter, "Zeile" + CHR$(13) + LF + "mit Umbruch", "standesamt gotha", "")
+PRINT "Text: "; zweite.text; " | Nr "; zweite.nr
+aufgabeErledigen(b, aufgabenDer(otto)[0], TRUE)
+' in der Datei und wieder gelesen
+DIM text AS STRING = REPLACE$(gedcomText$(b, "16 DEC 2026", ""), CHR$(13), "")
+DIM z AS STRING
+FOR EACH z IN SPLIT$(text, LF)
+    IF INSTR(z, "_TODO") >= 0 OR INSTR(z, "2 PLAC Stand") >= 0 OR INSTR(z, "2 PLAC Kirchen") >= 0 OR INSTR(z, "2 STAT") >= 0 THEN PRINT "  "; z
+NEXT
+DIM c AS Stammbaum = gedcomLesen(text)
+' offen vor erledigt, nach dem Ort (gleich geschrieben ist gleich), ohne Ort zuletzt
+DIM a AS Aufgabe
+FOR EACH a IN alleAufgaben(c)
+    PRINT IIF(a.erledigt, "[x] ", "[ ] "); IIF(a.wo = "", "-", a.wo); ": "; a.text; " ("; vollerName$(personVon(c, a.person)); ", "; a.notiert; ")"
+NEXT
+' wieder offen, geloescht
+aufgabeErledigen(c, aufgabenDer(personVon(c, otto.id))[0], FALSE)
+aufgabeLoeschen(c, aufgabenDer(personVon(c, walter.id))[1])
+PRINT "Walter: "; LEN(aufgabenDer(personVon(c, walter.id))); " – "; aufgabenDer(personVon(c, walter.id))[0].text; " | Otto offen "; offeneDer(personVon(c, otto.id))
+PRINT "STAT weg: "; INSTR(gedcomText$(c, "", ""), "STAT") < 0
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Text: Zeile mit Umbruch | Nr 1
+  1 _TODO Sterbeurkunde anfordern
+  2 PLAC Standesamt Gotha
+  1 _TODO Zeile mit Umbruch
+  1 _TODO Taufbuch 1901 durchsehen
+  2 PLAC Kirchenbuch Ohrdruf
+  2 STAT DONE
+  1 _TODO Grabstein fotografieren
+[ ] Standesamt Gotha: Sterbeurkunde anfordern (Walter Brenner, 16 DEC 2026)
+[ ] standesamt gotha: Zeile mit Umbruch (Walter Brenner, )
+[ ] -: Grabstein fotografieren (Karl Kühn, 16 DEC 2026)
+[x] Kirchenbuch Ohrdruf: Taufbuch 1901 durchsehen (Otto Schulz, )
+Walter: 1 – Sterbeurkunde anfordern | Otto offen 1
+STAT weg: TRUE
+
+=== aus einem anderen programm
+IMPORT "ag.dh"
+DIM ged AS STRING = "0 HEAD" + LF + "1 CHAR UTF-8" + LF + "0 @I1@ INDI" + LF + "1 NAME Hans /Roth/" + LF + "1 _TODO Auswanderung" + LF + "2 CONT nach Amerika pruefen" + LF + "2 STAT done" + LF + "2 _PRIO hoch" + LF + "1 _TODO Militaerakte" + LF + "0 TRLR" + LF
+DIM b AS Stammbaum = gedcomLesen(ged)
+DIM a AS Aufgabe
+FOR EACH a IN alleAufgaben(b)
+    PRINT IIF(a.erledigt, "[x] ", "[ ] "); a.text
+NEXT
+aufgabeErledigen(b, aufgabenDer(b.personen[0])[1], TRUE)
+PRINT INSTR(gedcomText$(b, "", ""), "2 _PRIO hoch") >= 0
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+[ ] Militaerakte
+[x] Auswanderung nach Amerika pruefen
+TRUE
+
+=== was bei den vorfahren fehlt
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM l AS Luecke
+FOR EACH l IN lueckenFinden(b, wer(b, "Lena Brenner"), LUECKEN_GENERATIONEN, 2026)
+    PRINT l.generation; " "; l.nr; " "; vollerName$(personVon(b, l.person)); " | "; l.text; " | "; l.warum; " | "; l.wo
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+3 7 Gertrud Vogel | Vater von Gertrud Vogel suchen | im Taufeintrag 02.12.1934 in Ilmenau stehen die Eltern | Ilmenau
+4 10 Otto Schulz | Eltern von Otto Schulz suchen | im Taufeintrag 1901 in Ohrdruf stehen die Eltern | Ohrdruf
+4 10 Otto Schulz | Heirat von Otto Schulz und Martha Lange suchen | das erste Kind kam 1932 zur Welt | Ohrdruf
+4 11 Martha Schulz | Eltern von Martha Schulz geb. Lange suchen | im Heiratseintrag in Ohrdruf stehen oft die Eltern | Ohrdruf
+4 12 Karl Kühn | Eltern von Karl Kühn suchen | im Heiratseintrag in Arnstadt stehen oft die Eltern | Arnstadt
+4 12 Karl Kühn | Heirat von Karl Kühn und Frieda Ritter suchen | das erste Kind kam 1930 zur Welt | Arnstadt
+4 12 Karl Kühn | Tod oder Begräbnis von Karl Kühn suchen | im Sterbebuch von Arnstadt | Arnstadt
+4 13 Frieda Ritter | Eltern von Frieda Ritter suchen | im Heiratseintrag in Arnstadt stehen oft die Eltern | Arnstadt
+4 13 Frieda Ritter | Tod oder Begräbnis von Frieda Ritter suchen | im Sterbebuch von Arnstadt | Arnstadt
+4 15 Elisabeth Vogel | Eltern von Elisabeth Vogel suchen | im Taufeintrag 1912 in Ilmenau stehen die Eltern | Ilmenau
+4 15 Elisabeth Vogel | Tod oder Begräbnis von Elisabeth Vogel suchen | im Sterbebuch von Ilmenau | Ilmenau
+5 17 Christiane Sauer | Eltern von Christiane Sauer suchen | im Heiratseintrag in Gotha stehen oft die Eltern | Gotha
+5 18 Heinrich Möller | Eltern von Heinrich Möller suchen | im Heiratseintrag in Waltershausen stehen oft die Eltern | Waltershausen
+5 18 Heinrich Möller | Heirat von Heinrich Möller und Luise Fischer suchen | das erste Kind kam um 1900 zur Welt | Waltershausen
+5 18 Heinrich Möller | Tod oder Begräbnis von Heinrich Möller suchen | im Sterbebuch von Waltershausen | Waltershausen
+5 19 Luise Fischer | Eltern von Luise Fischer suchen | im Heiratseintrag in Waltershausen stehen oft die Eltern | Waltershausen
+5 19 Luise Fischer | Geburt oder Taufe von Luise Fischer suchen | geschätzt um 1875, vermutlich in Waltershausen | Waltershausen
+5 19 Luise Fischer | Tod oder Begräbnis von Luise Fischer suchen | im Sterbebuch von Waltershausen | Waltershausen
+6 32 Georg Adam Brenner | Eltern von Georg Adam Brenner suchen | im Taufeintrag 1832 in Friedrichroda stehen die Eltern | Friedrichroda
+6 33 Maria Elisabeth Hartung | Eltern von Maria Elisabeth Hartung suchen | im Heiratseintrag in Friedrichroda stehen oft die Eltern | Friedrichroda
+3 4 Walter Brenner | Quelle für die Daten von Walter Brenner finden | bisher ist nichts belegt | Gotha
+3 5 Erika Schulz | Quelle für die Daten von Erika Schulz finden | bisher ist nichts belegt | Ohrdruf
+3 6 Heinz Kühn | Quelle für die Daten von Heinz Kühn finden | bisher ist nichts belegt | Arnstadt
+4 10 Otto Schulz | Quelle für die Daten von Otto Schulz finden | bisher ist nichts belegt | Ohrdruf
+4 11 Martha Schulz | Quelle für die Daten von Martha Schulz geb. Lange finden | bisher ist nichts belegt | Ohrdruf
+4 12 Karl Kühn | Quelle für die Daten von Karl Kühn finden | bisher ist nichts belegt | Arnstadt
+4 13 Frieda Ritter | Quelle für die Daten von Frieda Ritter finden | bisher ist nichts belegt | Arnstadt
+4 15 Elisabeth Vogel | Quelle für die Daten von Elisabeth Vogel finden | bisher ist nichts belegt | Ilmenau
+5 16 Johann Georg Brenner | Quelle für die Daten von Johann Georg Brenner finden | bisher ist nichts belegt | Gotha
+5 17 Christiane Sauer | Quelle für die Daten von Christiane Sauer finden | bisher ist nichts belegt | Gotha
+5 18 Heinrich Möller | Quelle für die Daten von Heinrich Möller finden | bisher ist nichts belegt | Waltershausen
+6 32 Georg Adam Brenner | Quelle für die Daten von Georg Adam Brenner finden | bisher ist nichts belegt | Friedrichroda
+6 33 Maria Elisabeth Hartung | Quelle für die Daten von Maria Elisabeth Hartung finden | bisher ist nichts belegt | Friedrichroda
+
+=== die vorschlaege folgen den daten
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM lena AS Person = wer(b, "Lena Brenner")
+FUNCTION arten$(b AS Stammbaum, p AS Person, wer AS STRING) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM l AS Luecke
+    FOR EACH l IN lueckenFinden(b, p, LUECKEN_GENERATIONEN, 2026)
+        IF vollerName$(personVon(b, l.person)) = wer THEN ARRAY_PUSH(aus, l.art)
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+PRINT "Karl vorher: "; arten$(b, lena, "Karl Kühn")
+' der Tod gefunden, mit Quelle; die Eltern stehen da
+DIM karl AS Person = wer(b, "Karl Kühn")
+ereignisSetzen(karl.ereignisse, "DEAT", "datum", "3 MAR 1961")
+DIM q AS Quelle = quelleAnlegen(b, "Sterbebuch Arnstadt")
+ARRAY_PUSH(karl.belege, NEW Beleg(q.id, "S. 4"))
+PRINT "Karl mit Tod und Quelle: "; arten$(b, lena, "Karl Kühn")
+elternteilAnlegen(b, karl, "M")
+PRINT "Karl mit Vater: "; arten$(b, lena, "Karl Kühn")
+elternteilAnlegen(b, karl, "F")
+PRINT "Karl mit Eltern: "; arten$(b, lena, "Karl Kühn")
+' die Heirat von Otto und Martha
+PRINT "Otto vorher: "; arten$(b, lena, "Otto Schulz")
+DIM erika AS Person = wer(b, "Erika Schulz")
+ereignisSetzen(herkunft(b, erika).ereignisse, "MARR", "datum", "1930")
+PRINT "Otto mit Heirat: "; arten$(b, lena, "Otto Schulz")
+' nur "Y": das Datum fehlt noch
+ereignisSetzen(herkunft(b, erika).ereignisse, "MARR", "datum", "")
+ereignisSetzen(herkunft(b, erika).ereignisse, "MARR", "wert", "Y")
+PRINT "Otto mit Heirat ohne Datum: "; arten$(b, lena, "Otto Schulz")
+' wer lebt: kein Tod und keine Quelle vorgeschlagen
+PRINT "Lena: ["; arten$(b, lena, "Lena Brenner"); "]"
+' die naechste Generation geht nur bis zur Grenze
+PRINT "bis 2: "; LEN(lueckenFinden(b, wer(b, "Walter Brenner"), 2, 2026)); " / bis 3: "; LEN(lueckenFinden(b, wer(b, "Walter Brenner"), 3, 2026))
+' schon notiert: faellt weg, auch wenn ein Hinweis dabeisteht
+DIM ls AS ARRAY OF Luecke = lueckenFinden(b, lena, LUECKEN_GENERATIONEN, 2026)
+DIM neu AS Aufgabe = lueckeNotieren(b, ls[0], "16 DEC 2026")
+PRINT "notiert: "; neu.text; " | "; neu.wo; " | noch "; LEN(lueckenFinden(b, lena, LUECKEN_GENERATIONEN, 2026)); " von "; LEN(ls)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Karl vorher: eltern heirat tod quelle
+Karl mit Tod und Quelle: eltern heirat
+Karl mit Vater: mutter heirat
+Karl mit Eltern: heirat
+Otto vorher: eltern heirat quelle
+Otto mit Heirat: eltern quelle
+Otto mit Heirat ohne Datum: eltern heirat quelle
+Lena: []
+bis 2: 1 / bis 3: 8
+notiert: Vater von Gertrud Vogel suchen – im Taufeintrag 02.12.1934 in Ilmenau stehen die Eltern | Ilmenau | noch 36 von 37
+
+=== ahnenschwund: vetter und base heiraten
+IMPORT "ag.dh"
+' Adam und Eva Roth haben zwei Soehne; deren Kinder (Vetter und Base) heiraten.
+' Adam und Eva stehen in der Ahnenliste des Urenkels zweimal, ihre Luecken einmal.
+DIM b AS Stammbaum = neuerStammbaum()
+DIM kind AS Person = personAnlegen(b, "Paul", "Roth", "M")
+ereignisSetzen(kind.ereignisse, "BIRT", "datum", "1890")
+DIM vater AS Person = elternteilAnlegen(b, kind, "M")
+vater.vornamen = "Karl"
+DIM mutter AS Person = elternteilAnlegen(b, kind, "F")
+mutter.vornamen = "Marie"
+mutter.nachname = "Roth"
+DIM s1 AS Person = elternteilAnlegen(b, vater, "M")
+s1.vornamen = "Johann"
+DIM s2 AS Person = elternteilAnlegen(b, mutter, "M")
+s2.vornamen = "Georg"
+DIM adam AS Person = elternteilAnlegen(b, s1, "M")
+adam.vornamen = "Adam"
+DIM eva AS Person = elternteilAnlegen(b, s1, "F")
+eva.vornamen = "Eva"
+kindDazu(b, herkunft(b, s1), s2)
+DIM a AS Ahn
+FOR EACH a IN ahnenliste(b, kind, 4)
+    IF a.person = adam THEN PRINT "Adam als Nr. "; a.nr
+NEXT
+DIM l AS Luecke
+FOR EACH l IN lueckenFinden(b, kind, 5, 2026)
+    IF l.person = adam.id OR l.person = eva.id THEN PRINT l.nr; " "; l.text
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Adam als Nr. 8
+Adam als Nr. 12
+8 Eltern von Adam Roth suchen
+8 Geburt oder Taufe von Adam Roth suchen
+8 Heirat von Adam Roth und Eva suchen
+8 Tod oder Begräbnis von Adam Roth suchen
+9 Eltern von Eva suchen
+9 Geburt oder Taufe von Eva suchen
+9 Tod oder Begräbnis von Eva suchen
+
+=== forschungsliste gedruckt
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("forschung", "")
+PRINT berichtText$(berichtBauen(b, w))
+aufgabeAnlegen(b, wer(b, "Walter Brenner"), "Sterbeurkunde anfordern", "Standesamt Gotha", "16 DEC 2026")
+aufgabeAnlegen(b, wer(b, "Otto Schulz"), "Taufbuch 1901 durchsehen", "Kirchenbuch Ohrdruf", "")
+aufgabeAnlegen(b, wer(b, "Erika Schulz"), "Konfirmation suchen", "Kirchenbuch Ohrdruf", "")
+aufgabeAnlegen(b, wer(b, "Karl Kühn"), "Grabstein fotografieren", "", "")
+DIM fertig AS Aufgabe = aufgabeAnlegen(b, wer(b, "Heinz Kühn"), "Erledigtes", "Standesamt Gotha", "")
+aufgabeErledigen(b, fertig, TRUE)
+PRINT berichtText$(berichtBauen(b, w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Forschungsliste
+## keine offenen Aufgaben
+Keine offenen Aufgaben. Notiert werden sie auf der Karte einer Person oder auf der Seite Forschung.
+# Forschungsliste
+## 4 offene Aufgaben
+== Kirchenbuch Ohrdruf
+1  Konfirmation suchen
+    Erika Schulz (* 03.04.1932 Ohrdruf, † 12.01.2019 Gotha)
+    Tochter von Otto Schulz und Martha Schulz geb. Lange
+2  Taufbuch 1901 durchsehen
+    Otto Schulz (* 1901 Ohrdruf, † 1960)
+== Standesamt Gotha
+3  Sterbeurkunde anfordern
+    Walter Brenner (* 09.07.1929 Gotha, † 21.11.2004 Gotha)
+    Sohn von Friedrich Wilhelm Brenner und Anna Brenner geb. Möller
+    (notiert 16.12.2026)
+== Ohne Ort
+4  Grabstein fotografieren
+    Karl Kühn (* um 1895)

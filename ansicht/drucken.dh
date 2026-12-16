@@ -14,7 +14,7 @@ CONST DRUCK_VORSCHAU_PX = 1100      ' so breit wird jede Seite gerechnet
 CONST DRUCK_RAND = 24               ' um die Seiten herum
 CONST DRUCK_LUECKE = 20             ' zwischen zwei Seiten
 CONST DRUCK_HOECHSTENS = 760        ' so breit wird eine Seite hoechstens gezeigt
-DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person"]
+DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person", "forschung"]
 
 DIM druckArt AS STRING = einstText$("drucken.art", "ahnen")
 IF ARRAY_INDEXOF(DRUCK_ARTEN, druckArt) < 0 THEN druckArt = "ahnen"
@@ -55,8 +55,8 @@ GTK_ADD(dLinksRoll, dLinks)
 GTK_ADD(druckInnen, dLinksRoll)
 
 GTK_ADD(dLinks, zwischentitel("Bericht"))
-DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt"])
-GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person")
+DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt", "Forschungsliste"])
+GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person · Forschungsliste: was noch zu suchen ist, nach dem Ort")
 GTK_ADD(dLinks, dArt)
 DIM dFuer AS GTKWIDGET = GTK_LABEL("")
 GTK_SET_PROPERTY(dFuer, "xalign", 0.0)
@@ -78,7 +78,8 @@ GTK_SET_PROPERTY(dGen, "tooltip-text", "Wie viele Generationen, die Person selbs
 GTK_ADD(dGenZeile, dGen)
 GTK_ADD(dLinks, dGenZeile)
 
-GTK_ADD(dLinks, zwischentitel("Mit"))
+DIM dMit AS GTKWIDGET = zwischentitel("Mit")
+GTK_ADD(dLinks, dMit)
 DIM dQuellen AS GTKWIDGET = GTK_CHECKBOX("Quellen", einstJa("drucken.quellen", TRUE))
 GTK_SET_PROPERTY(dQuellen, "tooltip-text", "Woher man es weiß: bei jeder Person ihre Belege")
 GTK_ADD(dLinks, dQuellen)
@@ -89,7 +90,8 @@ DIM dRegister AS GTKWIDGET = GTK_CHECKBOX("Namensverzeichnis", einstJa("drucken.
 GTK_SET_PROPERTY(dRegister, "tooltip-text", "Am Ende alle Namen nach dem Alphabet, mit ihren Nummern")
 GTK_ADD(dLinks, dRegister)
 
-GTK_ADD(dLinks, zwischentitel("Lebende Personen"))
+DIM dLebende AS GTKWIDGET = zwischentitel("Lebende Personen")
+GTK_ADD(dLinks, dLebende)
 DIM dSchutz AS GTKWIDGET = GTK_DROPDOWN(["ohne Lebensdaten", "ohne Lebensdaten und Vornamen", "alles zeigen"])
 GTK_SET_SELECTED(dSchutz, MAX(0, ARRAY_INDEXOF(SCHUTZ_ARTEN, schutzArt)))
 GTK_SET_PROPERTY(dSchutz, "tooltip-text", "Wer vermutlich noch lebt: was über ihn auf dem Papier steht. Gilt auch für das Bild des Baums und „Für andere speichern“.")
@@ -195,8 +197,16 @@ SUB druckNeu()
     DIM vorher AS BOOLEAN = setzend
     setzend = TRUE
     GTK_SET_SELECTED(dArt, ARRAY_INDEXOF(DRUCK_ARTEN, druckArt))
-    GTK_SET_PROPERTY(dGenZeile, "visible", druckArt <> "person")
-    GTK_SET_PROPERTY(dRegister, "visible", druckArt <> "person")
+    DIM fl AS BOOLEAN = druckArt = "forschung"
+    GTK_SET_PROPERTY(dGenZeile, "visible", druckArt <> "person" AND NOT fl)
+    GTK_SET_PROPERTY(dRegister, "visible", druckArt <> "person" AND NOT fl)
+    GTK_SET_PROPERTY(dFuerHinweis, "visible", NOT fl)
+    GTK_SET_PROPERTY(dMit, "visible", NOT fl)
+    GTK_SET_PROPERTY(dQuellen, "visible", NOT fl)
+    GTK_SET_PROPERTY(dBilder, "visible", NOT fl)
+    GTK_SET_PROPERTY(dLebende, "visible", NOT fl)
+    GTK_SET_PROPERTY(dSchutz, "visible", NOT fl)
+    GTK_SET_PROPERTY(dSchutzHinweis, "visible", NOT fl)
     setzend = vorher
     IF druckSatz <> NIL THEN
         satzFrei(druckSatz)
@@ -206,17 +216,18 @@ SUB druckNeu()
     alleDazu(druckWeg, druckBilder)
     druckBilder = []
     DIM p AS Person = personVon(b, wahlId)
-    GTK_SET_TEXT(dFuer, IIF(p = NIL, "Noch ist niemand gewählt.", "Für " + nameMitGeburt$(p)))
+    GTK_SET_TEXT(dFuer, IIF(fl, "Alle offenen Aufgaben, nach dem Ort geordnet – für den Weg ins Archiv.", IIF(p = NIL, "Noch ist niemand gewählt.", "Für " + nameMitGeburt$(p))))
     schutzHinweisSetzen()
     GTK_SET_PROPERTY(kDruckLos, "sensitive", FALSE)
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", FALSE)
-    IF p = NIL THEN
+    IF p = NIL AND NOT fl THEN
         GTK_SET_TEXT(dStand, "Wähle eine Person – in der Liste links oder im Baum.")
         GTK_REDRAW(dSeiten)
         RETURN
     END IF
     TRY
-        druckBericht = berichtBauen(weitergabeBaum(), druckWahl())
+        ' die Forschungsliste ist fuer einen selbst: dort gilt der Schutz der Lebenden nicht
+        druckBericht = berichtBauen(IIF(fl, b, weitergabeBaum()), druckWahl())
         druckSatz = berichtSetzen(druckBericht)
         druckVorschau()
     CATCH e
@@ -330,6 +341,7 @@ END SUB
 FUNCTION druckDateiName$() AS STRING
     IF druckBericht = NIL THEN RETURN "Bericht.pdf"
     DIM p AS Person = personVon(b, wahlId)
+    IF druckArt = "forschung" THEN RETURN "Forschungsliste.pdf"
     DIM wort AS STRING = IIF(druckArt = "ahnen", "Ahnenliste", IIF(druckArt = "nachfahren", "Nachfahren", "Personenblatt"))
     RETURN REGEX_REPLACE(wort + " " + vollerName$(p), "[\\/:*?""<>|]", "") + ".pdf"
 END FUNCTION
