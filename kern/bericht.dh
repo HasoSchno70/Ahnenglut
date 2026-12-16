@@ -10,6 +10,7 @@
 '   Personenblatt    alles über eine Person auf einem Blatt: Lebensdaten,
 '                    Eltern, Ehen und Kinder, Geschwister, Notiz, Quellen,
 '                    Bilder
+'   Ortsfamilienbuch alle Familien eines Ortes (kern/ortsfamilien.dh)
 '
 ' Hier steht nur, WAS gedruckt wird -- in Teilen (BerichtTeil). Wie es auf
 ' die Seite kommt, rechnet kern/berichtsatz.dh. `berichtText$` gibt einen
@@ -17,7 +18,7 @@
 '
 ' Ohne Oberflaeche; braucht text, datum, stammbaum, quellen, medien, verwandt.
 
-CONST BERICHT_ARTEN = "ahnen nachfahren person chronik nachchronik"
+CONST BERICHT_ARTEN = "ahnen nachfahren person chronik nachchronik ortsfamilien"
 
 ' Was man im Dialog waehlt
 CLASS BerichtWahl
@@ -30,6 +31,7 @@ CLASS BerichtWahl
     DIM zeitgeschehen AS BOOLEAN    ' in der Chronik: was in die Lebenszeit einer Generation fiel
     DIM jahr AS INTEGER             ' das Jahr heute: wer vermutlich noch lebt, steht in der Gegenwart
     DIM kalenderJahr AS INTEGER     ' bei den Gedenktagen: fuer welches Jahr (0 = dieses)
+    DIM ort AS STRING               ' beim Ortsfamilienbuch: welcher Ort ("" = der haeufigste)
     DIM ordner AS STRING            ' der Ordner des Stammbaums (fuer die Bilder)
     DIM stand AS STRING             ' "15. Dezember 2026" -- steht unten auf jeder Seite
     SUB Init(a AS STRING, p AS STRING)
@@ -48,6 +50,7 @@ END CLASS
 '   "ueber"     eine Zwischenueberschrift (name)
 '   "eintrag"   eine Person in einer Liste: nr, name, zusatz, zeilen, klein, bild
 '   "partner"   ein Ehepartner unter einem Eintrag: name, zusatz (die Heirat), zeilen
+'   "kind"      ein Kind unter dem Paar, in einer Zeile: nr ("1."), name
 '   "daten"     Zeilen "Bezeichnung<TAB>Wert", links die Bezeichnung; bild rechts daneben
 '   "absatz"    ein Text, der umbrochen wird (name)
 '   "text"      dasselbe, mit einzug 1 unter dem Namen davor; zusatz "klein": leise und kursiv
@@ -215,6 +218,7 @@ END FUNCTION
 FUNCTION berichtBauen(b AS Stammbaum, w AS BerichtWahl) AS Bericht
     IF w.art = "forschung" THEN RETURN forschungBericht(b, w)
     IF w.art = "gedenktage" THEN RETURN gedenkBericht(b, w)
+    IF w.art = "ortsfamilien" THEN RETURN ortsfamilienBericht(b, w)
     DIM p AS Person = personVon(b, w.person)
     IF p = NIL THEN THROW "Für einen Bericht braucht es eine Person"
     SELECT CASE w.art
@@ -607,6 +611,8 @@ FUNCTION berichtText$(r AS Bericht) AS STRING
                 FOR EACH z IN t.zeilen
                     ARRAY_PUSH(aus, ein + "      " + z)
                 NEXT
+            CASE "kind"
+                ARRAY_PUSH(aus, ein + "      " + t.nr + " " + t.name)
             CASE "daten"
                 IF t.bild <> "" THEN ARRAY_PUSH(aus, "[Bild " + BASENAME(t.bild) + "]")
                 FOR EACH z IN t.zeilen

@@ -265,6 +265,17 @@ der Standard es will, unter jedem `PLAC` (`3 MAP` / `4 LATI N50.9489` /
   Namen, Erzählung, Belege und Zeitgeschehen, die Porträts rechts neben dem
   Namen, das Namensverzeichnis zweispaltig – Word und LibreOffice öffnen sie
   ohne Rückfrage.
+- **Ortsfamilienbuch** (unter *Drucken*): alle Familien eines Ortes, wie in
+  den gedruckten Büchern der Vereine – nach dem Familiennamen des Mannes
+  durchgezählt, Frauen unter ihrem Geburtsnamen, bei jedem Paar die Heirat,
+  Eltern und Kinder. Eine Zahl in Klammern führt zur Familie der Eltern oder
+  zur eigenen Familie eines Kindes; bei zwei Ehen verweisen beide Einträge
+  aufeinander. Ins Buch kommt, wer im Ort geheiratet, ein Kind taufen lassen
+  oder dort gelebt hat; wer nur dort genannt ist, steht unter *Weitere
+  Personen*. Am Ende stehen ein Namensverzeichnis, die anderen Orte und die
+  Berufe, jeweils mit den Nummern. „Gotha, St. Margarethen“ und
+  „Gotha, Hauptfriedhof“ zählen zu Gotha; Lebende sind geschützt wie bei
+  allen Berichten.
 - **Poster** (unter *Drucken*): Baum, Fächer oder Zeitleiste, wie sie auf
   dem Tisch stehen, auf A4 bis A0 – stehend oder liegend, je nachdem, wie
   sie größer werden; Titel und Ränder wachsen mit. Für den Drucker zu Hause verteilt auf
@@ -307,7 +318,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Gedenktage, Zusammenführen, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Word, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Gedenktage, Zusammenführen, Ortsfamilienbuch, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Word, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

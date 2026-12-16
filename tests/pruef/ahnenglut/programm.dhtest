@@ -270,4 +270,11 @@ probe: Jonas zurück: 40 Personen | Zwei Stammbäume zusammenführen (3)
 probe: ganz zurück: 30 Personen, wie vorher TRUE | Uwe FALSE | Doppelte Personen (1)
 probe: wiederholt: 40 Personen | Zwei Stammbäume zusammenführen (3)
 probe: alle: Doppelte Personen (4) | 4 Paare könnten derselbe Mensch sein
+probe: ortsfamilien: drucken | Alle Familien eines Ortes, nach dem Familiennamen durchgezählt – dazu Verzeichnisse der Namen, der anderen Orte und der Berufe. | 5 Familien · 1865 – 2019 · 2 Seiten | Ortsfamilienbuch Gotha.pdf
+probe: zu sehen: Ort TRUE, Generationen FALSE, Register TRUE, Quellen TRUE, Schutz TRUE, Hinweis Person FALSE | Orte: Arnstadt, Bremen, Erfurt, Friedrichroda, Gotha, Ilmenau, Jena, Ohrdruf, Plaue, Waltershausen, Weimar
+probe: im Bericht: Walter TRUE, Uwe FALSE
+probe: Erfurt: Erfurt | 0 Familien · 1 Seite | Ortsfamilienbuch Erfurt.pdf | Lena FALSE | Für Erfurt steht nichts im Stammbaum – oder nur Lebende, deren Daten geschützt sind.
+probe: Gotha: Thomas TRUE, geschützt TRUE, Walter TRUE
+probe: als PDF: TRUE | Word: TRUE TRUE, Kinder TRUE
+probe: Ahnenliste: Ort zu sehen FALSE
 probe: ende

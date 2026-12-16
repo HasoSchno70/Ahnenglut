@@ -997,6 +997,25 @@ FUNCTION probeWeiter() AS BOOLEAN
             karteTun("dubzeigalle")
             pz("alle: " + GTK_GET_TEXT$(dubKopf) + " | " + GTK_GET_TEXT$(dubSumme))
             mitteZeigen("baum")
+        CASE 73
+            ' das Ortsfamilienbuch: erst der haeufigste Ort, dann Erfurt
+            druckZeigen("ortsfamilien")
+            pz("ortsfamilien: " + mitte + " | " + GTK_GET_TEXT$(dFuer) + " | " + GTK_GET_TEXT$(dStand) + " | " + druckDateiName$())
+            pz("zu sehen: Ort " + STR$(GTK_GET_PROPERTY_BOOL(dOrtZeile, "visible")) + ", Generationen " + STR$(GTK_GET_PROPERTY_BOOL(dGenZeile, "visible")) + ", Register " + STR$(GTK_GET_PROPERTY_BOOL(dRegister, "visible")) + ", Quellen " + STR$(GTK_GET_PROPERTY_BOOL(dQuellen, "visible")) + ", Schutz " + STR$(GTK_GET_PROPERTY_BOOL(dSchutz, "visible")) + ", Hinweis Person " + STR$(GTK_GET_PROPERTY_BOOL(dFuerHinweis, "visible")) + " | Orte: " + JOIN$(druckOrte, ", "))
+            pz("im Bericht: Walter " + STR$(berichtNennt(druckBericht, "Brenner, Walter")) + ", Uwe " + STR$(berichtNennt(druckBericht, "Uwe")))
+            GTK_SET_SELECTED(dOrt, ARRAY_INDEXOF(druckOrte, "Erfurt"))
+            druckNeu()
+            ' dort leben alle noch: ohne Lebensdaten bleibt nichts
+            pz("Erfurt: " + druckOrt + " | " + GTK_GET_TEXT$(dStand) + " | " + druckDateiName$() + " | Lena " + STR$(berichtNennt(druckBericht, "Brenner, Lena")) + " | " + druckBericht.teile[0].name)
+            GTK_SET_SELECTED(dOrt, ARRAY_INDEXOF(druckOrte, "Gotha"))
+            druckNeu()
+            pz("Gotha: Thomas " + STR$(berichtNennt(druckBericht, "Thomas")) + ", geschützt " + STR$(NOT berichtNennt(druckBericht, "02.02.1958")) + ", Walter " + STR$(berichtNennt(druckBericht, "09.07.1929")))
+            GTK_SNAPSHOT(fenster, datenOrdner + "/ortsfamilien.png")
+            pz("als PDF: " + STR$(druckPdfNach(datenOrdner + "/ortsfamilien.pdf")) + " | Word: " + STR$(druckWordNach(datenOrdner + "/ortsfamilien.docx")) + " " + STR$(INSTR(ZIP_READ$(datenOrdner + "/ortsfamilien.docx", "word/document.xml"), "Andere Orte") >= 0) + ", Kinder " + STR$(INSTR(ZIP_READ$(datenOrdner + "/ortsfamilien.docx", "word/document.xml"), "Johann Georg * 05.05.1865 Gotha") >= 0))
+            GTK_SET_SELECTED(dArt, 0)
+            druckNeu()
+            pz("Ahnenliste: Ort zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dOrtZeile, "visible")))
+            mitteZeigen("baum")
         CASE ELSE
             pz("ende")
             beenden()

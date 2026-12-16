@@ -18,6 +18,7 @@ CONST RAND_RECHTS = 20.0
 CONST RAND_OBEN = 20.0
 CONST RAND_UNTEN = 22.0
 CONST NR_BREIT = 15.0               ' die Spalte fuer die Nummer vor dem Namen
+CONST KIND_NR = 6.0                 ' die Spalte fuer "1." vor einem Kind
 CONST EINZUG_MM = 6.0               ' je Generation in der Nachfahrenliste
 CONST EINZUG_HOECHSTENS = 8         ' tiefer rueckt nichts mehr ein
 CONST LISTENBILD_B = 13.0           ' das Porträt in einer Liste
@@ -331,6 +332,15 @@ FUNCTION teilBloecke(s AS Satz, t AS BerichtTeil, nr AS INTEGER, voriger AS STRI
             NEXT
             bl.hoehe = y
             ARRAY_PUSH(aus, bl)
+        CASE "kind"
+            ' unter dem Paar, eingerueckt wie der Partner: die Nummer, dann die Zeile
+            bl = blockNeu(nr, IIF(voriger = "kind", 0.3, 1.2))
+            DIM kx AS FLOAT = IIF(MAPHAS(s.nameX, STR$(t.einzug)), s.nameX[STR$(t.einzug)], MIN(t.einzug, EINZUG_HOECHSTENS) * EINZUG_MM + NR_BREIT) + 4
+            DIM knt AS STRING = druckbar$(s, t.nr, "sans")
+            textStueck(s, bl, knt, kx + KIND_NR - 1.5 - breite(s, knt, "sans", 9), 0, "sans", 9, "leise")
+            bl.hoehe = zeilenStuecke(s, bl, t.name, kx + KIND_NR, 0, voll - kx - KIND_NR, "sans", 9, "tinte")
+            ' was zusammenbleibt, sagt berichtSetzen (erstes Kind beim Paar ...)
+            ARRAY_PUSH(aus, bl)
         CASE "daten"
             DIM db AS FLOAT = bildHoehe(s, t.bild, BLATTBILD_B)
             DIM wertBreit AS FLOAT = voll - BEZEICHNUNG_B - IIF(db > 0, BLATTBILD_B + 6, 0)
@@ -560,9 +570,18 @@ FUNCTION berichtSetzen(r AS Bericht) AS Satz
     FOR i = 0 TO LEN(r.teile) - 1
         DIM t AS BerichtTeil = r.teile[i]
         DIM neu AS ARRAY OF Block = teilBloecke(s, t, i, voriger)
-        ' ein Ehepartner bleibt bei dem Eintrag davor
+        ' ein Ehepartner bleibt bei dem Eintrag davor, das erste Kind beim
+        ' Paar, das letzte nicht allein auf der naechsten Seite
         IF LEN(neu) > 0 AND i + 1 < LEN(r.teile) THEN
-            IF r.teile[i + 1].art = "partner" THEN neu[LEN(neu) - 1].mitNaechstem = TRUE
+            DIM folgt AS STRING = r.teile[i + 1].art
+            IF folgt = "partner" OR (folgt = "kind" AND t.art <> "kind") THEN neu[LEN(neu) - 1].mitNaechstem = TRUE
+            IF t.art = "kind" AND folgt = "kind" THEN
+                IF i + 2 >= LEN(r.teile) THEN
+                    neu[LEN(neu) - 1].mitNaechstem = TRUE
+                ELSEIF r.teile[i + 2].art <> "kind" THEN
+                    neu[LEN(neu) - 1].mitNaechstem = TRUE
+                END IF
+            END IF
         END IF
         DIM bl AS Block
         FOR EACH bl IN neu

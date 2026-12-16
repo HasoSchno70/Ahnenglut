@@ -15,12 +15,14 @@ CONST DRUCK_VORSCHAU_PX = 1100      ' so breit wird jede Seite gerechnet
 CONST DRUCK_RAND = 24               ' um die Seiten herum
 CONST DRUCK_LUECKE = 20             ' zwischen zwei Seiten
 CONST DRUCK_HOECHSTENS = 760        ' so breit wird eine Seite hoechstens gezeigt
-DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person", "chronik", "nachchronik", "forschung", "gedenktage", "poster"]
+DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person", "chronik", "nachchronik", "ortsfamilien", "forschung", "gedenktage", "poster"]
 
 DIM druckArt AS STRING = einstText$("drucken.art", "ahnen")
 IF ARRAY_INDEXOF(DRUCK_ARTEN, druckArt) < 0 THEN druckArt = "ahnen"
 DIM druckGen AS INTEGER = CLAMP(einstZahl("drucken.generationen", 5), 1, 12)
 DIM druckJahr AS INTEGER = 0         ' fuer die Gedenktage; 0 = dieses Jahr
+DIM druckOrt AS STRING = einstText$("drucken.ort", "")   ' fuers Ortsfamilienbuch; "" = der haeufigste
+DIM druckOrte AS ARRAY OF STRING     ' die Orte in der Auswahl
 DIM druckSatz AS Satz = NIL          ' der gesetzte Bericht
 DIM druckBericht AS Bericht = NIL
 DIM druckBilder AS ARRAY OF STRING   ' die Seiten der Vorschau
@@ -60,8 +62,8 @@ GTK_ADD(dLinksRoll, dLinks)
 GTK_ADD(druckInnen, dLinksRoll)
 
 GTK_ADD(dLinks, zwischentitel("Bericht"))
-DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt", "Chronik der Vorfahren", "Chronik der Nachfahren", "Forschungsliste", "Gedenktage im Jahr", "Poster vom Baum"])
-GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person · Chronik: die Familie erzählt, Generation für Generation, in ganzen Sätzen · Forschungsliste: was noch zu suchen ist, nach dem Ort · Gedenktage: Geburts-, Hochzeits- und Todestage eines Jahres, Monat für Monat · Poster: der Baum oder Fächer, wie er auf dem Tisch steht, auf A4 bis A0")
+DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt", "Chronik der Vorfahren", "Chronik der Nachfahren", "Ortsfamilienbuch", "Forschungsliste", "Gedenktage im Jahr", "Poster vom Baum"])
+GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person · Chronik: die Familie erzählt, Generation für Generation, in ganzen Sätzen · Ortsfamilienbuch: alle Familien eines Ortes, durchgezählt, mit Verweisen und Verzeichnissen · Forschungsliste: was noch zu suchen ist, nach dem Ort · Gedenktage: Geburts-, Hochzeits- und Todestage eines Jahres, Monat für Monat · Poster: der Baum oder Fächer, wie er auf dem Tisch steht, auf A4 bis A0")
 GTK_ADD(dLinks, dArt)
 DIM dFuer AS GTKWIDGET = GTK_LABEL("")
 GTK_SET_PROPERTY(dFuer, "xalign", 0.0)
@@ -90,6 +92,14 @@ DIM dJahr AS GTKWIDGET = GTK_SPINBUTTON(1500, 2300, 1)
 GTK_SET_PROPERTY(dJahr, "tooltip-text", "Für welches Jahr: wie lange es dann her ist")
 GTK_ADD(dJahrZeile, dJahr)
 GTK_ADD(dLinks, dJahrZeile)
+DIM dOrtZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+DIM dOrtL AS GTKWIDGET = GTK_LABEL("Ort")
+GTK_SET_PROPERTY(dOrtL, "xalign", 0.0)
+GTK_ADD(dOrtZeile, dOrtL, expand: TRUE)
+DIM dOrt AS GTKWIDGET = GTK_DROPDOWN([""])
+GTK_SET_PROPERTY(dOrt, "tooltip-text", "Für welchen Ort; in Klammern, wie oft er genannt ist. „Gotha, St. Margarethen“ gehört zu Gotha.")
+GTK_ADD(dOrtZeile, dOrt)
+GTK_ADD(dLinks, dOrtZeile)
 
 ' das Poster: welches Papier, und ob auf A4-Blaetter verteilt
 DIM dPosterZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
@@ -212,6 +222,7 @@ FUNCTION druckWahl() AS BerichtWahl
     w.stand = IIF(probe, "", datumAnzeige$(gedHeute$()))
     w.jahr = jetztJahr()
     w.kalenderJahr = IIF(druckJahr > 0, druckJahr, jetztJahr())
+    w.ort = druckOrtJetzt$()
     RETURN w
 END FUNCTION
 
@@ -233,25 +244,28 @@ SUB druckNeu()
     setzend = TRUE
     GTK_SET_SELECTED(dArt, ARRAY_INDEXOF(DRUCK_ARTEN, druckArt))
     DIM gt AS BOOLEAN = druckArt = "gedenktage"
-    ' Gedenktage brauchen wie die Forschungsliste keine Person
-    DIM fl AS BOOLEAN = druckArt = "forschung" OR gt
+    DIM ob AS BOOLEAN = druckArt = "ortsfamilien"
+    ' Gedenktage und Ortsfamilienbuch brauchen wie die Forschungsliste keine Person
+    DIM fl AS BOOLEAN = druckArt = "forschung" OR gt OR ob
+    GTK_SET_PROPERTY(dOrtZeile, "visible", ob)
+    IF ob THEN druckOrteFuellen()
     DIM po AS BOOLEAN = druckArt = "poster"
     GTK_SET_PROPERTY(dJahrZeile, "visible", gt)
     GTK_SET_VALUE(dJahr, IIF(druckJahr > 0, druckJahr, jetztJahr()))
     GTK_SET_PROPERTY(dGenZeile, "visible", druckArt <> "person" AND NOT fl AND NOT po)
-    GTK_SET_PROPERTY(dRegister, "visible", druckArt <> "person" AND NOT fl AND NOT po)
+    GTK_SET_PROPERTY(dRegister, "visible", druckArt <> "person" AND (NOT fl OR ob) AND NOT po)
     GTK_SET_PROPERTY(dZeit, "visible", druckArt = "chronik" OR druckArt = "nachchronik")
     GTK_SET_PROPERTY(dFuerHinweis, "visible", NOT fl)
     GTK_SET_PROPERTY(dFuerHinweis, "label", IIF(po, "Art und Generationen stellt man im Baum ein; die Bilder nach „Bilder im Baum“ im Menü.", "Eine andere Person: in der Liste oder im Baum wählen."))
-    GTK_SET_PROPERTY(dMit, "visible", NOT fl AND NOT po)
-    GTK_SET_PROPERTY(dQuellen, "visible", NOT fl AND NOT po)
-    GTK_SET_PROPERTY(dBilder, "visible", NOT fl AND NOT po)
+    GTK_SET_PROPERTY(dMit, "visible", (NOT fl OR ob) AND NOT po)
+    GTK_SET_PROPERTY(dQuellen, "visible", (NOT fl OR ob) AND NOT po)
+    GTK_SET_PROPERTY(dBilder, "visible", (NOT fl OR ob) AND NOT po)
     GTK_SET_PROPERTY(dPosterZeile, "visible", po)
     GTK_SET_PROPERTY(dTeilen, "visible", po)
     GTK_SET_PROPERTY(dTeilen, "sensitive", posterFormat <> "a4")
-    GTK_SET_PROPERTY(dLebende, "visible", NOT fl OR gt)
-    GTK_SET_PROPERTY(dSchutz, "visible", NOT fl OR gt)
-    GTK_SET_PROPERTY(dSchutzHinweis, "visible", NOT fl OR gt)
+    GTK_SET_PROPERTY(dLebende, "visible", NOT fl OR gt OR ob)
+    GTK_SET_PROPERTY(dSchutz, "visible", NOT fl OR gt OR ob)
+    GTK_SET_PROPERTY(dSchutzHinweis, "visible", NOT fl OR gt OR ob)
     ' ein Poster ist ein Bild, kein Text zum Weiterschreiben
     GTK_SET_PROPERTY(kDruckWord, "visible", NOT po)
     setzend = vorher
@@ -263,7 +277,7 @@ SUB druckNeu()
     alleDazu(druckWeg, druckBilder)
     druckBilder = []
     DIM p AS Person = personVon(b, wahlId)
-    GTK_SET_TEXT(dFuer, IIF(gt, "Ein Jahr Gedenktage, Monat für Monat: wer Geburtstag hat oder hätte, Hochzeitstage, Todestage.", IIF(fl, "Alle offenen Aufgaben, nach dem Ort geordnet – für den Weg ins Archiv.", IIF(p = NIL, "Noch ist niemand gewählt.", "Für " + nameMitGeburt$(p)))))
+    GTK_SET_TEXT(dFuer, IIF(gt, "Ein Jahr Gedenktage, Monat für Monat: wer Geburtstag hat oder hätte, Hochzeitstage, Todestage.", IIF(ob, "Alle Familien eines Ortes, nach dem Familiennamen durchgezählt – dazu Verzeichnisse der Namen, der anderen Orte und der Berufe.", IIF(fl, "Alle offenen Aufgaben, nach dem Ort geordnet – für den Weg ins Archiv.", IIF(p = NIL, "Noch ist niemand gewählt.", "Für " + nameMitGeburt$(p))))))
     schutzHinweisSetzen()
     GTK_SET_PROPERTY(kDruckLos, "sensitive", FALSE)
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", FALSE)
@@ -280,7 +294,7 @@ SUB druckNeu()
     END IF
     TRY
         ' die Forschungsliste ist fuer einen selbst: dort gilt der Schutz der Lebenden nicht
-        druckBericht = berichtBauen(IIF(fl AND NOT gt, b, weitergabeBaum()), druckWahl())
+        druckBericht = berichtBauen(IIF(druckArt = "forschung", b, weitergabeBaum()), druckWahl())
         druckSatz = berichtSetzen(druckBericht)
         druckVorschau()
     CATCH e
@@ -414,6 +428,37 @@ SUB druckerHolen()
     setzend = vorher
 END SUB
 
+' Der Ort des Ortsfamilienbuchs: der gewaehlte, wenn es ihn noch gibt, sonst der haeufigste
+FUNCTION druckOrtJetzt$() AS STRING
+    IF druckOrt <> "" THEN
+        DIM o AS Ort
+        FOR EACH o IN ofbOrte(b)
+            IF ofbSchluessel$(o.name) = ofbSchluessel$(druckOrt) THEN RETURN o.name
+        NEXT
+    END IF
+    RETURN ofbHaeufigster$(b)
+END FUNCTION
+
+' Die Orte in die Auswahl, der jetzige gewaehlt
+SUB druckOrteFuellen()
+    DIM vorher AS BOOLEAN = setzend
+    setzend = TRUE
+    DIM jetzt AS STRING = druckOrtJetzt$()
+    druckOrte = []
+    GTK_DROPDOWN_CLEAR(dOrt)
+    DIM wahl AS INTEGER = 0
+    DIM o AS Ort
+    FOR EACH o IN ofbOrte(b)
+        IF o.name = jetzt THEN wahl = LEN(druckOrte)
+        ARRAY_PUSH(druckOrte, o.name)
+        GTK_DROPDOWN_ADD(dOrt, o.name + " (" + STR$(o.anzahl) + ")")
+    NEXT
+    IF LEN(druckOrte) = 0 THEN GTK_DROPDOWN_ADD(dOrt, "Noch kein Ort eingetragen")
+    GTK_SET_SELECTED(dOrt, wahl)
+    GTK_SET_PROPERTY(dOrt, "sensitive", LEN(druckOrte) > 0)
+    setzend = vorher
+END SUB
+
 ' --- Drucken und als PDF ---
 
 FUNCTION druckDateiName$() AS STRING
@@ -422,6 +467,7 @@ FUNCTION druckDateiName$() AS STRING
     DIM p AS Person = personVon(b, wahlId)
     IF druckArt = "forschung" THEN RETURN "Forschungsliste.pdf"
     IF druckArt = "gedenktage" THEN RETURN "Gedenktage " + STR$(IIF(druckJahr > 0, druckJahr, jetztJahr())) + ".pdf"
+    IF druckArt = "ortsfamilien" THEN RETURN REGEX_REPLACE("Ortsfamilienbuch " + druckOrtJetzt$(), "[\\/:*?""<>|]", "") + ".pdf"
     DIM wort AS STRING = IIF(druckArt = "ahnen", "Ahnenliste", IIF(druckArt = "nachfahren", "Nachfahren", IIF(druckArt = "chronik", "Chronik der Vorfahren", IIF(druckArt = "nachchronik", "Chronik der Nachfahren", "Personenblatt"))))
     RETURN REGEX_REPLACE(wort + " " + vollerName$(p), "[\\/:*?""<>|]", "") + ".pdf"
 END FUNCTION
@@ -518,6 +564,7 @@ SUB druckWahlMerken()
     einstSetzenJa("drucken.register", GTK_GET_CHECKED(dRegister))
     einstSetzenJa("drucken.zeit", GTK_GET_CHECKED(dZeit))
     einstSetzen("drucken.papier", posterFormat)
+    einstSetzen("drucken.ort", druckOrt)
     einstSetzenJa("drucken.teilen", GTK_GET_CHECKED(dTeilen))
 END SUB
 
@@ -533,6 +580,7 @@ FUNCTION dWahlGeaendert(w AS GTKWIDGET) AS BOOLEAN
     IF setzend THEN RETURN FALSE
     druckGen = INT(GTK_GET_VALUE(dGen))
     IF druckArt = "gedenktage" THEN druckJahr = INT(GTK_GET_VALUE(dJahr))
+    IF druckArt = "ortsfamilien" AND LEN(druckOrte) > 0 THEN druckOrt = druckOrte[MAX(0, GTK_GET_SELECTED(dOrt))]
     posterFormat = POSTER_FORMATE[MAX(0, GTK_GET_SELECTED(dPapier))]
     druckWahlMerken()
     druckNachziehen()
@@ -548,6 +596,7 @@ END FUNCTION
 GTK_CONNECT(dArt, "changed", dArtGeaendert)
 GTK_CONNECT(dGen, "value-changed", dWahlGeaendert)
 GTK_CONNECT(dJahr, "value-changed", dWahlGeaendert)
+GTK_CONNECT(dOrt, "changed", dWahlGeaendert)
 GTK_CONNECT(dQuellen, "toggled", dWahlGeaendert)
 GTK_CONNECT(dBilder, "toggled", dWahlGeaendert)
 GTK_CONNECT(dRegister, "toggled", dWahlGeaendert)

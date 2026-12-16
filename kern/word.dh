@@ -226,6 +226,9 @@ FUNCTION wdTeile$(r AS Bericht, bau AS WordBau) AS STRING
                 FOR EACH z IN t.zeilen
                     ARRAY_PUSH(aus, wdAbsatz$("PartnerText", wdEinzug$(px), wdLauf$(z)))
                 NEXT
+            CASE "kind"
+                DIM kx AS FLOAT = IIF(MAPHAS(nameX, STR$(t.einzug)), nameX[STR$(t.einzug)], wdGeneration(t) + NR_BREIT) + 4
+                ARRAY_PUSH(aus, wdAbsatz$("PartnerText", "<w:tabs><w:tab w:val='left' w:pos='" + wdTwips$(kx + KIND_NR) + "'/></w:tabs>" + wdEinzug$(kx + KIND_NR, KIND_NR), wdLauf$(t.nr) + wdTab$() + wdLauf$(t.name)))
             CASE "daten"
                 DIM dplatz AS INTEGER = wdBild(bau, t.bild)
                 DIM k AS INTEGER

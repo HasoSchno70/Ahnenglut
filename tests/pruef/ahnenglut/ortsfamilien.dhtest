@@ -1,0 +1,346 @@
+' Das Ortsfamilienbuch: alle Familien eines Ortes, durchgezaehlt, mit
+' Verweisen und Verzeichnissen (kern/ortsfamilien.dh)
+
+=== gotha aus der beispielfamilie
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("ortsfamilien", "")
+w.ort = "Gotha"
+w.bilder = FALSE
+PRINT berichtText$(berichtBauen(b, w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Ortsfamilienbuch Gotha
+## 5 Familien · 1865 – 2019
+Alle Familien, die in Gotha geheiratet, Kinder taufen lassen oder dort gelebt haben – nach dem Familiennamen des Mannes, Frauen unter ihrem Geburtsnamen. Eine Zahl in Klammern führt zur Familie der Eltern oder zur eigenen Familie eines Kindes.
+1  Brenner, Friedrich Wilhelm
+    * 12.03.1898 Gotha
+    † vor 1945
+    Beruf: Bäcker
+    Sohn von Johann Georg Brenner und Christiane Sauer (4)
+    (Geburt: Standesamt Gotha, Geburtsregister, Geburtsregister 1898, Nr. 212)
+  ⚭ 1925 Gotha Möller, Anna
+      * um 1900 Waltershausen
+      † 1971 Gotha
+      Tochter von Heinrich Möller und Luise Fischer
+      (Geburt: Ev. Kirchenbuch Waltershausen, Taufen 1890-1910, Taufen 1900, S. 112, Nr. 7)
+      1. Walter * 09.07.1929 Gotha · ⚭ 1954 Gotha Erika Schulz (5)
+2  Brenner, Georg Adam – 1. Ehe · siehe auch 3
+    * 1832 Friedrichroda
+    † 1901 Gotha
+    Beruf: Bäcker
+  ⚭ 1862 Friedrichroda Hartung, Maria Elisabeth
+      * 1838
+      † 1880 Gotha
+      1. Johann Georg * 05.05.1865 Gotha · ⚭ 1893 Gotha Christiane Sauer (4)
+3  Brenner, Georg Adam – 2. Ehe · siehe auch 2
+    * 1832 Friedrichroda
+    † 1901 Gotha
+    Beruf: Bäcker
+  ⚭ 1882 Gotha Kirchner, Dorothea
+      * um 1850
+      1. Karl * 1884 Gotha
+4  Brenner, Johann Georg
+    * 05.05.1865 Gotha
+    ≈ 14.05.1865 Gotha, St. Margarethen
+    † 1930 Gotha
+    Beruf: Bäckermeister
+    Konfirmation: 1879, Gotha, St. Margarethen
+    Sohn von Georg Adam Brenner und Maria Elisabeth Hartung (2)
+  ⚭ 1893 Gotha Sauer, Christiane
+      * 1869
+      † 1941
+      1. Friedrich Wilhelm * 12.03.1898 Gotha · ⚭ 1925 Gotha Anna Brenner geb. Möller (1)
+5  Brenner, Walter
+    * 09.07.1929 Gotha
+    † 21.11.2004 Gotha
+    □ 26.11.2004 Gotha, Hauptfriedhof
+    Beruf: Schlosser
+    Sohn von Friedrich Wilhelm Brenner und Anna Brenner geb. Möller (1)
+  ⚭ 1954 Gotha Schulz, Erika
+      * 03.04.1932 Ohrdruf
+      † 12.01.2019 Gotha
+      Tochter von Otto Schulz und Martha Schulz geb. Lange
+      1. Karin * 15.08.1955 Gotha
+      2. Thomas * 02.02.1958 Gotha, ≈ 23.02.1958 Gotha, St. Margarethen · ⚭ 06.06.1984 Erfurt Sabine Kühn
+== Namensverzeichnis
+(Frauen unter ihrem Geburtsnamen. In Klammern: als Kind genannt.)
+Brenner, Friedrich Wilhelm (1898 – vor 1945) … 1, (4)
+Brenner, Georg Adam (1832 – 1901) … 2, 3
+Brenner, Johann Georg (1865 – 1930) … (2), 4
+Brenner, Karin (* 1955) … (5)
+Brenner, Karl (* 1884) … (3)
+Brenner, Thomas (* 1958) … (5)
+Brenner, Walter (1929 – 2004) … (1), 5
+Hartung, Maria Elisabeth (1838 – 1880) … 2
+Kirchner, Dorothea (* ~1850) … 3
+Möller, Anna (~1900 – 1971) … 1
+Sauer, Christiane (1869 – 1941) … 4
+Schulz, Erika (1932 – 2019) … 5
+== Andere Orte
+Bremen … 3
+Friedrichroda … 2, 3
+Ohrdruf … 5
+Waltershausen … 1
+== Berufe
+Bäcker … 1, 2, 3
+Bäckermeister … 4
+Schlosser … 5
+
+=== orte und ihre schreibweisen
+IMPORT "ag.dh"
+DIM z AS STRING
+FOR EACH z IN ["Gotha", "Gotha, St. Margarethen", "gotha ,Hauptfriedhof", "Bad Tabarz", "Ilmenau / Thür.", "Sankt Gallen, Schweiz", ", nur Zusatz", ""]
+    PRINT "["; z; "] -> ["; ofbSchluessel$(z); "]"
+NEXT
+DIM b AS Stammbaum = beispiel()
+DIM o AS Ort
+FOR EACH o IN ofbOrte(b)
+    PRINT o.name; " "; o.anzahl; " | ";
+NEXT
+PRINT
+PRINT "am häufigsten: "; ofbHaeufigster$(b); " | leer: ["; ofbHaeufigster$(neuerStammbaum()); "]"
+' die haeufigste Schreibweise gibt den Namen, auch wenn sie spaeter kommt
+DIM c AS Stammbaum = neuerStammbaum()
+DIM i AS INTEGER
+FOR i = 1 TO 3
+    DIM p AS Person = personAnlegen(c, "P" + STR$(i), "Ort", "M")
+    ereignisSetzen(p.ereignisse, "BIRT", "ort", IIF(i = 1, "ARNSTADT", "Arnstadt, Thüringen"))
+NEXT
+FOR EACH o IN ofbOrte(c)
+    PRINT o.name; " "; o.anzahl
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+[Gotha] -> [gotha]
+[Gotha, St. Margarethen] -> [gotha]
+[gotha ,Hauptfriedhof] -> [gotha]
+[Bad Tabarz] -> [badtabarz]
+[Ilmenau / Thür.] -> [ilmenauthuer]
+[Sankt Gallen, Schweiz] -> [sanktgallen]
+[, nur Zusatz] -> []
+[] -> []
+Arnstadt 5 | Bremen 1 | Erfurt 6 | Friedrichroda 2 | Gotha 20 | Ilmenau 2 | Jena 3 | Ohrdruf 2 | Waltershausen 1 | Weimar 1 | 
+am häufigsten: Gotha | leer: []
+Arnstadt 3
+
+=== wer ins buch gehoert
+IMPORT "ag.dh"
+FUNCTION allein(b AS Stammbaum, p AS Person) AS Familie
+    DIM f AS Familie = familieAnlegen(b)
+    partnerSetzen(b, f, p)
+    RETURN f
+END FUNCTION
+DIM b AS Stammbaum = neuerStammbaum()
+' A: in Erfurt verheiratet, ein Kind in Dorf getauft -> drin
+DIM a1 AS Person = personAnlegen(b, "Adam", "Acker", "M")
+DIM a2 AS Person = personAnlegen(b, "Anna", "Acker", "F")
+a2.geboren = "Zahn"
+DIM fa AS Familie = paarVerbinden(b, a1, a2)
+ereignisSetzen(fa.ereignisse, "MARR", "ort", "Erfurt")
+ereignisSetzen(fa.ereignisse, "MARR", "datum", "1880")
+DIM ak AS Person = personAnlegen(b, "Alma", "Acker", "F")
+ereignisSetzen(ak.ereignisse, "CHR", "ort", "Dorf, Kirche")
+ereignisSetzen(ak.ereignisse, "CHR", "datum", "3 MAR 1882")
+kindDazu(b, fa, ak)
+' B: der Mann ist in Dorf nur geboren -> nicht drin (er steht bei seinen Eltern)
+DIM b1 AS Person = personAnlegen(b, "Bernd", "Bauer", "M")
+ereignisSetzen(b1.ereignisse, "BIRT", "ort", "Dorf")
+DIM b2 AS Person = personAnlegen(b, "Berta", "Bauer", "F")
+DIM fb AS Familie = paarVerbinden(b, b1, b2)
+' C: die Frau ist in Dorf gestorben -> drin
+DIM c1 AS Person = personAnlegen(b, "Carl", "Christ", "M")
+DIM c2 AS Person = personAnlegen(b, "Clara", "Christ", "F")
+ereignisSetzen(c2.ereignisse, "DEAT", "ort", "Dorf")
+DIM fc AS Familie = paarVerbinden(b, c1, c2)
+' D: ein Kind starb in Dorf, mit eigener Familie -> nicht drin
+DIM d1 AS Person = personAnlegen(b, "Dieter", "Dorn", "M")
+DIM fd AS Familie = allein(b, d1)
+DIM dk AS Person = personAnlegen(b, "Dora", "Dorn", "F")
+ereignisSetzen(dk.ereignisse, "DEAT", "ort", "Dorf")
+kindDazu(b, fd, dk)
+DIM fd2 AS Familie = paarVerbinden(b, personAnlegen(b, "Egon", "Eck", "M"), dk)
+' E: ein Kind starb in Dorf, ledig -> drin
+DIM e1 AS Person = personAnlegen(b, "Emil", "Ernst", "M")
+DIM fe AS Familie = allein(b, e1)
+ereignisSetzen(fe.ereignisse, "MARR", "datum", "1890")
+DIM ek AS Person = personAnlegen(b, "Ella", "Ernst", "F")
+ereignisSetzen(ek.ereignisse, "BURI", "ort", "Dorf")
+kindDazu(b, fe, ek)
+' F: nur eine Frau, ein Kind in Dorf geboren -> drin, unter ihrem Geburtsnamen
+DIM f2 AS Person = personAnlegen(b, "Frieda", "Fink", "F")
+f2.geboren = "Aal"
+DIM ff AS Familie = allein(b, f2)
+DIM fk AS Person = personAnlegen(b, "Fritz", "Aal", "M")
+ereignisSetzen(fk.ereignisse, "BIRT", "ort", "Dorf")
+kindDazu(b, ff, fk)
+' G: in Dorf genannt, ohne Familie
+DIM g1 AS Person = personAnlegen(b, "Gustav", "Gast", "M")
+ereignisSetzen(g1.ereignisse, "RESI", "ort", "Dorf")
+' H: zwei Ehen, beide in Dorf
+DIM h1 AS Person = personAnlegen(b, "Hans", "Huber", "M")
+DIM fh1 AS Familie = paarVerbinden(b, h1, personAnlegen(b, "Hanna", "Huber", "F"))
+ereignisSetzen(fh1.ereignisse, "MARR", "ort", "Dorf")
+ereignisSetzen(fh1.ereignisse, "MARR", "datum", "1900")
+DIM fh2 AS Familie = paarVerbinden(b, h1, personAnlegen(b, "Helga", "Huber", "F"))
+ereignisSetzen(fh2.ereignisse, "MARR", "ort", "Dorf")
+ereignisSetzen(fh2.ereignisse, "MARR", "datum", "1910")
+DIM f AS Familie
+FOR EACH f IN b.familien
+    PRINT f.id; " "; vollerName$(personVon(b, f.mann)); " / "; vollerName$(personVon(b, f.frau)); ": "; ofbFamilieImOrt(b, f, ofbSchluessel$("Dorf"))
+NEXT
+DIM w AS BerichtWahl = NEW BerichtWahl("ortsfamilien", "")
+w.ort = "Dorf"
+PRINT berichtText$(berichtBauen(b, w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+F1 Adam Acker / Anna Acker: TRUE
+F2 Bernd Bauer / Berta Bauer: FALSE
+F3 Carl Christ / Clara Christ: TRUE
+F4 Dieter Dorn / : FALSE
+F5 Egon Eck / Dora Dorn: TRUE
+F6 Emil Ernst / : TRUE
+F7  / Frieda Fink: TRUE
+F8 Hans Huber / Hanna Huber: TRUE
+F9 Hans Huber / Helga Huber: TRUE
+# Ortsfamilienbuch Dorf
+## 7 Familien · 2 weitere Personen · 1882 – 1910
+Alle Familien, die in Dorf geheiratet, Kinder taufen lassen oder dort gelebt haben – nach dem Familiennamen des Mannes, Frauen unter ihrem Geburtsnamen. Eine Zahl in Klammern führt zur Familie der Eltern oder zur eigenen Familie eines Kindes.
+1  Aal, Frieda
+      1. Fritz * Dorf
+2  Acker, Adam
+  ⚭ 1880 Erfurt Zahn, Anna
+      1. Alma ≈ 03.03.1882 Dorf, Kirche
+3  Christ, Carl
+  ⚭ Christ, Clara
+      † Dorf
+4  Eck, Egon
+  ⚭ Dorn, Dora
+      † Dorf
+      Tochter von Dieter Dorn
+5  Ernst, Emil
+    ⚭ 1890
+      1. Ella □ Dorf
+6  Huber, Hans – 1. Ehe · siehe auch 7
+  ⚭ 1900 Dorf Huber, Hanna
+7  Huber, Hans – 2. Ehe · siehe auch 6
+  ⚭ 1910 Dorf Huber, Helga
+== Weitere Personen
+(Im Ort genannt, aber in keiner der Familien oben.)
+8  Bauer, Bernd
+    * Dorf
+9  Gast, Gustav
+    Wohnort: Dorf
+== Namensverzeichnis
+(Frauen unter ihrem Geburtsnamen. In Klammern: als Kind genannt.)
+Aal, Frieda … 1
+Aal, Fritz … (1)
+Acker, Adam … 2
+Acker, Alma (* 1882) … (2)
+Bauer, Bernd … 8
+Christ, Carl … 3
+Christ, Clara … 3
+Dorn, Dora … 4
+Eck, Egon … 4
+Ernst, Ella … (5)
+Ernst, Emil … 5
+Gast, Gustav … 9
+Huber, Hanna … 6
+Huber, Hans … 6, 7
+Huber, Helga … 7
+Zahn, Anna … 2
+== Andere Orte
+Erfurt … 2
+
+=== ohne verzeichnis, ohne ort, ein leerer ort
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("ortsfamilien", "")
+w.bilder = FALSE
+w.quellen = FALSE
+w.register = FALSE
+DIM r AS Bericht = berichtBauen(b, w)
+PRINT "ohne Ort: "; r.titel; " | "; r.untertitel; " | "; r.kurz
+DIM t AS BerichtTeil
+DIM arten AS MAP OF INTEGER
+FOR EACH t IN r.teile
+    arten[t.art] = MAPGETOR(arten, t.art, 0) + 1
+NEXT
+DIM a AS STRING
+FOR EACH a IN ["absatz", "eintrag", "partner", "kind", "ueber", "register", "text"]
+    PRINT "  "; a; " "; MAPGETOR(arten, a, 0)
+NEXT
+PRINT "Belege: "; INSTR(berichtText$(r), "Geburtsregister") >= 0
+w.ort = "Atlantis"
+r = berichtBauen(b, w)
+PRINT r.titel; " | "; r.untertitel; " | "; r.teile[0].name
+DIM leer AS BerichtWahl = NEW BerichtWahl("ortsfamilien", "")
+TRY
+    berichtBauen(neuerStammbaum(), leer)
+CATCH e
+    PRINT "leerer Stammbaum: "; e
+END TRY
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+ohne Ort: Ortsfamilienbuch Gotha | 5 Familien · 1865 – 2019 | Ortsfamilienbuch Gotha
+  absatz 1
+  eintrag 5
+  partner 5
+  kind 6
+  ueber 0
+  register 0
+  text 0
+Belege: FALSE
+Ortsfamilienbuch Atlantis | 0 Familien | Für Atlantis steht nichts im Stammbaum – oder nur Lebende, deren Daten geschützt sind.
+leerer Stammbaum: Für ein Ortsfamilienbuch braucht es einen Ort
+
+=== die kinder bleiben beim paar
+IMPORT "ag.dh"
+' vorneweg 0 bis 40 Zeilen Text, so faellt der Umbruch jedes Mal woanders hin:
+' nie steht das erste Kind getrennt vom Paar, nie das letzte allein oben
+DIM verstoesse AS INTEGER = 0
+DIM getrennt AS INTEGER = 0
+DIM n AS INTEGER
+FOR n = 0 TO 40
+    DIM r AS Bericht = NEW Bericht()
+    r.titel = "Probe"
+    r.untertitel = "Umbruch"
+    DIM i AS INTEGER
+    FOR i = 1 TO 38 + n
+        teil(r, "absatz", "Zeile " + STR$(i))
+    NEXT
+    DIM e AS BerichtTeil = teil(r, "eintrag", "Brenner, Walter")
+    e.nr = "1"
+    e.zeilen = ["* 1929 Gotha"]
+    DIM pt AS BerichtTeil = teil(r, "partner", "Schulz, Erika")
+    pt.zusatz = "1954 Gotha"
+    DIM erstesKind AS INTEGER = LEN(r.teile)
+    FOR i = 1 TO 3
+        DIM k AS BerichtTeil = teil(r, "kind", "Kind " + STR$(i) + " * 1955 Gotha")
+        k.nr = STR$(i) + "."
+    NEXT
+    DIM s AS Satz = berichtSetzen(r)
+    DIM seiteVon AS MAP OF INTEGER
+    DIM st AS Stueck
+    FOR EACH st IN s.stuecke
+        IF st.teil >= 0 AND NOT MAPHAS(seiteVon, STR$(st.teil)) THEN seiteVon[STR$(st.teil)] = st.seite
+    NEXT
+    IF seiteVon[STR$(erstesKind - 1)] <> seiteVon[STR$(erstesKind)] THEN verstoesse = verstoesse + 1
+    IF seiteVon[STR$(erstesKind + 2)] <> seiteVon[STR$(erstesKind + 1)] THEN verstoesse = verstoesse + 1
+    IF seiteVon[STR$(erstesKind - 1)] <> seiteVon[STR$(erstesKind + 2)] THEN getrennt = getrennt + 1
+    satzFrei(s)
+NEXT
+PRINT "Verstöße: "; verstoesse; ", über zwei Seiten verteilt: "; getrennt > 0
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Verstöße: 0, über zwei Seiten verteilt: TRUE

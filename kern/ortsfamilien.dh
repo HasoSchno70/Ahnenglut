@@ -1,0 +1,437 @@
+' Ahnenglut -- Ortsfamilienbuch
+'
+' Alle Familien eines Ortes, nach dem Familiennamen des Mannes geordnet und
+' durchgezaehlt, wie in den gedruckten Ortsfamilienbuechern der Vereine:
+' Mann und Frau mit ihren Daten und Eltern, die Heirat, die Kinder. Eine
+' Nummer in Klammern fuehrt zur Familie der Eltern (hinter "Sohn von ...")
+' oder zur eigenen Familie eines Kindes (hinter seiner Heirat).
+'
+' Eine Familie gehoert ins Buch, wenn sie im Ort geheiratet hat, ein Kind
+' dort geboren oder getauft ist oder Mann oder Frau dort gelebt haben oder
+' gestorben sind (ein Ereignis ausser Geburt und Taufe). Wer nur dort
+' geboren ist, steht bei seinen Eltern; ein Kind, das dort starb, holt
+' seine Eltern nur ins Buch, wenn es keine eigene Familie hatte (sonst
+' steht es mit ihr da). Wer im Ort genannt ist und
+' in keiner dieser Familien steht, kommt am Ende unter "Weitere Personen".
+'
+' Ein Ort ist alles bis zum ersten Komma, ohne Satzzeichen und Gross/klein:
+' "Gotha", "Gotha, St. Margarethen" und "gotha" sind ein Ort.
+'
+' Ohne Oberflaeche; braucht bericht, orte, stammbaum, datum.
+
+' Der Schluessel eines Ortes: "Gotha, Hauptfriedhof" -> "gotha"
+FUNCTION ofbSchluessel$(ort AS STRING) AS STRING
+    DIM k AS INTEGER = INSTR(ort, ",")
+    RETURN ortKern$(IIF(k >= 0, LEFT$(ort, MAX(0, k)), ort))
+END FUNCTION
+
+' Liegt das Ereignis im Ort?
+FUNCTION ofbImOrt(e AS Ereignis, schluessel AS STRING) AS BOOLEAN
+    RETURN e.ort <> "" AND ofbSchluessel$(e.ort) = schluessel
+END FUNCTION
+
+' Die Orte fuer ein Ortsfamilienbuch: je Ort die haeufigste Schreibweise
+' (bis zum Komma) und wie viele Ereignisse dort sind; nach dem Namen
+FUNCTION ofbOrte(b AS Stammbaum) AS ARRAY OF Ort
+    DIM zahl AS MAP OF INTEGER          ' Schluessel -> Ereignisse
+    DIM bester AS MAP OF STRING         ' Schluessel -> Schreibweise
+    DIM besterZahl AS MAP OF INTEGER
+    DIM o AS Ort
+    FOR EACH o IN orteListe(b)
+        DIM k AS STRING = ofbSchluessel$(o.name)
+        IF k = "" THEN CONTINUE
+        DIM kurz AS STRING = TRIM$(SPLIT$(o.name, ",")[0])
+        zahl[k] = MAPGETOR(zahl, k, 0) + o.anzahl
+        ' dieselbe Schreibweise kann mit verschiedenen Zusaetzen kommen
+        DIM sk AS STRING = k + CHR$(SORT_FUGE) + kurz
+        besterZahl[sk] = MAPGETOR(besterZahl, sk, 0) + o.anzahl
+        IF NOT MAPHAS(bester, k) THEN
+            bester[k] = kurz
+        ELSEIF besterZahl[sk] > besterZahl[k + CHR$(SORT_FUGE) + bester[k]] THEN
+            bester[k] = kurz
+        END IF
+    NEXT
+    DIM schluessel AS ARRAY OF STRING
+    DIM s AS STRING
+    FOR EACH s IN MAPKEYS(bester)
+        ARRAY_PUSH(schluessel, sortierText$(bester[s]) + CHR$(SORT_FUGE) + s)
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Ort
+    FOR EACH s IN schluessel
+        DIM t AS ARRAY OF STRING = SPLIT$(s, CHR$(SORT_FUGE))
+        DIM ort AS Ort = NEW Ort(bester[t[LEN(t) - 1]])
+        ort.anzahl = zahl[t[LEN(t) - 1]]
+        ARRAY_PUSH(aus, ort)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Der Ort mit den meisten Ereignissen ("" = keiner)
+FUNCTION ofbHaeufigster$(b AS Stammbaum) AS STRING
+    DIM aus AS STRING = ""
+    DIM n AS INTEGER = 0
+    DIM o AS Ort
+    FOR EACH o IN ofbOrte(b)
+        IF o.anzahl > n THEN
+            n = o.anzahl
+            aus = o.name
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Hat die Person ein Ereignis im Ort (ohne die genannten Arten)?
+FUNCTION ofbPersonImOrt(p AS Person, schluessel AS STRING, ohne AS ARRAY OF STRING) AS BOOLEAN
+    IF p = NIL THEN RETURN FALSE
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        IF ARRAY_INDEXOF(ohne, e.art) >= 0 THEN CONTINUE
+        IF ofbImOrt(e, schluessel) THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Gehoert die Familie ins Buch des Ortes?
+FUNCTION ofbFamilieImOrt(b AS Stammbaum, f AS Familie, schluessel AS STRING) AS BOOLEAN
+    DIM e AS Ereignis
+    FOR EACH e IN f.ereignisse
+        IF ofbImOrt(e, schluessel) THEN RETURN TRUE
+    NEXT
+    DIM nurGeboren AS ARRAY OF STRING = ["BIRT", "CHR", "BAPM"]
+    DIM c AS Person
+    FOR EACH c IN kinderVon(b, f)
+        DIM e2 AS Ereignis
+        FOR EACH e2 IN c.ereignisse
+            IF NOT ofbImOrt(e2, schluessel) THEN CONTINUE
+            IF ARRAY_INDEXOF(nurGeboren, e2.art) >= 0 THEN RETURN TRUE
+            IF LEN(c.eigeneFam) = 0 AND (e2.art = "DEAT" OR e2.art = "BURI") THEN RETURN TRUE
+        NEXT
+    NEXT
+    RETURN ofbPersonImOrt(personVon(b, f.mann), schluessel, nurGeboren) OR ofbPersonImOrt(personVon(b, f.frau), schluessel, nurGeboren)
+END FUNCTION
+
+' Der Name, unter dem eine Frau im Buch steht: ihr Geburtsname
+FUNCTION ofbName$(p AS Person) AS STRING
+    IF p = NIL THEN RETURN "(unbekannt)"
+    IF p.geschlecht = "F" AND p.geboren <> "" THEN
+        IF p.vornamen = "" THEN RETURN p.geboren
+        RETURN p.geboren + ", " + p.vornamen
+    END IF
+    RETURN listenName$(p)
+END FUNCTION
+
+' Wonach die Familie im Buch steht: Name des Mannes (sonst der Frau), dann
+' Vorname, dann das erste Datum der Familie
+FUNCTION ofbSortierung$(b AS Stammbaum, f AS Familie) AS STRING
+    DIM v AS Person = personVon(b, f.mann)
+    IF v = NIL THEN v = personVon(b, f.frau)
+    DIM fu AS STRING = CHR$(SORT_FUGE)
+    DIM wann AS INTEGER = datumSchluessel(ereignisDatum$(f.ereignisse, "MARR"))
+    IF wann = 0 THEN
+        DIM c AS Person
+        FOR EACH c IN kinderVon(b, f)
+            DIM g AS INTEGER = datumSchluessel(ereignisDatum$(c.ereignisse, "BIRT"))
+            IF g = 0 THEN g = datumSchluessel(ereignisDatum$(c.ereignisse, "CHR"))
+            IF g > 0 AND (wann = 0 OR g < wann) THEN wann = g
+        NEXT
+    END IF
+    IF v = NIL THEN RETURN "~" + fu + fu + PADL$(STR$(wann), 8, "0") + fu + f.id
+    DIM nach AS STRING = IIF(v.geschlecht = "F" AND v.geboren <> "", v.geboren, v.nachname)
+    RETURN sortierText$(nach) + fu + sortierText$(v.vornamen) + fu + PADL$(STR$(datumSchluessel(ereignisDatum$(v.ereignisse, "BIRT"))), 8, "0") + fu + PADL$(STR$(wann), 8, "0") + fu + f.id
+END FUNCTION
+
+' Die Familien des Ortes in der Reihenfolge des Buches
+FUNCTION ofbFamilien(b AS Stammbaum, ort AS STRING) AS ARRAY OF Familie
+    DIM k AS STRING = ofbSchluessel$(ort)
+    DIM schluessel AS ARRAY OF STRING
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        IF ofbFamilieImOrt(b, f, k) THEN ARRAY_PUSH(schluessel, ofbSortierung$(b, f))
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Familie
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        DIM t AS ARRAY OF STRING = SPLIT$(s, CHR$(SORT_FUGE))
+        ARRAY_PUSH(aus, familieVon(b, t[LEN(t) - 1]))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' "Sohn von Heinrich Möller und Luise Fischer (12)"
+FUNCTION ofbEltern$(b AS Stammbaum, p AS Person, nr AS MAP OF INTEGER) AS STRING
+    DIM kv AS STRING = kindVon$(b, p)
+    IF kv = "" OR LEN(p.elternFam) = 0 THEN RETURN kv
+    IF MAPHAS(nr, p.elternFam[0]) THEN kv = kv + " (" + STR$(nr[p.elternFam[0]]) + ")"
+    RETURN kv
+END FUNCTION
+
+' Bei mehreren Ehen: "2. Ehe · siehe auch 2", "" = nur eine
+FUNCTION ofbEhen$(p AS Person, f AS Familie, nr AS MAP OF INTEGER) AS STRING
+    IF LEN(p.eigeneFam) < 2 THEN RETURN ""
+    DIM andere AS ARRAY OF STRING
+    DIM id AS STRING
+    FOR EACH id IN p.eigeneFam
+        IF id <> f.id AND MAPHAS(nr, id) THEN ARRAY_PUSH(andere, STR$(nr[id]))
+    NEXT
+    DIM welche AS INTEGER = ARRAY_INDEXOF(p.eigeneFam, f.id) + 1
+    RETURN STR$(welche) + ". Ehe" + IIF(LEN(andere) = 0, "", " · siehe auch " + JOIN$(andere, ", "))
+END FUNCTION
+
+' Alles zu Mann oder Frau: Lebensdaten, Beruf, was sonst im Ort geschah
+' ("Wohnort: 1920, Gotha"), Eltern
+FUNCTION ofbZeilen(b AS Stammbaum, p AS Person, nr AS MAP OF INTEGER, schluessel AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING = lebenszeilen(p)
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        IF e.art = "OCCU" OR ARRAY_INDEXOF(PERSON_EREIGNISSE, e.art) >= 0 OR NOT ofbImOrt(e, schluessel) THEN CONTINUE
+        ARRAY_PUSH(aus, ereignisTitel$(e) + ": " + ereignisAngaben$(e))
+    NEXT
+    DIM ev AS STRING = ofbEltern$(b, p, nr)
+    IF ev <> "" THEN ARRAY_PUSH(aus, ev)
+    RETURN aus
+END FUNCTION
+
+' Ein Kind in einer Zeile: "Thomas * 02.02.1958 Gotha · ⚭ 1984 Erfurt Sabine Kühn (5)";
+' hat es eine eigene Familie im Buch, steht dort der Rest, hier nur die Geburt
+FUNCTION ofbKind$(b AS Stammbaum, c AS Person, familienName AS STRING, nr AS MAP OF INTEGER) AS STRING
+    DIM name AS STRING = IIF(c.vornamen <> "" AND sortierText$(geburtsname$(c)) = sortierText$(familienName), c.vornamen, vollerName$(c))
+    DIM eigene AS BOOLEAN = FALSE
+    DIM fe AS Familie
+    FOR EACH fe IN eigeneFamilien(b, c)
+        IF MAPHAS(nr, fe.id) THEN eigene = TRUE
+    NEXT
+    DIM teile AS ARRAY OF STRING
+    DIM art AS STRING
+    FOR EACH art IN PERSON_EREIGNISSE
+        IF eigene AND LEN(teile) > 0 THEN EXIT FOR
+        IF eigene AND art <> "BIRT" AND art <> "CHR" THEN CONTINUE
+        DIM z AS STRING = ereignisZeile$(c.ereignisse, art)
+        IF z <> "" THEN ARRAY_PUSH(teile, z)
+    NEXT
+    DIM aus AS STRING = name + IIF(LEN(teile) = 0, "", " " + JOIN$(teile, ", "))
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, c)
+        DIM q AS Person = partnerIn(b, f, c)
+        DIM h AS STRING = heiratWann$(f)
+        DIM ehe AS STRING = "⚭" + IIF(h = "", "", " " + h) + IIF(q = NIL, "", " " + nameMitGeburt$(q))
+        IF MAPHAS(nr, f.id) THEN ehe = ehe + " (" + STR$(nr[f.id]) + ")"
+        aus = aus + " · " + ehe
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Jahre, aus denen das Buch berichtet: "1790 – 2012", "" = keine
+FUNCTION ofbJahre$(b AS Stammbaum, schluessel AS STRING) AS STRING
+    DIM von AS INTEGER = 0
+    DIM bis AS INTEGER = 0
+    DIM s AS OrtStelle
+    FOR EACH s IN alleStellen(b)
+        IF NOT ofbImOrt(s.ereignis, schluessel) THEN CONTINUE
+        DIM j AS INTEGER = datumJahr(s.ereignis.datum)
+        IF j <= 0 THEN CONTINUE
+        IF von = 0 OR j < von THEN von = j
+        IF j > bis THEN bis = j
+    NEXT
+    IF von = 0 THEN RETURN ""
+    IF von = bis THEN RETURN STR$(von)
+    RETURN STR$(von) + " – " + STR$(bis)
+END FUNCTION
+
+' Eine Nummer zu einer Liste "3, 7, (12)" dazu, ohne doppelte
+SUB ofbNummer(m AS MAP OF STRING, schluessel AS STRING, n AS STRING)
+    IF NOT MAPHAS(m, schluessel) THEN
+        m[schluessel] = n
+    ELSEIF ARRAY_INDEXOF(SPLIT$(m[schluessel], ", "), n) < 0 THEN
+        m[schluessel] = m[schluessel] + ", " + n
+    END IF
+END SUB
+
+FUNCTION ortsfamilienBericht(b AS Stammbaum, w AS BerichtWahl) AS Bericht
+    DIM ort AS STRING = w.ort
+    IF ort = "" THEN ort = ofbHaeufigster$(b)
+    IF ort = "" THEN THROW "Für ein Ortsfamilienbuch braucht es einen Ort"
+    DIM k AS STRING = ofbSchluessel$(ort)
+    DIM familien AS ARRAY OF Familie = ofbFamilien(b, ort)
+    DIM nr AS MAP OF INTEGER            ' Familie -> ihre Nummer im Buch
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(familien) - 1
+        nr[familien[i].id] = i + 1
+    NEXT
+    ' wer in einer Familie des Buches steht
+    DIM drin AS MAP OF BOOLEAN
+    DIM f AS Familie
+    FOR EACH f IN familien
+        IF f.mann <> "" THEN drin[f.mann] = TRUE
+        IF f.frau <> "" THEN drin[f.frau] = TRUE
+        DIM c0 AS Person
+        FOR EACH c0 IN kinderVon(b, f)
+            drin[c0.id] = TRUE
+        NEXT
+    NEXT
+    DIM weitere AS ARRAY OF Person
+    DIM p AS Person
+    FOR EACH p IN personenSortiert(b)
+        IF NOT MAPHAS(drin, p.id) AND ofbPersonImOrt(p, k, []) THEN ARRAY_PUSH(weitere, p)
+    NEXT
+    DIM jahre AS STRING = ofbJahre$(b, k)
+    DIM r AS Bericht = berichtNeu("ortsfamilien", "Ortsfamilienbuch " + ort, anzahlWort$(LEN(familien), "Familie", "Familien") + IIF(LEN(weitere) = 0, "", " · " + anzahlWort$(LEN(weitere), "weitere Person", "weitere Personen")) + IIF(jahre = "", "", " · " + jahre), w)
+    r.kurz = "Ortsfamilienbuch " + ort
+    IF LEN(familien) = 0 AND LEN(weitere) = 0 THEN
+        teil(r, "absatz", "Für " + ort + " steht nichts im Stammbaum – oder nur Lebende, deren Daten geschützt sind.")
+        RETURN r
+    END IF
+    teil(r, "absatz", "Alle Familien, die in " + ort + " geheiratet, Kinder taufen lassen oder dort gelebt haben – nach dem Familiennamen des Mannes, Frauen unter ihrem Geburtsnamen. Eine Zahl in Klammern führt zur Familie der Eltern oder zur eigenen Familie eines Kindes.")
+    ' fuer die Verzeichnisse: Person -> Nummern, Ort -> Nummern, Beruf -> Nummern
+    DIM namen AS MAP OF STRING
+    DIM orte AS MAP OF STRING
+    DIM ortName AS MAP OF STRING
+    DIM berufe AS MAP OF STRING
+    DIM n AS INTEGER = 0
+    FOR EACH f IN familien
+        n = n + 1
+        DIM ns AS STRING = STR$(n)
+        DIM mann AS Person = personVon(b, f.mann)
+        DIM frau AS Person = personVon(b, f.frau)
+        DIM erster AS Person = IIF(mann <> NIL, mann, frau)
+        DIM zweiter AS Person = IIF(mann <> NIL, frau, NIL)
+        DIM t AS BerichtTeil = teil(r, "eintrag", ofbName$(erster))
+        t.nr = ns
+        IF erster <> NIL THEN
+            t.person = erster.id
+            t.zusatz = ofbEhen$(erster, f, nr)
+            t.zeilen = ofbZeilen(b, erster, nr, k)
+            IF w.quellen THEN t.klein = belegeAlsZeilen(b, erster)
+            t.bild = bildFuer$(b, erster, w)
+            ofbNummer(namen, erster.id, ns)
+        END IF
+        ' die Heirat steht beim Partner; ohne Partner als eigene Zeile
+        DIM h AS STRING = heiratWann$(f)
+        IF zweiter <> NIL THEN
+            DIM pt AS BerichtTeil = teil(r, "partner", ofbName$(zweiter))
+            pt.person = zweiter.id
+            pt.nr = ns
+            pt.zusatz = h
+            pt.zeilen = ofbZeilen(b, zweiter, nr, k)
+            IF w.quellen THEN
+                DIM bz AS STRING
+                FOR EACH bz IN belegeAlsZeilen(b, zweiter)
+                    ARRAY_PUSH(pt.zeilen, "(" + bz + ")")
+                NEXT
+            END IF
+            ofbNummer(namen, zweiter.id, ns)
+        ELSEIF h <> "" THEN
+            ARRAY_PUSH(t.zeilen, "⚭ " + h)
+        END IF
+        DIM familienName AS STRING = IIF(mann <> NIL, mann.nachname, IIF(frau <> NIL, geburtsname$(frau), ""))
+        DIM kinder AS ARRAY OF Person = kinderVon(b, f)
+        FOR i = 0 TO LEN(kinder) - 1
+            DIM kt AS BerichtTeil = teil(r, "kind", ofbKind$(b, kinder[i], familienName, nr))
+            kt.nr = STR$(i + 1) + "."
+            kt.person = kinder[i].id
+            ofbNummer(namen, kinder[i].id, "(" + ns + ")")
+        NEXT
+        ' Orte ausser dem eigenen, Berufe
+        DIM wer AS ARRAY OF Person
+        IF mann <> NIL THEN ARRAY_PUSH(wer, mann)
+        IF frau <> NIL THEN ARRAY_PUSH(wer, frau)
+        DIM c AS Person
+        FOR EACH c IN kinder
+            ARRAY_PUSH(wer, c)
+        NEXT
+        DIM alle AS ARRAY OF Ereignis
+        DIM e AS Ereignis
+        FOR EACH e IN f.ereignisse
+            ARRAY_PUSH(alle, e)
+        NEXT
+        FOR EACH c IN wer
+            FOR EACH e IN c.ereignisse
+                ARRAY_PUSH(alle, e)
+                IF e.art = "OCCU" AND TRIM$(e.wert) <> "" AND (c = mann OR c = frau) THEN ofbNummer(berufe, TRIM$(e.wert), ns)
+            NEXT
+        NEXT
+        FOR EACH e IN alle
+            IF e.ort = "" OR ofbImOrt(e, k) THEN CONTINUE
+            DIM ok AS STRING = ofbSchluessel$(e.ort)
+            IF ok = "" THEN CONTINUE
+            IF NOT MAPHAS(ortName, ok) THEN ortName[ok] = TRIM$(SPLIT$(e.ort, ",")[0])
+            ofbNummer(orte, ok, ns)
+        NEXT
+    NEXT
+    IF LEN(weitere) > 0 THEN
+        teil(r, "ueber", "Weitere Personen")
+        DIM wh AS BerichtTeil = teil(r, "text", "Im Ort genannt, aber in keiner der Familien oben.")
+        wh.zusatz = "klein"
+        FOR EACH p IN weitere
+            n = n + 1
+            DIM wt AS BerichtTeil = teil(r, "eintrag", ofbName$(p))
+            wt.nr = STR$(n)
+            wt.person = p.id
+            wt.zeilen = ofbZeilen(b, p, nr, k)
+            IF w.quellen THEN wt.klein = belegeAlsZeilen(b, p)
+            wt.bild = bildFuer$(b, p, w)
+            ofbNummer(namen, p.id, STR$(n))
+        NEXT
+    END IF
+    IF w.register THEN
+        teil(r, "ueber", "Namensverzeichnis")
+        DIM rh AS BerichtTeil = teil(r, "text", "Frauen unter ihrem Geburtsnamen. In Klammern: als Kind genannt.")
+        rh.zusatz = "klein"
+        FOR EACH p IN ofbNachName(b, namen)
+            DIM rt AS BerichtTeil = teil(r, "register", ofbName$(p))
+            rt.zusatz = lebensjahre$(p)
+            rt.nr = namen[p.id]
+            rt.person = p.id
+        NEXT
+        IF LEN(MAPKEYS(orte)) > 0 THEN
+            teil(r, "ueber", "Andere Orte")
+            DIM ol AS ARRAY OF STRING
+            DIM o AS STRING
+            FOR EACH o IN MAPKEYS(orte)
+                ARRAY_PUSH(ol, sortierText$(ortName[o]) + CHR$(SORT_FUGE) + o)
+            NEXT
+            SORT(ol)
+            FOR EACH o IN ol
+                DIM os AS ARRAY OF STRING = SPLIT$(o, CHR$(SORT_FUGE))
+                DIM ot AS BerichtTeil = teil(r, "register", ortName[os[LEN(os) - 1]])
+                ot.nr = orte[os[LEN(os) - 1]]
+            NEXT
+        END IF
+        IF LEN(MAPKEYS(berufe)) > 0 THEN
+            teil(r, "ueber", "Berufe")
+            DIM bl AS ARRAY OF STRING
+            DIM bk AS STRING
+            FOR EACH bk IN MAPKEYS(berufe)
+                ARRAY_PUSH(bl, sortierText$(bk) + CHR$(SORT_FUGE) + bk)
+            NEXT
+            SORT(bl)
+            FOR EACH bk IN bl
+                DIM bs AS ARRAY OF STRING = SPLIT$(bk, CHR$(SORT_FUGE))
+                DIM bt AS BerichtTeil = teil(r, "register", bs[LEN(bs) - 1])
+                bt.nr = berufe[bs[LEN(bs) - 1]]
+            NEXT
+        END IF
+    END IF
+    RETURN r
+END FUNCTION
+
+' Die Personen mit Nummern, nach dem Namen im Buch (Frauen: Geburtsname)
+FUNCTION ofbNachName(b AS Stammbaum, namen AS MAP OF STRING) AS ARRAY OF Person
+    DIM schluessel AS ARRAY OF STRING
+    DIM id AS STRING
+    FOR EACH id IN MAPKEYS(namen)
+        DIM p AS Person = personVon(b, id)
+        IF p = NIL THEN CONTINUE
+        DIM nach AS STRING = IIF(p.geschlecht = "F" AND p.geboren <> "", p.geboren, p.nachname)
+        ARRAY_PUSH(schluessel, sortierText$(nach) + CHR$(SORT_FUGE) + sortierText$(p.vornamen) + CHR$(SORT_FUGE) + PADL$(STR$(datumSchluessel(ereignisDatum$(p.ereignisse, "BIRT"))), 8, "0") + CHR$(SORT_FUGE) + id)
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Person
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        DIM t AS ARRAY OF STRING = SPLIT$(s, CHR$(SORT_FUGE))
+        ARRAY_PUSH(aus, personVon(b, t[LEN(t) - 1]))
+    NEXT
+    RETURN aus
+END FUNCTION
