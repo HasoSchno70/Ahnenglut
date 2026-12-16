@@ -51,6 +51,7 @@ IMPORT "kern/berichtsatz.dh"
 IMPORT "kern/verbinden.dh"
 IMPORT "kern/baumlage.dh"
 IMPORT "kern/zeitleiste.dh"
+IMPORT "kern/website.dh"
 IMPORT "kern/sicherung.dh"
 IMPORT "ansicht/stil.dh"
 
@@ -153,6 +154,7 @@ IMPORT "ansicht/fenster.dh"
 IMPORT "ansicht/baum.dh"
 IMPORT "ansicht/faecher.dh"
 IMPORT "ansicht/zeitleiste.dh"
+IMPORT "ansicht/website.dh"
 IMPORT "ansicht/liste.dh"
 IMPORT "ansicht/medien.dh"
 IMPORT "ansicht/person.dh"
@@ -583,6 +585,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             speichernUnter()
         CASE "weitergeben"
             weitergebenFragen()
+        CASE "website"
+            websiteFragen()
         CASE "beispiel"
             DIM bp AS STRING = beispielPfad$()
             IF bp = "" THEN

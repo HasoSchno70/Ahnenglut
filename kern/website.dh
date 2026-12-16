@@ -1,0 +1,475 @@
+' Ahnenglut -- der Stammbaum als kleine Website
+'
+' Ein Ordner zum Weitergeben, der in jedem Browser aufgeht, ohne Server und
+' ohne Netz: eine Startseite, ein Verzeichnis aller Namen, je Person eine
+' Seite mit Lebensdaten, Eltern, Ehen, Kindern, Geschwistern, ihren Ahnen,
+' Notizen, Quellen und Bildern -- jeder Name ist ein Verweis auf seine Seite.
+' Dazu auf Wunsch der Baum als Bild und die Daten als GEDCOM-Datei.
+'
+' Geschrieben wird, was man hineingibt: die Oberflaeche reicht die Kopie,
+' in der Lebende geschuetzt sind (kern/lebende.dh), nie den eigenen Stammbaum.
+'
+' Ohne Oberflaeche; braucht stammbaum, datum, text, ereignisse, quellen,
+' medien, verwandt und bericht.
+
+CONST WEB_ERKENNUNG = "Ahnenglut"       ' <meta name="generator">: der Ordner ist von uns
+
+CLASS Webwahl
+    DIM titel AS STRING             ' "Die Familie Brenner"
+    DIM stand AS STRING             ' "16.12.2026", unten auf jeder Seite
+    DIM quellen AS BOOLEAN          ' die Belege auf den Personenseiten
+    DIM notizen AS BOOLEAN
+    DIM ordner AS STRING            ' wo die Bilder des Stammbaums liegen
+    DIM baumBild AS STRING          ' Dateiname des Baums im Ordner, "" = keins
+    DIM gedcom AS STRING            ' Dateiname der GEDCOM-Datei, "" = keine
+    DIM hinweis AS STRING           ' "Bei 9 Personen, die vermutlich leben, …"
+    SUB Init(t AS STRING)
+        titel = t
+        quellen = TRUE
+        notizen = TRUE
+    END SUB
+END CLASS
+
+' Was geschrieben wird: Seiten (Name -> Inhalt) und Dateien zum Kopieren
+CLASS Webauftrag
+    DIM seiten AS MAP OF STRING
+    DIM namen AS ARRAY OF STRING    ' die Seiten in ihrer Reihenfolge
+    DIM kopieren AS MAP OF STRING   ' Ziel im Ordner -> Quelle
+    DIM bildVon AS MAP OF STRING    ' Medium -> Ziel im Ordner ("bilder/M1-anna.png")
+END CLASS
+
+' --- Worte und Namen ---------------------------------------------------------------
+
+' Text sicher in HTML
+FUNCTION html$(t AS STRING) AS STRING
+    DIM s AS STRING = REPLACE$(t, "&", "&amp;")
+    s = REPLACE$(s, "<", "&lt;")
+    s = REPLACE$(s, ">", "&gt;")
+    RETURN REPLACE$(s, CHR$(34), "&quot;")
+END FUNCTION
+
+' Nur Buchstaben, Ziffern und Striche: fuer Datei- und Ankernamen
+FUNCTION webName$(t AS STRING) AS STRING
+    DIM s AS STRING = sortierText$(t)
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s) - 1
+        DIM c AS STRING = MID$(s, i, 1)
+        IF INSTR("abcdefghijklmnopqrstuvwxyz0123456789", c) >= 0 THEN
+            aus = aus + c
+        ELSEIF RIGHT$(aus, 1) <> "-" AND aus <> "" THEN
+            aus = aus + "-"
+        END IF
+    NEXT
+    WHILE RIGHT$(aus, 1) = "-"
+        aus = LEFT$(aus, LEN(aus) - 1)
+    WEND
+    RETURN aus
+END FUNCTION
+
+FUNCTION seiteVon$(p AS Person) AS STRING
+    RETURN "person-" + webName$(p.id) + ".html"
+END FUNCTION
+
+' Ein Name als Verweis auf seine Seite, die Jahre klein dahinter
+FUNCTION personVerweis$(p AS Person) AS STRING
+    IF p = NIL THEN RETURN ""
+    DIM j AS STRING = lebensjahre$(p)
+    RETURN "<a href=" + CHR$(34) + seiteVon$(p) + CHR$(34) + ">" + html$(nameMitGeburt$(p)) + "</a>" + IIF(j = "", "", " <span class=" + CHR$(34) + "jahre" + CHR$(34) + ">" + html$(j) + "</span>")
+END FUNCTION
+
+' "Tochter von <a>Walter Brenner</a> und <a>Erika Schulz</a>"
+FUNCTION kindVonVerweis$(b AS Stammbaum, p AS Person) AS STRING
+    DIM v AS Person = vaterVon(b, p)
+    DIM m AS Person = mutterVon(b, p)
+    IF v = NIL AND m = NIL THEN RETURN ""
+    DIM wer AS STRING = nachGeschlecht$(p, "Sohn", "Tochter", "Kind")
+    IF v <> NIL AND m <> NIL THEN RETURN wer + " von " + personVerweis$(v) + " und " + personVerweis$(m)
+    RETURN wer + " von " + personVerweis$(IIF(v <> NIL, v, m))
+END FUNCTION
+
+FUNCTION zeile$(was AS STRING, wert AS STRING) AS STRING
+    IF TRIM$(wert) = "" THEN RETURN ""
+    RETURN "<tr><th>" + html$(was) + "</th><td>" + wert + "</td></tr>" + LF
+END FUNCTION
+
+FUNCTION tabelle$(zeilen AS STRING) AS STRING
+    IF zeilen = "" THEN RETURN ""
+    RETURN "<table class=" + CHR$(34) + "daten" + CHR$(34) + ">" + LF + zeilen + "</table>" + LF
+END FUNCTION
+
+FUNCTION abschnitt$(titel AS STRING, inhalt AS STRING) AS STRING
+    IF inhalt = "" THEN RETURN ""
+    RETURN "<section>" + LF + "<h2>" + titel + "</h2>" + LF + inhalt + "</section>" + LF
+END FUNCTION
+
+' Eine Notiz als Absaetze
+FUNCTION absaetze$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM a AS STRING
+    FOR EACH a IN SPLIT$(REPLACE$(TRIM$(t), CR, ""), LF + LF)
+        IF TRIM$(a) <> "" THEN aus = aus + "<p>" + REPLACE$(html$(TRIM$(a)), LF, "<br>") + "</p>" + LF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Der Rahmen jeder Seite ---------------------------------------------------------------
+
+FUNCTION seite$(w AS Webwahl, titel AS STRING, inhalt AS STRING) AS STRING
+    DIM q AS STRING = CHR$(34)
+    DIM s AS STRING = "<!DOCTYPE html>" + LF + "<html lang=" + q + "de" + q + ">" + LF + "<head>" + LF
+    s = s + "<meta charset=" + q + "utf-8" + q + ">" + LF
+    s = s + "<meta name=" + q + "viewport" + q + " content=" + q + "width=device-width, initial-scale=1" + q + ">" + LF
+    s = s + "<meta name=" + q + "generator" + q + " content=" + q + WEB_ERKENNUNG + q + ">" + LF
+    s = s + "<title>" + html$(titel) + IIF(titel = w.titel, "", " – " + html$(w.titel)) + "</title>" + LF
+    s = s + "<link rel=" + q + "stylesheet" + q + " href=" + q + "stil.css" + q + ">" + LF + "</head>" + LF + "<body>" + LF
+    s = s + "<header><a class=" + q + "marke" + q + " href=" + q + "index.html" + q + ">" + html$(w.titel) + "</a>"
+    s = s + "<nav><a href=" + q + "index.html" + q + ">Startseite</a><a href=" + q + "namen.html" + q + ">Alle Namen</a></nav></header>" + LF
+    s = s + "<main>" + LF + inhalt + "</main>" + LF
+    s = s + "<footer>Erstellt mit Ahnenglut" + IIF(w.stand = "", "", " · Stand " + html$(w.stand)) + "</footer>" + LF + "</body>" + LF + "</html>" + LF
+    RETURN s
+END FUNCTION
+
+' --- Die Seite einer Person -----------------------------------------------------------
+
+' Die Ahnen ueber einer Person: Eltern und Grosseltern, als kleine Tafel
+FUNCTION ahnentafel$(b AS Stammbaum, p AS Person) AS STRING
+    DIM v AS Person = vaterVon(b, p)
+    DIM m AS Person = mutterVon(b, p)
+    IF v = NIL AND m = NIL THEN RETURN ""
+    DIM q AS STRING = CHR$(34)
+    DIM s AS STRING = "<div class=" + q + "ahnen" + q + ">" + LF
+    DIM reihe AS ARRAY OF Person = [vaterVon(b, v), mutterVon(b, v), vaterVon(b, m), mutterVon(b, m)]
+    DIM wort AS ARRAY OF STRING = ["Großvater", "Großmutter", "Großvater", "Großmutter"]
+    DIM i AS INTEGER
+    FOR i = 0 TO 3
+        s = s + "<div class=" + q + "ahn g2" + q + "><small>" + wort[i] + "</small>" + IIF(reihe[i] = NIL, "<span class=" + q + "leer" + q + ">unbekannt</span>", personVerweis$(reihe[i])) + "</div>" + LF
+    NEXT
+    s = s + "<div class=" + q + "ahn g1 links" + q + "><small>Vater</small>" + IIF(v = NIL, "<span class=" + q + "leer" + q + ">unbekannt</span>", personVerweis$(v)) + "</div>" + LF
+    s = s + "<div class=" + q + "ahn g1 rechts" + q + "><small>Mutter</small>" + IIF(m = NIL, "<span class=" + q + "leer" + q + ">unbekannt</span>", personVerweis$(m)) + "</div>" + LF
+    s = s + "<div class=" + q + "ahn g0" + q + "><strong>" + html$(nameMitGeburt$(p)) + "</strong></div>" + LF
+    RETURN s + "</div>" + LF
+END FUNCTION
+
+FUNCTION personSeite$(b AS Stammbaum, p AS Person, w AS Webwahl, a AS Webauftrag) AS STRING
+    DIM q AS STRING = CHR$(34)
+    DIM s AS STRING = "<article class=" + q + "person" + q + ">" + LF
+    ' Kopf: Bild, Name, Jahre, was sie der Stammperson ist
+    DIM unter AS ARRAY OF STRING
+    DIM j AS STRING = lebensjahre$(p)
+    IF j <> "" THEN ARRAY_PUSH(unter, html$(j))
+    DIM stamm AS Person = personVon(b, b.stammperson)
+    IF stamm <> NIL AND stamm <> p THEN
+        DIM vw AS Verwandtschaft = verwandtschaft(b, stamm, p)
+        IF vw.text <> "nicht verwandt" THEN ARRAY_PUSH(unter, html$(vw.text) + " von " + personVerweis$(stamm))
+    END IF
+    DIM bid AS STRING = portraitId$(b, p)
+    s = s + "<div class=" + q + "kopf" + q + ">"
+    IF bid <> "" AND MAPHAS(a.bildVon, bid) THEN s = s + "<img class=" + q + "portrait" + q + " src=" + q + a.bildVon[bid] + q + " alt=" + q + html$(vollerName$(p)) + q + ">"
+    s = s + "<div><h1>" + html$(nameMitGeburt$(p)) + "</h1>"
+    IF LEN(unter) > 0 THEN s = s + "<p class=" + q + "unter" + q + ">" + JOIN$(unter, " · ") + "</p>"
+    s = s + "</div></div>" + LF
+
+    ' Lebensdaten
+    DIM z AS STRING = ""
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        DIM was AS STRING = wannWo$([e], e.art)
+        IF istMerkmal(e.art) THEN
+            was = einfach$(e.wert + IIF(was = "", "", " (" + was + ")"))
+        ELSEIF ARRAY_INDEXOF(KERN_EREIGNISSE, e.art) < 0 THEN
+            was = ereignisAngaben$(e)
+        END IF
+        DIM bt AS STRING = beteiligteText$(b, e)
+        z = z + zeile$(ereignisTitel$(e), html$(was) + IIF(bt = "", "", "<br><small>" + html$(bt) + "</small>"))
+    NEXT
+    z = z + zeile$("Alter", html$(alter$(ereignisDatum$(p.ereignisse, "BIRT"), ereignisDatum$(p.ereignisse, "DEAT"))))
+    s = s + abschnitt$("Lebensdaten", tabelle$(z))
+
+    ' Eltern und Ahnen
+    s = s + abschnitt$("Eltern und Großeltern", ahnentafel$(b, p))
+
+    ' Ehen und Kinder
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        DIM pa AS Person = partnerIn(b, f, p)
+        z = ""
+        IF pa <> NIL THEN
+            z = z + zeile$(nachGeschlecht$(pa, "Ehemann", "Ehefrau", "Partner"), personVerweis$(pa) + IIF(kindVonVerweis$(b, pa) = "", "", "<br><small>" + kindVonVerweis$(b, pa) + "</small>"))
+        END IF
+        z = z + zeile$("Heirat", html$(wannWo$(f.ereignisse, "MARR")))
+        DIM fe AS Ereignis
+        FOR EACH fe IN f.ereignisse
+            IF fe.art <> "MARR" AND fe.art <> "DIV" THEN z = z + zeile$(ereignisTitel$(fe), html$(ereignisAngaben$(fe)))
+        NEXT
+        IF ereignisVon(f.ereignisse, "DIV") <> NIL THEN z = z + zeile$("Scheidung", html$(IIF(wannWo$(f.ereignisse, "DIV") = "", "ja", wannWo$(f.ereignisse, "DIV"))))
+        DIM ks AS ARRAY OF Person = kinderVon(b, f)
+        IF LEN(ks) > 0 THEN
+            DIM kl AS STRING = "<ul>"
+            DIM k AS Person
+            FOR EACH k IN ks
+                kl = kl + "<li>" + personVerweis$(k) + "</li>"
+            NEXT
+            z = z + zeile$(IIF(LEN(ks) = 1, "Kind", "Kinder"), kl + "</ul>")
+        END IF
+        s = s + abschnitt$(IIF(pa = NIL, "Kinder", "Ehe mit " + html$(vollerName$(pa))), tabelle$(z))
+    NEXT
+
+    ' Geschwister
+    DIM gs AS ARRAY OF Person = geschwisterVon(b, p)
+    IF LEN(gs) > 0 THEN
+        DIM gl AS STRING = "<ul class=" + q + "liste" + q + ">"
+        DIM g AS Person
+        FOR EACH g IN gs
+            gl = gl + "<li>" + personVerweis$(g) + "</li>"
+        NEXT
+        s = s + abschnitt$("Geschwister", gl + "</ul>" + LF)
+    END IF
+
+    ' Pate und Zeuge
+    DIM bei AS ARRAY OF Teilnahme = beteiligtBei(b, p.id)
+    IF LEN(bei) > 0 THEN
+        DIM tl AS STRING = "<ul class=" + q + "liste" + q + ">"
+        DIM n AS Teilnahme
+        FOR EACH n IN bei
+            tl = tl + "<li>" + html$(teilnahmeText$(b, n)) + "</li>"
+        NEXT
+        s = s + abschnitt$("Pate und Zeuge", tl + "</ul>" + LF)
+    END IF
+
+    IF w.notizen THEN s = s + abschnitt$("Notiz", absaetze$(p.notiz))
+
+    IF w.quellen THEN
+        DIM ql AS STRING = ""
+        DIM bz AS STRING
+        FOR EACH bz IN belegeAlsZeilen(b, p)
+            DIM dp AS INTEGER = INSTR(bz, ": ")
+            ql = ql + zeile$(LEFT$(bz, dp), html$(MID$(bz, dp + 2)))
+        NEXT
+        s = s + abschnitt$("Quellen", tabelle$(ql))
+    END IF
+
+    ' Bilder und Dokumente, die mitkommen
+    DIM ms AS ARRAY OF Medium = medienVon(b, p.id)
+    DIM bl AS STRING = ""
+    DIM dl AS STRING = ""
+    DIM m AS Medium
+    FOR EACH m IN ms
+        IF NOT MAPHAS(a.bildVon, m.id) THEN CONTINUE
+        DIM ziel AS STRING = a.bildVon[m.id]
+        IF istBild(m) THEN
+            bl = bl + "<figure><a href=" + q + ziel + q + "><img src=" + q + ziel + q + " alt=" + q + html$(mediumName$(m)) + q + " loading=" + q + "lazy" + q + "></a><figcaption>" + html$(mediumName$(m)) + "</figcaption></figure>" + LF
+        ELSE
+            dl = dl + "<li><a href=" + q + ziel + q + ">" + html$(mediumName$(m)) + "</a></li>"
+        END IF
+    NEXT
+    IF bl <> "" THEN bl = "<div class=" + q + "bilder" + q + ">" + LF + bl + "</div>" + LF
+    IF dl <> "" THEN dl = "<ul class=" + q + "liste" + q + ">" + dl + "</ul>" + LF
+    s = s + abschnitt$("Bilder und Dokumente", bl + dl)
+    RETURN s + "</article>" + LF
+END FUNCTION
+
+' --- Alle Namen ------------------------------------------------------------------------
+
+' Die Personen nach Nachname, darin nach Vornamen und Geburt
+FUNCTION nachNamen(b AS Stammbaum) AS ARRAY OF Person
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(b.personen) - 1
+        DIM p AS Person = b.personen[i]
+        DIM nn AS STRING = IIF(p.nachname = "", "~", sortierText$(p.nachname))
+        ARRAY_PUSH(schluessel, nn + "|" + sortierText$(p.vornamen) + "|" + PADL$(STR$(datumSchluessel(ereignisDatum$(p.ereignisse, "BIRT"))), 8, "0") + "|" + PADL$(STR$(i), 6, "0"))
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Person
+    DIM s AS STRING
+    FOR EACH s IN schluessel
+        DIM t AS ARRAY OF STRING = SPLIT$(s, "|")
+        ARRAY_PUSH(aus, b.personen[INT(VAL(t[3]))])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION nachnameAnker$(p AS Person) AS STRING
+    IF p.nachname = "" THEN RETURN "n-ohne"
+    RETURN "n-" + webName$(p.nachname)
+END FUNCTION
+
+FUNCTION namenSeite$(b AS Stammbaum) AS STRING
+    DIM q AS STRING = CHR$(34)
+    DIM liste AS ARRAY OF Person = nachNamen(b)
+    ' die Buchstaben oben
+    DIM buchstaben AS ARRAY OF STRING
+    DIM p AS Person
+    FOR EACH p IN liste
+        DIM bu AS STRING = IIF(p.nachname = "", "–", UPPER$(LEFT$(sortierText$(p.nachname), 1)))
+        IF ARRAY_INDEXOF(buchstaben, bu) < 0 THEN ARRAY_PUSH(buchstaben, bu)
+    NEXT
+    DIM s AS STRING = "<h1>Alle Namen</h1>" + LF + "<p class=" + q + "unter" + q + ">" + STR$(LEN(liste)) + IIF(LEN(liste) = 1, " Person", " Personen") + "</p>" + LF
+    s = s + "<nav class=" + q + "abc" + q + ">"
+    DIM bu2 AS STRING
+    FOR EACH bu2 IN buchstaben
+        s = s + "<a href=" + q + "#b-" + IIF(bu2 = "–", "ohne", LOWER$(bu2)) + q + ">" + bu2 + "</a>"
+    NEXT
+    s = s + "</nav>" + LF
+    DIM name AS STRING = CHR$(1)
+    DIM buchstabe AS STRING = CHR$(1)
+    DIM offen AS BOOLEAN = FALSE
+    FOR EACH p IN liste
+        DIM bn AS STRING = IIF(p.nachname = "", "–", UPPER$(LEFT$(sortierText$(p.nachname), 1)))
+        IF sortierText$(p.nachname) <> name THEN
+            IF offen THEN s = s + "</ul></section>" + LF
+            name = sortierText$(p.nachname)
+            s = s + "<section id=" + q + nachnameAnker$(p) + q + ">"
+            IF bn <> buchstabe THEN
+                buchstabe = bn
+                s = s + "<span class=" + q + "buchstabe" + q + " id=" + q + "b-" + IIF(bn = "–", "ohne", LOWER$(bn)) + q + "></span>"
+            END IF
+            s = s + "<h2>" + IIF(p.nachname = "", "Ohne Nachnamen", html$(p.nachname)) + "</h2><ul class=" + q + "liste" + q + ">"
+            offen = TRUE
+        END IF
+        s = s + "<li>" + personVerweis$(p) + "</li>"
+    NEXT
+    IF offen THEN s = s + "</ul></section>" + LF
+    RETURN s
+END FUNCTION
+
+' --- Die Startseite ------------------------------------------------------------------------
+
+FUNCTION startSeite$(b AS Stammbaum, w AS Webwahl) AS STRING
+    DIM q AS STRING = CHR$(34)
+    DIM s AS STRING = "<h1>" + html$(w.titel) + "</h1>" + LF
+    s = s + "<p class=" + q + "unter" + q + ">" + STR$(LEN(b.personen)) + IIF(LEN(b.personen) = 1, " Person", " Personen") + " · " + STR$(LEN(b.familien)) + IIF(LEN(b.familien) = 1, " Familie", " Familien") + "</p>" + LF
+    DIM stamm AS Person = personVon(b, b.stammperson)
+    IF stamm <> NIL THEN s = s + "<p class=" + q + "einstieg" + q + ">Beginnen bei " + personVerweis$(stamm) + "</p>" + LF
+    IF w.baumBild <> "" THEN s = s + "<figure class=" + q + "baum" + q + "><a href=" + q + w.baumBild + q + "><img src=" + q + w.baumBild + q + " alt=" + q + "Der Stammbaum" + q + "></a><figcaption>Der Baum – zum Vergrößern anklicken</figcaption></figure>" + LF
+    ' die Familiennamen, die haeufigsten zuerst
+    DIM zahl AS MAP OF INTEGER
+    DIM zeig AS MAP OF STRING
+    DIM anker AS MAP OF STRING
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        IF p.nachname = "" THEN CONTINUE
+        DIM k AS STRING = sortierText$(p.nachname)
+        IF MAPHAS(zahl, k) THEN
+            zahl[k] = zahl[k] + 1
+        ELSE
+            zahl[k] = 1
+            zeig[k] = p.nachname
+            anker[k] = nachnameAnker$(p)
+        END IF
+    NEXT
+    IF LEN(MAP_KEYS(zahl)) > 0 THEN
+        DIM sk AS ARRAY OF STRING
+        DIM n AS STRING
+        FOR EACH n IN MAP_KEYS(zahl)
+            ARRAY_PUSH(sk, PADL$(STR$(10000 - zahl[n]), 5, "0") + "|" + n)
+        NEXT
+        SORT(sk)
+        s = s + "<section><h2>Familiennamen</h2><ul class=" + q + "namen" + q + ">"
+        DIM e AS STRING
+        FOR EACH e IN sk
+            DIM kn AS STRING = SPLIT$(e, "|")[1]
+            s = s + "<li><a href=" + q + "namen.html#" + anker[kn] + q + ">" + html$(zeig[kn]) + "</a> <span class=" + q + "jahre" + q + ">" + STR$(zahl[kn]) + "</span></li>"
+        NEXT
+        s = s + "</ul></section>" + LF
+    END IF
+    IF w.gedcom <> "" THEN s = s + "<section><h2>Die Daten</h2><p>Für Ahnenglut und andere Programme zur Familienforschung: <a href=" + q + w.gedcom + q + " download>" + html$(w.gedcom) + "</a> (GEDCOM)</p></section>" + LF
+    IF w.hinweis <> "" THEN s = s + "<p class=" + q + "hinweis" + q + ">" + html$(w.hinweis) + "</p>" + LF
+    RETURN s
+END FUNCTION
+
+' --- Das Aussehen ---------------------------------------------------------------------------
+
+FUNCTION webStil$() AS STRING
+    DIM c AS ARRAY OF STRING
+    ARRAY_PUSH(c, ":root{--grund:#d5e0e2;--seite:#fffdf8;--tinte:#2b2824;--leise:#6a6155;--linie:#dfd6c5;--glut:#a8410f;--rahmen:#1d3a46;--rahmentext:#f4ede0;--mann:#e8eef5;--frau:#f6e9ee}")
+    ARRAY_PUSH(c, "@media (prefers-color-scheme:dark){:root{--grund:#0f1a20;--seite:#1b272d;--tinte:#e2dccf;--leise:#9aa3a3;--linie:#2b3a41;--glut:#ff9a4d;--rahmen:#14222a;--rahmentext:#e6dfd2;--mann:#1f2f3b;--frau:#30252c}}")
+    ARRAY_PUSH(c, "*{box-sizing:border-box}")
+    ARRAY_PUSH(c, "body{margin:0;background:var(--grund);color:var(--tinte);font:16px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif}")
+    ARRAY_PUSH(c, "header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:12px 24px;background:var(--rahmen);color:var(--rahmentext)}")
+    ARRAY_PUSH(c, "header a{color:var(--rahmentext);text-decoration:none}")
+    ARRAY_PUSH(c, ".marke{font:600 20px Georgia,'Times New Roman',serif}")
+    ARRAY_PUSH(c, "header nav a{margin-left:20px;opacity:.85}header nav a:hover{opacity:1;text-decoration:underline}")
+    ARRAY_PUSH(c, "main{max-width:880px;margin:24px auto;padding:32px 40px;background:var(--seite);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12)}")
+    ARRAY_PUSH(c, "h1,h2{font-family:Georgia,'Times New Roman',serif;font-weight:normal;line-height:1.2}")
+    ARRAY_PUSH(c, "h1{font-size:34px;margin:0 0 4px}h2{font-size:22px;margin:32px 0 10px;padding-bottom:4px;border-bottom:1px solid var(--linie)}")
+    ARRAY_PUSH(c, "a{color:var(--glut)}a:hover{text-decoration-thickness:2px}")
+    ARRAY_PUSH(c, ".unter,.jahre,small,.leer{color:var(--leise)}.unter{margin:0 0 8px}.jahre{font-size:.9em}")
+    ARRAY_PUSH(c, ".kopf{display:flex;gap:24px;align-items:center}.portrait{width:120px;height:120px;object-fit:cover;border-radius:50%;border:3px solid var(--linie)}")
+    ARRAY_PUSH(c, "table.daten{border-collapse:collapse;width:100%}.daten th{text-align:left;font-weight:normal;color:var(--leise);width:30%;padding:5px 16px 5px 0;vertical-align:top}.daten td{padding:5px 0;vertical-align:top}.daten tr+tr{border-top:1px solid var(--linie)}")
+    ARRAY_PUSH(c, ".daten ul{margin:0;padding:0;list-style:none}.liste{padding-left:20px}")
+    ARRAY_PUSH(c, ".ahnen{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ahn{padding:8px 10px;border-radius:5px;background:var(--grund);font-size:14px}.ahn small{display:block}")
+    ARRAY_PUSH(c, ".g1{grid-column:span 2}.g0{grid-column:span 4;text-align:center;background:none;border:1px solid var(--linie)}")
+    ARRAY_PUSH(c, ".bilder{display:flex;flex-wrap:wrap;gap:16px}figure{margin:0}.bilder img{height:160px;border-radius:4px;display:block}figcaption{font-size:14px;color:var(--leise);margin-top:4px}")
+    ARRAY_PUSH(c, ".baum img{width:100%;border:1px solid var(--linie);border-radius:4px;background:#fff}")
+    ARRAY_PUSH(c, ".namen{display:flex;flex-wrap:wrap;gap:6px 20px;padding:0;list-style:none}")
+    ARRAY_PUSH(c, ".abc{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.abc a{padding:2px 9px;border:1px solid var(--linie);border-radius:4px;text-decoration:none}")
+    ARRAY_PUSH(c, ".einstieg{font-size:18px}.hinweis{margin-top:32px;font-size:14px;color:var(--leise)}")
+    ARRAY_PUSH(c, "footer{text-align:center;color:var(--leise);font-size:13px;padding:8px 0 32px}")
+    ARRAY_PUSH(c, "@media (max-width:640px){main{margin:0;padding:20px;border-radius:0}.ahnen{grid-template-columns:1fr 1fr}.g2{grid-column:span 1}.kopf{flex-direction:column;align-items:flex-start}}")
+    ARRAY_PUSH(c, "@media print{body{background:#fff}header,footer{display:none}main{box-shadow:none;margin:0;max-width:none}}")
+    RETURN JOIN$(c, LF) + LF
+END FUNCTION
+
+' --- Alles zusammen ---------------------------------------------------------------------------
+
+' Was in den Ordner kommt; die Bilder und Dokumente, deren Datei da ist,
+' unter "bilder/" mit eindeutigem Namen
+FUNCTION webAuftrag(b AS Stammbaum, w AS Webwahl) AS Webauftrag
+    DIM a AS Webauftrag = NEW Webauftrag()
+    DIM m AS Medium
+    FOR EACH m IN b.medien
+        IF NOT dateiDa(m, w.ordner) THEN CONTINUE
+        IF LEN(mediumBesitzer(b, m.id)) = 0 THEN CONTINUE
+        DIM rumpf AS STRING = webName$(dateiTitel$(m.datei))
+        DIM ziel AS STRING = "bilder/" + webName$(m.id) + IIF(rumpf = "", "", "-" + rumpf) + "." + LOWER$(endung$(m.datei))
+        a.bildVon[m.id] = ziel
+        a.kopieren[ziel] = medienPfad$(m, w.ordner)
+    NEXT
+    a.seiten["index.html"] = seite$(w, w.titel, startSeite$(b, w))
+    ARRAY_PUSH(a.namen, "index.html")
+    a.seiten["namen.html"] = seite$(w, "Alle Namen", namenSeite$(b))
+    ARRAY_PUSH(a.namen, "namen.html")
+    DIM p AS Person
+    FOR EACH p IN nachNamen(b)
+        a.seiten[seiteVon$(p)] = seite$(w, vollerName$(p), personSeite$(b, p, w, a))
+        ARRAY_PUSH(a.namen, seiteVon$(p))
+    NEXT
+    a.seiten["stil.css"] = webStil$()
+    ARRAY_PUSH(a.namen, "stil.css")
+    RETURN a
+END FUNCTION
+
+' Darf in diesen Ordner geschrieben werden? Leer, neu, oder schon eine
+' Website von Ahnenglut ("" = ja, sonst warum nicht)
+FUNCTION webOrdnerFrei$(ordner AS STRING) AS STRING
+    IF FILE_EXISTS(ordner) AND NOT DIR_EXISTS(ordner) THEN RETURN "Dort liegt schon eine Datei dieses Namens."
+    IF NOT DIR_EXISTS(ordner) THEN RETURN ""
+    IF FILE_EXISTS(ordner + "/index.html") THEN
+        IF INSTR(READALL(ordner + "/index.html"), "content=" + CHR$(34) + WEB_ERKENNUNG + CHR$(34)) >= 0 THEN RETURN ""
+        RETURN "Im Ordner liegt schon eine andere Website."
+    END IF
+    IF LEN(DIR_LIST(ordner)) > 0 THEN RETURN "Der Ordner ist nicht leer."
+    RETURN ""
+END FUNCTION
+
+' Den Auftrag in den Ordner schreiben; Seiten von frueher, die es nicht mehr
+' gibt (eine Person wurde geloescht), fallen weg. Liefert die Zahl der Seiten
+FUNCTION webSchreiben(a AS Webauftrag, ordner AS STRING) AS INTEGER
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    DIM alt AS STRING
+    FOR EACH alt IN DIR_LIST(ordner)
+        IF LEFT$(alt, 7) = "person-" AND RIGHT$(alt, 5) = ".html" AND NOT MAPHAS(a.seiten, alt) THEN FILE_DELETE(ordner + "/" + alt)
+    NEXT
+    DIM n AS STRING
+    FOR EACH n IN a.namen
+        sicherSchreiben(ordner + "/" + n, a.seiten[n])
+    NEXT
+    IF LEN(MAP_KEYS(a.kopieren)) > 0 AND NOT DIR_EXISTS(ordner + "/bilder") THEN DIR_CREATE(ordner + "/bilder")
+    DIM ziel AS STRING
+    FOR EACH ziel IN MAP_KEYS(a.kopieren)
+        FILE_COPY(a.kopieren[ziel], ordner + "/" + ziel)
+    NEXT
+    RETURN LEN(a.namen) - 1
+END FUNCTION

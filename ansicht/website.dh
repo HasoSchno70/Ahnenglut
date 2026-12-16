@@ -1,0 +1,74 @@
+' Ahnenglut -- der Stammbaum als Website (Menue: "Als Website sichern …")
+'
+' Schreibt in einen Ordner: die Seiten (kern/website.dh), den Baum, wie er
+' gerade auf dem Tisch steht, als Bild, und die Daten als GEDCOM-Datei mit
+' den Bildern daneben. Alles aus der Kopie, in der Lebende geschuetzt sind.
+
+DIM websiteSeiten AS INTEGER        ' wie viele Seiten zuletzt geschrieben wurden
+
+' "Die Familie Brenner" -- nach dem Nachnamen der Stammperson
+FUNCTION websiteTitel$() AS STRING
+    DIM st AS Person = personVon(b, b.stammperson)
+    IF st = NIL THEN st = personVon(b, fokusId)
+    IF st = NIL OR st.nachname = "" THEN RETURN "Unser Stammbaum"
+    RETURN "Die Familie " + st.nachname
+END FUNCTION
+
+' Was unten auf der Startseite steht, wenn Lebende geschuetzt sind
+FUNCTION websiteHinweis$() AS STRING
+    IF schutzArt = "aus" THEN RETURN ""
+    DIM n AS INTEGER = LEN(geschuetzteIds(b, jetztJahr()))
+    IF n = 0 THEN RETURN ""
+    DIM wer AS STRING = IIF(n = 1, "einer Person, die vermutlich lebt,", STR$(n) + " Personen, die vermutlich leben,")
+    RETURN "Von " + wer + " stehen hier keine Lebensdaten" + IIF(schutzArt = "namen", " und keine Vornamen", "") + " – zu ihrem Schutz."
+END FUNCTION
+
+FUNCTION websiteNach(ordner AS STRING) AS BOOLEAN
+    DIM grund AS STRING = webOrdnerFrei$(ordner)
+    IF grund <> "" THEN
+        melden("Nicht gesichert: " + grund)
+        IF NOT probe THEN GTK_MESSAGE$(fenster, grund + LF + LF + "Bitte einen neuen oder leeren Ordner wählen. Ahnenglut überschreibt nur eine Website, die es selbst geschrieben hat.", "warning")
+        RETURN FALSE
+    END IF
+    TRY
+        DIM k AS Stammbaum = weitergabeBaum()
+        IF k = b THEN k = zumWeitergeben(b, jetztJahr(), "aus")
+        DIM w AS Webwahl = NEW Webwahl(websiteTitel$())
+        w.stand = IIF(probe, "", datumAnzeige$(gedHeute$()))
+        w.ordner = medienOrdner$()
+        w.gedcom = IIF(webName$(websiteTitel$()) = "", "stammbaum", webName$(websiteTitel$())) + ".ged"
+        w.hinweis = websiteHinweis$()
+        IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+        ' der Baum, wie er auf dem Tisch steht (bildSichern schuetzt selbst)
+        IF NOT baumLeer() THEN
+            IF bildSichern(ordner + "/baum.png") THEN w.baumBild = "baum.png"
+        END IF
+        DIM a AS Webauftrag = webAuftrag(k, w)
+        websiteSeiten = webSchreiben(a, ordner)
+        ' die Daten dazu: ihre Bilder zeigen in den Ordner, keine Pfade von hier
+        DIM m AS Medium
+        FOR EACH m IN k.medien
+            m.datei = IIF(MAPHAS(a.bildVon, m.id), a.bildVon[m.id], BASENAME(m.datei))
+        NEXT
+        gedcomSichern(k, ordner + "/" + w.gedcom, "")
+        melden("Als Website gesichert: " + BASENAME(ordner) + " · " + STR$(websiteSeiten) + " Seiten · " + schutzText$())
+        RETURN TRUE
+    CATCH e
+        melden("Nicht gesichert: " + e)
+        IF NOT probe THEN GTK_MESSAGE$(fenster, "Ahnenglut konnte die Website nicht sichern:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+END FUNCTION
+
+SUB websiteFragen()
+    IF LEN(b.personen) = 0 THEN
+        melden("Noch steht niemand im Stammbaum")
+        RETURN
+    END IF
+    DIM ordner AS STRING = GTK_FILE_SAVE$(fenster, "Als Website sichern – ein neuer Ordner · " + schutzText$(), websiteTitel$() + " (Website)", "", IIF(pfad = "", "", PATH_DIR(pfad)))
+    IF ordner = "" THEN RETURN
+    IF NOT websiteNach(ordner) THEN RETURN
+    IF GTK_MESSAGE$(fenster, "Die Website liegt im Ordner „" + BASENAME(ordner) + "“: " + STR$(websiteSeiten) + " Seiten. Sie geht in jedem Browser auf, ohne Netz – zum Weitergeben den ganzen Ordner kopieren." + LF + LF + "Jetzt ansehen?", "question") = "yes" THEN
+        OPENDOC(ordner + "/index.html")
+    END IF
+END SUB

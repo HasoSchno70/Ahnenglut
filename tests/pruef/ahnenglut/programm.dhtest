@@ -204,4 +204,8 @@ probe: Doppelklick: Mitte Thomas Brenner, 19 Linien, zuletzt Mia Wagner
 probe: ohne Geschichte: 0 Zeiten, Kopf 112 -> 44
 probe: als Bild: TRUE Zeitleiste | Lena Brenner und die Familie in der Zeit | darin 13 Linien, danach wieder 18
 probe: Poster: Lena Brenner und die Familie in der Zeit – als Zeitleiste, wie auf dem Tisch | A3 liegend, auf 4 A4-Blättern (2 × 2, quer) | darin 13 Linien, danach wieder 18
+probe: Website: TRUE, 35 Seiten, Titel Die Familie Brenner, Baum TRUE, Bilder 8
+probe: Startseite: Baum TRUE, Daten TRUE, Hinweis Von 12 Personen, die vermutlich leben, stehen hier keine Lebensdaten – zu ihrem Schutz.
+probe: Daten: Bilder im Ordner TRUE, Pfade von hier FALSE | Jonas Brenner, geboren 17.09.1985: auf der Seite FALSE, in den Daten FALSE
+probe: nochmal: TRUE, in einen fremden Ordner: FALSE
 probe: ende

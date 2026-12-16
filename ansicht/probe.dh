@@ -728,6 +728,19 @@ FUNCTION probeWeiter() AS BOOLEAN
             druckZeigen("poster")
             pz("Poster: " + GTK_GET_TEXT$(dFuer) + " | " + GTK_GET_TEXT$(dStand) + " | darin " + STR$(ausgabeLinien) + " Linien, danach wieder " + STR$(LEN(zeitleiste.linien)))
             artSetzen("sanduhr")
+        CASE 51
+            ' als Website: Seiten, der Baum als Bild, die Daten -- Lebende geschuetzt
+            DIM web AS STRING = datenOrdner + "/web"
+            pz("Website: " + STR$(websiteNach(web)) + ", " + STR$(websiteSeiten) + " Seiten, Titel " + websiteTitel$() + ", Baum " + STR$(FILE_EXISTS(web + "/baum.png")) + ", Bilder " + STR$(LEN(DIR_LIST(web + "/bilder"))))
+            DIM start AS STRING = READALL(web + "/index.html")
+            pz("Startseite: Baum " + STR$(INSTR(start, "src=" + CHR$(34) + "baum.png") >= 0) + ", Daten " + STR$(INSTR(start, "familie-brenner.ged") >= 0) + ", Hinweis " + SPLIT$(MID$(start, INSTR(start, "class=" + CHR$(34) + "hinweis") + 16), "<")[0])
+            DIM ged AS STRING = READALL(web + "/die-familie-brenner.ged")
+            ' wer vermutlich lebt: der Geburtstag steht nirgends, weder auf der Seite noch in den Daten
+            DIM lebt AS Person = personVon(b, geschuetzteIds(b, jetztJahr())[0])
+            DIM tag AS STRING = datumAnzeige$(ereignisDatum$(lebt.ereignisse, "BIRT"))
+            DIM ihre AS STRING = READALL(web + "/" + seiteVon$(lebt))
+            pz("Daten: Bilder im Ordner " + STR$(INSTR(ged, "FILE bilder/") >= 0) + ", Pfade von hier " + STR$(INSTR(ged, ":/") >= 0 OR INSTR(ged, ":" + CHR$(92)) >= 0) + " | " + vollerName$(lebt) + ", geboren " + tag + ": auf der Seite " + STR$(INSTR(ihre, tag) >= 0) + ", in den Daten " + STR$(INSTR(ged, "DATE " + ereignisDatum$(lebt.ereignisse, "BIRT")) >= 0))
+            pz("nochmal: " + STR$(websiteNach(web)) + ", in einen fremden Ordner: " + STR$(websiteNach(datenOrdner)))
         CASE ELSE
             pz("ende")
             beenden()

@@ -1,0 +1,287 @@
+' Die Website (kern/website.dh): welche Seiten entstehen, was auf einer
+' Personenseite steht und wohin ihre Verweise zeigen, das Verzeichnis der
+' Namen, die Bilder, die mitkommen, der Schutz der Lebenden -- und dass
+' kein fremder Ordner ueberschrieben wird.
+
+=== seiten und verweise
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS Webwahl = NEW Webwahl("Die Familie Brenner")
+w.stand = "16.12.2026"
+w.ordner = PATH_DIR(BEISPIEL_GED)
+' ein Bild, dessen Datei fehlt, kommt nicht mit (und kein Verweis zeigt darauf)
+mediumDazu(b, wer(b, "Walter Brenner").id, mediumAnlegen(b, "medien/verloren.png", w.ordner).id)
+' eins, das niemandem gehoert, auch nicht
+mediumAnlegen(b, "medien/anna-1925.png", w.ordner)
+DIM a AS Webauftrag = webAuftrag(b, w)
+PRINT LEN(a.namen); " Dateien: "; a.namen[0]; ", "; a.namen[1]; ", "; a.namen[2]; " … "; a.namen[LEN(a.namen) - 1]
+' jeder Verweis zeigt auf eine Seite, die es gibt
+DIM fehlt AS INTEGER = 0
+DIM verweise AS INTEGER = 0
+DIM n AS STRING
+FOR EACH n IN a.namen
+    DIM s AS STRING = a.seiten[n]
+    DIM ab AS INTEGER = INSTR(s, "href=" + CHR$(34))
+    WHILE ab >= 0
+        DIM ende AS INTEGER = INSTR(s, CHR$(34), ab + 6)
+        DIM ziel AS STRING = SPLIT$(MID$(s, ab + 6, ende - ab - 6), "#")[0]
+        verweise = verweise + 1
+        IF ziel <> "" AND NOT MAPHAS(a.seiten, ziel) AND NOT MAPHAS(a.kopieren, ziel) THEN
+            fehlt = fehlt + 1
+            PRINT "  fehlt: "; n; " -> "; ziel
+        END IF
+        ab = INSTR(s, "href=" + CHR$(34), ende)
+    WEND
+NEXT
+PRINT verweise; " Verweise, "; fehlt; " ins Leere"
+PRINT "Bilder: "; JOIN$(MAP_KEYS(a.kopieren), ", ")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+32 Dateien: index.html, namen.html, person-i16.html … stil.css
+355 Verweise, 0 ins Leere
+Bilder: bilder/m1-friedrich-wilhelm-1925.png, bilder/m2-anna-1925.png, bilder/m3-hochzeit-1925.png, bilder/m4-walter-1950.png, bilder/m5-gertrud-1955.png, bilder/m6-thomas-1980.png, bilder/m7-kirchenbuch-waltershausen-1900.png, bilder/m8-erinnerungen-gertrud.txt
+
+=== die seite einer person
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS Webwahl = NEW Webwahl("Die Familie Brenner")
+w.ordner = PATH_DIR(BEISPIEL_GED)
+DIM a AS Webauftrag = webAuftrag(b, w)
+DIM fw AS Person = wer(b, "Friedrich Wilhelm Brenner")
+DIM s AS STRING = a.seiten[seiteVon$(fw)]
+' ohne Tags, je Zeile ein Stueck
+s = REGEX_REPLACE$(s, "<(h1|h2|tr|li|p|figcaption|small|div)[^>]*>", LF)
+s = REGEX_REPLACE$(s, "<th>", "")
+s = REGEX_REPLACE$(s, "</th>", ": ")
+s = REGEX_REPLACE$(s, "<[^>]+>", "")
+DIM drin AS BOOLEAN = FALSE
+DIM z AS STRING
+FOR EACH z IN SPLIT$(s, LF)
+    IF INSTR(z, "Friedrich Wilhelm Brenner") >= 0 THEN drin = TRUE
+    IF INSTR(z, "Erstellt mit") >= 0 THEN drin = FALSE
+    IF drin AND TRIM$(z) <> "" THEN PRINT TRIM$(z)
+NEXT
+PRINT "Portraet: "; IIF(INSTR(a.seiten[seiteVon$(fw)], "class=" + CHR$(34) + "portrait") >= 0, "ja", "nein")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Friedrich Wilhelm Brenner – Die Familie Brenner
+Die Familie BrennerStartseiteAlle Namen
+Friedrich Wilhelm Brenner
+1898 – vor 1945 · Urgroßvater von Lena Brenner * 1988
+Lebensdaten
+Geburt: 12.03.1898, Gotha
+Tod: vor 1945
+Beruf: Bäcker
+Militärdienst: von 1916 bis 1918, Infanterie, an der Westfront
+Alter: ca. 47 Jahre
+Eltern und Großeltern
+GroßvaterGeorg Adam Brenner 1832 – 1901
+GroßmutterMaria Elisabeth Hartung 1838 – 1880
+Großvaterunbekannt
+Großmutterunbekannt
+VaterJohann Georg Brenner 1865 – 1930
+MutterChristiane Sauer 1869 – 1941
+Friedrich Wilhelm Brenner
+Ehe mit Anna Brenner
+Ehefrau: Anna Brenner geb. Möller ~1900 – 1971
+Tochter von Heinrich Möller * ~1868 und Luise Fischer
+Heirat: 1925, Gotha
+Kind:
+Walter Brenner 1929 – 2004
+Quellen
+Geburt: Standesamt Gotha, Geburtsregister, Geburtsregister 1898, Nr. 212
+Bilder und Dokumente
+Friedrich Wilhelm Brenner, um 1925
+Hochzeit Friedrich Wilhelm und Anna, Gotha 1925
+Portraet: ja
+
+=== alle namen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS Webwahl = NEW Webwahl("Die Familie Brenner")
+DIM s AS STRING = namenSeite$(b)
+s = REGEX_REPLACE$(s, "<(h2|li|nav)[^>]*>", LF)
+s = REGEX_REPLACE$(s, "</a><a", "</a> <a")
+s = REGEX_REPLACE$(s, "<[^>]+>", "")
+DIM z AS STRING
+FOR EACH z IN SPLIT$(s, LF)
+    IF TRIM$(z) <> "" THEN PRINT TRIM$(z)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Alle Namen
+29 Personen
+B F H K M R S V W
+Brenner
+Anna Brenner geb. Möller ~1900 – 1971
+Friedrich Wilhelm Brenner 1898 – vor 1945
+Georg Adam Brenner 1832 – 1901
+Johann Georg Brenner 1865 – 1930
+Jonas Brenner * 1985
+Karin Brenner * 1955
+Karl Brenner * 1884
+Lena Brenner * 1988
+Paul Brenner * 2012
+Thomas Brenner * 1958
+Walter Brenner 1929 – 2004
+Fischer
+Luise Fischer
+Hartung
+Maria Elisabeth Hartung 1838 – 1880
+Hoffmann
+Anna Hoffmann * 1987
+Kirchner
+Dorothea Kirchner * ~1850
+Kühn
+Heinz Kühn 1930 – 1998
+Karl Kühn * ~1895
+Sabine Kühn * 1961
+Möller
+Heinrich Möller * ~1868
+Ritter
+Frieda Ritter * 1899
+Sauer
+Christiane Sauer 1869 – 1941
+Schulz
+Erika Schulz 1932 – 2019
+Martha Schulz geb. Lange 1905 – 1988
+Otto Schulz 1901 – 1960
+Vogel
+Elisabeth Vogel * 1912
+Gertrud Vogel 1934 – 2011
+Wagner
+Emil Wagner * 2017
+Felix Wagner * 1986
+Mia Wagner * 2020
+
+=== startseite und kein html im text
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS Webwahl = NEW Webwahl("Müller & Söhne <alt>")
+w.gedcom = "familie.ged"
+w.baumBild = "baum.png"
+w.hinweis = "Bei 9 Personen, die vermutlich leben, fehlen die Lebensdaten."
+DIM p AS Person = wer(b, "Anna Brenner")
+p.notiz = "Sie schrieb <b>gern</b>" + LF + LF + !"und \"viel\"."
+DIM s AS STRING = seite$(w, w.titel, startSeite$(b, w))
+DIM z AS STRING
+FOR EACH z IN SPLIT$(REGEX_REPLACE$(REGEX_REPLACE$(s, "<(h1|h2|p|li|figure|title|nav)[^>]*>", LF), "<[^>]+>", ""), LF)
+    IF TRIM$(z) <> "" THEN PRINT TRIM$(z)
+NEXT
+PRINT "Notiz sicher: "; INSTR(personSeite$(b, p, w, NEW Webauftrag()), "<p>Sie schrieb &lt;b&gt;gern&lt;/b&gt;</p>" + LF + "<p>und &quot;viel&quot;.</p>") >= 0
+PRINT webName$("Gertrud Vogel – Erinnerungen (1955).txt"); " | "; webName$("@I12@"); " | "; seiteVon$(p)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Müller &amp; Söhne &lt;alt&gt;
+Müller &amp; Söhne &lt;alt&gt;
+StartseiteAlle Namen
+Müller &amp; Söhne &lt;alt&gt;
+29 Personen · 13 Familien
+Beginnen bei Lena Brenner * 1988
+Der Baum – zum Vergrößern anklicken
+Familiennamen
+Brenner 11
+Kühn 3
+Schulz 3
+Wagner 3
+Vogel 2
+Fischer 1
+Hartung 1
+Hoffmann 1
+Kirchner 1
+Möller 1
+Ritter 1
+Sauer 1
+Die Daten
+Für Ahnenglut und andere Programme zur Familienforschung: familie.ged (GEDCOM)
+Bei 9 Personen, die vermutlich leben, fehlen die Lebensdaten.
+Erstellt mit Ahnenglut
+Notiz sicher: TRUE
+gertrud-vogel-erinnerungen-1955-txt | i12 | person-i16.html
+
+=== lebende geschuetzt
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM k AS Stammbaum = zumWeitergeben(b, 2026, "daten")
+DIM w AS Webwahl = NEW Webwahl("Die Familie Brenner")
+w.ordner = PATH_DIR(BEISPIEL_GED)
+DIM a AS Webauftrag = webAuftrag(k, w)
+DIM lena AS Person = wer(k, "Lena Brenner")
+DIM s AS STRING = a.seiten[seiteVon$(lena)]
+PRINT "Lena: "; IIF(INSTR(s, "1988") >= 0, "Jahr zu sehen", "kein Jahr"); ", "; IIF(INSTR(s, "Lebensdaten") >= 0, "Lebensdaten", "keine Lebensdaten"); ", Bilder "; IIF(INSTR(s, "bilder/") >= 0, "ja", "nein")
+' nirgends ein Geburtstag oder "* Jahr" eines Lebenden (aus dem eigenen Stammbaum)
+DIM spuren AS ARRAY OF STRING
+DIM id AS STRING
+FOR EACH id IN geschuetzteIds(b, 2026)
+    DIM gd AS STRING = ereignisDatum$(personVon(b, id).ereignisse, "BIRT")
+    IF gd <> "" THEN
+        ARRAY_PUSH(spuren, datumAnzeige$(gd))
+        ARRAY_PUSH(spuren, "* " + kurzJahr$(gd))
+    END IF
+NEXT
+DIM verraten AS INTEGER = 0
+DIM n AS STRING
+FOR EACH n IN a.namen
+    DIM sp AS STRING
+    FOR EACH sp IN spuren
+        IF INSTR(a.seiten[n], sp) >= 0 THEN
+            verraten = verraten + 1
+            PRINT "  "; sp; " auf "; n
+        END IF
+    NEXT
+NEXT
+PRINT LEN(geschuetzteIds(b, 2026)); " geschuetzt, "; LEN(spuren); " Spuren gesucht, verraten: "; verraten
+PRINT "Thomas: "; REGEX_REPLACE$(personVerweis$(wer(k, "Thomas Brenner")), "<[^>]+>", "")
+' sein Bild von 1980 bleibt daheim, das von Friedrich Wilhelm kommt mit
+PRINT "Bilder: "; JOIN$(MAP_KEYS(a.kopieren), ", ")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Lena: kein Jahr, keine Lebensdaten, Bilder nein
+10 geschuetzt, 20 Spuren gesucht, verraten: 0
+Thomas: Thomas Brenner
+Bilder: bilder/m1-friedrich-wilhelm-1925.png, bilder/m2-anna-1925.png, bilder/m3-hochzeit-1925.png, bilder/m4-walter-1950.png, bilder/m5-gertrud-1955.png, bilder/m7-kirchenbuch-waltershausen-1900.png, bilder/m8-erinnerungen-gertrud.txt
+
+=== in den ordner schreiben
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS Webwahl = NEW Webwahl("Die Familie Brenner")
+w.ordner = PATH_DIR(BEISPIEL_GED)
+DIM ziel AS STRING = "web"
+PRINT "neu: '"; webOrdnerFrei$(ziel); "'"
+PRINT webSchreiben(webAuftrag(b, w), ziel); " Seiten, "; LEN(DIR_LIST(ziel + "/bilder")); " Bilder"
+PRINT "nochmal: '"; webOrdnerFrei$(ziel); "'"
+' eine Person faellt weg: ihre alte Seite auch
+DIM weg AS Person = wer(b, "Mia Wagner")
+DIM alt AS STRING = seiteVon$(weg)
+personLoeschen(b, weg)
+PRINT webSchreiben(webAuftrag(b, w), ziel); " Seiten, "; alt; " "; IIF(FILE_EXISTS(ziel + "/" + alt), "noch da", "weg")
+' ein fremder Ordner
+DIR_CREATE("fremd")
+WRITEALL("fremd/notizen.txt", "meins")
+PRINT "fremd: "; webOrdnerFrei$("fremd")
+WRITEALL("fremd2.html", "x")
+DIR_CREATE("andere")
+WRITEALL("andere/index.html", "<html><head><title>Meine Seite</title></head></html>")
+PRINT "andere: "; webOrdnerFrei$("andere")
+PRINT "datei: "; webOrdnerFrei$("fremd2.html")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+neu: ''
+31 Seiten, 8 Bilder
+nochmal: ''
+30 Seiten, person-i7.html weg
+fremd: Der Ordner ist nicht leer.
+andere: Im Ordner liegt schon eine andere Website.
+datei: Dort liegt schon eine Datei dieses Namens.

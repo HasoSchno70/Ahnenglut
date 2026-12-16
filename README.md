@@ -174,11 +174,23 @@ als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
 - Ohne eigene Datei arbeitet man im **Entwurf**; *Speichern unter* macht eine
   daraus.
 - **Baum als Bild oder PDF** (`Strg+E`): PDF zum Drucken, PNG, oder SVG.
+- **Als Website sichern** (im Menü): der Stammbaum als kleine Website in
+  einem Ordner, die in jedem Browser aufgeht – ohne Server, ohne Netz, zum
+  Weitergeben auf einem Stick oder zum Hochladen. Eine Startseite mit dem
+  Baum, wie er gerade auf dem Tisch steht, und den Familiennamen; ein
+  Verzeichnis aller Namen; je Person eine Seite mit Lebensdaten, Eltern und
+  Großeltern, Ehen, Kindern, Geschwistern, Paten, Notizen, Quellen und
+  Bildern, jeder Name ein Verweis. Dazu die Daten als GEDCOM-Datei mit den
+  Bildern daneben. Hell oder dunkel, wie der Browser eingestellt ist, und
+  auch auf dem Telefon lesbar. Lebende sind geschützt wie beim Weitergeben;
+  ein Ordner, in dem schon anderes liegt, wird nicht angetastet – nur eine
+  Website von Ahnenglut wird beim nächsten Mal erneuert.
 - **Lebende schützen**: wer vermutlich noch lebt (kein Tod eingetragen,
   jünger als 110 Jahre; ohne eigene Geburt geschätzt aus Eltern, Partnern
   und Kindern, ohne jeden Anhalt lieber geschützt), steht beim Weitergeben
-  nur mit Namen da – im Bild des Baums, in den Berichten und in
-  *Für andere speichern …*, einer GEDCOM-Kopie für Verwandte oder GEDBAS.
+  nur mit Namen da – im Bild des Baums, in den Berichten, in der Website
+  und in *Für andere speichern …*, einer GEDCOM-Kopie für Verwandte oder
+  GEDBAS.
   Lebensdaten, Orte, Notizen, Quellen, Bilder und die Heirat bleiben weg;
   auf Wunsch auch die Vornamen („Lebend“). Der eigene Stammbaum bleibt
   vollständig. Die Karte sagt bei jeder Person, ob sie geschützt wird;
@@ -219,7 +231,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Zeitleiste, Poster, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Zeitleiste, Poster, Website, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es
