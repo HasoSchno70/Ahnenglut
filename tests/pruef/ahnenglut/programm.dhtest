@@ -260,4 +260,14 @@ probe: drucken: drucken | gedenktage | Ein Jahr Gedenktage, Monat für Monat: we
 probe: zu sehen: Jahr TRUE 2029, Generationen FALSE, Schutz TRUE, Hinweis Person FALSE
 probe: im Bericht: Juli TRUE, Walter TRUE
 probe: Ahnenliste: Jahr zu sehen FALSE | Knopf Gedenktage FALSE
+probe: dazuholen: TRUE | 30 -> 40 Personen | dubletten | Zwei Stammbäume zusammenführen (3) | 3 Paare zwischen den beiden Stammbäumen – zum Nachsehen
+probe: gemeldet: 15 Personen aus „familie-kuehn.ged“ dazugeholt, 5 standen schon im Stammbaum und sind jetzt eins. Gleiche Quellen und Bilder sind nicht doppelt da (2). 3 Paare zum Nachsehen.
+probe: Paare: Frida Ritter + Frieda Ritter: gleicher Rufname, Geburt passt, Partner heißt gleich / Jonas Brenner + Jonas Brenner: gleicher Name, dieselben Eltern / Karl Kühn + Karl Kühn: gleicher Name, Geburt könnte passen, Partner heißt gleich
+probe: Uwe: Vater Werner Kühn, Großvater Karl Kühn, Onkel Heinz Kühn | Notiz TRUE
+probe: Heinz: 1930 – 1998, Kinder Sabine Kühn, Belege 1 | Quellen 4, Bilder 8
+probe: Jonas: Zwei Stammbäume zusammenführen (2) | 2 Paare zwischen den beiden Stammbäumen – zum Nachsehen | Jonas Brenner ist jetzt in Jonas Brenner
+probe: Jonas zurück: 40 Personen | Zwei Stammbäume zusammenführen (3)
+probe: ganz zurück: 30 Personen, wie vorher TRUE | Uwe FALSE | Doppelte Personen (1)
+probe: wiederholt: 40 Personen | Zwei Stammbäume zusammenführen (3)
+probe: alle: Doppelte Personen (4) | 4 Paare könnten derselbe Mensch sein
 probe: ende

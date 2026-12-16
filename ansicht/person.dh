@@ -1051,7 +1051,7 @@ SUB karteTun(auftrag AS STRING)
             ortUmbenennenJetzt()
         CASE "befund", "befundok", "befundealle"
             pruefTun(auftrag)
-        CASE "dubperson", "dubzus", "dubnein", "dubealle"
+        CASE "dubperson", "dubzus", "dubnein", "dubealle", "dubsicher", "dubzeigalle"
             dubTun(auftrag)
         CASE "aufgabeneu", "kaufgabeneu", "kaufgabeok", "aufgabeperson", "aufgabeok", "aufgabeauf", "aufgabeweg", "luecke"
             forschTun(auftrag)

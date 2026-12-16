@@ -9,6 +9,7 @@ DIM probeSchritt AS INTEGER = 0
 DIM probeNeu AS STRING = ""
 DIM probeDruckNr AS INTEGER = 0
 DIM probeMerk AS STRING = ""
+DIM probeZahl AS INTEGER = 0
 DIM probeWalter AS STRING = ""
 DIM probeGeladen AS STRING = ""             ' der Stammbaum, wie er geladen wurde (fuers Rueckgaengig)
 
@@ -956,6 +957,46 @@ FUNCTION probeWeiter() AS BOOLEAN
             druckNeu()
             pz("Ahnenliste: Jahr zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dJahrZeile, "visible")) + " | Knopf Gedenktage " + STR$(GTK_GET_CHECKED(kGedenk)))
             mitteZeigen("baum")
+        CASE 68
+            ' im eigenen Stammbaum steht Paul zweimal (das bleibt beim Dazuholen aussen vor)
+            DIM paul AS Person = gedcomLesen("0 @I1@ INDI" + LF + "1 NAME Paul /Brenner/" + LF + "1 SEX M" + LF + "1 BIRT" + LF + "2 DATE 2012" + LF + "0 TRLR" + LF).personen[0]
+            festhaltenJetzt()
+            paul.id = freieId$(b, "I")
+            personAufnehmen(b, paul)
+            nummernNeu(b)
+            aenderung()
+            schrittBenennen(schritte, "Paul noch einmal")
+            ' ein zweiter Stammbaum: der des Vetters Uwe Kuehn
+            probeZahl = LEN(b.personen)
+            pz("dazuholen: " + STR$(dazuholenAus(probeOrdner + "/familie-kuehn.ged")) + " | " + STR$(probeZahl) + " -> " + STR$(LEN(b.personen)) + " Personen | " + mitte + " | " + GTK_GET_TEXT$(dubKopf) + " | " + GTK_GET_TEXT$(dubSumme))
+            pz("gemeldet: " + GTK_GET_TEXT$(statusLinks))
+            pz("Paare: " + probeDubletten$())
+            DIM uwe AS Person = personVon(b, werHeisst$("Uwe Kühn"))
+            DIM werner AS Person = vaterVon(b, uwe)
+            pz("Uwe: Vater " + vollerName$(werner) + ", Großvater " + vollerName$(vaterVon(b, werner)) + ", Onkel " + probeNamen$(geschwisterVon(b, werner)) + " | Notiz " + STR$(INSTR(uweNotiz$(uwe), "Familienstammbuch") >= 0))
+            DIM heinz AS Person = personVon(b, werHeisst$("Heinz Kühn"))
+            pz("Heinz: " + lebensjahre$(heinz) + ", Kinder " + probeNamen$(alleKinder(b, heinz)) + ", Belege " + STR$(LEN(heinz.belege)) + " | Quellen " + STR$(LEN(b.quellen)) + ", Bilder " + STR$(LEN(b.medien)))
+        CASE 69
+            GTK_SNAPSHOT(fenster, datenOrdner + "/dazuholen.png")
+            ' Jonas steht zweimal da: zusammenfuehren, dann Schritt fuer Schritt zurueck
+            DIM ij AS INTEGER = 0
+            WHILE ij < LEN(dubletten) - 1 AND vollerName$(personVon(b, dubletten[ij].erste)) <> "Jonas Brenner"
+                ij = ij + 1
+            WEND
+            karteTun("dubzus:" + STR$(ij))
+            pz("Jonas: " + GTK_GET_TEXT$(dubKopf) + " | " + GTK_GET_TEXT$(dubSumme) + " | " + GTK_GET_TEXT$(statusLinks))
+            beiSignal("zurueck", "activate")
+        CASE 70
+            pz("Jonas zurück: " + STR$(LEN(b.personen)) + " Personen | " + GTK_GET_TEXT$(dubKopf))
+            beiSignal("zurueck", "activate")
+        CASE 71
+            pz("ganz zurück: " + STR$(LEN(b.personen)) + " Personen, wie vorher " + STR$(LEN(b.personen) = probeZahl) + " | Uwe " + STR$(werHeisst$("Uwe Kühn") <> "") + " | " + GTK_GET_TEXT$(dubKopf))
+            beiSignal("vor", "activate")
+        CASE 72
+            pz("wiederholt: " + STR$(LEN(b.personen)) + " Personen | " + GTK_GET_TEXT$(dubKopf))
+            karteTun("dubzeigalle")
+            pz("alle: " + GTK_GET_TEXT$(dubKopf) + " | " + GTK_GET_TEXT$(dubSumme))
+            mitteZeigen("baum")
         CASE ELSE
             pz("ende")
             beenden()
@@ -965,7 +1006,30 @@ FUNCTION probeWeiter() AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
-'' Gedenktage, kurz: "* Lena Brenner wird 38 (rund)"
+''' Namen einer Liste, mit Komma
+FUNCTION probeNamen$(liste AS ARRAY OF Person) AS STRING
+    DIM teile AS ARRAY OF STRING
+    DIM p AS Person
+    FOR EACH p IN liste
+        ARRAY_PUSH(teile, vollerName$(p))
+    NEXT
+    RETURN IIF(LEN(teile) = 0, "-", JOIN$(teile, ", "))
+END FUNCTION
+
+' Der Text der Notiz, auf die eine Person zeigt (1 NOTE @N1@)
+FUNCTION uweNotiz$(p AS Person) AS STRING
+    DIM k AS Knoten
+    DIM r AS Knoten
+    FOR EACH k IN p.fremd
+        IF k.tag <> "NOTE" THEN CONTINUE
+        FOR EACH r IN b.sonst
+            IF r.xref = TRIM$(k.wert) THEN RETURN r.xref + " " + knotenText$(r)
+        NEXT
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Gedenktage, kurz: "* Lena Brenner wird 38 (rund)"
 FUNCTION probeGedenk$(liste AS ARRAY OF Gedenktag) AS STRING
     DIM teile AS ARRAY OF STRING
     DIM g AS Gedenktag

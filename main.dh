@@ -57,6 +57,7 @@ IMPORT "kern/zeitleiste.dh"
 IMPORT "kern/chronik.dh"
 IMPORT "kern/word.dh"
 IMPORT "kern/gedenktage.dh"
+IMPORT "kern/zusammen.dh"
 IMPORT "kern/website.dh"
 IMPORT "kern/sicherung.dh"
 IMPORT "ansicht/stil.dh"
@@ -358,6 +359,7 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     pfad = datei
     geaendert = FALSE
     sicherungVergessen()
+    dazuNeu = []
     schritteAnfangen(schritte, gedcomText$(b, "", ""))
     schritteZeigen()
     fokusId = b.stammperson
@@ -695,6 +697,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             weitergebenFragen()
         CASE "website"
             websiteFragen()
+        CASE "dazuholen"
+            dazuholenFragen()
         CASE "beispiel"
             DIM bp AS STRING = beispielPfad$()
             IF bp = "" THEN

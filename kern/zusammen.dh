@@ -1,0 +1,292 @@
+' Ahnenglut -- zwei Stammbaeume zusammenfuehren
+'
+' Ein zweiter Stammbaum (eine andere GEDCOM-Datei, etwa von einem Vetter
+' oder aus einem anderen Programm) kommt dazu: jede Person, Familie,
+' Quelle und jedes Bild bekommt eine neue Nummer, die es im ersten noch
+' nicht gibt -- auch wo sie im Text steht (Paten, Notizen, Vermerke). Eine
+' Quelle mit demselben Titel, Verfasser und Angaben und ein Bild derselben
+' Datei werden keine zweiten, sondern zeigen auf die schon vorhandenen.
+' Bilder neben der anderen Datei behalten ihren Ort.
+'
+' Danach sucht dublettenZwischen die Paare zwischen altem und neuem Teil,
+' sichereZusammen fuehrt die zusammen, bei denen auch Geburt oder Tod
+' passen -- immer wieder, denn sind die Eltern eins, passen die Kinder
+' besser.
+'
+' Ohne Oberflaeche; braucht stammbaum, gedcom, medien, dubletten.
+
+CONST SICHER_PUNKTE = 85
+
+CLASS Dazugeholt
+    DIM neu AS ARRAY OF STRING          ' die Ids der dazugekommenen Personen
+    DIM personen AS INTEGER
+    DIM familien AS INTEGER
+    DIM quellen AS INTEGER              ' neue Quellen
+    DIM quellenGleich AS INTEGER        ' die es schon gab
+    DIM medien AS INTEGER
+    DIM medienGleich AS INTEGER
+    DIM hinweise AS ARRAY OF STRING     ' was beim Lesen auffiel
+END CLASS
+
+' Quellen vergleichbar: Titel, Verfasser, Angaben -- ohne Gross/klein
+' und doppelte Leerzeichen
+FUNCTION quellSchluessel$(q AS Quelle) AS STRING
+    RETURN REGEX_REPLACE(sortierText$(q.titel) + "|" + sortierText$(q.autor) + "|" + sortierText$(q.angaben), "\s+", " ")
+END FUNCTION
+
+' "a/b/../c/./d.png" -> "a/c/d.png"; ein ".." am Anfang eines relativen
+' Pfades bleibt stehen
+FUNCTION pfadSauber$(pfad AS STRING) AS STRING
+    DIM teile AS ARRAY OF STRING = SPLIT$(REPLACE$(pfad, "\", "/"), "/")
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(teile) - 1
+        DIM t AS STRING = teile[i]
+        IF t = "." OR (t = "" AND i > 0 AND i < LEN(teile) - 1) THEN CONTINUE
+        IF t = ".." AND LEN(aus) > 0 THEN
+            DIM letzter AS STRING = aus[LEN(aus) - 1]
+            IF letzter <> ".." AND letzter <> "" AND NOT (LEN(aus) = 1 AND RIGHT$(letzter, 1) = ":") THEN
+                ARRAY_REMOVE_AT(aus, LEN(aus) - 1)
+                CONTINUE
+            END IF
+        END IF
+        ARRAY_PUSH(aus, t)
+    NEXT
+    RETURN JOIN$(aus, "/")
+END FUNCTION
+
+' "I12" -> "I", "F3" -> "F", "SOUR7" -> "SOUR"
+FUNCTION idVorsilbe$(id AS STRING) AS STRING
+    DIM v AS STRING = REGEX_REPLACE(id, "[0-9]+$", "")
+    RETURN IIF(v = "", "X", v)
+END FUNCTION
+
+' Alle Ids eines Stammbaums (gross geschrieben), auch die der Notizen,
+' Archive und Einsender
+FUNCTION alleIds(b AS Stammbaum) AS MAP OF BOOLEAN
+    DIM ids AS MAP OF BOOLEAN
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        ids[UPPER$(p.id)] = TRUE
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        ids[UPPER$(f.id)] = TRUE
+    NEXT
+    DIM q AS Quelle
+    FOR EACH q IN b.quellen
+        ids[UPPER$(q.id)] = TRUE
+    NEXT
+    DIM m AS Medium
+    FOR EACH m IN b.medien
+        ids[UPPER$(m.id)] = TRUE
+    NEXT
+    DIM k AS Knoten
+    FOR EACH k IN b.sonst
+        IF k.xref <> "" THEN ids[UPPER$(ohneKlammeraffen$(k.xref))] = TRUE
+    NEXT
+    RETURN ids
+END FUNCTION
+
+' Die naechste freie Nummer mit dieser Vorsilbe
+FUNCTION naechsteId$(belegt AS MAP OF BOOLEAN, zaehler AS MAP OF INTEGER, vorsilbe AS STRING) AS STRING
+    DIM n AS INTEGER = IIF(MAPHAS(zaehler, vorsilbe), zaehler[vorsilbe], 1)
+    WHILE MAPHAS(belegt, UPPER$(vorsilbe + STR$(n)))
+        n = n + 1
+    WEND
+    zaehler[vorsilbe] = n + 1
+    belegt[UPPER$(vorsilbe + STR$(n))] = TRUE
+    RETURN vorsilbe + STR$(n)
+END FUNCTION
+
+' Eine Zeile GEDCOM mit neuen Nummern: die eigene (0 @I1@ INDI), ein Wert,
+' der ganz ein Verweis ist (1 FAMS @F1@), und die Ids in einem Vermerk
+' "geprueft" (todvorgeburt:I3)
+FUNCTION zeileUmnummern$(zeile AS STRING, neu AS MAP OF STRING) AS STRING
+    ' "1 FAMS @F1@" -> Ebene, Id davor, Tag, Wert
+    DIM sp AS INTEGER = INSTR(zeile, " ")
+    IF sp < 0 THEN RETURN zeile
+    DIM vorn AS STRING = LEFT$(zeile, sp + 1)
+    DIM rest AS STRING = MID$(zeile, sp + 1)
+    DIM xref AS STRING = ""
+    IF LEFT$(rest, 1) = "@" AND MID$(rest, 1, 1) <> "#" THEN
+        DIM sx AS INTEGER = INSTR(rest, " ")
+        IF sx > 0 AND MID$(rest, sx - 1, 1) = "@" THEN
+            xref = LEFT$(rest, sx)
+            rest = MID$(rest, sx + 1)
+        END IF
+    END IF
+    DIM tag AS STRING = rest
+    DIM wert AS STRING = ""
+    DIM st AS INTEGER = INSTR(rest, " ")
+    IF st >= 0 THEN
+        tag = LEFT$(rest, st)
+        wert = MID$(rest, st + 1)
+    END IF
+    IF xref <> "" AND MAPHAS(neu, UPPER$(ohneKlammeraffen$(xref))) THEN xref = "@" + neu[UPPER$(ohneKlammeraffen$(xref))] + "@"
+    DIM w AS STRING = TRIM$(wert)
+    IF REGEX_MATCH(w, "@[^@#][^@]*@") THEN
+        IF MAPHAS(neu, UPPER$(ohneKlammeraffen$(w))) THEN wert = "@" + neu[UPPER$(ohneKlammeraffen$(w))] + "@"
+    ELSEIF tag = GEPRUEFT_TAG THEN
+        DIM teile AS ARRAY OF STRING = SPLIT$(w, ":")
+        DIM i AS INTEGER
+        FOR i = 1 TO LEN(teile) - 1
+            IF MAPHAS(neu, UPPER$(teile[i])) THEN teile[i] = neu[UPPER$(teile[i])]
+        NEXT
+        wert = JOIN$(teile, ":")
+    END IF
+    RETURN vorn + IIF(xref = "", "", xref + " ") + tag + IIF(st >= 0, " " + wert, "")
+END FUNCTION
+
+' Den zweiten Stammbaum in den ersten holen. ordnerZweiter: wo seine Datei
+' liegt (fuer die Bilder), ordner: wogegen die Bilder im ersten stehen
+FUNCTION baumDazu(b AS Stammbaum, zweiter AS Stammbaum, ordnerZweiter AS STRING, ordner AS STRING) AS Dazugeholt
+    DIM aus AS Dazugeholt = NEW Dazugeholt()
+    DIM warLeer AS BOOLEAN = LEN(b.personen) = 0
+    medienUmziehen(zweiter, ordnerZweiter, ordner)
+    ' "von-uwe/../medien/x.png" -> "medien/x.png": so findet sich dasselbe Bild
+    DIM m AS Medium
+    FOR EACH m IN zweiter.medien
+        DIM roh AS STRING = ohneDateiVorsatz$(m.datei)
+        IF roh <> "" AND INSTR(REPLACE$(roh, "\", "/"), "./") >= 0 THEN m.datei = relativZu$(pfadSauber$(medienPfad$(m, ordner)), ordner)
+    NEXT
+    DIM belegt AS MAP OF BOOLEAN = alleIds(b)
+    DIM zaehler AS MAP OF INTEGER
+    DIM neu AS MAP OF STRING
+    ' Quellen und Bilder, die es schon gibt
+    DIM quellNach AS MAP OF STRING
+    DIM q AS Quelle
+    FOR EACH q IN b.quellen
+        IF NOT MAPHAS(quellNach, quellSchluessel$(q)) THEN quellNach[quellSchluessel$(q)] = q.id
+    NEXT
+    DIM bildNach AS MAP OF STRING
+    FOR EACH m IN b.medien
+        DIM mp AS STRING = pfadVergleich$(pfadSauber$(medienPfad$(m, ordner)))
+        IF mp <> "" AND NOT MAPHAS(bildNach, mp) THEN bildNach[mp] = m.id
+    NEXT
+    DIM gleich AS MAP OF BOOLEAN        ' Ids im zweiten, die auf vorhandene zeigen
+    FOR EACH q IN zweiter.quellen
+        IF MAPHAS(quellNach, quellSchluessel$(q)) AND TRIM$(q.titel) <> "" THEN
+            neu[UPPER$(q.id)] = quellNach[quellSchluessel$(q)]
+            gleich[UPPER$(q.id)] = TRUE
+            aus.quellenGleich = aus.quellenGleich + 1
+        END IF
+    NEXT
+    FOR EACH m IN zweiter.medien
+        DIM zp AS STRING = pfadVergleich$(pfadSauber$(medienPfad$(m, ordner)))
+        IF zp <> "" AND MAPHAS(bildNach, zp) THEN
+            neu[UPPER$(m.id)] = bildNach[zp]
+            gleich[UPPER$(m.id)] = TRUE
+            aus.medienGleich = aus.medienGleich + 1
+        END IF
+    NEXT
+    ' alle anderen bekommen eine neue Nummer
+    DIM id AS STRING
+    FOR EACH id IN MAPKEYS(alleIds(zweiter))
+        IF NOT MAPHAS(neu, id) THEN neu[id] = naechsteId$(belegt, zaehler, idVorsilbe$(id))
+    NEXT
+    ' als Text umnummern und neu lesen: so trifft es jede Stelle
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(nurLF$(gedcomText$(zweiter, "", "")), LF)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        zeilen[i] = zeileUmnummern$(zeilen[i], neu)
+    NEXT
+    DIM c AS Stammbaum = gedcomAusZeilen(zeilen)
+    DIM p AS Person
+    FOR EACH p IN c.personen
+        personAufnehmen(b, p)
+        ARRAY_PUSH(aus.neu, p.id)
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN c.familien
+        familieAufnehmen(b, f)
+    NEXT
+    FOR EACH q IN c.quellen
+        IF MAPHAS(b.qNr, q.id) THEN CONTINUE
+        quelleAufnehmen(b, q)
+        aus.quellen = aus.quellen + 1
+    NEXT
+    FOR EACH m IN c.medien
+        IF MAPHAS(b.mNr, m.id) THEN CONTINUE
+        mediumAufnehmen(b, m)
+        aus.medien = aus.medien + 1
+    NEXT
+    ' Notizen, Archive ...; der Einsender des zweiten nicht
+    DIM k AS Knoten
+    FOR EACH k IN c.sonst
+        IF k.tag = "SUBM" THEN CONTINUE
+        ARRAY_PUSH(b.sonst, k)
+    NEXT
+    DIM ort AS STRING
+    FOR EACH ort IN MAPKEYS(c.ortLage)
+        IF NOT MAPHAS(b.ortLage, ort) THEN b.ortLage[ort] = c.ortLage[ort]
+    NEXT
+    nummernNeu(b)
+    aus.personen = LEN(c.personen)
+    aus.familien = LEN(c.familien)
+    aus.hinweise = gedcomHinweise
+    ' ein leerer Stammbaum nimmt die Stammperson des zweiten
+    IF warLeer AND LEN(aus.neu) > 0 THEN b.stammperson = neu[UPPER$(IIF(zweiter.stammperson <> "", zweiter.stammperson, zweiter.personen[0].id))]
+    RETURN aus
+END FUNCTION
+
+' --- Wer in beiden steht ----------------------------------------------------------
+
+' Die Paare, von denen die eine Person aus dem alten, die andere aus dem
+' dazugeholten Teil ist
+FUNCTION dublettenZwischen(b AS Stammbaum, neu AS ARRAY OF STRING) AS ARRAY OF Dublette
+    DIM istNeu AS MAP OF BOOLEAN
+    DIM id AS STRING
+    FOR EACH id IN neu
+        istNeu[id] = TRUE
+    NEXT
+    DIM aus AS ARRAY OF Dublette
+    DIM d AS Dublette
+    FOR EACH d IN dublettenSuchen(b)
+        IF MAPHAS(istNeu, d.erste) <> MAPHAS(istNeu, d.zweite) THEN ARRAY_PUSH(aus, d)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Sicher genug, um ohne Nachsehen eins zu werden: viele Punkte, und
+' Geburt, Taufe oder Tod passen
+FUNCTION dubletteSicher(d AS Dublette) AS BOOLEAN
+    IF d.punkte < SICHER_PUNKTE THEN RETURN FALSE
+    DIM g AS STRING
+    FOR EACH g IN d.gruende
+        IF LEFT$(g, 7) = "beide *" OR LEFT$(g, 14) = "beide getauft " OR g = "Geburt passt" OR g = "Tod passt" THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Alle sicheren Paare zusammen, so lange neue dazukommen; zurueck, wie
+' viele. Die Liste neu bleibt, wie sie ist (wer darin aufging, gibt es
+' nicht mehr; nach Rueckgaengig ist er wieder da und wieder neu). Je Suche werden alle
+' Paare zusammengefuehrt, die einander nicht beruehren; dann wird neu
+' gesucht (sind die Eltern eins, passen die Kinder besser).
+FUNCTION sichereZusammen(b AS Stammbaum, neu AS ARRAY OF STRING) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM weiter AS BOOLEAN = TRUE
+    WHILE weiter
+        weiter = FALSE
+        DIM beruehrt AS MAP OF BOOLEAN
+        DIM d AS Dublette
+        FOR EACH d IN dublettenZwischen(b, neu)
+            IF NOT dubletteSicher(d) THEN CONTINUE
+            IF MAPHAS(beruehrt, d.erste) OR MAPHAS(beruehrt, d.zweite) THEN
+                weiter = TRUE
+                CONTINUE
+            END IF
+            DIM p AS Person = personVon(b, d.erste)
+            DIM q AS Person = personVon(b, d.zweite)
+            IF p = NIL OR q = NIL THEN CONTINUE
+            IF zusammenGeht$(b, p, q) <> "" THEN CONTINUE
+            beruehrt[p.id] = TRUE
+            beruehrt[q.id] = TRUE
+            personenZusammen(b, p, q)
+            n = n + 1
+            weiter = TRUE
+        NEXT
+    WEND
+    RETURN n
+END FUNCTION

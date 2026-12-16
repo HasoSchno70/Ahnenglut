@@ -1,0 +1,227 @@
+' Zwei Stammbaeume zusammenfuehren: der zweite bekommt neue Nummern,
+' gleiche Quellen und Bilder werden nicht doppelt, sichere Paare werden
+' eins (kern/zusammen.dh)
+
+=== der stammbaum des vetters kommt dazu
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM ordner AS STRING = PATH_DIR(BEISPIEL_GED)
+DIM vorher AS INTEGER = LEN(b.personen)
+DIM d AS Dazugeholt = baumDazu(b, gedcomLaden(ordner + "/familie-kuehn.ged"), ordner, ordner)
+PRINT d.personen; " Personen, "; d.familien; " Familien | Quellen neu "; d.quellen; ", gleich "; d.quellenGleich; " | Bilder neu "; d.medien; ", gleich "; d.medienGleich; " | Hinweise "; LEN(d.hinweise)
+PRINT vorher; " + "; LEN(d.neu); " = "; LEN(b.personen); " Personen, "; LEN(b.familien); " Familien, "; LEN(b.quellen); " Quellen, "; LEN(b.medien); " Bilder | Stammperson "; vollerName$(personVon(b, b.stammperson))
+PRINT "neue Nummern: "; d.neu[0]; " bis "; d.neu[LEN(d.neu) - 1]
+DIM t AS STRING = gedcomText$(b, "", "")
+DIM z AS STRING
+DIM inWerner AS BOOLEAN = FALSE
+FOR EACH z IN SPLIT$(nurLF$(t), LF)
+    IF LEFT$(z, 2) = "0 " THEN inWerner = FALSE
+    IF INSTR(z, "Werner /Kühn/") >= 0 THEN inWerner = TRUE
+    IF inWerner AND (INSTR(z, "@") >= 0 OR INSTR(z, "_AG_") >= 0) THEN PRINT "  Werner: "; z
+NEXT
+PRINT "Einsender: "; LEN(SPLIT$(nurLF$(t), " SUBM" + LF)) - 1; " | Notiz-Saetze: "; LEN(SPLIT$(t, " NOTE Uwe hat")) - 1; " | Plaue liegt "; MAPHAS(b.ortLage, "Plaue"); ", Gotha "; MAPHAS(b.ortLage, "Gotha")
+DIM p AS Person
+FOR EACH p IN b.personen
+    IF ARRAY_INDEXOF(d.neu, p.id) < 0 THEN CONTINUE
+    DIM k AS Knoten
+    FOR EACH k IN p.fremd
+        PRINT "  "; vollerName$(p); ": "; k.tag; " "; k.wert
+    NEXT
+    DIM bl AS Beleg
+    FOR EACH bl IN p.belege
+        PRINT "  "; vollerName$(p); ": Beleg "; bl.quelle; " "; quelleVon(b, bl.quelle).titel
+    NEXT
+    DIM v AS Verweis
+    FOR EACH v IN p.medien
+        PRINT "  "; vollerName$(p); ": Bild "; v.medium; " "; mediumVon(b, v.medium).datei
+    NEXT
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+15 Personen, 7 Familien | Quellen neu 1, gleich 1 | Bilder neu 0, gleich 1 | Hinweise 0
+29 + 15 = 44 Personen, 20 Familien, 4 Quellen, 8 Bilder | Stammperson Lena Brenner
+neue Nummern: I30 bis I44
+  Werner: 2 SOUR @S4@
+  Werner: 2 ASSO @I35@
+  Werner: 1 _AG_GEPRUEFT allein:I33
+  Werner: 1 FAMC @F16@
+  Werner: 1 FAMS @F15@
+Einsender: 1 | Notiz-Saetze: 1 | Plaue liegt TRUE, Gotha TRUE
+  Uwe Kühn: NOTE @N1@
+  Werner Kühn: _AG_GEPRUEFT allein:I33
+  Heinz Kühn: Beleg S3 Familienstammbuch Kühn
+  Gertrud Vogel: Bild M5 medien/gertrud-1955.png
+
+=== wer in beiden steht
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM ordner AS STRING = PATH_DIR(BEISPIEL_GED)
+DIM d AS Dazugeholt = baumDazu(b, gedcomLaden(ordner + "/familie-kuehn.ged"), ordner, ordner)
+DIM du AS Dublette
+FOR EACH du IN dublettenZwischen(b, d.neu)
+    PRINT du.punkte; IIF(dubletteSicher(du), " sicher ", " "); vollerName$(personVon(b, du.erste)); IIF(ARRAY_INDEXOF(d.neu, du.erste) >= 0, " (neu)", " (alt)"); " = "; vollerName$(personVon(b, du.zweite)); IIF(ARRAY_INDEXOF(d.neu, du.zweite) >= 0, " (neu)", " (alt)"); " | "; JOIN$(du.gruende, ", ")
+NEXT
+PRINT "alle doppelten: "; LEN(dublettenSuchen(b)); ", zwischen: "; LEN(dublettenZwischen(b, d.neu))
+PRINT "sicher zusammen: "; sichereZusammen(b, d.neu); " -> "; LEN(b.personen); " Personen, "; LEN(b.familien); " Familien, Liste bleibt "; LEN(d.neu)
+FOR EACH du IN dublettenZwischen(b, d.neu)
+    PRINT "  bleibt: "; du.punkte; " "; vollerName$(personVon(b, du.erste)); " = "; vollerName$(personVon(b, du.zweite)); " | "; JOIN$(du.gruende, ", ")
+NEXT
+DIM sabine AS Person = wer(b, "Sabine Kühn")
+DIM heinz AS Person = vaterVon(b, sabine)
+DIM alle AS ARRAY OF STRING
+DIM p AS Person
+FOR EACH p IN b.personen
+    ARRAY_PUSH(alle, p.id)
+NEXT
+PRINT "alle neu, keiner dazwischen: "; LEN(dublettenZwischen(b, alle)); " | keiner neu: "; LEN(dublettenZwischen(b, []))
+PRINT "Sabine: Vater "; vollerName$(heinz); " * "; ereignisDatum$(heinz.ereignisse, "BIRT"); ", Großvater "; vollerName$(vaterVon(b, heinz)); " | Familien "; LEN(sabine.eigeneFam); ", Kinder "; LEN(kinderVon(b, familieVon(b, sabine.eigeneFam[0])))
+PRINT "Onkel: "; vollerName$(geschwisterVon(b, heinz)[0]); " | Gertruds Bilder: "; LEN(mutterVon(b, sabine).medien)
+DIM n AS INTEGER = 0
+DIM f AS Familie
+FOR EACH f IN b.familien
+    IF f.mann = heinz.id THEN n = n + 1
+NEXT
+PRINT "Familien von Heinz: "; n
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+146 sicher Heinz Kühn (neu) = Heinz Kühn (alt) | gleicher Name, Geburt passt, Tod passt, beide aus Arnstadt, Eltern heißen gleich, Partner heißt gleich
+144 sicher Gertrud Vogel (alt) = Gertrud Vogel (neu) | gleicher Name, beide * 02.12.1934, Tod passt, beide aus Ilmenau, Eltern heißen gleich, Partner heißt gleich
+136 sicher Sabine Kühn (alt) = Sabine Kühn (neu) | gleicher Name, beide * 23.10.1961, beide aus Arnstadt, Eltern heißen gleich, Partner heißt gleich
+112 sicher Thomas Brenner (alt) = Thomas Brenner (neu) | gleicher Name, beide * 02.02.1958, beide aus Gotha, Partner heißt gleich
+87 sicher Elisabeth Vogel (alt) = Elisabeth Vogel (neu) | gleicher Name, Geburt passt, beide aus Ilmenau
+83 Frida Ritter (neu) = Frieda Ritter (alt) | gleicher Rufname, Geburt passt, Partner heißt gleich
+77 Karl Kühn (neu) = Karl Kühn (alt) | gleicher Name, Geburt könnte passen, Partner heißt gleich
+74 Jonas Brenner (alt) = Jonas Brenner (neu) | gleicher Name, Eltern heißen gleich
+alle doppelten: 8, zwischen: 8
+sicher zusammen: 5 -> 39 Personen, 18 Familien, Liste bleibt 15
+  bleibt: 83 Frida Ritter = Frieda Ritter | gleicher Rufname, Geburt passt, Partner heißt gleich
+  bleibt: 80 Jonas Brenner = Jonas Brenner | gleicher Name, dieselben Eltern
+  bleibt: 77 Karl Kühn = Karl Kühn | gleicher Name, Geburt könnte passen, Partner heißt gleich
+alle neu, keiner dazwischen: 0 | keiner neu: 0
+Sabine: Vater Heinz Kühn * 14 AUG 1930, Großvater Karl Kühn | Familien 1, Kinder 3
+Onkel: Werner Kühn | Gertruds Bilder: 2
+Familien von Heinz: 1
+
+=== eine zeile umnummern
+IMPORT "ag.dh"
+DIM neu AS MAP OF STRING
+neu["I1"] = "I30"
+neu["F2"] = "F14"
+neu["N1"] = "N7"
+DIM z AS STRING
+FOR EACH z IN ["0 @I1@ INDI", "1 FAMS @F2@", "1 FAMC @F9@", "2 ASSO @i1@", "1 NOTE @N1@", "0 @N1@ NOTE Text mit @I1@ darin", "2 DATE @#DJULIAN@ 1 MAR 1700", "1 EMAIL uwe@kuehn.de", "1 CONC zwei @@ Zeichen", "1 _AG_GEPRUEFT geschlecht:I1:F2", "1 _AG_GEPRUEFT allein:I5", "1 BIRT", "1 NOTE  zwei Leerzeichen", "0 TRLR"]
+    PRINT z; "  ->  "; zeileUmnummern$(z, neu)
+NEXT
+PRINT idVorsilbe$("I12"); " "; idVorsilbe$("SOUR7"); " "; idVorsilbe$("12"); " "; idVorsilbe$("F")
+DIM belegt AS MAP OF BOOLEAN
+belegt["I1"] = TRUE
+belegt["I2"] = TRUE
+belegt["I4"] = TRUE
+DIM zaehler AS MAP OF INTEGER
+PRINT naechsteId$(belegt, zaehler, "I"); " "; naechsteId$(belegt, zaehler, "I"); " "; naechsteId$(belegt, zaehler, "I"); " "; naechsteId$(belegt, zaehler, "F")
+FOR EACH z IN ["a/b/../c/./d.png", "../x/y.png", "C:/Ahnen/von-uwe/../medien/x.png", "/home/a/../../x.png", "a\b\..\c.png", "a//b.png"]
+    PRINT z; "  ->  "; pfadSauber$(z)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+0 @I1@ INDI  ->  0 @I30@ INDI
+1 FAMS @F2@  ->  1 FAMS @F14@
+1 FAMC @F9@  ->  1 FAMC @F9@
+2 ASSO @i1@  ->  2 ASSO @I30@
+1 NOTE @N1@  ->  1 NOTE @N7@
+0 @N1@ NOTE Text mit @I1@ darin  ->  0 @N7@ NOTE Text mit @I1@ darin
+2 DATE @#DJULIAN@ 1 MAR 1700  ->  2 DATE @#DJULIAN@ 1 MAR 1700
+1 EMAIL uwe@kuehn.de  ->  1 EMAIL uwe@kuehn.de
+1 CONC zwei @@ Zeichen  ->  1 CONC zwei @@ Zeichen
+1 _AG_GEPRUEFT geschlecht:I1:F2  ->  1 _AG_GEPRUEFT geschlecht:I30:F14
+1 _AG_GEPRUEFT allein:I5  ->  1 _AG_GEPRUEFT allein:I5
+1 BIRT  ->  1 BIRT
+1 NOTE  zwei Leerzeichen  ->  1 NOTE  zwei Leerzeichen
+0 TRLR  ->  0 TRLR
+I SOUR X F
+I3 I5 I6 F1
+a/b/../c/./d.png  ->  a/c/d.png
+../x/y.png  ->  ../x/y.png
+C:/Ahnen/von-uwe/../medien/x.png  ->  C:/Ahnen/medien/x.png
+/home/a/../../x.png  ->  /x.png
+a\b\..\c.png  ->  a/c.png
+a//b.png  ->  a/b.png
+
+=== bilder und quellen aus einem anderen ordner
+IMPORT "ag.dh"
+DIM fall AS STRING = REALPATH$(".") + "/zusammen"
+' der erste Stammbaum liegt im Fall-Ordner, der zweite in "von-uwe" mit
+' seinen Bildern daneben; ein Bild hat er mit dem ersten gemeinsam
+DIR_CREATE(fall + "/von-uwe/medien")
+DIR_CREATE(fall + "/medien")
+WRITEALL(fall + "/von-uwe/medien/uwe.png", "x")
+WRITEALL(fall + "/medien/gemeinsam.png", "x")
+DIM zeilen AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8", "0 @I1@ INDI", "1 NAME Uwe /Kühn/", "1 OBJE @M1@", "1 OBJE @M2@", "1 OBJE @M3@", "1 SOUR @S1@", "1 SOUR @S2@", "1 SOUR @S3@", "1 FAMS @F1@", "0 @F1@ FAM", "1 HUSB @I1@", "0 @S1@ SOUR", "1 TITL Kirchenbuch  Arnstadt", "1 AUTH pfarramt arnstadt", "0 @S2@ SOUR", "1 TITL Kirchenbuch Arnstadt", "1 AUTH Standesamt", "0 @S3@ SOUR", "1 NOTE aus dem Nachlass", "0 @M1@ OBJE", "1 FILE medien/uwe.png", "0 @M2@ OBJE", "1 FILE ../medien/gemeinsam.png", "0 @M3@ OBJE", "1 FILE ./medien/../../bilder/neu.png", "0 TRLR"]
+WRITEALL(fall + "/von-uwe/uwe.ged", JOIN$(zeilen, LF) + LF)
+DIM b AS Stammbaum = gedcomLesen("0 HEAD" + LF + "0 @I1@ INDI" + LF + "1 NAME Anna /Alt/" + LF + "1 OBJE @M1@" + LF + "1 SOUR @S1@" + LF + "0 @S1@ SOUR" + LF + "1 TITL Kirchenbuch Arnstadt" + LF + "1 AUTH Pfarramt Arnstadt" + LF + "0 @S2@ SOUR" + LF + "1 NOTE ohne Titel" + LF + "0 @M1@ OBJE" + LF + "1 FILE medien/gemeinsam.png" + LF + "0 TRLR" + LF)
+DIM d AS Dazugeholt = baumDazu(b, gedcomLaden(fall + "/von-uwe/uwe.ged"), fall + "/von-uwe", fall)
+PRINT "Quellen neu "; d.quellen; ", gleich "; d.quellenGleich; " | Bilder neu "; d.medien; ", gleich "; d.medienGleich
+DIM q AS Quelle
+FOR EACH q IN b.quellen
+    PRINT "  "; q.id; ": "; q.titel; " / "; q.autor
+NEXT
+DIM m AS Medium
+FOR EACH m IN b.medien
+    PRINT "  "; m.id; ": "; m.datei; " da "; dateiDa(m, fall)
+NEXT
+DIM uwe AS Person = wer(b, "Uwe Kühn")
+PRINT "Uwe: "; uwe.id; ", Bilder "; uwe.medien[0].medium; " "; uwe.medien[1].medium; ", Belege "; uwe.belege[0].quelle; " "; uwe.belege[1].quelle; ", Familie "; uwe.eigeneFam[0]
+PRINT "Stammperson bleibt: "; vollerName$(personVon(b, b.stammperson))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Quellen neu 2, gleich 1 | Bilder neu 2, gleich 1
+  S1: Kirchenbuch Arnstadt / Pfarramt Arnstadt
+  S2:  / 
+  S3: Kirchenbuch Arnstadt / Standesamt
+  S4:  / 
+  M1: medien/gemeinsam.png da TRUE
+  M2: von-uwe/medien/uwe.png da TRUE
+  M3: bilder/neu.png da FALSE
+Uwe: I2, Bilder M2 M1, Belege S1 S3, Familie F1
+Stammperson bleibt: Anna Alt
+
+=== in einen leeren stammbaum und was sicher ist
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM ordner AS STRING = PATH_DIR(BEISPIEL_GED)
+DIM d AS Dazugeholt = baumDazu(b, gedcomLaden(ordner + "/familie-kuehn.ged"), ordner, ordner)
+PRINT LEN(b.personen); " Personen, Nummern "; d.neu[0]; " bis "; d.neu[LEN(d.neu) - 1]; ", Stammperson "; vollerName$(personVon(b, b.stammperson)); " | zwischen: "; LEN(dublettenZwischen(b, d.neu)); ", sicher zusammen: "; sichereZusammen(b, d.neu)
+DIM du AS Dublette = NEW Dublette()
+du.punkte = 120
+du.gruende = ["gleicher Name", "dieselben Eltern", "Partner heißt gleich"]
+PRINT "ohne Datum: "; dubletteSicher(du)
+du.gruende = ["gleicher Name", "Tod passt"]
+PRINT "Tod passt: "; dubletteSicher(du)
+du.gruende = ["gleicher Name", "beide getauft 3.3.1850"]
+PRINT "beide getauft: "; dubletteSicher(du)
+du.gruende = ["gleicher Name", "Geburt könnte passen"]
+PRINT "Geburt könnte passen: "; dubletteSicher(du)
+du.gruende = ["gleicher Name", "beide * 3.3.1850"]
+du.punkte = SICHER_PUNKTE - 1
+PRINT "zu wenig Punkte: "; dubletteSicher(du)
+du.punkte = SICHER_PUNKTE
+PRINT "genug Punkte: "; dubletteSicher(du)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+15 Personen, Nummern I1 bis I15, Stammperson Uwe Kühn | zwischen: 0, sicher zusammen: 0
+ohne Datum: FALSE
+Tod passt: TRUE
+beide getauft: TRUE
+Geburt könnte passen: FALSE
+zu wenig Punkte: FALSE
+genug Punkte: TRUE

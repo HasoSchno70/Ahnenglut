@@ -4,9 +4,15 @@
 ' Mensch" spricht. "Zusammenführen" macht eine daraus (nichts geht
 ' verloren), "Verschiedene Menschen" nimmt das Paar aus der Liste und merkt
 ' es sich in der Datei. Ein Klick auf eine Person zeigt ihre Karte.
+'
+' Nach "Stammbaum dazuholen" (kern/zusammen.dh) zeigt die Seite nur die
+' Paare zwischen dem alten und dem dazugeholten Teil, bis man alle sehen
+' will oder eine andere Datei oeffnet.
 
 DIM dubletten AS ARRAY OF Dublette
 DIM dubGeplant AS BOOLEAN = FALSE
+DIM dazuNeu AS ARRAY OF STRING       ' die dazugeholten Personen; leer = alle Paare zeigen
+DIM dazuWas AS STRING = ""           ' was beim Dazuholen geschah, in einem Satz
 
 FUNCTION dubZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
     mitteZeigen("baum")
@@ -66,16 +72,42 @@ FUNCTION dubPersonText$(p AS Person) AS STRING
 END FUNCTION
 
 SUB dubFuellen()
-    dubletten = dublettenSuchen(b)
-    GTK_SET_TEXT(dubKopf, IIF(LEN(dubletten) = 0, "Doppelte Personen", "Doppelte Personen (" + STR$(LEN(dubletten)) + ")"))
-    IF LEN(dubletten) = 0 THEN
+    ' wer vom Dazuholen noch da ist: Rueckgaengig nimmt sie weg,
+    ' Wiederholen bringt sie wieder
+    DIM noch AS ARRAY OF STRING
+    DIM id AS STRING
+    FOR EACH id IN dazuNeu
+        IF personVon(b, id) <> NIL THEN ARRAY_PUSH(noch, id)
+    NEXT
+    DIM zwischen AS BOOLEAN = LEN(noch) > 0
+    IF zwischen THEN
+        dubletten = dublettenZwischen(b, noch)
+    ELSE
+        dubletten = dublettenSuchen(b)
+    END IF
+    GTK_SET_TEXT(dubKopf, IIF(zwischen, "Zwei Stammbäume zusammenführen", "Doppelte Personen") + IIF(LEN(dubletten) = 0, "", " (" + STR$(LEN(dubletten)) + ")"))
+    IF zwischen THEN
+        GTK_SET_TEXT(dubSumme, IIF(LEN(dubletten) = 0, "Kein Paar mehr zwischen den beiden Stammbäumen", IIF(LEN(dubletten) = 1, "Ein Paar zwischen den beiden Stammbäumen", STR$(LEN(dubletten)) + " Paare zwischen den beiden Stammbäumen") + " – zum Nachsehen"))
+    ELSEIF LEN(dubletten) = 0 THEN
         GTK_SET_TEXT(dubSumme, IIF(LEN(b.personen) = 0, "Noch niemand im Stammbaum.", "Niemand scheint doppelt da zu sein."))
     ELSE
         GTK_SET_TEXT(dubSumme, IIF(LEN(dubletten) = 1, "Ein Paar könnte derselbe Mensch sein", STR$(LEN(dubletten)) + " Paare könnten derselbe Mensch sein"))
     END IF
+    GTK_SET_TEXT(dubErklaerung, IIF(zwischen, dazuWas + " Hier stehen nur Paare, bei denen die eine Person aus dem alten, die andere aus dem dazugeholten Stammbaum ist. ", "") + "Ahnenglut vergleicht Namen nach dem Klang (Meier, Meyer, Maier), Geburt und Tod, den Geburtsort, die Eltern und die Partner. Beim Zusammenführen geht nichts verloren: was sich widerspricht, steht danach in der Notiz.")
     GTK_FREE(dubInnen)
     dubInnen = GTK_BOX(TRUE, 10)
     GTK_ADD(dubHalter, dubInnen)
+    IF zwischen THEN
+        DIM zk AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        DIM sicher AS INTEGER = 0
+        DIM ds AS Dublette
+        FOR EACH ds IN dubletten
+            IF dubletteSicher(ds) THEN sicher = sicher + 1
+        NEXT
+        IF sicher > 0 THEN GTK_ADD(zk, auftragKnopf("Sichere zusammenführen (" + STR$(sicher) + ")", "", "dubsicher", "Alle Paare, bei denen auch Geburt, Taufe oder Tod passen, ohne Nachfrage zusammenführen", ""))
+        GTK_ADD(zk, auftragKnopf("Alle doppelten zeigen", "", "dubzeigalle", "Auch Paare innerhalb eines der beiden Stammbäume", "loesen"))
+        GTK_ADD(dubInnen, zk)
+    END IF
     DIM i AS INTEGER
     FOR i = 0 TO LEN(dubletten) - 1
         DIM d AS Dublette = dubletten[i]
@@ -177,6 +209,21 @@ SUB dubTun(auftrag AS STRING)
             aenderung()
             dubFuellen()
             melden("Wird nicht mehr vorgeschlagen")
+        CASE "dubsicher"
+            festhaltenJetzt()
+            DIM ns AS INTEGER = sichereZusammen(b, dazuNeu)
+            IF personVon(b, fokusId) = NIL THEN fokusId = b.stammperson
+            IF personVon(b, wahlId) = NIL THEN wahlId = fokusId
+            aenderung()
+            schrittBenennen(schritte, STR$(ns) + " sichere Paare zusammengeführt")
+            listeFuellen()
+            personZeigen()
+            baumNeu("")
+            dubFuellen()
+            melden(IIF(ns = 1, "Ein Paar", STR$(ns) + " Paare") + " zusammengeführt")
+        CASE "dubzeigalle"
+            dazuNeu = []
+            dubFuellen()
         CASE "dubealle"
             DIM n AS INTEGER = verschiedenZurueck(b)
             aenderung()
@@ -184,3 +231,45 @@ SUB dubTun(auftrag AS STRING)
             melden(IIF(n = 1, "Ein Paar", STR$(n) + " Paare") + " wieder in der Liste")
     END SELECT
 END SUB
+
+' --- Einen zweiten Stammbaum dazuholen ---
+
+SUB dazuholenFragen()
+    DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, "Einen zweiten Stammbaum dazuholen", FILTER_GED, IIF(pfad = "", "", PATH_DIR(pfad)))
+    IF wahl <> "" THEN dazuholenAus(wahl)
+END SUB
+
+' Die Datei kommt dazu; wer in beiden steht und sicher derselbe ist, wird
+' gleich eins, der Rest steht auf der Seite Doppelte zum Nachsehen.
+' Rueckgaengig nimmt alles auf einmal zurueck.
+FUNCTION dazuholenAus(datei AS STRING) AS BOOLEAN
+    DIM z AS Stammbaum
+    TRY
+        z = gedcomLaden(datei)
+    CATCH e
+        melden("Nicht dazugeholt: " + e)
+        IF NOT probe THEN GTK_MESSAGE$(fenster, "„" + BASENAME(datei) + "“ ließ sich nicht lesen:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    IF LEN(z.personen) = 0 THEN
+        melden("In „" + BASENAME(datei) + "“ steht niemand.")
+        RETURN FALSE
+    END IF
+    festhaltenJetzt()
+    DIM d AS Dazugeholt = baumDazu(b, z, PATH_DIR(datei), medienOrdner$())
+    dazuNeu = d.neu
+    DIM eins AS INTEGER = sichereZusammen(b, dazuNeu)
+    dazuWas = anzahlWort$(d.personen, "Person", "Personen") + " aus „" + BASENAME(datei) + "“ dazugeholt" + IIF(eins = 0, "", ", " + IIF(eins = 1, "eine stand", STR$(eins) + " standen") + " schon im Stammbaum und " + IIF(eins = 1, "ist", "sind") + " jetzt eins") + "."
+    IF d.quellenGleich + d.medienGleich > 0 THEN dazuWas = dazuWas + " Gleiche Quellen und Bilder sind nicht doppelt da (" + STR$(d.quellenGleich + d.medienGleich) + ")."
+    IF personVon(b, fokusId) = NIL THEN fokusId = b.stammperson
+    IF personVon(b, fokusId) = NIL THEN fokusId = b.personen[0].id
+    IF personVon(b, wahlId) = NIL THEN wahlId = fokusId
+    aenderung()
+    schrittBenennen(schritte, "„" + BASENAME(datei) + "“ dazugeholt")
+    listeFuellen()
+    personZeigen()
+    baumNeu("")
+    mitteZeigen("dubletten")
+    melden(dazuWas + IIF(LEN(dubletten) = 0, "", " " + IIF(LEN(dubletten) = 1, "Ein Paar", STR$(LEN(dubletten)) + " Paare") + " zum Nachsehen.") + IIF(LEN(d.hinweise) > 0, " · " + d.hinweise[0], ""))
+    RETURN TRUE
+END FUNCTION

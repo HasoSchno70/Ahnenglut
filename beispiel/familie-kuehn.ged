@@ -1,0 +1,206 @@
+0 HEAD
+1 SOUR BEISPIEL
+2 NAME Von Hand geschrieben
+1 DATE 16 DEC 2026
+1 SUBM @U1@
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 _HOME @I1@
+0 @U1@ SUBM
+1 NAME Uwe Kühn
+0 @I1@ INDI
+1 NAME Uwe /Kühn/
+1 SEX M
+1 BIRT
+2 DATE 9 APR 1960
+2 PLAC Arnstadt
+1 OCCU Lehrer
+1 NOTE @N1@
+1 FAMC @F2@
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Petra /Bauer/
+1 SEX F
+1 BIRT
+2 DATE 30 SEP 1962
+2 PLAC Ilmenau
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Anja /Kühn/
+1 SEX F
+1 BIRT
+2 DATE 12 JUL 1990
+2 PLAC Arnstadt
+1 FAMC @F1@
+0 @I4@ INDI
+1 NAME Werner /Kühn/
+1 SEX M
+1 BIRT
+2 DATE 5 NOV 1932
+2 PLAC Arnstadt
+1 CHR
+2 DATE 20 NOV 1932
+2 PLAC Arnstadt, Liebfrauenkirche
+2 ASSO @I6@
+3 RELA Pate
+2 SOUR @S2@
+3 PAGE Nr. 112
+1 DEAT
+2 DATE 3 MAR 2001
+2 PLAC Arnstadt
+1 OCCU Glasbläser
+1 FAMC @F3@
+1 FAMS @F2@
+1 _AG_GEPRUEFT allein:I4
+0 @I5@ INDI
+1 NAME Ilse /Hartmann/
+1 SEX F
+1 BIRT
+2 DATE 1935
+1 DEAT
+2 DATE 2015
+1 FAMS @F2@
+0 @I6@ INDI
+1 NAME Heinz /Kühn/
+1 SEX M
+1 BIRT
+2 DATE 14 AUG 1930
+2 PLAC Arnstadt
+1 DEAT
+2 DATE 1998
+2 PLAC Arnstadt
+1 OCCU Glasbläser
+1 SOUR @S1@
+2 PAGE Seite 1
+1 FAMC @F3@
+1 FAMS @F4@
+0 @I7@ INDI
+1 NAME Gertrud /Vogel/
+1 SEX F
+1 BIRT
+2 DATE 2 DEC 1934
+2 PLAC Ilmenau
+1 DEAT
+2 DATE 2011
+2 PLAC Arnstadt
+1 OBJE @M1@
+1 FAMC @F6@
+1 FAMS @F4@
+0 @I8@ INDI
+1 NAME Sabine /Kühn/
+1 SEX F
+1 BIRT
+2 DATE 23 OCT 1961
+2 PLAC Arnstadt
+1 FAMC @F4@
+1 FAMS @F7@
+0 @I9@ INDI
+1 NAME Thomas /Brenner/
+1 SEX M
+1 BIRT
+2 DATE 2 FEB 1958
+2 PLAC Gotha
+1 FAMS @F7@
+0 @I10@ INDI
+1 NAME Jonas /Brenner/
+1 SEX M
+1 FAMC @F7@
+0 @I11@ INDI
+1 NAME Karl /Kühn/
+1 SEX M
+1 BIRT
+2 DATE 3 MAR 1895
+2 PLAC Arnstadt
+1 DEAT
+2 DATE 1960
+2 PLAC Arnstadt
+1 OCCU Glasbläser
+1 FAMC @F5@
+1 FAMS @F3@
+0 @I12@ INDI
+1 NAME Frida /Ritter/
+1 SEX F
+1 BIRT
+2 DATE 12 MAY 1899
+2 PLAC Plaue
+3 MAP
+4 LATI N50.7769
+4 LONG E10.8984
+1 FAMS @F3@
+0 @I13@ INDI
+1 NAME August /Kühn/
+1 SEX M
+1 BIRT
+2 DATE ABT 1865
+1 OCCU Glasmacher
+1 FAMS @F5@
+0 @I14@ INDI
+1 NAME Martha /Seifert/
+1 SEX F
+1 FAMS @F5@
+0 @I15@ INDI
+1 NAME Elisabeth /Vogel/
+1 SEX F
+1 BIRT
+2 DATE 1912
+2 PLAC Ilmenau
+1 FAMS @F6@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 MARR
+2 DATE 18 MAY 1987
+2 PLAC Arnstadt
+1 CHIL @I3@
+0 @F2@ FAM
+1 HUSB @I4@
+1 WIFE @I5@
+1 MARR
+2 DATE 1957
+2 PLAC Arnstadt
+1 CHIL @I1@
+0 @F3@ FAM
+1 HUSB @I11@
+1 WIFE @I12@
+1 MARR
+2 DATE 1922
+2 PLAC Arnstadt
+1 CHIL @I6@
+1 CHIL @I4@
+0 @F4@ FAM
+1 HUSB @I6@
+1 WIFE @I7@
+1 MARR
+2 DATE 1958
+2 PLAC Arnstadt
+1 CHIL @I8@
+0 @F5@ FAM
+1 HUSB @I13@
+1 WIFE @I14@
+1 CHIL @I11@
+0 @F6@ FAM
+1 WIFE @I15@
+1 CHIL @I7@
+0 @F7@ FAM
+1 HUSB @I9@
+1 WIFE @I8@
+1 MARR
+2 DATE 6 JUN 1984
+2 PLAC Erfurt
+1 CHIL @I10@
+0 @S1@ SOUR
+1 TITL Familienstammbuch Kühn
+1 AUTH Heinz Kühn
+0 @S2@ SOUR
+1 TITL Ev. Kirchenbuch Arnstadt, Taufen 1925-1935
+1 AUTH Ev.-Luth. Pfarramt Arnstadt
+0 @M1@ OBJE
+1 FILE medien/gertrud-1955.png
+2 FORM png
+2 TITL Gertrud 1955
+0 @N1@ NOTE
+1 CONC Uwe hat den Stammbaum der Kühns 2024 aus dem Familienstammbuch
+1 CONC  und dem Kirchenbuch Arnstadt zusammengetragen. Diese Familie ist erfunden.
+0 TRLR

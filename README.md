@@ -135,6 +135,19 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   der genauere Ort bleiben, Widersprüche stehen danach in der Notiz.
   *Verschiedene Menschen* nimmt ein Paar aus der Liste (gemerkt als
   `1 _AG_VERSCHIEDEN`).
+- **Zwei Stammbäume zusammenführen** (*Datei → Einen zweiten Stammbaum
+  dazuholen …*): der Stammbaum eines Vetters oder einer Tante kommt zum
+  eigenen dazu. Seine Personen, Familien, Quellen, Bilder und Notizen
+  bekommen neue Nummern, damit sich nichts in die Quere kommt; eine Quelle
+  mit demselben Titel und Verfasser und ein Bild mit derselben Datei sind
+  danach nur einmal da, Bildpfade zeigen vom neuen Ort aus weiter auf ihre
+  Dateien. Wer in beiden steht und sicher derselbe ist – gleicher Name, viele
+  Übereinstimmungen und dazu dieselbe Geburt, Taufe oder derselbe Tod –,
+  wird gleich eins; die übrigen Paare zwischen beiden Stammbäumen stehen auf
+  der Seite *Doppelte* zum Nachsehen. Ein *Rückgängig* nimmt das ganze
+  Dazuholen zurück. Zum Ausprobieren liegt neben der Beispielfamilie
+  `beispiel/familie-kuehn.ged`, der (erfundene) Stammbaum ihrer Verwandten
+  aus Arnstadt.
 - **Forschungsliste** (`Strg+T`): was noch zu suchen ist, und wo. Eine
   Aufgabe gehört zu einer Person – notiert auf ihrer Karte oder auf der
   Seite *Forschung*, mit dem Ort, an dem man suchen will (Archiv,
@@ -294,7 +307,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Gedenktage, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Word, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Gedenktage, Zusammenführen, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Word, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es
