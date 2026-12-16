@@ -20,10 +20,20 @@ IF NOT FILE_EXISTS(bin + "/opengl32.dll") THEN
     EXIT(1)
 END IF
 IF NOT DIR_EXISTS(ziel) THEN DIR_CREATE(ziel)
+' Den eigentlichen Treiber (libgallium_wgl.dll) laedt opengl32.dll erst zur
+' Laufzeit: er steht in keiner Importliste und kommt darum ausdruecklich dazu
 DIM n AS STRING
-DIM alle AS ARRAY OF STRING = dllHuelle(bin, [bin + "/opengl32.dll"])
-ARRAY_PUSH(alle, "opengl32.dll")
+DIM anfang AS ARRAY OF STRING = [bin + "/opengl32.dll"]
+FOR EACH n IN DIR_LIST(bin, "*.dll")
+    IF LEFT$(LOWER$(n), 10) = "libgallium" OR LEFT$(LOWER$(n), 9) = "libglapi" THEN ARRAY_PUSH(anfang, bin + "/" + n)
+NEXT
+DIM alle AS ARRAY OF STRING = dllHuelle(bin, anfang)
+FOR EACH n IN anfang
+    IF ARRAY_INDEXOF(alle, BASENAME(n)) < 0 THEN ARRAY_PUSH(alle, BASENAME(n))
+NEXT
 FOR EACH n IN alle
     FILE_COPY(bin + "/" + n, ziel + "/" + n)
 NEXT
+SORT(alle)
 PRINT "Mesa: "; LEN(alle); " Dateien nach "; ziel
+PRINT "  "; JOIN$(alle, " ")
