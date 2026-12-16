@@ -97,6 +97,7 @@ GTK_MENU_ITEM(menue, "_Drucken: Ahnenliste, Personenblatt …", "drucken", "<Con
 GTK_MENU_ITEM(menue, "-")
 GTK_MENU_ITEM(menue, "_Quellen (F10)", "quellen")
 GTK_MENU_ITEM(menue, "_Orte (F11)", "orte")
+GTK_MENU_ITEM(menue, "_Karte (F2)", "karte")
 GTK_MENU_ITEM(menue, "An_gaben prüfen (F12)", "pruefen")
 GTK_MENU_ITEM(menue, "_Doppelte Personen finden", "dubletten", "<Control>d")
 GTK_MENU_ITEM(menue, "Forschungs_liste: was noch zu suchen ist", "forschung", "<Control>t")
@@ -125,6 +126,7 @@ DIM kFaecher AS GTKWIDGET = bereichKnopf("daytime-sunrise-symbolic", "Fächer", 
 DIM kZeit AS GTKWIDGET = bereichKnopf("document-open-recent-symbolic", "Zeitleiste", "Lebenslinien in der Zeit: wer wann lebte, Heirat und Kinder, dahinter die Geschichte (F3)", "baum", baumArt = "zeitleiste")
 DIM kQuellen AS GTKWIDGET = bereichKnopf("accessories-dictionary-symbolic", "Quellen", "Kirchenbücher, Register, Urkunden – und wo sie genannt sind (F10)", "quellen", FALSE)
 DIM kOrte AS GTKWIDGET = bereichKnopf("mark-location-symbolic", "Orte", "Alle Orte, was dort geschah, Schreibweisen zusammenführen (F11)", "orte", FALSE)
+DIM kKarte AS GTKWIDGET = bereichKnopf("location-services-active-symbolic", "Karte", "Die Orte auf der Landkarte: wer wo geboren wurde, heiratete, starb – und der Lebensweg einer Person (F2)", "karte", FALSE)
 DIM kPruefen AS GTKWIDGET = bereichKnopf("emblem-important-symbolic", "Prüfen", "Was nicht stimmen kann: Tod vor der Geburt, Mutter mit acht Jahren … (F12)", "pruefen", FALSE)
 DIM kDubletten AS GTKWIDGET = bereichKnopf("edit-copy-symbolic", "Doppelte", "Wer zweimal im Stammbaum steht – vergleichen und zusammenführen (Strg+D)", "dubletten", FALSE)
 DIM kForschung AS GTKWIDGET = bereichKnopf("task-due-symbolic", "Forschung", "Was noch zu suchen ist, und wo – mit Vorschlägen, was bei den Vorfahren fehlt (Strg+T)", "forschung", FALSE)
@@ -140,6 +142,7 @@ GTK_ADD(schiene, kFaecher)
 GTK_ADD(schiene, kZeit)
 GTK_ADD(schiene, kQuellen)
 GTK_ADD(schiene, kOrte)
+GTK_ADD(schiene, kKarte)
 GTK_ADD(schiene, kPruefen)
 GTK_ADD(schiene, kDubletten)
 GTK_ADD(schiene, kForschung)
@@ -315,6 +318,7 @@ SUB schieneSetzen()
     GTK_SET_CHECKED(kZeit, mitte = "baum" AND baumArt = "zeitleiste")
     GTK_SET_CHECKED(kQuellen, mitte = "quellen")
     GTK_SET_CHECKED(kOrte, mitte = "orte")
+    GTK_SET_CHECKED(kKarte, mitte = "karte")
     GTK_SET_CHECKED(kPruefen, mitte = "pruefen")
     GTK_SET_CHECKED(kDubletten, mitte = "dubletten")
     GTK_SET_CHECKED(kForschung, mitte = "forschung")
@@ -330,6 +334,7 @@ SUB mitteZeigen(was AS STRING)
     GTK_SET_PROPERTY(tisch, "visible", was = "baum")
     GTK_SET_PROPERTY(quellenSeite, "no-show-all", FALSE)
     GTK_SET_PROPERTY(orteSeite, "no-show-all", FALSE)
+    GTK_SET_PROPERTY(landkarteSeite, "no-show-all", FALSE)
     GTK_SET_PROPERTY(pruefSeite, "no-show-all", FALSE)
     GTK_SET_PROPERTY(hilfenSeite, "no-show-all", FALSE)
     GTK_SET_PROPERTY(dubSeite, "no-show-all", FALSE)
@@ -343,6 +348,8 @@ SUB mitteZeigen(was AS STRING)
     IF was = "quellen" THEN quellenFuellen()
     IF was = "pruefen" THEN GTK_SHOW(pruefSeite) ELSE GTK_SET_PROPERTY(pruefSeite, "visible", FALSE)
     IF was = "orte" THEN orteFuellen()
+    IF was = "karte" THEN GTK_SHOW(landkarteSeite) ELSE GTK_SET_PROPERTY(landkarteSeite, "visible", FALSE)
+    IF was = "karte" THEN landkarteFuellen()
     IF was = "pruefen" THEN pruefFuellen()
     IF was = "hilfen" THEN GTK_SHOW(hilfenSeite) ELSE GTK_SET_PROPERTY(hilfenSeite, "visible", FALSE)
     IF was = "hilfen" THEN hilfenFuellen()
@@ -362,6 +369,7 @@ SUB artSetzen(art AS STRING)
     GTK_SET_PROPERTY(tisch, "visible", TRUE)
     GTK_SET_PROPERTY(quellenSeite, "visible", FALSE)
     GTK_SET_PROPERTY(orteSeite, "visible", FALSE)
+    GTK_SET_PROPERTY(landkarteSeite, "visible", FALSE)
     GTK_SET_PROPERTY(pruefSeite, "visible", FALSE)
     GTK_SET_PROPERTY(hilfenSeite, "visible", FALSE)
     GTK_SET_PROPERTY(dubSeite, "visible", FALSE)
@@ -388,6 +396,10 @@ FUNCTION artGeklickt(w AS GTKWIDGET) AS BOOLEAN
     END IF
     IF w = kOrte THEN
         mitteZeigen("orte")
+        RETURN FALSE
+    END IF
+    IF w = kKarte THEN
+        mitteZeigen("karte")
         RETURN FALSE
     END IF
     IF w = kPruefen THEN
@@ -425,6 +437,7 @@ GTK_CONNECT(kFaecher, "toggled", artGeklickt)
 GTK_CONNECT(kZeit, "toggled", artGeklickt)
 GTK_CONNECT(kQuellen, "toggled", artGeklickt)
 GTK_CONNECT(kOrte, "toggled", artGeklickt)
+GTK_CONNECT(kKarte, "toggled", artGeklickt)
 GTK_CONNECT(kPruefen, "toggled", artGeklickt)
 GTK_CONNECT(kHilfen, "toggled", artGeklickt)
 GTK_CONNECT(kDubletten, "toggled", artGeklickt)
@@ -484,6 +497,9 @@ GTK_CONNECT(kQuer, "toggled", querGeklickt)
 ' Die Tasten F5 bis F12 gelten im ganzen Fenster
 FUNCTION fensterTaste(w AS GTKWIDGET) AS BOOLEAN
     SELECT CASE GTK_EVENT_GET_KEY$()
+        CASE "F2"
+            mitteZeigen("karte")
+            RETURN TRUE
         CASE "F3"
             artSetzen("zeitleiste")
             RETURN TRUE

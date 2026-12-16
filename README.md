@@ -93,7 +93,27 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   ändern* benennt einen Ort an jeder Stelle um; heißt der neue Name schon
   so, sind beide danach einer. Ähnliche Schreibweisen stehen dabei
   („Gotha“, „gotha“, „Gotha, Hauptfriedhof“). Wer in der Karte einen Ort
-  tippt, bekommt die passenden, die schon da sind, zum Anklicken.
+  tippt, bekommt die passenden, die schon da sind, zum Anklicken. Unter
+  *Lage* steht, wo der Ort liegt: Breite und Länge in jeder üblichen
+  Schreibweise (`50.9489, 10.7018`, `50°56′56″ N 10°42′6″ O`) oder einfach
+  die Adresse einer Karte von OpenStreetMap oder Google Maps einfügen;
+  *Im Netz suchen* fragt Nominatim.
+- **Karte** (F2): jeder Ort mit Lage als Nadel auf der Landkarte, grün wo
+  vor allem geboren und getauft wurde, orange für Heiraten, blau für Tod
+  und Begräbnis; die Zahl sagt, wie viele Ereignisse. Nahe Orte stehen als
+  eine Nadel, bis man näher kommt. Ein Klick auf eine Nadel zeigt rechts,
+  was dort geschah; ein Klick auf ein Ereignis den **Lebensweg** der Person
+  als Linie von Ort zu Ort, mit der Strecke. Ziehen schiebt, das Mausrad
+  zoomt, oben wählt man alle Orte oder nur die der Familie im Baum.
+  *Orte suchen* findet die Lage der Orte, die noch keine haben – es
+  versucht den Namen, wie er dasteht, dann ohne Klammern, dann nur den
+  ersten Teil („Altenbergen (bei Gotha), Kirchspiel“ → „Altenbergen“).
+  Das Kartenbild kommt von [OpenStreetMap](https://www.openstreetmap.org/copyright)
+  (© OpenStreetMap-Mitwirkende), die Suche von Nominatim. Ins Netz geht
+  Ahnenglut dafür erst, wenn man es einmal erlaubt hat, und dann nur mit
+  Ortsnamen und Kartenausschnitten – nie mit Namen von Personen. Geholte
+  Kacheln bleiben im Datenordner (`kacheln/`); ohne Netz stehen die Nadeln
+  auf leerem Grund.
 - **Prüfen** (F12): was nicht stimmen kann – Tod vor der Geburt, Taufe vor
   der Geburt, eine Mutter unter zwölf, ein Kind nach dem Tod der Mutter oder
   mehr als zehn Monate nach dem Tod des Vaters, Heirat vor dem vierzehnten
@@ -166,7 +186,9 @@ wenn sie darin liegt – so zieht ein Ordner samt Bildern um; *Speichern
 unter* in einen anderen Ordner passt die Pfade an. Quellen stehen
 als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
 (`2 SOUR @S1@` / `3 PAGE`), der Name aus der Ehe als zweiter `NAME` mit
-`TYPE married`; gelesen wird auch `_MARNM`.
+`TYPE married`; gelesen wird auch `_MARNM`. Die Lage eines Ortes steht, wie
+der Standard es will, unter jedem `PLAC` (`3 MAP` / `4 LATI N50.9489` /
+`4 LONG E10.7018`).
 
 - Gesichert wird **von selbst**, kurz nachdem man aufgehört hat zu tippen.
   Vor dem ersten Schreiben in eine Datei bleibt ihre alte Fassung als
@@ -211,7 +233,8 @@ als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
   A4-Blätter mit Schnittmarken und dem Hinweis, wohin jedes gehört; ein
   ganzes Blatt sichert *Als PDF …* verlustfrei für die Druckerei.
 - Im Menü liegt eine **Beispielfamilie** zum Ausprobieren – die Familie
-  Brenner aus Thüringen, vollständig erfunden.
+  Brenner aus Thüringen, vollständig erfunden; ihre Orte haben schon eine
+  Lage, bis auf zwei zum Suchen.
 
 ## Starten
 
@@ -231,7 +254,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Zeitleiste, Poster, Website, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Zeitleiste, Poster, Website, Karte, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

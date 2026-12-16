@@ -1,0 +1,594 @@
+' Ahnenglut -- die Karte der Orte
+'
+' Wo ein Ort liegt (Breite und Laenge in Grad) steht im Stammbaum
+' (b.ortLage) und in der GEDCOM-Datei unter PLAC als MAP/LATI/LONG
+' (kern/gedcom.dh). Hier: Lagen lesen und zeigen, die Karte als Ausschnitt
+' der Welt (Web-Mercator wie bei OpenStreetMap), welche Kacheln sie
+' braucht, die Nadeln (nahe Orte zu einer zusammengefasst), der Lebensweg
+' einer Person und die Ortssuche bei Nominatim -- nur Adressen und das
+' Lesen der Antwort; ins Netz geht die Oberflaeche, und nur, wenn man es
+' erlaubt hat.
+'
+' Ohne Oberflaeche; braucht text, datum, stammbaum, orte, html (URL_ENCODE)
+' und json.
+
+CONST KACHEL_PX = 256.0
+CONST KARTE_ZOOM_MIN = 2.0
+CONST KARTE_ZOOM_MAX = 17.0
+CONST KREISZAHL = 3.141592653589793
+CONST BREITE_GRENZE = 85.0511           ' weiter zum Pol reicht die Karte nicht
+CONST KACHEL_ADRESSE = "https://tile.openstreetmap.org/"
+CONST ORTSUCHE_ADRESSE = "https://nominatim.openstreetmap.org/search"
+CONST KARTE_NACHWEIS = "Karte © OpenStreetMap-Mitwirkende"
+CONST NADEL_ABSTAND = 26.0              ' naeher beieinander: eine Nadel
+
+CLASS Lage
+    DIM breite AS FLOAT             ' Nord positiv
+    DIM laenge AS FLOAT             ' Ost positiv
+    SUB Init(br AS FLOAT, la AS FLOAT)
+        breite = br
+        laenge = la
+    END SUB
+END CLASS
+
+' --- Lagen im Stammbaum ------------------------------------------------------------
+
+FUNCTION lageVon(b AS Stammbaum, ort AS STRING) AS Lage
+    IF ort = "" OR NOT MAPHAS(b.ortLage, ort) THEN RETURN NIL
+    DIM t AS ARRAY OF STRING = SPLIT$(b.ortLage[ort], "|")
+    IF LEN(t) <> 2 THEN RETURN NIL
+    RETURN NEW Lage(VAL(t[0]), VAL(t[1]))
+END FUNCTION
+
+' Auf sechs Stellen (etwa zehn Zentimeter) -- genauer weiss es niemand
+SUB lageSetzen(b AS Stammbaum, ort AS STRING, l AS Lage)
+    IF l = NIL THEN
+        IF MAPHAS(b.ortLage, ort) THEN MAP_REMOVE(b.ortLage, ort)
+        RETURN
+    END IF
+    b.ortLage[ort] = STR$(ROUND(l.breite * 1000000) / 1000000) + "|" + STR$(ROUND(l.laenge * 1000000) / 1000000)
+END SUB
+
+' Die Orte des Stammbaums, die noch keine Lage haben -- die haeufigsten zuerst
+FUNCTION orteOhneLage(b AS Stammbaum) AS ARRAY OF STRING
+    DIM schluessel AS ARRAY OF STRING
+    DIM o AS Ort
+    FOR EACH o IN orteListe(b)
+        IF NOT MAPHAS(b.ortLage, o.name) THEN ARRAY_PUSH(schluessel, PADL$(STR$(100000 - o.anzahl), 6, "0") + CHR$(1) + sortierText$(o.name) + CHR$(1) + o.name)
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF STRING
+    DIM k AS STRING
+    FOR EACH k IN schluessel
+        ARRAY_PUSH(aus, SPLIT$(k, CHR$(1))[2])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Lagen lesen und zeigen ----------------------------------------------------------
+
+' Was man eingibt oder einfuegt: "50.9489, 10.7018", "50,9489 10,7018",
+' "N50.9489 E10.7018", "50.9489° N, 10.7018° O", "50°56'56\" N 10°42'6\" O"
+' oder eine Adresse von OpenStreetMap oder Google Maps. NIL = nicht lesbar
+FUNCTION lageLesen(text AS STRING) AS Lage
+    DIM t AS STRING = TRIM$(text)
+    IF t = "" THEN RETURN NIL
+    DIM m AS ARRAY OF STRING
+    ' Adressen: openstreetmap.org/#map=13/50.9489/10.7018, ?mlat=..&mlon=.., google.com/maps/@50.94,10.70,12z
+    m = gruppen(t, "map=[0-9.]+/(-?[0-9.]+)/(-?[0-9.]+)", 2)
+    IF LEN(m) = 3 THEN RETURN lageGeprueft(VAL(m[1]), VAL(m[2]))
+    m = gruppen(t, "mlat=(-?[0-9.]+)&mlon=(-?[0-9.]+)", 2)
+    IF LEN(m) = 3 THEN RETURN lageGeprueft(VAL(m[1]), VAL(m[2]))
+    m = gruppen(t, "@(-?[0-9.]+),(-?[0-9.]+)", 2)
+    IF LEN(m) = 3 THEN RETURN lageGeprueft(VAL(m[1]), VAL(m[2]))
+    ' zwei Zahlen, jede mit Himmelsrichtung oder Vorzeichen
+    DIM s AS STRING = UPPER$(t)
+    s = REPLACE$(s, "″", CHR$(34))
+    s = REPLACE$(s, "′", "'")
+    s = REPLACE$(s, "''", CHR$(34))
+    DIM teile AS ARRAY OF STRING = REGEX_FIND_ALL(s, "[NSEWO]?\s*-?[0-9]+(?:[.,][0-9]+)?\s*(?:°\s*(?:[0-9]+(?:[.,][0-9]+)?\s*'\s*)?(?:[0-9]+(?:[.,][0-9]+)?\s*" + CHR$(34) + "\s*)?)?[NSEWO]?")
+    DIM zahlen AS ARRAY OF FLOAT
+    DIM richtung AS ARRAY OF STRING
+    DIM z AS STRING
+    FOR EACH z IN teile
+        IF TRIM$(z) = "" THEN CONTINUE
+        DIM r AS STRING = ""
+        DIM k AS STRING = TRIM$(z)
+        IF INSTR("NSEWO", LEFT$(k, 1)) >= 0 THEN
+            r = LEFT$(k, 1)
+            k = TRIM$(MID$(k, 1))
+        END IF
+        IF INSTR("NSEWO", RIGHT$(k, 1)) >= 0 THEN
+            r = RIGHT$(k, 1)
+            k = TRIM$(LEFT$(k, LEN(k) - 1))
+        END IF
+        DIM g AS FLOAT = gradAusTeilen(k)
+        IF g = -999 THEN RETURN NIL
+        ARRAY_PUSH(zahlen, g)
+        ARRAY_PUSH(richtung, r)
+    NEXT
+    IF LEN(zahlen) <> 2 THEN RETURN NIL
+    DIM br AS FLOAT = zahlen[0]
+    DIM la AS FLOAT = zahlen[1]
+    ' steht die Laenge vorn ("10.7 O, 50.9 N"), umdrehen
+    IF INSTR("EWO", richtung[0]) >= 0 AND richtung[0] <> "" AND INSTR("NS", richtung[1]) >= 0 AND richtung[1] <> "" THEN
+        br = zahlen[1]
+        la = zahlen[0]
+        DIM rt AS STRING = richtung[0]
+        richtung[0] = richtung[1]
+        richtung[1] = rt
+    END IF
+    IF richtung[0] = "S" THEN br = -ABS(br)
+    IF richtung[1] = "W" THEN la = -ABS(la)
+    RETURN lageGeprueft(br, la)
+END FUNCTION
+
+' "50,94" -> 50.94; "50°56'56" -> 50.9489 (mit Zeichen " am Ende); -999 = unlesbar
+FUNCTION gradAusTeilen(k AS STRING) AS FLOAT
+    DIM s AS STRING = REPLACE$(k, ",", ".")
+    IF REGEX_TEST(s, "^-?[0-9]+(\.[0-9]+)?$") THEN RETURN VAL(s)
+    DIM m AS ARRAY OF STRING = gruppen(s, "^(-?[0-9]+(?:\.[0-9]+)?)\s*°\s*(?:([0-9.]+)\s*')?\s*(?:([0-9.]+)\s*" + CHR$(34) + ")?$", 3)
+    IF LEN(m) = 0 THEN RETURN -999
+    DIM g AS FLOAT = ABS(VAL(m[1])) + IIF(m[2] = "", 0, VAL(m[2]) / 60) + IIF(m[3] = "", 0, VAL(m[3]) / 3600)
+    RETURN IIF(LEFT$(m[1], 1) = "-", -g, g)
+END FUNCTION
+
+' Die Gruppen eines Treffers: [ganz leer, 1, 2 ...]; [] = kein Treffer
+FUNCTION gruppen(t AS STRING, muster AS STRING, n AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    IF NOT REGEX_TEST(t, muster) THEN RETURN aus
+    DIM ersatz AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 1 TO n
+        ersatz = ersatz + IIF(i = 1, "", CHR$(1)) + "\" + STR$(i)
+    NEXT
+    aus = SPLIT$(REGEX_REPLACE_ONCE(t, "(?s)^.*?" + muster + ".*$", ersatz), CHR$(1))
+    ARRAY_INSERT(aus, 0, "")
+    RETURN aus
+END FUNCTION
+
+FUNCTION lageGeprueft(br AS FLOAT, la AS FLOAT) AS Lage
+    IF br < -90 OR br > 90 OR la < -180 OR la > 180 THEN RETURN NIL
+    RETURN NEW Lage(br, la)
+END FUNCTION
+
+' "50,9489° N, 10,7018° O"
+FUNCTION lageText$(l AS Lage) AS STRING
+    IF l = NIL THEN RETURN ""
+    RETURN REPLACE$(FORMAT$(ABS(l.breite), "%.4f"), ".", ",") + "° " + IIF(l.breite < 0, "S", "N") + ", " + REPLACE$(FORMAT$(ABS(l.laenge), "%.4f"), ".", ",") + "° " + IIF(l.laenge < 0, "W", "O")
+END FUNCTION
+
+' Wie weit zwei Orte auseinander liegen, in Kilometern (Grosskreis)
+FUNCTION entfernungKm(a AS Lage, c AS Lage) AS FLOAT
+    DIM r AS FLOAT = KREISZAHL / 180
+    DIM db AS FLOAT = (c.breite - a.breite) * r
+    DIM dl AS FLOAT = (c.laenge - a.laenge) * r
+    DIM h AS FLOAT = SIN(db / 2) ^ 2 + COS(a.breite * r) * COS(c.breite * r) * SIN(dl / 2) ^ 2
+    RETURN 2 * 6371 * ATAN(SQRT(h) / SQRT(MAX(1 - h, 0.0000000001)))
+END FUNCTION
+
+' --- Die Welt als Ebene (Web-Mercator) ---------------------------------------------------
+
+FUNCTION merX(laenge AS FLOAT, zoom AS FLOAT) AS FLOAT
+    RETURN (laenge + 180) / 360 * KACHEL_PX * 2 ^ zoom
+END FUNCTION
+
+FUNCTION merY(breite AS FLOAT, zoom AS FLOAT) AS FLOAT
+    DIM r AS FLOAT = MAX(-BREITE_GRENZE, MIN(BREITE_GRENZE, breite)) * KREISZAHL / 180
+    RETURN (1 - LOG(TAN(r) + 1 / COS(r)) / KREISZAHL) / 2 * KACHEL_PX * 2 ^ zoom
+END FUNCTION
+
+FUNCTION laengeAus(x AS FLOAT, zoom AS FLOAT) AS FLOAT
+    RETURN x / (KACHEL_PX * 2 ^ zoom) * 360 - 180
+END FUNCTION
+
+FUNCTION breiteAus(y AS FLOAT, zoom AS FLOAT) AS FLOAT
+    DIM n AS FLOAT = KREISZAHL * (1 - 2 * y / (KACHEL_PX * 2 ^ zoom))
+    RETURN ATAN((EXP(n) - EXP(-n)) / 2) * 180 / KREISZAHL
+END FUNCTION
+
+' Der Ausschnitt: die Mitte, wie nah, wie gross die Flaeche
+CLASS Kartensicht
+    DIM breite AS FLOAT
+    DIM laenge AS FLOAT
+    DIM zoom AS FLOAT
+    DIM w AS FLOAT
+    DIM h AS FLOAT
+    FUNCTION x(la AS FLOAT) AS FLOAT
+        RETURN w / 2 + merX(la, zoom) - merX(laenge, zoom)
+    END FUNCTION
+    FUNCTION y(br AS FLOAT) AS FLOAT
+        RETURN h / 2 + merY(br, zoom) - merY(breite, zoom)
+    END FUNCTION
+    FUNCTION laengeBei(px AS FLOAT) AS FLOAT
+        RETURN laengeAus(merX(laenge, zoom) + px - w / 2, zoom)
+    END FUNCTION
+    FUNCTION breiteBei(py AS FLOAT) AS FLOAT
+        RETURN breiteAus(merY(breite, zoom) + py - h / 2, zoom)
+    END FUNCTION
+END CLASS
+
+FUNCTION sichtNeu(br AS FLOAT, la AS FLOAT, zoom AS FLOAT, w AS FLOAT, h AS FLOAT) AS Kartensicht
+    DIM s AS Kartensicht = NEW Kartensicht()
+    s.breite = br
+    s.laenge = la
+    s.zoom = MAX(KARTE_ZOOM_MIN, MIN(KARTE_ZOOM_MAX, zoom))
+    s.w = w
+    s.h = h
+    RETURN s
+END FUNCTION
+
+' Um "stufen" naeher (negativ: weiter weg); der Punkt unter der Maus bleibt
+SUB sichtZoomen(s AS Kartensicht, stufen AS FLOAT, px AS FLOAT, py AS FLOAT)
+    DIM la AS FLOAT = s.laengeBei(px)
+    DIM br AS FLOAT = s.breiteBei(py)
+    s.zoom = MAX(KARTE_ZOOM_MIN, MIN(KARTE_ZOOM_MAX, s.zoom + stufen))
+    ' die Mitte so legen, dass (la, br) wieder bei (px, py) steht
+    s.laenge = laengeAus(merX(la, s.zoom) - (px - s.w / 2), s.zoom)
+    s.breite = breiteAus(merY(br, s.zoom) - (py - s.h / 2), s.zoom)
+    sichtBegrenzen(s)
+END SUB
+
+SUB sichtSchieben(s AS Kartensicht, dx AS FLOAT, dy AS FLOAT)
+    s.laenge = laengeAus(merX(s.laenge, s.zoom) - dx, s.zoom)
+    s.breite = breiteAus(merY(s.breite, s.zoom) - dy, s.zoom)
+    sichtBegrenzen(s)
+END SUB
+
+SUB sichtBegrenzen(s AS Kartensicht)
+    WHILE s.laenge > 180
+        s.laenge = s.laenge - 360
+    WEND
+    WHILE s.laenge < -180
+        s.laenge = s.laenge + 360
+    WEND
+    s.breite = MAX(-BREITE_GRENZE, MIN(BREITE_GRENZE, s.breite))
+END SUB
+
+' So, dass alle Lagen mit Rand hineinpassen; keine: Mitteleuropa, eine: die Stadt
+FUNCTION sichtPassend(lagen AS ARRAY OF Lage, w AS FLOAT, h AS FLOAT, rand AS FLOAT) AS Kartensicht
+    IF LEN(lagen) = 0 THEN RETURN sichtNeu(50.5, 10.5, 5, w, h)
+    DIM nord AS FLOAT = -90
+    DIM sued AS FLOAT = 90
+    DIM ost AS FLOAT = -180
+    DIM west AS FLOAT = 180
+    DIM l AS Lage
+    FOR EACH l IN lagen
+        nord = MAX(nord, l.breite)
+        sued = MIN(sued, l.breite)
+        ost = MAX(ost, l.laenge)
+        west = MIN(west, l.laenge)
+    NEXT
+    ' die Mitte in der Ebene, nicht in Grad (sonst rutscht sie nach Sueden)
+    DIM my AS FLOAT = (merY(nord, 0) + merY(sued, 0)) / 2
+    DIM s AS Kartensicht = sichtNeu(breiteAus(my, 0), (ost + west) / 2, KARTE_ZOOM_MAX, w, h)
+    DIM bx AS FLOAT = merX(ost, 0) - merX(west, 0)
+    DIM by AS FLOAT = merY(sued, 0) - merY(nord, 0)
+    DIM z AS FLOAT = 12
+    IF bx > 0 OR by > 0 THEN
+        DIM zx AS FLOAT = IIF(bx > 0, LOG(MAX(w - 2 * rand, 50.0) / bx) / LOG(2), 12.0)
+        DIM zy AS FLOAT = IIF(by > 0, LOG(MAX(h - 2 * rand, 50.0) / by) / LOG(2), 12.0)
+        z = MIN(zx, zy, 12.0)
+    END IF
+    s.zoom = MAX(KARTE_ZOOM_MIN, MIN(KARTE_ZOOM_MAX, z))
+    RETURN s
+END FUNCTION
+
+' --- Kacheln -------------------------------------------------------------------------------
+
+CLASS Kachel
+    DIM z AS INTEGER
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    DIM sx AS FLOAT                 ' links oben auf der Flaeche
+    DIM sy AS FLOAT
+    DIM groesse AS FLOAT
+END CLASS
+
+' Die Stufe der Kacheln: die naechste ganze; dazwischen wird gestreckt
+FUNCTION kachelStufe(s AS Kartensicht) AS INTEGER
+    RETURN INT(MAX(0.0, MIN(19.0, FLOOR(s.zoom + 0.5))))
+END FUNCTION
+
+FUNCTION kachelnIn(s AS Kartensicht) AS ARRAY OF Kachel
+    DIM aus AS ARRAY OF Kachel
+    DIM z AS INTEGER = kachelStufe(s)
+    DIM mass AS FLOAT = 2 ^ (s.zoom - z)
+    DIM groesse AS FLOAT = KACHEL_PX * mass
+    DIM anzahl AS INTEGER = INT(2 ^ z)
+    ' die linke obere Ecke der Flaeche in der Ebene der Stufe z
+    DIM x0 AS FLOAT = merX(s.laenge, z) - s.w / 2 / mass
+    DIM y0 AS FLOAT = merY(s.breite, z) - s.h / 2 / mass
+    DIM kx0 AS INTEGER = INT(FLOOR(x0 / KACHEL_PX))
+    DIM ky0 AS INTEGER = INT(FLOOR(y0 / KACHEL_PX))
+    DIM kx1 AS INTEGER = INT(FLOOR((x0 + s.w / mass) / KACHEL_PX))
+    DIM ky1 AS INTEGER = INT(FLOOR((y0 + s.h / mass) / KACHEL_PX))
+    DIM ky AS INTEGER
+    DIM kx AS INTEGER
+    FOR ky = MAX(ky0, 0) TO MIN(ky1, anzahl - 1)
+        FOR kx = kx0 TO kx1
+            DIM k AS Kachel = NEW Kachel()
+            k.z = z
+            k.x = ((kx MOD anzahl) + anzahl) MOD anzahl
+            k.y = ky
+            k.sx = (kx * KACHEL_PX - x0) * mass
+            k.sy = (ky * KACHEL_PX - y0) * mass
+            k.groesse = groesse
+            ARRAY_PUSH(aus, k)
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION kachelAdresse$(k AS Kachel) AS STRING
+    RETURN KACHEL_ADRESSE + STR$(k.z) + "/" + STR$(k.x) + "/" + STR$(k.y) + ".png"
+END FUNCTION
+
+FUNCTION kachelDatei$(ordner AS STRING, k AS Kachel) AS STRING
+    RETURN ordner + "/" + STR$(k.z) + "/" + STR$(k.x) + "/" + STR$(k.y) + ".png"
+END FUNCTION
+
+' --- Was auf der Karte steht ------------------------------------------------------------
+
+' Ein Ort mit Lage und allem, was dort geschah
+CLASS Kartenort
+    DIM ort AS STRING
+    DIM lage AS Lage
+    DIM stellen AS ARRAY OF OrtStelle
+    DIM geburten AS INTEGER         ' Geburt und Taufe
+    DIM heiraten AS INTEGER
+    DIM tode AS INTEGER             ' Tod und Begraebnis
+    DIM sonst AS INTEGER
+END CLASS
+
+FUNCTION ereignisGruppe$(art AS STRING) AS STRING
+    IF art = "BIRT" OR art = "CHR" OR art = "BAPM" THEN RETURN "geburt"
+    IF art = "MARR" OR art = "ENGA" OR art = "MARB" OR art = "MARL" THEN RETURN "heirat"
+    IF art = "DEAT" OR art = "BURI" OR art = "CREM" THEN RETURN "tod"
+    RETURN "sonst"
+END FUNCTION
+
+' Die Orte mit Lage, an denen die Personen etwas erlebten (leer = alle);
+' eine Familie zaehlt, wenn einer der Eheleute dabei ist. Die Orte ohne
+' Lage nennt kartenOhneLage
+FUNCTION kartenOrte(b AS Stammbaum, personen AS ARRAY OF STRING) AS ARRAY OF Kartenort
+    DIM alle AS BOOLEAN = LEN(personen) = 0
+    DIM wer AS MAP OF BOOLEAN
+    DIM id AS STRING
+    FOR EACH id IN personen
+        wer[id] = TRUE
+    NEXT
+    DIM nr AS MAP OF INTEGER
+    DIM aus AS ARRAY OF Kartenort
+    DIM s AS OrtStelle
+    FOR EACH s IN alleStellen(b)
+        IF NOT alle THEN
+            IF s.person <> "" THEN
+                IF NOT MAPHAS(wer, s.person) THEN CONTINUE
+            ELSE
+                DIM f AS Familie = familieVon(b, s.familie)
+                IF NOT (MAPHAS(wer, f.mann) OR MAPHAS(wer, f.frau)) THEN CONTINUE
+            END IF
+        END IF
+        DIM l AS Lage = lageVon(b, s.ereignis.ort)
+        IF l = NIL THEN CONTINUE
+        DIM i AS INTEGER = MAPGETOR(nr, s.ereignis.ort, -1)
+        IF i < 0 THEN
+            i = LEN(aus)
+            nr[s.ereignis.ort] = i
+            DIM k AS Kartenort = NEW Kartenort()
+            k.ort = s.ereignis.ort
+            k.lage = l
+            ARRAY_PUSH(aus, k)
+        END IF
+        ARRAY_PUSH(aus[i].stellen, s)
+        SELECT CASE ereignisGruppe$(s.ereignis.art)
+            CASE "geburt"
+                aus[i].geburten = aus[i].geburten + 1
+            CASE "heirat"
+                aus[i].heiraten = aus[i].heiraten + 1
+            CASE "tod"
+                aus[i].tode = aus[i].tode + 1
+            CASE ELSE
+                aus[i].sonst = aus[i].sonst + 1
+        END SELECT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wie viele Orte dieser Personen keine Lage haben (leer = alle)
+FUNCTION kartenOhneLage(b AS Stammbaum, personen AS ARRAY OF STRING) AS ARRAY OF STRING
+    DIM alle AS BOOLEAN = LEN(personen) = 0
+    DIM aus AS ARRAY OF STRING
+    DIM s AS OrtStelle
+    FOR EACH s IN alleStellen(b)
+        IF MAPHAS(b.ortLage, s.ereignis.ort) OR ARRAY_INDEXOF(aus, s.ereignis.ort) >= 0 THEN CONTINUE
+        IF NOT alle THEN
+            IF s.person <> "" THEN
+                IF ARRAY_INDEXOF(personen, s.person) < 0 THEN CONTINUE
+            ELSE
+                DIM f AS Familie = familieVon(b, s.familie)
+                IF ARRAY_INDEXOF(personen, f.mann) < 0 AND ARRAY_INDEXOF(personen, f.frau) < 0 THEN CONTINUE
+            END IF
+        END IF
+        ARRAY_PUSH(aus, s.ereignis.ort)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Eine Nadel: ein Ort, oder mehrere, die auf der Karte zu dicht stehen
+CLASS Nadel
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM orte AS ARRAY OF Kartenort
+    DIM anzahl AS INTEGER           ' Ereignisse
+    FUNCTION name$() AS STRING
+        IF LEN(orte) = 1 THEN RETURN orte[0].ort
+        RETURN orte[0].ort + " und " + STR$(LEN(orte) - 1) + IIF(LEN(orte) = 2, " Ort", " Orte") + " nahebei"
+    END FUNCTION
+END CLASS
+
+' Die Nadeln im Ausschnitt; die Orte mit den meisten Ereignissen setzen sich
+' zuerst, wer naeher als NADEL_ABSTAND kommt, schliesst sich an
+FUNCTION nadelnIn(s AS Kartensicht, orte AS ARRAY OF Kartenort) AS ARRAY OF Nadel
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(orte) - 1
+        ARRAY_PUSH(schluessel, PADL$(STR$(100000 - LEN(orte[i].stellen)), 6, "0") + "|" + sortierText$(orte[i].ort) + "|" + PADL$(STR$(i), 6, "0"))
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Nadel
+    DIM k AS STRING
+    FOR EACH k IN schluessel
+        DIM o AS Kartenort = orte[INT(VAL(SPLIT$(k, "|")[2]))]
+        DIM x AS FLOAT = s.x(o.lage.laenge)
+        DIM y AS FLOAT = s.y(o.lage.breite)
+        IF x < -NADEL_ABSTAND OR y < -NADEL_ABSTAND OR x > s.w + NADEL_ABSTAND OR y > s.h + NADEL_ABSTAND THEN CONTINUE
+        DIM dazu AS Nadel = NIL
+        DIM n AS Nadel
+        FOR EACH n IN aus
+            IF (n.x - x) ^ 2 + (n.y - y) ^ 2 < NADEL_ABSTAND ^ 2 THEN
+                dazu = n
+                EXIT FOR
+            END IF
+        NEXT
+        IF dazu = NIL THEN
+            dazu = NEW Nadel()
+            dazu.x = x
+            dazu.y = y
+            ARRAY_PUSH(aus, dazu)
+        END IF
+        ARRAY_PUSH(dazu.orte, o)
+        dazu.anzahl = dazu.anzahl + LEN(o.stellen)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Nadel unter einem Punkt (die naechste), NIL = keine
+FUNCTION nadelBei(nadeln AS ARRAY OF Nadel, x AS FLOAT, y AS FLOAT) AS Nadel
+    DIM beste AS Nadel = NIL
+    DIM abstand AS FLOAT = 15 * 15
+    DIM n AS Nadel
+    FOR EACH n IN nadeln
+        ' die Nadel steht ueber ihrem Punkt: der Kopf zaehlt mit
+        DIM d AS FLOAT = MIN((n.x - x) ^ 2 + (n.y - y) ^ 2, (n.x - x) ^ 2 + (n.y - 14 - y) ^ 2)
+        IF d < abstand THEN
+            abstand = d
+            beste = n
+        END IF
+    NEXT
+    RETURN beste
+END FUNCTION
+
+' --- Der Lebensweg einer Person -------------------------------------------------------------
+
+CLASS Wegpunkt
+    DIM ort AS STRING
+    DIM lage AS Lage
+    DIM art AS STRING
+    DIM datum AS STRING
+    DIM was AS STRING               ' "Heirat 1925"
+END CLASS
+
+' Wo sie war, in der Zeitfolge: ihre Ereignisse und die ihrer Ehen, soweit
+' der Ort eine Lage hat. Ohne Datum steht die Geburt vorn, Tod und
+' Begraebnis hinten, alles andere nach dem, was davor bekannt ist.
+FUNCTION lebensweg(b AS Stammbaum, p AS Person) AS ARRAY OF Wegpunkt
+    DIM roh AS ARRAY OF Wegpunkt
+    DIM e AS Ereignis
+    FOR EACH e IN p.ereignisse
+        IF lageVon(b, e.ort) <> NIL THEN ARRAY_PUSH(roh, wegpunktNeu(b, e))
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN eigeneFamilien(b, p)
+        FOR EACH e IN f.ereignisse
+            IF lageVon(b, e.ort) <> NIL THEN ARRAY_PUSH(roh, wegpunktNeu(b, e))
+        NEXT
+    NEXT
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    DIM zuletzt AS INTEGER = 0
+    FOR i = 0 TO LEN(roh) - 1
+        DIM t AS INTEGER = datumSchluessel(roh[i].datum)
+        DIM g AS STRING = ereignisGruppe$(roh[i].art)
+        IF t <= 0 THEN
+            IF g = "geburt" THEN
+                t = 0
+            ELSEIF g = "tod" THEN
+                t = 99999999
+            ELSE
+                t = zuletzt
+            END IF
+        ELSE
+            zuletzt = t
+        END IF
+        ' am selben Tag: Geburt vor Taufe, Tod vor Begraebnis
+        DIM rang AS INTEGER = ARRAY_INDEXOF(["BIRT", "CHR", "BAPM"], roh[i].art)
+        IF rang < 0 THEN rang = 3 + ARRAY_INDEXOF(["DEAT", "BURI", "CREM"], roh[i].art) + 1
+        ARRAY_PUSH(schluessel, PADL$(STR$(t), 8, "0") + "|" + STR$(rang) + "|" + PADL$(STR$(i), 4, "0"))
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF Wegpunkt
+    DIM k AS STRING
+    FOR EACH k IN schluessel
+        ARRAY_PUSH(aus, roh[INT(VAL(SPLIT$(k, "|")[2]))])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION wegpunktNeu(b AS Stammbaum, e AS Ereignis) AS Wegpunkt
+    DIM w AS Wegpunkt = NEW Wegpunkt()
+    w.ort = e.ort
+    w.lage = lageVon(b, e.ort)
+    w.art = e.art
+    w.datum = e.datum
+    w.was = einfach$(ereignisTitel$(e) + " " + kurzJahr$(e.datum))
+    RETURN w
+END FUNCTION
+
+' Wie weit der Weg reicht: "Gotha → Erfurt → Berlin, 280 km" (jeder Ort einmal
+' hintereinander, die Strecke Luftlinie)
+FUNCTION wegText$(weg AS ARRAY OF Wegpunkt) AS STRING
+    IF LEN(weg) = 0 THEN RETURN ""
+    DIM orte AS ARRAY OF STRING
+    DIM km AS FLOAT = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(weg) - 1
+        IF i = 0 OR weg[i].ort <> weg[MAX(i - 1, 0)].ort THEN ARRAY_PUSH(orte, weg[i].ort)
+        IF i > 0 THEN km = km + entfernungKm(weg[i - 1].lage, weg[i].lage)
+    NEXT
+    DIM t AS STRING = JOIN$(orte, " → ")
+    IF LEN(orte) > 1 THEN t = t + ", " + STR$(INT(ROUND(km))) + " km"
+    RETURN t
+END FUNCTION
+
+' --- Ortssuche (Nominatim) ------------------------------------------------------------------
+
+' Was gesucht wird, der Reihe nach: der Ort, wie er steht; ohne Klammern;
+' nur der erste Teil vor dem Komma
+FUNCTION ortsucheVersuche(ort AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM a AS STRING = einfach$(ort)
+    IF a = "" THEN RETURN aus
+    ARRAY_PUSH(aus, a)
+    DIM ohne AS STRING = einfach$(REGEX_REPLACE$(REGEX_REPLACE$(a, "\([^)]*\)", " "), "\s+,", ","))
+    IF ohne <> "" AND ARRAY_INDEXOF(aus, ohne) < 0 THEN ARRAY_PUSH(aus, ohne)
+    DIM erst AS STRING = einfach$(SPLIT$(ohne, ",")[0])
+    IF erst <> "" AND ARRAY_INDEXOF(aus, erst) < 0 THEN ARRAY_PUSH(aus, erst)
+    RETURN aus
+END FUNCTION
+
+FUNCTION ortsucheAdresse$(text AS STRING) AS STRING
+    RETURN ORTSUCHE_ADRESSE + "?format=jsonv2&limit=1&accept-language=de&q=" + URL_ENCODE(text)
+END FUNCTION
+
+' Die Antwort von Nominatim: [{"lat": "50.94", "lon": "10.70", ...}] -- NIL = nichts
+FUNCTION ortsucheLesen(antwort AS STRING) AS Lage
+    TRY
+        DIM j AS JSON_HANDLE = JSON_PARSE(antwort)
+        IF NOT JSON_HAS(j, "0.lat") OR NOT JSON_HAS(j, "0.lon") THEN RETURN NIL
+        RETURN lageGeprueft(VAL(JSON_GET_STRING(j, "0.lat")), VAL(JSON_GET_STRING(j, "0.lon")))
+    CATCH e
+        RETURN NIL
+    END TRY
+END FUNCTION

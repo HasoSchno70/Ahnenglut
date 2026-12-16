@@ -1060,6 +1060,10 @@ SUB karteTun(auftrag AS STRING)
             netzSuchen(t[1])
         CASE "ortstelle"
             ortStelleZeigen(INT(VAL(t[1])))
+        CASE "kartenstelle", "kartenort", "kartenorte", "kartenperson", "kartenwegweg"
+            landkarteAuftrag(auftrag)
+        CASE "lagesetzen", "lagesuchen", "lagekarte", "lageweg"
+            lageAuftrag(was)
         CASE "ortwahl"
             ortWaehlen(MID$(auftrag, LEN("ortwahl:")))
         CASE "ereignis", "ereignisneu", "paten", "zeugen", "ereigniszu", "ereignisweg", "beteiligtweg", "beteiligtdazu", "beteiligtmit", "teilnahme"

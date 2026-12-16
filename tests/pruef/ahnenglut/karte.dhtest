@@ -1,0 +1,319 @@
+' Die Karte (kern/karte.dh, kern/gedcom.dh): wo Orte liegen und wie es in
+' der GEDCOM-Datei steht, was man als Lage eingeben kann, die Ebene der
+' Karte und ihre Kacheln, die Nadeln, der Lebensweg und die Ortssuche.
+
+=== lage in der gedcom-datei
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+PRINT MAP_COUNT(b.ortLage); " Orte mit Lage; Gotha "; lageText$(lageVon(b, "Gotha")); ", Bremen "; lageVon(b, "Bremen") = NIL
+' geschrieben unter jedem PLAC, wieder gelesen gleich
+DIM t AS STRING = gedcomText$(b, "", "")
+DIM z AS ARRAY OF STRING = SPLIT$(t, CR + LF)
+DIM i AS INTEGER = ARRAY_INDEXOF(z, "2 PLAC Jena")
+PRINT z[i]; " / "; z[i + 1]; " / "; z[i + 2]; " / "; z[i + 3]
+PRINT "MAP "; LEN(REGEX_FIND_ALL(t, "\n3 MAP")); "-mal, wieder gelesen gleich: "; JOIN$(MAP_KEYS(gedcomLesen(t).ortLage), ",") = JOIN$(MAP_KEYS(b.ortLage), ",")
+' aus anderen Programmen: ohne Buchstaben, mit Komma, Sueden und Westen; Unlesbares bleibt stehen;
+' steht ein Ort zweimal mit verschiedener Lage, gilt die erste
+DIM fremd AS Stammbaum = gedcomLesen("0 HEAD" + LF + "0 @I1@ INDI" + LF + "1 BIRT" + LF + "2 PLAC Rio" + LF + "3 MAP" + LF + "4 LATI S22,9068" + LF + "4 LONG W43.1729" + LF + "1 DEAT" + LF + "2 PLAC Nirgendwo" + LF + "3 FORM Stadt, Land" + LF + "3 MAP" + LF + "4 LATI viel" + LF + "4 LONG E1" + LF + "1 BURI" + LF + "2 PLAC Oslo" + LF + "3 MAP" + LF + "4 LATI 59.91" + LF + "4 LONG 10.75" + LF + "1 RESI" + LF + "2 PLAC Oslo" + LF + "3 MAP" + LF + "4 LATI N1" + LF + "4 LONG E1" + LF + "0 TRLR")
+PRINT "Rio "; lageText$(lageVon(fremd, "Rio")); " | Oslo "; lageText$(lageVon(fremd, "Oslo")); " | Nirgendwo "; lageVon(fremd, "Nirgendwo") = NIL
+DIM aus AS STRING = gedcomText$(fremd, "", "")
+PRINT MID$(aus, INSTR(aus, "1 BIRT"), INSTR(aus, "0 TRLR") - INSTR(aus, "1 BIRT"))
+' ein Ort umbenannt: seine Lage zieht mit; steht der neue schon da, gilt dessen
+ortUmbenennen(b, "Ohrdruf", "Ohrdruf, Thüringen")
+PRINT "umbenannt: "; lageText$(lageVon(b, "Ohrdruf, Thüringen")); ", alt "; lageVon(b, "Ohrdruf") = NIL
+ortUmbenennen(b, "Gotha, St. Margarethen", "Gotha")
+PRINT "zusammen: Gotha "; lageText$(lageVon(b, "Gotha")); ", "; MAP_COUNT(b.ortLage); " Orte mit Lage"
+' fuer andere: die Lagen bleiben, wo noch etwas geschah
+DIM k AS Stammbaum = zumWeitergeben(b, 2026, "daten")
+PRINT "weitergegeben: "; MAP_COUNT(k.ortLage); " Orte mit Lage"
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+10 Orte mit Lage; Gotha 50,9489° N, 10,7018° O, Bremen TRUE
+2 PLAC Jena / 3 MAP / 4 LATI N50.9271 / 4 LONG E11.5892
+MAP 40-mal, wieder gelesen gleich: TRUE
+Rio 22,9068° S, 43,1729° W | Oslo 59,9100° N, 10,7500° O | Nirgendwo TRUE
+1 BIRT
+2 PLAC Rio
+3 MAP
+4 LATI S22.9068
+4 LONG W43.1729
+1 DEAT
+2 PLAC Nirgendwo
+3 FORM Stadt, Land
+3 MAP
+4 LATI viel
+4 LONG E1
+1 BURI
+2 PLAC Oslo
+3 MAP
+4 LATI N59.91
+4 LONG E10.75
+1 RESI
+2 PLAC Oslo
+3 MAP
+4 LATI N59.91
+4 LONG E10.75
+
+umbenannt: 50,8274° N, 10,7331° O, alt TRUE
+zusammen: Gotha 50,9489° N, 10,7018° O, 9 Orte mit Lage
+weitergegeben: 9 Orte mit Lage
+
+=== lagen lesen
+IMPORT "ag.dh"
+DIM eingaben AS ARRAY OF STRING = ["50.9489, 10.7018", "50,9489 10,7018", "N50.9489 E10.7018", "50.9489° N, 10.7018° O", "10.7018 O, 50.9489 N", "50°56'56" + CHR$(34) + " N 10°42'6" + CHR$(34) + " O", "-22.9068, -43.1729", "22.9068 S 43.1729 W", "https://www.openstreetmap.org/#map=13/50.9489/10.7018", "https://www.openstreetmap.org/?mlat=50.9489&mlon=10.7018#map=15", "https://www.google.com/maps/@50.9489,10.7018,14z", "Gotha", "50.9", "95, 10", "50.9, 10.7, 3", ""]
+DIM e AS STRING
+FOR EACH e IN eingaben
+    DIM l AS Lage = lageLesen(e)
+    PRINT "["; e; "] -> "; IIF(l = NIL, "-", lageText$(l))
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+[50.9489, 10.7018] -> 50,9489° N, 10,7018° O
+[50,9489 10,7018] -> 50,9489° N, 10,7018° O
+[N50.9489 E10.7018] -> 50,9489° N, 10,7018° O
+[50.9489° N, 10.7018° O] -> 50,9489° N, 10,7018° O
+[10.7018 O, 50.9489 N] -> 50,9489° N, 10,7018° O
+[50°56'56" N 10°42'6" O] -> 50,9489° N, 10,7017° O
+[-22.9068, -43.1729] -> 22,9068° S, 43,1729° W
+[22.9068 S 43.1729 W] -> 22,9068° S, 43,1729° W
+[https://www.openstreetmap.org/#map=13/50.9489/10.7018] -> 50,9489° N, 10,7018° O
+[https://www.openstreetmap.org/?mlat=50.9489&mlon=10.7018#map=15] -> 50,9489° N, 10,7018° O
+[https://www.google.com/maps/@50.9489,10.7018,14z] -> 50,9489° N, 10,7018° O
+[Gotha] -> -
+[50.9] -> -
+[95, 10] -> -
+[50.9, 10.7, 3] -> -
+[] -> -
+
+=== die ebene der karte
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM gotha AS Lage = lageVon(b, "Gotha")
+DIM erfurt AS Lage = lageVon(b, "Erfurt")
+PRINT "Gotha - Erfurt: "; FORMAT$(entfernungKm(gotha, erfurt), "%.1f"); " km, Gotha - Bremen (53.0793, 8.8017): "; INT(entfernungKm(gotha, NEW Lage(53.0793, 8.8017))); " km"
+PRINT "Ebene bei Stufe 10: "; FORMAT$(merX(gotha.laenge, 10), "%.1f"); ", "; FORMAT$(merY(gotha.breite, 10), "%.1f"); " -> zurueck "; FORMAT$(laengeAus(merX(gotha.laenge, 10), 10), "%.4f"); ", "; FORMAT$(breiteAus(merY(gotha.breite, 10), 10), "%.4f")
+DIM s AS Kartensicht = sichtNeu(gotha.breite, gotha.laenge, 10, 800, 600)
+PRINT "Gotha in der Mitte: "; s.x(gotha.laenge); ", "; s.y(gotha.breite); " | Erfurt bei "; FORMAT$(s.x(erfurt.laenge), "%.1f"); ", "; FORMAT$(s.y(erfurt.breite), "%.1f")
+' zoomen: der Punkt unter der Maus bleibt, wo er ist
+DIM la AS FLOAT = s.laengeBei(650)
+DIM br AS FLOAT = s.breiteBei(120)
+sichtZoomen(s, 1.5, 650, 120)
+PRINT "naeher: Stufe "; s.zoom; ", unter der Maus "; FORMAT$(s.x(la), "%.2f"); ", "; FORMAT$(s.y(br), "%.2f")
+sichtZoomen(s, 30, 400, 300)
+PRINT "ganz nah: Stufe "; s.zoom
+DIM vx AS FLOAT = s.x(gotha.laenge)
+DIM vy AS FLOAT = s.y(gotha.breite)
+sichtSchieben(s, 100, -50)
+PRINT "geschoben: Gotha um "; FORMAT$(s.x(gotha.laenge) - vx, "%.1f"); ", "; FORMAT$(s.y(gotha.breite) - vy, "%.1f")
+' passend: alle Orte mit Rand
+DIM lagen AS ARRAY OF Lage
+DIM o AS Kartenort
+FOR EACH o IN kartenOrte(b, [])
+    ARRAY_PUSH(lagen, o.lage)
+NEXT
+DIM p AS Kartensicht = sichtPassend(lagen, 800, 600, 40)
+DIM links AS FLOAT = 9999
+DIM rechts AS FLOAT = -9999
+DIM oben AS FLOAT = 9999
+DIM unten AS FLOAT = -9999
+DIM l AS Lage
+FOR EACH l IN lagen
+    links = MIN(links, p.x(l.laenge))
+    rechts = MAX(rechts, p.x(l.laenge))
+    oben = MIN(oben, p.y(l.breite))
+    unten = MAX(unten, p.y(l.breite))
+NEXT
+PRINT "passend: Stufe "; FORMAT$(p.zoom, "%.2f"); ", links "; INT(links); ", rechts "; INT(rechts); ", oben "; INT(oben); ", unten "; INT(unten)
+PRINT "ein Ort: Stufe "; sichtPassend([gotha], 800, 600, 40).zoom; ", keiner: "; sichtPassend([], 800, 600, 40).breite; " / "; sichtPassend([], 800, 600, 40).laenge; " Stufe "; sichtPassend([], 800, 600, 40).zoom
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Gotha - Erfurt: 23.4 km, Gotha - Bremen (53.0793, 8.8017): 270 km
+Ebene bei Stufe 10: 138864.8, 87819.0 -> zurueck 10.7018, 50.9489
+Gotha in der Mitte: 400.0, 300.0 | Erfurt bei 641.0, 265.5
+naeher: Stufe 11.5, unter der Maus 650.00, 120.00
+ganz nah: Stufe 17.0
+geschoben: Gotha um 100.0, -50.0
+passend: Stufe 9.94, links 40, rechts 760, oben 136, unten 463
+ein Ort: Stufe 12.0, keiner: 50.5 / 10.5 Stufe 5.0
+
+=== kacheln
+IMPORT "ag.dh"
+DIM s AS Kartensicht = sichtNeu(50.9489, 10.7018, 10, 800, 600)
+DIM ks AS ARRAY OF Kachel = kachelnIn(s)
+PRINT LEN(ks); " Kacheln, Stufe "; ks[0].z; ", erste "; kachelAdresse$(ks[0]); " bei "; FORMAT$(ks[0].sx, "%.1f"); ", "; FORMAT$(ks[0].sy, "%.1f"); " je "; ks[0].groesse
+PRINT "Datei: "; kachelDatei$("C:/kacheln", ks[0])
+' sie decken die Flaeche ganz
+DIM links AS FLOAT = 9999
+DIM rechts AS FLOAT = -9999
+DIM oben AS FLOAT = 9999
+DIM unten AS FLOAT = -9999
+DIM k AS Kachel
+FOR EACH k IN ks
+    links = MIN(links, k.sx)
+    rechts = MAX(rechts, k.sx + k.groesse)
+    oben = MIN(oben, k.sy)
+    unten = MAX(unten, k.sy + k.groesse)
+NEXT
+PRINT "gedeckt: "; links <= 0 AND oben <= 0 AND rechts >= 800 AND unten >= 600
+' dazwischen: die naechste Stufe, gestreckt
+s.zoom = 10.4
+ks = kachelnIn(s)
+PRINT "Stufe 10.4: "; LEN(ks); " Kacheln der Stufe "; ks[0].z; " je "; FORMAT$(ks[0].groesse, "%.1f")
+s.zoom = 10.6
+PRINT "Stufe 10.6: Stufe "; kachelnIn(s)[0].z; " je "; FORMAT$(kachelnIn(s)[0].groesse, "%.1f")
+' ueber den Rand der Welt: die Laenge laeuft um, die Breite nicht
+DIM welt AS Kartensicht = sichtNeu(80, 179.9, 3, 800, 600)
+DIM xs AS ARRAY OF INTEGER
+DIM ys AS ARRAY OF INTEGER
+FOR EACH k IN kachelnIn(welt)
+    IF ARRAY_INDEXOF(xs, k.x) < 0 THEN ARRAY_PUSH(xs, k.x)
+    IF ARRAY_INDEXOF(ys, k.y) < 0 THEN ARRAY_PUSH(ys, k.y)
+NEXT
+SORT(xs)
+SORT(ys)
+PRINT "am Rand: x "; JOIN$(xs, ","); " | y "; JOIN$(ys, ",")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+20 Kacheln, Stufe 10, erste https://tile.openstreetmap.org/10/540/341.png bei -224.8, -223.0 je 256.0
+Datei: C:/kacheln/10/540/341.png
+gedeckt: TRUE
+Stufe 10.4: 6 Kacheln der Stufe 10 je 337.8
+Stufe 10.6: Stufe 11 je 194.0
+am Rand: x 0,1,6,7 | y 0,1,2
+
+=== nadeln
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM orte AS ARRAY OF Kartenort = kartenOrte(b, [])
+DIM o AS Kartenort
+FOR EACH o IN orte
+    PRINT o.ort; ": "; LEN(o.stellen); " ("; o.geburten; " Geburt, "; o.heiraten; " Heirat, "; o.tode; " Tod, "; o.sonst; " sonst)"
+NEXT
+PRINT "ohne Lage: "; JOIN$(kartenOhneLage(b, []), ", ")
+DIM n AS Nadel
+DIM weit AS Kartensicht = sichtNeu(50.9, 10.9, 8, 800, 600)
+PRINT "Stufe 8:"
+FOR EACH n IN nadelnIn(weit, orte)
+    PRINT "  "; n.name$(); " – "; n.anzahl; " bei "; INT(n.x); ", "; INT(n.y)
+NEXT
+DIM nah AS Kartensicht = sichtNeu(50.9489, 10.7018, 15, 800, 600)
+PRINT "Stufe 15 in Gotha:"
+DIM nn AS ARRAY OF Nadel = nadelnIn(nah, orte)
+FOR EACH n IN nn
+    PRINT "  "; n.name$(); " – "; n.anzahl
+NEXT
+DIM g AS Nadel = nadelBei(nn, 400, 300 - 22)
+PRINT "am Kopf der Nadel: "; IIF(g = NIL, "-", g.name$()); " | daneben: "; nadelBei(nn, 400, 330) = NIL
+' nur die Ahnen von Walter Brenner
+DIM wa AS ARRAY OF STRING = [wer(b, "Walter Brenner").id, wer(b, "Friedrich Wilhelm Brenner").id, wer(b, "Anna Brenner").id]
+PRINT "Walter und Eltern: ";
+DIM stuecke AS ARRAY OF STRING
+FOR EACH o IN kartenOrte(b, wa)
+    ARRAY_PUSH(stuecke, o.ort + " " + STR$(LEN(o.stellen)))
+NEXT
+PRINT JOIN$(stuecke, ", "); " | ohne Lage: "; JOIN$(kartenOhneLage(b, wa), ", ")
+' eine Familie zaehlt mit, wenn einer der beiden dabei ist -- auch die Frau allein
+stuecke = []
+FOR EACH o IN kartenOrte(b, [wer(b, "Anna Brenner").id])
+    ARRAY_PUSH(stuecke, o.ort + " " + STR$(LEN(o.stellen)))
+NEXT
+PRINT "nur Anna: "; JOIN$(stuecke, ", ")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Erfurt: 6 (4 Geburt, 2 Heirat, 0 Tod, 0 sonst)
+Gotha: 16 (6 Geburt, 4 Heirat, 6 Tod, 0 sonst)
+Gotha, St. Margarethen: 3 (2 Geburt, 0 Heirat, 0 Tod, 1 sonst)
+Arnstadt: 5 (2 Geburt, 1 Heirat, 2 Tod, 0 sonst)
+Weimar: 1 (1 Geburt, 0 Heirat, 0 Tod, 0 sonst)
+Jena: 3 (2 Geburt, 1 Heirat, 0 Tod, 0 sonst)
+Gotha, Hauptfriedhof: 1 (0 Geburt, 0 Heirat, 1 Tod, 0 sonst)
+Ohrdruf: 2 (2 Geburt, 0 Heirat, 0 Tod, 0 sonst)
+Ilmenau: 2 (2 Geburt, 0 Heirat, 0 Tod, 0 sonst)
+Waltershausen: 1 (1 Geburt, 0 Heirat, 0 Tod, 0 sonst)
+ohne Lage: Friedrichroda, Bremen
+Stufe 8:
+  Gotha und 2 Orte nahebei – 20 bei 363, 285
+  Erfurt – 6 bei 424, 277
+  Arnstadt – 5 bei 408, 318
+  Jena – 3 bei 525, 292
+  Ilmenau – 2 bei 403, 362
+  Ohrdruf – 2 bei 369, 320
+  Waltershausen – 1 bei 337, 300
+  Weimar – 1 bei 477, 277
+Stufe 15 in Gotha:
+  Gotha – 16
+  Gotha, St. Margarethen – 3
+  Gotha, Hauptfriedhof – 1
+am Kopf der Nadel: Gotha | daneben: TRUE
+Walter und Eltern: Gotha 6, Gotha, Hauptfriedhof 1, Waltershausen 1 | ohne Lage: 
+nur Anna: Waltershausen 1, Gotha 2
+
+=== lebensweg
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM name AS STRING
+FOR EACH name IN ["Friedrich Wilhelm Brenner", "Walter Brenner", "Thomas Brenner", "Luise Fischer"]
+    DIM weg AS ARRAY OF Wegpunkt = lebensweg(b, wer(b, name))
+    DIM teile AS ARRAY OF STRING
+    DIM w AS Wegpunkt
+    FOR EACH w IN weg
+        ARRAY_PUSH(teile, w.was + " " + w.ort)
+    NEXT
+    PRINT name; ": "; JOIN$(teile, " | ")
+    PRINT "  "; wegText$(weg)
+NEXT
+' ohne Datum: Geburt vorn, Begraebnis hinten, anderes nach dem Vorigen
+DIM p AS Person = personAnlegen(b, "Ida", "Weg", "F")
+ereignisSetzen(p.ereignisse, "BURI", "ort", "Jena")
+ereignisSetzen(p.ereignisse, "RESI", "ort", "Weimar")
+ereignisSetzen(p.ereignisse, "BIRT", "ort", "Erfurt")
+ereignisSetzen(p.ereignisse, "CHR", "ort", "Arnstadt")
+ereignisSetzen(p.ereignisse, "CHR", "datum", "3 MAR 1901")
+ereignisSetzen(p.ereignisse, "DEAT", "ort", "Bremen")
+DIM tt AS ARRAY OF STRING
+DIM w2 AS Wegpunkt
+FOR EACH w2 IN lebensweg(b, p)
+    ARRAY_PUSH(tt, w2.art + " " + w2.ort)
+NEXT
+PRINT "Ida: "; JOIN$(tt, " → ")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Friedrich Wilhelm Brenner: Geburt 1898 Gotha | Heirat 1925 Gotha
+  Gotha
+Walter Brenner: Geburt 1929 Gotha | Heirat 1954 Gotha | Tod 2004 Gotha | Begräbnis 2004 Gotha, Hauptfriedhof
+  Gotha → Gotha, Hauptfriedhof, 1 km
+Thomas Brenner: Geburt 1958 Gotha | Taufe 1958 Gotha, St. Margarethen | Heirat 1984 Erfurt
+  Gotha → Gotha, St. Margarethen → Erfurt, 24 km
+Luise Fischer: 
+  
+Ida: BIRT Erfurt → CHR Arnstadt → RESI Weimar → BURI Jena
+
+=== ortssuche
+IMPORT "ag.dh"
+PRINT JOIN$(ortsucheVersuche("Waltershausen (Kirchspiel),  Thüringen"), " | ")
+PRINT JOIN$(ortsucheVersuche("Gotha"), " | ")
+PRINT ortsucheAdresse$("Gotha, St. Margarethen")
+DIM l AS Lage = ortsucheLesen("[{" + CHR$(34) + "place_id" + CHR$(34) + ":1," + CHR$(34) + "lat" + CHR$(34) + ":" + CHR$(34) + "53.0758196" + CHR$(34) + "," + CHR$(34) + "lon" + CHR$(34) + ":" + CHR$(34) + "8.8071646" + CHR$(34) + "}]")
+PRINT "Antwort: "; lageText$(l)
+PRINT "leer: "; ortsucheLesen("[]") = NIL; ", kaputt: "; ortsucheLesen("<html>Fehler</html>") = NIL; ", nichts: "; ortsucheLesen("") = NIL
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Waltershausen (Kirchspiel), Thüringen | Waltershausen, Thüringen | Waltershausen
+Gotha
+https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&q=Gotha%2C%20St.%20Margarethen
+Antwort: 53,0758° N, 8,8072° O
+leer: TRUE, kaputt: TRUE, nichts: TRUE

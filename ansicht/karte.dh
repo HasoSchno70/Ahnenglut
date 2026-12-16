@@ -1,0 +1,794 @@
+' Ahnenglut -- die Karte (in der Mitte statt des Baums, F2)
+'
+' Jeder Ort mit Lage als Nadel, ihre Farbe nach dem, was dort am meisten
+' geschah (Geburt, Heirat, Tod); nahe Orte stehen als eine Nadel, bis man
+' naeher kommt. Ein Klick auf eine Nadel zeigt rechts, was dort geschah,
+' ein Klick auf ein Ereignis den Lebensweg der Person als Linie von Ort zu
+' Ort. Ziehen schiebt, das Rad zoomt, ein Doppelklick geht naeher heran.
+'
+' Das Kartenbild kommt von OpenStreetMap, die Lagen der Orte von Nominatim
+' -- beides nur, wenn man es einmal erlaubt hat; ins Netz gehen dabei nur
+' Ortsnamen und Kartenausschnitte, nie Namen von Personen. Die Kacheln
+' bleiben im Datenordner (kacheln/), was schon da ist, kommt ohne Netz.
+' Gerechnet wird in kern/karte.dh.
+
+DIM kartenSicht AS Kartensicht = NIL
+DIM kartenOrtListe AS ARRAY OF Kartenort      ' was auf der Karte steht
+DIM kartenNadeln AS ARRAY OF Nadel            ' wie zuletzt gezeichnet
+DIM kartenWahl AS ARRAY OF STRING             ' die Orte der gewaehlten Nadel
+DIM kartenWeg AS ARRAY OF Wegpunkt            ' der Lebensweg, der zu sehen ist
+DIM kartenWegVon AS STRING = ""               ' wessen
+DIM kartenWer AS STRING = einstText$("karte.wer", "alle")   ' "alle" oder "familie"
+IF kartenWer <> "alle" AND kartenWer <> "familie" THEN kartenWer = "alle"
+DIM kartenNetz AS STRING = einstText$("karte.netz", "")     ' "" = nie gefragt, "ja", "nein"
+DIM kartenZieht AS BOOLEAN = FALSE
+DIM kartenPassendOffen AS BOOLEAN = FALSE   ' passend rechnen, sobald die Flaeche ihre Groesse hat
+DIM kartenGezogen AS BOOLEAN = FALSE
+DIM kartenZugX AS FLOAT = 0
+DIM kartenZugY AS FLOAT = 0
+DIM kartenHinweisJetzt AS STRING = ""
+DIM kartenHolt AS BOOLEAN = FALSE              ' laedt gerade Kacheln
+DIM kartenFehlt AS MAP OF INTEGER             ' Kachel -> wie oft sie nicht kam
+DIM kartenGeholt AS INTEGER = 0               ' Kacheln aus dem Netz, seit dem Start
+DIM kartenOrdner AS STRING = datenOrdner + "/kacheln"
+DIM kartenStellen AS ARRAY OF OrtStelle       ' rechts unter "Was dort geschah"
+' die Ortssuche
+DIM suchListe AS ARRAY OF STRING
+DIM suchNr AS INTEGER = 0
+DIM suchVersuch AS INTEGER = 0
+DIM suchGefunden AS ARRAY OF STRING
+DIM suchNicht AS ARRAY OF STRING
+DIM suchLaeuft AS BOOLEAN = FALSE
+DIM suchMeldung AS STRING = ""              ' wie die letzte Suche ausging
+DIM probeAntworten AS MAP OF STRING           ' die Probe antwortet statt des Netzes
+
+FUNCTION landkarteZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM landkarteSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(landkarteSeite, "seite")
+GTK_SET_PROPERTY(landkarteSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, landkarteSeite, expand: TRUE)
+DIM landkarteKopf AS GTKWIDGET = feldKopf("Karte", landkarteSeite, "karte", landkarteZuGeklickt)
+
+' die Leiste: wessen Orte, alles zeigen, suchen
+DIM landkarteLeiste AS GTKWIDGET = GTK_BOX(FALSE, 6)
+GTK_ADD_CLASS(landkarteLeiste, "baumleiste")
+GTK_ADD(landkarteSeite, landkarteLeiste)
+DIM kWer AS GTKWIDGET = GTK_DROPDOWN(["Alle Orte", "Die Familie im Baum"])
+GTK_SET_PROPERTY(kWer, "tooltip-text", "Alle Orte des Stammbaums – oder nur die der Personen, die gerade im Baum stehen (Ahnen und Nachfahren wie dort eingestellt)")
+GTK_SET_SELECTED(kWer, IIF(kartenWer = "familie", 1, 0))
+GTK_ADD(landkarteLeiste, kWer)
+DIM kAlles AS GTKWIDGET = GTK_BUTTON("Alle zeigen", "zoom-fit-best-symbolic")
+GTK_SET_PROPERTY(kAlles, "always-show-image", TRUE)
+GTK_SET_PROPERTY(kAlles, "tooltip-text", "So weit, dass alle Nadeln zu sehen sind")
+GTK_SET_PROPERTY(kAlles, "relief", "none")
+GTK_ADD(landkarteLeiste, kAlles)
+DIM kOrteSuchen AS GTKWIDGET = GTK_BUTTON("Orte suchen", "edit-find-symbolic")
+GTK_SET_PROPERTY(kOrteSuchen, "always-show-image", TRUE)
+GTK_SET_PROPERTY(kOrteSuchen, "relief", "none")
+GTK_ADD(landkarteLeiste, kOrteSuchen)
+DIM kKartenbild AS GTKWIDGET = GTK_TOGGLE_BUTTON("Kartenbild", "image-x-generic-symbolic", kartenNetz = "ja")
+GTK_SET_PROPERTY(kKartenbild, "tooltip-text", "Das Bild der Landschaft von OpenStreetMap – ohne es stehen die Nadeln auf leerem Grund")
+DIM landkarteZahl AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(landkarteZahl, "leise")
+GTK_ADD(landkarteLeiste, GTK_LABEL(""), expand: TRUE)
+GTK_ADD(landkarteLeiste, landkarteZahl)
+GTK_ADD(landkarteLeiste, kKartenbild)
+
+DIM landkarteInnen AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD(landkarteSeite, landkarteInnen, expand: TRUE)
+DIM landkarteFlaeche AS GTKWIDGET = GTK_CANVAS()
+GTK_SET_PROPERTY(landkarteFlaeche, "can-focus", TRUE)
+GTK_ADD(landkarteInnen, landkarteFlaeche, expand: TRUE)
+
+DIM kRechtsRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(kRechtsRoll, "hscrollbar-policy", "never")
+GTK_SET_PROPERTY(kRechtsRoll, "width-request", 320)
+DIM kRechts AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(kRechts, "innen")
+GTK_ADD_CLASS(kRechts, "blatt")
+GTK_ADD(kRechtsRoll, kRechts)
+GTK_ADD(landkarteInnen, kRechtsRoll)
+DIM kRechtsHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(kRechts, kRechtsHalter)
+DIM kRechtsInnen AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD(kRechtsHalter, kRechtsInnen)
+
+' --- Was auf der Karte steht ---
+
+FUNCTION kartenPersonen() AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    IF kartenWer = "alle" THEN RETURN aus
+    DIM f AS Person = personVon(b, fokusId)
+    IF f = NIL THEN RETURN aus
+    DIM l AS Lebenslinie
+    FOR EACH l IN zeitPersonen(b, f, ahnenGen, nachGen)
+        ARRAY_PUSH(aus, l.person)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION kartenBreite() AS FLOAT
+    DIM w AS FLOAT = GTK_GET_WIDTH(landkarteFlaeche)
+    RETURN IIF(w > 50, w, 800.0)
+END FUNCTION
+
+FUNCTION kartenHoehe() AS FLOAT
+    DIM h AS FLOAT = GTK_GET_HEIGHT(landkarteFlaeche)
+    RETURN IIF(h > 50, h, 560.0)
+END FUNCTION
+
+' Neu rechnen, was zu sehen ist; passend = so, dass alle Nadeln hineinpassen
+SUB landkarteNeu(passend AS BOOLEAN)
+    DIM wer AS ARRAY OF STRING = kartenPersonen()
+    kartenOrtListe = kartenOrte(b, IIF(kartenWer = "alle", [], wer))
+    IF kartenWer = "familie" AND LEN(wer) = 0 THEN kartenOrtListe = []
+    ' was nicht mehr da ist, ist nicht mehr gewaehlt
+    DIM bleibt AS ARRAY OF STRING
+    DIM o AS STRING
+    FOR EACH o IN kartenWahl
+        IF kartenOrtVon(o) <> NIL THEN ARRAY_PUSH(bleibt, o)
+    NEXT
+    kartenWahl = bleibt
+    IF kartenWegVon <> "" THEN
+        DIM wp AS Person = personVon(b, kartenWegVon)
+        IF wp = NIL THEN
+            kartenWegVon = ""
+            kartenWeg = []
+        ELSE
+            kartenWeg = lebensweg(b, wp)
+        END IF
+    END IF
+    IF passend OR kartenSicht = NIL THEN
+        sichtAufAlle()
+        kartenPassendOffen = GTK_GET_WIDTH(landkarteFlaeche) < 50
+    END IF
+    DIM ohne AS INTEGER = LEN(kartenOhneLage(b, IIF(kartenWer = "alle", [], wer)))
+    GTK_SET_TEXT(landkarteZahl, STR$(LEN(kartenOrtListe)) + IIF(LEN(kartenOrtListe) = 1, " Ort", " Orte") + IIF(ohne = 0, "", " · " + STR$(ohne) + " ohne Lage"))
+    GTK_SET_PROPERTY(kOrteSuchen, "sensitive", ohne > 0 AND NOT suchLaeuft)
+    GTK_SET_PROPERTY(kOrteSuchen, "tooltip-text", IIF(ohne = 0, "Jeder Ort hat eine Lage", IIF(ohne = 1, "Die Lage des Ortes", "Die Lage der " + STR$(ohne) + " Orte") + " ohne Lage im Netz suchen (Nominatim, OpenStreetMap) – nur die Ortsnamen gehen hinaus"))
+    landkarteRechtsFuellen()
+    GTK_REDRAW(landkarteFlaeche)
+END SUB
+
+' So, dass alle Nadeln hineinpassen
+SUB sichtAufAlle()
+    DIM lagen AS ARRAY OF Lage
+    DIM k AS Kartenort
+    FOR EACH k IN kartenOrtListe
+        ARRAY_PUSH(lagen, k.lage)
+    NEXT
+    kartenSicht = sichtPassend(lagen, kartenBreite(), kartenHoehe(), 60)
+END SUB
+
+FUNCTION kartenOrtVon(name AS STRING) AS Kartenort
+    DIM k AS Kartenort
+    FOR EACH k IN kartenOrtListe
+        IF k.ort = name THEN RETURN k
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+SUB landkarteFuellen()
+    landkarteNeu(kartenSicht = NIL)
+    IF kartenNetz = "" AND NOT probe THEN netzFragen()
+    kachelnPlanen()
+END SUB
+
+SUB landkarteNachziehen()
+    IF mitte = "karte" THEN landkarteNeu(FALSE)
+END SUB
+
+' --- Zeichnen ---
+
+' Die Farbe einer Nadel: wonach es dort am meisten gab
+FUNCTION nadelFarbe$(t AS STRING, n AS Nadel) AS STRING
+    DIM g AS INTEGER = 0
+    DIM h AS INTEGER = 0
+    DIM d AS INTEGER = 0
+    DIM o AS Kartenort
+    FOR EACH o IN n.orte
+        g = g + o.geburten
+        h = h + o.heiraten
+        d = d + o.tode
+    NEXT
+    IF h > g AND h >= d THEN RETURN farbe$(t, "akzent")
+    IF d > g THEN RETURN farbe$(t, "linie1")
+    IF g > 0 THEN RETURN farbe$(t, "linie2")
+    RETURN farbe$(t, "ast")
+END FUNCTION
+
+FUNCTION landkarteMalen(w AS GTKWIDGET) AS BOOLEAN
+    IF kartenSicht = NIL THEN RETURN FALSE
+    DIM t AS STRING = malThema$()
+    DIM s AS Kartensicht = kartenSicht
+    s.w = GTK_GET_WIDTH(w)
+    s.h = GTK_GET_HEIGHT(w)
+    IF kartenPassendOffen AND s.w > 50 THEN
+        ' eben erst sichtbar geworden: jetzt mit der wahren Groesse
+        kartenPassendOffen = FALSE
+        sichtAufAlle()
+        s = kartenSicht
+        s.w = GTK_GET_WIDTH(w)
+        s.h = GTK_GET_HEIGHT(w)
+    END IF
+    DIM grund AS STRING = IIF(t = "nacht", "#1a252b", "#e9e4d8")
+    GTK_DRAW_RECT(0, 0, s.w, s.h, grund)
+    ' die Kacheln, die da sind; wo eine fehlt, ein Gitter
+    DIM bild AS BOOLEAN = kartenNetz = "ja" OR (kartenNetz = "" AND probe)
+    DIM gezeigt AS INTEGER = 0
+    DIM k AS Kachel
+    FOR EACH k IN kachelnIn(s)
+        DIM f AS STRING = kachelDatei$(kartenOrdner, k)
+        IF bild AND FILE_EXISTS(f) THEN
+            GTK_DRAW_IMAGE(f, k.sx, k.sy, k.groesse + 0.5, k.groesse + 0.5, 0, IIF(t = "nacht", 0.55, 1.0))
+            gezeigt = gezeigt + 1
+        ELSE
+            GTK_DRAW_RECT(k.sx, k.sy, k.groesse, k.groesse, misch$(grund, farbe$(t, "ast"), 0.18), 0, 0.5)
+        END IF
+    NEXT
+    ' wo die Nadeln stehen -- gezeichnet werden sie zuletzt, ueber Namen und Weg
+    kartenNadeln = nadelnIn(s, kartenOrtListe)
+    DIM n AS Nadel
+    DIM schrift AS STRING = ZEICHEN_SANS + "Bold 11px"
+    ' die Namen, wo Platz ist: bei wenigen Nadeln oder nah genug, und der gewaehlte immer
+    DIM namen AS BOOLEAN = LEN(kartenNadeln) <= 12 OR s.zoom >= 10
+    FOR EACH n IN kartenNadeln
+        DIM gw AS BOOLEAN = ARRAY_INDEXOF(kartenWahl, n.orte[0].ort) >= 0
+        IF NOT namen AND NOT gw THEN CONTINUE
+        DIM wort AS STRING = IIF(LEN(n.orte) = 1, n.orte[0].ort, n.orte[0].ort + " +" + STR$(LEN(n.orte) - 1))
+        DIM fs AS STRING = ZEICHEN_SANS + IIF(gw, "Bold ", "") + "12px"
+        DIM bw AS FLOAT = GTK_DRAW_TEXT_WIDTH(wort, fs) + 10
+        DIM nx AS FLOAT = n.x + 15
+        DIM ny AS FLOAT = n.y - 23
+        GTK_DRAW_RECT(nx, ny, bw, 18, IIF(t = "nacht", "#14222a", "#fffdf8"), 4)
+        GTK_DRAW_TEXT(wort, nx + 5, ny + 1, farbe$(t, "tinte"), fs)
+    NEXT
+    ' der Lebensweg: Linien von Ort zu Ort, Pfeile in der Mitte
+    IF LEN(kartenWeg) > 1 THEN
+        DIM farbeWeg AS STRING = farbe$(t, "akzent")
+        DIM i AS INTEGER
+        FOR i = 1 TO LEN(kartenWeg) - 1
+            DIM x1 AS FLOAT = s.x(kartenWeg[i - 1].lage.laenge)
+            DIM y1 AS FLOAT = s.y(kartenWeg[i - 1].lage.breite)
+            DIM x2 AS FLOAT = s.x(kartenWeg[i].lage.laenge)
+            DIM y2 AS FLOAT = s.y(kartenWeg[i].lage.breite)
+            IF (x2 - x1) ^ 2 + (y2 - y1) ^ 2 < 4 THEN CONTINUE
+            GTK_DRAW_LINE(x1, y1, x2, y2, IIF(t = "nacht", "#0b1114", "#ffffff"), 6)
+            GTK_DRAW_LINE(x1, y1, x2, y2, farbeWeg, 3)
+            wegPfeil((x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1, farbeWeg)
+        NEXT
+    END IF
+    ' die Nadeln
+    FOR EACH n IN kartenNadeln
+        DIM gewaehlt AS BOOLEAN = ARRAY_INDEXOF(kartenWahl, n.orte[0].ort) >= 0
+        DIM r AS FLOAT = IIF(LEN(n.orte) > 1, 12.0, 10.0)
+        DIM kopfY AS FLOAT = n.y - 14
+        DIM fn AS STRING = nadelFarbe$(t, n)
+        GTK_DRAW_POLYGON([n.x - 5, kopfY + r - 3, n.x + 5, kopfY + r - 3, n.x, n.y], fn)
+        IF gewaehlt THEN GTK_DRAW_CIRCLE(n.x, kopfY, r + 4, farbe$(t, "akzent"))
+        GTK_DRAW_CIRCLE(n.x, kopfY, r + 1.5, IIF(t = "nacht", "#0b1114", "#ffffff"))
+        GTK_DRAW_CIRCLE(n.x, kopfY, r, fn)
+        IF LEN(n.orte) > 1 THEN GTK_DRAW_CIRCLE(n.x, kopfY, r - 3, IIF(t = "nacht", "#0b1114", "#ffffff"), 1.2)
+        GTK_DRAW_TEXT(STR$(n.anzahl), n.x - 15, kopfY - 7, "#ffffff", schrift, 30, "center")
+    NEXT
+    ' unten rechts, wem das Kartenbild gehoert
+    IF gezeigt > 0 THEN
+        DIM nw AS FLOAT = GTK_DRAW_TEXT_WIDTH(KARTE_NACHWEIS, ZEICHEN_SANS + "10px") + 10
+        GTK_DRAW_RECT(s.w - nw, s.h - 16, nw, 16, IIF(t = "nacht", "#14222a", "#fffdf8"))
+        GTK_DRAW_TEXT(KARTE_NACHWEIS, s.w - nw + 5, s.h - 15, farbe$(t, "leise"), ZEICHEN_SANS + "10px")
+    END IF
+    ' leer: sagen, warum
+    IF LEN(kartenOrtListe) = 0 THEN
+        DIM leer AS STRING = IIF(LEN(orteListe(b)) = 0, "Noch keine Orte im Stammbaum.", IIF(kartenWer = "familie", "Bei der Familie im Baum steht kein Ort mit Lage.", "Noch hat kein Ort eine Lage.") + LF + "„Orte suchen“ findet sie im Netz – oder trag sie unter Orte (F11) selbst ein.")
+        GTK_DRAW_RECT(s.w / 2 - 220, s.h / 2 - 36, 440, 72, IIF(t = "nacht", "#14222a", "#fffdf8"), 8)
+        GTK_DRAW_TEXT(leer, s.w / 2 - 210, s.h / 2 - 26, farbe$(t, "tinte"), ZEICHEN_SANS + "13px", 420, "center", 3)
+    END IF
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(landkarteFlaeche, "draw", landkarteMalen)
+
+' Ein kleiner Pfeil bei (x, y) in Richtung (dx, dy)
+SUB wegPfeil(x AS FLOAT, y AS FLOAT, dx AS FLOAT, dy AS FLOAT, f AS STRING)
+    DIM l AS FLOAT = SQRT(dx * dx + dy * dy)
+    IF l < 30 THEN RETURN
+    DIM ux AS FLOAT = dx / l
+    DIM uy AS FLOAT = dy / l
+    GTK_DRAW_POLYGON([x + ux * 7, y + uy * 7, x - ux * 5 - uy * 6, y - uy * 5 + ux * 6, x - ux * 5 + uy * 6, y - uy * 5 - ux * 6], f)
+END SUB
+
+' --- Rechts: was gewaehlt ist ---
+
+FUNCTION kLabel(text AS STRING, klasse AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    IF klasse <> "" THEN GTK_ADD_CLASS(l, klasse)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    GTK_SET_PROPERTY(l, "selectable", klasse = "personname")
+    RETURN l
+END FUNCTION
+
+SUB landkarteRechtsFuellen()
+    GTK_FREE(kRechtsInnen)
+    kRechtsInnen = GTK_BOX(TRUE, 4)
+    GTK_ADD(kRechtsHalter, kRechtsInnen)
+    kartenStellen = []
+    ' der Lebensweg
+    IF kartenWegVon <> "" THEN
+        DIM wp AS Person = personVon(b, kartenWegVon)
+        GTK_ADD(kRechtsInnen, zwischentitel("Lebensweg"))
+        GTK_ADD(kRechtsInnen, auftragKnopf(vollerName$(wp), "", "kartenperson", "Die Person zeigen", "verwandter"))
+        IF LEN(kartenWeg) = 0 THEN
+            GTK_ADD(kRechtsInnen, kLabel("Keiner ihrer Orte hat eine Lage.", "leise"))
+        ELSE
+            GTK_ADD(kRechtsInnen, kLabel(wegText$(kartenWeg), "leise"))
+            DIM w AS Wegpunkt
+            FOR EACH w IN kartenWeg
+                GTK_ADD(kRechtsInnen, auftragKnopf(w.was + " · " + w.ort, "", "kartenort:" + w.ort, "Diesen Ort wählen", "verwandter"))
+            NEXT
+        END IF
+        GTK_ADD(kRechtsInnen, auftragKnopf("Weg ausblenden", "window-close-symbolic", "kartenwegweg", "", ""))
+    END IF
+    ' die gewaehlten Orte
+    DIM name AS STRING
+    FOR EACH name IN kartenWahl
+        DIM k AS Kartenort = kartenOrtVon(name)
+        IF k = NIL THEN CONTINUE
+        DIM titel AS GTKWIDGET = kLabel(k.ort, "personname")
+        GTK_SET_PROPERTY(titel, "margin-top", 8)
+        GTK_ADD(kRechtsInnen, titel)
+        GTK_ADD(kRechtsInnen, kLabel(lageText$(k.lage) + " · " + IIF(LEN(k.stellen) = 1, "1 Ereignis", STR$(LEN(k.stellen)) + " Ereignisse"), "leise"))
+        DIM s AS OrtStelle
+        FOR EACH s IN ortStellenSortiert(k.stellen)
+            GTK_ADD(kRechtsInnen, auftragKnopf(stelleText$(b, s), "", "kartenstelle:" + STR$(LEN(kartenStellen)), "Den Lebensweg zeigen", "verwandter"))
+            ARRAY_PUSH(kartenStellen, s)
+        NEXT
+        GTK_ADD(kRechtsInnen, auftragKnopf("Unter Orte bearbeiten", "document-edit-symbolic", "kartenorte:" + k.ort, "Umbenennen, Lage ändern (F11)", ""))
+    NEXT
+    IF kartenWegVon = "" AND LEN(kartenWahl) = 0 THEN
+        GTK_ADD(kRechtsInnen, kLabel("Ein Klick auf eine Nadel zeigt, was dort geschah; ein Klick auf ein Ereignis den Lebensweg der Person." + LF + LF + "Ziehen schiebt die Karte, das Mausrad zoomt.", "leise"))
+        ' Zeichenerklaerung
+        GTK_ADD(kRechtsInnen, zwischentitel("Farben"))
+        GTK_ADD(kRechtsInnen, kLabel("grün: meist Geburt und Taufe · orange: Heirat · blau: Tod und Begräbnis. Die Zahl sagt, wie viele Ereignisse; ein Ring: mehrere Orte nahebei.", "leise"))
+    END IF
+    ' die Orte ohne Lage
+    DIM ohne AS ARRAY OF STRING = kartenOhneLage(b, IIF(kartenWer = "alle", [], kartenPersonen()))
+    IF LEN(ohne) > 0 THEN
+        GTK_ADD(kRechtsInnen, zwischentitel("Ohne Lage (" + STR$(LEN(ohne)) + ")"))
+        DIM i AS INTEGER
+        FOR i = 0 TO MIN(LEN(ohne), 12) - 1
+            GTK_ADD(kRechtsInnen, auftragKnopf(ohne[i], "", "kartenorte:" + ohne[i], "Unter Orte die Lage eintragen", "verwandter"))
+        NEXT
+        IF LEN(ohne) > 12 THEN GTK_ADD(kRechtsInnen, kLabel("und " + STR$(LEN(ohne) - 12) + " weitere", "leise"))
+    END IF
+    IF LEN(suchNicht) > 0 AND NOT suchLaeuft THEN GTK_ADD(kRechtsInnen, kLabel("Nicht gefunden: " + JOIN$(suchNicht, ", ") + ". Alte Namen und Ortsteile kennt die Suche oft nicht – die Lage lässt sich unter Orte eintragen oder aus OpenStreetMap einfügen.", "leise"))
+    GTK_SHOW(kRechtsInnen)
+END SUB
+
+' Nach dem Datum, wie unter Orte
+FUNCTION ortStellenSortiert(liste AS ARRAY OF OrtStelle) AS ARRAY OF OrtStelle
+    DIM schluessel AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(liste) - 1
+        ARRAY_PUSH(schluessel, PADL$(STR$(datumSchluessel(liste[i].ereignis.datum)), 8, "0") + "|" + PADL$(STR$(i), 6, "0"))
+    NEXT
+    SORT(schluessel)
+    DIM aus AS ARRAY OF OrtStelle
+    DIM k AS STRING
+    FOR EACH k IN schluessel
+        ARRAY_PUSH(aus, liste[INT(VAL(SPLIT$(k, "|")[1]))])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Den Lebensweg einer Person zeigen (und die Karte so, dass er hineinpasst)
+SUB landkarteWegZeigen(id AS STRING)
+    DIM p AS Person = personVon(b, id)
+    IF p = NIL THEN RETURN
+    kartenWegVon = id
+    kartenWeg = lebensweg(b, p)
+    IF LEN(kartenWeg) > 0 THEN
+        ' passt er schon hinein, bleibt die Karte, wie sie ist
+        DIM draussen AS BOOLEAN = FALSE
+        DIM w AS Wegpunkt
+        DIM lagen AS ARRAY OF Lage
+        FOR EACH w IN kartenWeg
+            ARRAY_PUSH(lagen, w.lage)
+            DIM x AS FLOAT = kartenSicht.x(w.lage.laenge)
+            DIM y AS FLOAT = kartenSicht.y(w.lage.breite)
+            IF x < 30 OR y < 40 OR x > kartenSicht.w - 30 OR y > kartenSicht.h - 20 THEN draussen = TRUE
+        NEXT
+        IF draussen THEN
+            DIM z AS FLOAT = kartenSicht.zoom
+            kartenSicht = sichtPassend(lagen, kartenBreite(), kartenHoehe(), 80)
+            kartenSicht.zoom = MIN(kartenSicht.zoom, MAX(z, 9.0))
+        END IF
+    END IF
+    landkarteRechtsFuellen()
+    GTK_REDRAW(landkarteFlaeche)
+    kachelnPlanen()
+END SUB
+
+SUB landkarteOrtWaehlen(name AS STRING)
+    kartenWahl = [name]
+    DIM k AS Kartenort = kartenOrtVon(name)
+    IF k <> NIL THEN
+        DIM x AS FLOAT = kartenSicht.x(k.lage.laenge)
+        DIM y AS FLOAT = kartenSicht.y(k.lage.breite)
+        IF x < 30 OR y < 40 OR x > kartenSicht.w - 30 OR y > kartenSicht.h - 20 THEN
+            kartenSicht.breite = k.lage.breite
+            kartenSicht.laenge = k.lage.laenge
+            kachelnPlanen()
+        END IF
+    END IF
+    landkarteRechtsFuellen()
+    GTK_REDRAW(landkarteFlaeche)
+END SUB
+
+' Von woanders: die Karte mit diesem Ort in der Mitte
+SUB landkarteZeigenBei(name AS STRING)
+    mitteZeigen("karte")
+    DIM l AS Lage = lageVon(b, name)
+    IF l = NIL THEN RETURN
+    IF kartenOrtVon(name) = NIL AND kartenWer = "familie" THEN
+        kartenWer = "alle"
+        setzend = TRUE
+        GTK_SET_SELECTED(kWer, 0)
+        setzend = FALSE
+        landkarteNeu(FALSE)
+    END IF
+    kartenSicht.breite = l.breite
+    kartenSicht.laenge = l.laenge
+    kartenSicht.zoom = MAX(kartenSicht.zoom, 11.0)
+    landkarteOrtWaehlen(name)
+    kachelnPlanen()
+END SUB
+
+' --- Bedienen ---
+
+FUNCTION landkarteGedrueckt(w AS GTKWIDGET) AS BOOLEAN
+    GTK_SET_PROPERTY(landkarteFlaeche, "has-focus", TRUE)
+    IF GTK_EVENT_GET_BUTTON() <> 1 OR kartenSicht = NIL THEN RETURN FALSE
+    DIM x AS FLOAT = GTK_EVENT_GET_X()
+    DIM y AS FLOAT = GTK_EVENT_GET_Y()
+    IF GTK_EVENT_GET_CLICKS() = 2 THEN
+        DIM n2 AS Nadel = nadelBei(kartenNadeln, x, y)
+        sichtZoomen(kartenSicht, IIF(n2 <> NIL AND LEN(n2.orte) > 1, 2.0, 1.0), x, y)
+        GTK_REDRAW(landkarteFlaeche)
+        kachelnPlanen()
+        RETURN TRUE
+    END IF
+    kartenZieht = TRUE
+    kartenGezogen = FALSE
+    kartenZugX = x
+    kartenZugY = y
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION landkarteLosgelassen(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT kartenZieht THEN RETURN FALSE
+    kartenZieht = FALSE
+    GTK_SET_CURSOR(landkarteFlaeche, "")
+    IF kartenGezogen THEN
+        kachelnPlanen()
+        RETURN TRUE
+    END IF
+    ' ein Klick ohne Ziehen: eine Nadel waehlen, oder keine
+    DIM n AS Nadel = nadelBei(kartenNadeln, GTK_EVENT_GET_X(), GTK_EVENT_GET_Y())
+    kartenWahl = []
+    IF n <> NIL THEN
+        DIM o AS Kartenort
+        FOR EACH o IN n.orte
+            ARRAY_PUSH(kartenWahl, o.ort)
+        NEXT
+    END IF
+    landkarteRechtsFuellen()
+    GTK_REDRAW(landkarteFlaeche)
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION landkarteBewegt(w AS GTKWIDGET) AS BOOLEAN
+    IF kartenSicht = NIL THEN RETURN FALSE
+    DIM x AS FLOAT = GTK_EVENT_GET_X()
+    DIM y AS FLOAT = GTK_EVENT_GET_Y()
+    IF kartenZieht THEN
+        IF NOT kartenGezogen AND (x - kartenZugX) ^ 2 + (y - kartenZugY) ^ 2 < 16 THEN RETURN TRUE
+        IF NOT kartenGezogen THEN GTK_SET_CURSOR(landkarteFlaeche, "grabbing")
+        kartenGezogen = TRUE
+        sichtSchieben(kartenSicht, x - kartenZugX, y - kartenZugY)
+        kartenZugX = x
+        kartenZugY = y
+        GTK_REDRAW(landkarteFlaeche)
+        RETURN TRUE
+    END IF
+    DIM n AS Nadel = nadelBei(kartenNadeln, x, y)
+    DIM h AS STRING = ""
+    IF n <> NIL THEN
+        DIM teile AS ARRAY OF STRING
+        DIM o AS Kartenort
+        FOR EACH o IN n.orte
+            ARRAY_PUSH(teile, o.ort + ": " + IIF(LEN(o.stellen) = 1, "1 Ereignis", STR$(LEN(o.stellen)) + " Ereignisse"))
+        NEXT
+        h = JOIN$(teile, LF)
+    END IF
+    IF h <> kartenHinweisJetzt THEN
+        kartenHinweisJetzt = h
+        GTK_SET_PROPERTY(landkarteFlaeche, "tooltip-text", h)
+        GTK_SET_CURSOR(landkarteFlaeche, IIF(n <> NIL, "pointer", ""))
+    END IF
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION landkarteRad(w AS GTKWIDGET) AS BOOLEAN
+    DIM s AS FLOAT = GTK_EVENT_GET_SCROLL()
+    IF s = 0 OR kartenSicht = NIL THEN RETURN FALSE
+    sichtZoomen(kartenSicht, -s * 0.5, GTK_EVENT_GET_X(), GTK_EVENT_GET_Y())
+    GTK_REDRAW(landkarteFlaeche)
+    kachelnPlanen()
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION landkarteTaste(w AS GTKWIDGET) AS BOOLEAN
+    IF kartenSicht = NIL THEN RETURN FALSE
+    DIM dx AS FLOAT = 0
+    DIM dy AS FLOAT = 0
+    SELECT CASE GTK_EVENT_GET_KEY$()
+        CASE "plus", "KP_Add"
+            sichtZoomen(kartenSicht, 1, kartenSicht.w / 2, kartenSicht.h / 2)
+        CASE "minus", "KP_Subtract"
+            sichtZoomen(kartenSicht, -1, kartenSicht.w / 2, kartenSicht.h / 2)
+        CASE "Left"
+            dx = 80
+        CASE "Right"
+            dx = -80
+        CASE "Up"
+            dy = 80
+        CASE "Down"
+            dy = -80
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    IF dx <> 0 OR dy <> 0 THEN sichtSchieben(kartenSicht, dx, dy)
+    GTK_REDRAW(landkarteFlaeche)
+    kachelnPlanen()
+    RETURN TRUE
+END FUNCTION
+
+GTK_CONNECT(landkarteFlaeche, "button-press-event", landkarteGedrueckt)
+GTK_CONNECT(landkarteFlaeche, "button-release-event", landkarteLosgelassen)
+GTK_CONNECT(landkarteFlaeche, "motion-notify-event", landkarteBewegt)
+GTK_CONNECT(landkarteFlaeche, "scroll-event", landkarteRad)
+GTK_CONNECT(landkarteFlaeche, "key-press-event", landkarteTaste)
+
+FUNCTION kWerGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    kartenWer = IIF(GTK_GET_SELECTED(kWer) = 1, "familie", "alle")
+    einstSetzen("karte.wer", kartenWer)
+    landkarteNeu(TRUE)
+    kachelnPlanen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(kWer, "changed", kWerGeaendert)
+
+FUNCTION kAllesGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    landkarteNeu(TRUE)
+    kachelnPlanen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(kAlles, "clicked", kAllesGeklickt)
+
+FUNCTION kOrteSuchenGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    ortsucheStarten(kartenOhneLage(b, IIF(kartenWer = "alle", [], kartenPersonen())))
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(kOrteSuchen, "clicked", kOrteSuchenGeklickt)
+
+FUNCTION kKartenbildGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    IF GTK_GET_CHECKED(kKartenbild) THEN
+        IF NOT netzErlaubt(TRUE) THEN
+            setzend = TRUE
+            GTK_SET_CHECKED(kKartenbild, FALSE)
+            setzend = FALSE
+            RETURN FALSE
+        END IF
+    ELSE
+        kartenNetz = "nein"
+        einstSetzen("karte.netz", "nein")
+    END IF
+    GTK_REDRAW(landkarteFlaeche)
+    kachelnPlanen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(kKartenbild, "toggled", kKartenbildGeklickt)
+
+' Was die Knoepfe rechts tun (ueber karteTun)
+SUB landkarteAuftrag(auftrag AS STRING)
+    DIM t AS ARRAY OF STRING = SPLIT$(auftrag, ":")
+    DIM rest AS STRING = MID$(auftrag, LEN(t[0]) + 1)
+    SELECT CASE t[0]
+        CASE "kartenstelle"
+            DIM i AS INTEGER = INT(VAL(rest))
+            IF i < 0 OR i >= LEN(kartenStellen) THEN RETURN
+            DIM s AS OrtStelle = kartenStellen[i]
+            DIM id AS STRING = s.person
+            IF id = "" THEN
+                DIM f AS Familie = familieVon(b, s.familie)
+                id = IIF(f.mann <> "", f.mann, f.frau)
+            END IF
+            landkarteWegZeigen(id)
+        CASE "kartenort"
+            landkarteOrtWaehlen(rest)
+        CASE "kartenorte"
+            mitteZeigen("orte")
+            ortWaehlen(rest)
+        CASE "kartenperson"
+            IF NOT personAn THEN personFeldZeigen(TRUE)
+            personWaehlen(kartenWegVon, "karte")
+        CASE "kartenwegweg"
+            kartenWegVon = ""
+            kartenWeg = []
+            landkarteRechtsFuellen()
+            GTK_REDRAW(landkarteFlaeche)
+    END SELECT
+END SUB
+
+' --- Ins Netz ---
+
+' Einmal fragen; die Antwort gilt, bis man den Knopf Kartenbild umschaltet
+SUB netzFragen()
+    DIM a AS STRING = GTK_MESSAGE$(fenster, "Für die Karte holt Ahnenglut das Kartenbild von OpenStreetMap und sucht die Lage von Orten bei Nominatim." + LF + LF + "Dabei gehen nur Ortsnamen und der gezeigte Kartenausschnitt ins Netz – keine Namen von Personen, keine Daten. Was einmal geholt ist, bleibt auf diesem Rechner." + LF + LF + "Das Kartenbild laden?", "question")
+    kartenNetz = IIF(a = "yes", "ja", "nein")
+    einstSetzen("karte.netz", kartenNetz)
+    setzend = TRUE
+    GTK_SET_CHECKED(kKartenbild, kartenNetz = "ja")
+    setzend = FALSE
+END SUB
+
+FUNCTION netzErlaubt(fragen AS BOOLEAN) AS BOOLEAN
+    IF kartenNetz = "ja" THEN RETURN TRUE
+    IF probe THEN RETURN FALSE
+    IF fragen THEN netzFragen()
+    RETURN kartenNetz = "ja"
+END FUNCTION
+
+' Wer wir sind -- OpenStreetMap verlangt es von jedem Programm
+SUB netzKennung()
+    HTTP_SET_HEADER("User-Agent", "Ahnenglut/" + AHNENGLUT_FASSUNG + " (Familienforschung; +https://github.com/HasoSchno70/Ahnenglut)")
+    HTTP_SET_TIMEOUT(6000)
+END SUB
+
+' Eine Antwort holen; in der Probe antwortet sie selbst
+FUNCTION netzHolen$(adresse AS STRING) AS STRING
+    IF probe THEN RETURN MAPGETOR(probeAntworten, adresse, "[]")
+    netzKennung()
+    DIM t AS STRING = HTTP_GET(adresse)
+    IF HTTP_STATUS() <> 200 THEN THROW "Antwort " + STR$(HTTP_STATUS())
+    RETURN t
+END FUNCTION
+
+' Die fehlenden Kacheln des Ausschnitts holen, eine je Schritt
+SUB kachelnPlanen()
+    IF kartenHolt OR kartenSicht = NIL OR mitte <> "karte" THEN RETURN
+    IF kartenNetz <> "ja" OR probe THEN RETURN
+    kartenHolt = TRUE
+    GTK_TIMEOUT(10, kachelHolen)
+END SUB
+
+FUNCTION kachelHolen() AS BOOLEAN
+    kartenHolt = FALSE
+    IF beendet OR kartenNetz <> "ja" OR mitte <> "karte" OR kartenSicht = NIL THEN RETURN FALSE
+    DIM k AS Kachel
+    FOR EACH k IN kachelnIn(kartenSicht)
+        DIM f AS STRING = kachelDatei$(kartenOrdner, k)
+        IF FILE_EXISTS(f) OR MAPGETOR(kartenFehlt, kachelAdresse$(k), 0) >= 2 THEN CONTINUE
+        TRY
+            ordnerFuer(f)
+            netzKennung()
+            DIM n AS INTEGER = HTTP_DOWNLOAD(kachelAdresse$(k), f + ".tmp")
+            IF HTTP_STATUS() = 200 AND n > 0 THEN
+                FILE_RENAME(f + ".tmp", f)
+                kartenGeholt = kartenGeholt + 1
+                GTK_REDRAW(landkarteFlaeche)
+            ELSE
+                IF FILE_EXISTS(f + ".tmp") THEN FILE_DELETE(f + ".tmp")
+                kartenFehlt[kachelAdresse$(k)] = MAPGETOR(kartenFehlt, kachelAdresse$(k), 0) + 1
+            END IF
+        CATCH e
+            kartenFehlt[kachelAdresse$(k)] = MAPGETOR(kartenFehlt, kachelAdresse$(k), 0) + 1
+            IF MAPGETOR(kartenFehlt, kachelAdresse$(k), 0) = 1 AND kartenGeholt = 0 THEN melden("Kartenbild nicht geladen: " + e)
+        END TRY
+        kartenHolt = TRUE
+        GTK_TIMEOUT(10, kachelHolen)
+        RETURN FALSE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Die Ordner bis zu einer Datei anlegen
+SUB ordnerFuer(datei AS STRING)
+    DIM teile AS ARRAY OF STRING = SPLIT$(REPLACE$(PATH_DIR(datei), "\", "/"), "/")
+    DIM pfad AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(teile) - 1
+        pfad = IIF(i = 0, teile[0], pfad + "/" + teile[i])
+        IF i > 0 AND NOT DIR_EXISTS(pfad) THEN DIR_CREATE(pfad)
+    NEXT
+END SUB
+
+' Die Lage von Orten suchen: je Sekunde eine Anfrage (so will es Nominatim)
+SUB ortsucheStarten(orte AS ARRAY OF STRING)
+    IF suchLaeuft OR LEN(orte) = 0 THEN RETURN
+    IF NOT probe AND NOT netzErlaubt(TRUE) THEN
+        melden("Ohne Netz: die Lage lässt sich unter Orte selbst eintragen")
+        RETURN
+    END IF
+    suchListe = orte
+    suchNr = 0
+    suchVersuch = 0
+    suchGefunden = []
+    suchNicht = []
+    suchLaeuft = TRUE
+    GTK_SET_PROPERTY(kOrteSuchen, "sensitive", FALSE)
+    melden("Suche die Lage von " + IIF(LEN(orte) = 1, "„" + orte[0] + "“", STR$(LEN(orte)) + " Orten") + " …")
+    GTK_TIMEOUT(IIF(probe, 1, 10), ortsucheSchritt)
+END SUB
+
+FUNCTION ortsucheSchritt() AS BOOLEAN
+    IF beendet THEN RETURN FALSE
+    IF suchNr >= LEN(suchListe) THEN
+        ortsucheFertig()
+        RETURN FALSE
+    END IF
+    DIM ort AS STRING = suchListe[suchNr]
+    DIM versuche AS ARRAY OF STRING = ortsucheVersuche(ort)
+    IF LEN(versuche) = 0 THEN
+        ARRAY_PUSH(suchNicht, ort)
+        suchNr = suchNr + 1
+        GTK_TIMEOUT(1, ortsucheSchritt)
+        RETURN FALSE
+    END IF
+    DIM l AS Lage = NIL
+    TRY
+        l = ortsucheLesen(netzHolen$(ortsucheAdresse$(versuche[suchVersuch])))
+    CATCH e
+        ' das Netz ist weg: aufhoeren, nicht jeden Ort scheitern lassen
+        suchNicht = []
+        ortsucheFertig()
+        suchMeldung = "Die Suche im Netz geht nicht: " + e
+        melden(suchMeldung)
+        RETURN FALSE
+    END TRY
+    IF l <> NIL THEN
+        lageSetzen(b, ort, l)
+        ARRAY_PUSH(suchGefunden, ort)
+        suchNr = suchNr + 1
+        suchVersuch = 0
+    ELSEIF suchVersuch + 1 < LEN(versuche) THEN
+        suchVersuch = suchVersuch + 1
+    ELSE
+        ARRAY_PUSH(suchNicht, ort)
+        suchNr = suchNr + 1
+        suchVersuch = 0
+    END IF
+    melden("Suche die Lage … " + STR$(MIN(suchNr + 1, LEN(suchListe))) + " von " + STR$(LEN(suchListe)) + ": " + ort)
+    GTK_TIMEOUT(IIF(probe, 1, 1100), ortsucheSchritt)
+    RETURN FALSE
+END FUNCTION
+
+SUB ortsucheFertig()
+    suchLaeuft = FALSE
+    IF LEN(suchGefunden) > 0 THEN aenderung()
+    DIM t AS STRING = STR$(LEN(suchGefunden)) + " von " + STR$(LEN(suchListe)) + IIF(LEN(suchListe) = 1, " Ort", " Orten") + " gefunden"
+    IF LEN(suchNicht) > 0 THEN t = t + "; nicht gefunden: " + JOIN$(suchNicht, ", ")
+    suchMeldung = t
+    melden(t)
+    IF mitte = "karte" THEN
+        landkarteNeu(LEN(suchGefunden) > 0)
+        kachelnPlanen()
+    END IF
+    orteNachziehen()
+END SUB

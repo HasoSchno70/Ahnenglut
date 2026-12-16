@@ -78,6 +78,34 @@ GTK_ADD_CLASS(oUmHinweis, "leise")
 GTK_SET_PROPERTY(oUmHinweis, "xalign", 0.0)
 GTK_SET_PROPERTY(oUmHinweis, "wrap", TRUE)
 GTK_ADD(oKarte, oUmHinweis)
+' wo er liegt: fuer die Karte
+GTK_ADD(oKarte, zwischentitel("Lage"))
+DIM oLageL AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(oLageL, "xalign", 0.0)
+GTK_SET_PROPERTY(oLageL, "wrap", TRUE)
+GTK_SET_PROPERTY(oLageL, "selectable", TRUE)
+GTK_ADD(oKarte, oLageL)
+DIM oLage AS GTKWIDGET = GTK_BOX(FALSE, 4)
+DIM eoLage AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(eoLage, "placeholder-text", "50.9489, 10.7018 – oder eine Adresse von OpenStreetMap")
+GTK_SET_PROPERTY(eoLage, "tooltip-text", "Breite und Länge in Grad, auch 50°56′ N 10°42′ O; oder die Adresse einer Karte von OpenStreetMap oder Google Maps einfügen")
+GTK_ADD(oLage, eoLage, expand: TRUE)
+DIM kLageSetzen AS GTKWIDGET = auftragKnopf("Übernehmen", "", "lagesetzen", "Diese Lage eintragen (Eingabe)", "")
+GTK_ADD(oLage, kLageSetzen)
+GTK_ADD(oKarte, oLage)
+DIM oLageHinweis AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(oLageHinweis, "leise")
+GTK_SET_PROPERTY(oLageHinweis, "xalign", 0.0)
+GTK_SET_PROPERTY(oLageHinweis, "wrap", TRUE)
+GTK_ADD(oKarte, oLageHinweis)
+DIM oLageTaten AS GTKWIDGET = GTK_BOX(FALSE, 4)
+DIM kLageSuchen AS GTKWIDGET = auftragKnopf("Im Netz suchen", "edit-find-symbolic", "lagesuchen", "Bei Nominatim (OpenStreetMap) – nur der Ortsname geht hinaus", "")
+GTK_ADD(oLageTaten, kLageSuchen)
+DIM kLageKarte AS GTKWIDGET = auftragKnopf("Auf der Karte", "location-services-active-symbolic", "lagekarte", "Die Karte mit diesem Ort (F2)", "")
+GTK_ADD(oLageTaten, kLageKarte)
+DIM kLageWeg AS GTKWIDGET = auftragKnopf("", "edit-delete-symbolic", "lageweg", "Die Lage löschen", "")
+GTK_ADD(oLageTaten, kLageWeg)
+GTK_ADD(oKarte, oLageTaten)
 DIM oAehnlichTitel AS GTKWIDGET = zwischentitel("Ähnlich geschrieben")
 GTK_ADD(oKarte, oAehnlichTitel)
 DIM oAehnlichHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
@@ -144,6 +172,7 @@ SUB ortKarte()
     GTK_SET_TEXT(eoNeu, ortName)
     setzend = FALSE
     ortUmHinweisSetzen()
+    ortLageZeigen()
     ortDa = ortStellen(b, ortName)
     GTK_SET_TEXT(oZahl, IIF(LEN(ortDa) = 1, "1 Ereignis", STR$(LEN(ortDa)) + " Ereignisse"))
     GTK_SET_TEXT(oDaTitel, "Was dort geschah (" + STR$(LEN(ortDa)) + ")")
@@ -199,6 +228,7 @@ END FUNCTION
 
 SUB orteNachziehen()
     IF mitte = "orte" THEN orteFuellen()
+    landkarteNachziehen()
 END SUB
 
 ' --- Bedienen ---
@@ -263,3 +293,59 @@ FUNCTION oNeuEingabe(w AS GTKWIDGET) AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 GTK_CONNECT(eoNeu, "activate", oNeuEingabe)
+
+' --- Wo er liegt ---
+
+SUB ortLageZeigen()
+    DIM l AS Lage = lageVon(b, ortName)
+    GTK_SET_TEXT(oLageL, IIF(l = NIL, "Noch keine – ohne Lage steht der Ort nicht auf der Karte.", lageText$(l)))
+    setzend = TRUE
+    GTK_SET_TEXT(eoLage, "")
+    setzend = FALSE
+    GTK_SET_TEXT(oLageHinweis, "")
+    GTK_SET_PROPERTY(kLageKarte, "sensitive", l <> NIL)
+    GTK_SET_PROPERTY(kLageWeg, "sensitive", l <> NIL)
+    GTK_SET_PROPERTY(kLageSuchen, "sensitive", NOT suchLaeuft)
+    GTK_SET_PROPERTY(kLageSetzen, "sensitive", FALSE)
+END SUB
+
+' Waehrend man tippt: was daraus wuerde
+FUNCTION eoLageGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM t AS STRING = TRIM$(GTK_GET_TEXT$(eoLage))
+    DIM l AS Lage = lageLesen(t)
+    GTK_SET_TEXT(oLageHinweis, IIF(t = "", "", IIF(l = NIL, "Daraus wird keine Lage – Breite und Länge, z. B. 50.9489, 10.7018.", "wird " + lageText$(l))))
+    GTK_SET_PROPERTY(kLageSetzen, "sensitive", l <> NIL)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eoLage, "changed", eoLageGeaendert)
+
+FUNCTION eoLageEingabe(w AS GTKWIDGET) AS BOOLEAN
+    lageAuftrag("lagesetzen")
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(eoLage, "activate", eoLageEingabe)
+
+SUB lageAuftrag(was AS STRING)
+    IF ortName = "" THEN RETURN
+    SELECT CASE was
+        CASE "lagesetzen"
+            DIM l AS Lage = lageLesen(GTK_GET_TEXT$(eoLage))
+            IF l = NIL THEN RETURN
+            lageSetzen(b, ortName, l)
+            aenderung()
+            ortLageZeigen()
+            landkarteNachziehen()
+            melden("„" + ortName + "“ liegt bei " + lageText$(l))
+        CASE "lagesuchen"
+            ortsucheStarten([ortName])
+        CASE "lagekarte"
+            landkarteZeigenBei(ortName)
+        CASE "lageweg"
+            lageSetzen(b, ortName, NIL)
+            aenderung()
+            ortLageZeigen()
+            landkarteNachziehen()
+            melden("Die Lage von „" + ortName + "“ ist gelöscht")
+    END SELECT
+END SUB

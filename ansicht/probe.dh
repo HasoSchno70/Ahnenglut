@@ -705,10 +705,10 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("zweimal hinauf: " + vollerName$(gewaehlte()) + ", " + lebensWort$(b, linieVon(zeitleiste, wahlId)))
             ' auf den Militaerdienst von Friedrich Wilhelm gezeigt, dann auf seinen Namen
             DIM fw AS Lebenslinie = linieVon(zeitleiste, werHeisst$("Friedrich Wilhelm Brenner"))
-            DIM mitte AS FLOAT = fw.y + ZL_ZEILE / 2
-            GTK_EVENT_SEND(flaeche, "motion-notify-event", sichtX + zeitleiste.x(1917) * sichtMass, sichtY + mitte * sichtMass, 0)
+            DIM fwMitte AS FLOAT = fw.y + ZL_ZEILE / 2
+            GTK_EVENT_SEND(flaeche, "motion-notify-event", sichtX + zeitleiste.x(1917) * sichtMass, sichtY + fwMitte * sichtMass, 0)
             pz("Hinweis: " + GTK_GET_PROPERTY$(flaeche, "tooltip-text"))
-            GTK_EVENT_SEND(flaeche, "motion-notify-event", sichtX + (zeitleiste.x(fw.von) - 40) * sichtMass, sichtY + mitte * sichtMass, 0)
+            GTK_EVENT_SEND(flaeche, "motion-notify-event", sichtX + (zeitleiste.x(fw.von) - 40) * sichtMass, sichtY + fwMitte * sichtMass, 0)
             pz("Hinweis: " + REPLACE$(GTK_GET_PROPERTY$(flaeche, "tooltip-text"), !"\n", " / "))
         CASE 50
             ' ein Doppelklick stellt die Zeitleiste um Thomas
@@ -741,6 +741,84 @@ FUNCTION probeWeiter() AS BOOLEAN
             DIM ihre AS STRING = READALL(web + "/" + seiteVon$(lebt))
             pz("Daten: Bilder im Ordner " + STR$(INSTR(ged, "FILE bilder/") >= 0) + ", Pfade von hier " + STR$(INSTR(ged, ":/") >= 0 OR INSTR(ged, ":" + CHR$(92)) >= 0) + " | " + vollerName$(lebt) + ", geboren " + tag + ": auf der Seite " + STR$(INSTR(ihre, tag) >= 0) + ", in den Daten " + STR$(INSTR(ged, "DATE " + ereignisDatum$(lebt.ereignisse, "BIRT")) >= 0))
             pz("nochmal: " + STR$(websiteNach(web)) + ", in einen fremden Ordner: " + STR$(websiteNach(datenOrdner)))
+        CASE 52
+            ' die Karte: Nadeln fuer die Orte mit Lage, Friedrichroda und Bremen fehlen
+            GTK_SET_CHECKED(kKarte, TRUE)
+            pz("Karte: " + mitte + ", " + GTK_GET_TEXT$(landkarteZahl) + ", Orte " + STR$(LEN(kartenOrtListe)))
+        CASE 53
+            GTK_SNAPSHOT(fenster, datenOrdner + "/landkarte.png")
+            pz("Nadeln: " + STR$(LEN(kartenNadeln)) + probeNadeln$() + ", Zoom " + FORMAT$(kartenSicht.zoom, "%.1f"))
+            ' ein Klick auf die Nadel von Gotha: rechts, was dort geschah
+            DIM ng AS Nadel = probeNadel("Gotha")
+            GTK_EVENT_SEND(landkarteFlaeche, "button-press-event", ng.x, ng.y - 14)
+            GTK_EVENT_SEND(landkarteFlaeche, "button-release-event", ng.x, ng.y - 14)
+            pz("Klick: " + JOIN$(kartenWahl, ", ") + " | " + STR$(LEN(kartenStellen)) + " Ereignisse, zuerst " + stelleText$(b, kartenStellen[0]))
+            ' ein Klick auf ein Ereignis: der Lebensweg
+            DIM iw AS INTEGER
+            FOR iw = 0 TO LEN(kartenStellen) - 1
+                IF kartenStellen[iw].person = werHeisst$("Thomas Brenner") THEN EXIT FOR
+            NEXT
+            karteTun("kartenstelle:" + STR$(iw))
+            pz("Weg: " + vollerName$(personVon(b, kartenWegVon)) + ": " + wegText$(kartenWeg))
+            ' daneben geklickt: nichts gewaehlt, der Weg bleibt
+            GTK_EVENT_SEND(landkarteFlaeche, "button-press-event", 3, 3)
+            GTK_EVENT_SEND(landkarteFlaeche, "button-release-event", 3, 3)
+            pz("daneben: gewählt " + STR$(LEN(kartenWahl)) + ", Weg " + STR$(LEN(kartenWeg)))
+        CASE 54
+            GTK_SNAPSHOT(fenster, datenOrdner + "/lebensweg.png")
+            ' das Rad zoomt um die Maus: Gotha bleibt, wo es war
+            DIM ng2 AS Nadel = probeNadel("Gotha")
+            DIM zvor AS FLOAT = kartenSicht.zoom
+            GTK_EVENT_SEND(landkarteFlaeche, "scroll-event", ng2.x, ng2.y, -1)
+            GTK_EVENT_SEND(landkarteFlaeche, "scroll-event", ng2.x, ng2.y, -1)
+            DIM gl AS Lage = ng2.orte[0].lage
+            pz("Rad: Zoom " + FORMAT$(zvor, "%.1f") + " -> " + FORMAT$(kartenSicht.zoom, "%.1f") + ", Gotha versetzt um " + STR$(INT(ABS(kartenSicht.x(gl.laenge) - ng2.x) + ABS(kartenSicht.y(gl.breite) - ng2.y))) + " px")
+            ' ziehen schiebt; ein Ziehen waehlt nichts
+            DIM gx AS FLOAT = kartenSicht.x(gl.laenge)
+            GTK_EVENT_SEND(landkarteFlaeche, "button-press-event", 200, 200)
+            GTK_EVENT_SEND(landkarteFlaeche, "motion-notify-event", 260, 230)
+            GTK_EVENT_SEND(landkarteFlaeche, "motion-notify-event", 320, 260)
+            GTK_EVENT_SEND(landkarteFlaeche, "button-release-event", 320, 260)
+            pz("gezogen: Gotha um " + STR$(INT(kartenSicht.x(gl.laenge) - gx + 0.5)) + " px, gewählt " + STR$(LEN(kartenWahl)))
+            ' nur die Familie im Baum (um die Stammperson)
+            GTK_SET_SELECTED(kWer, 1)
+            pz("Familie: " + GTK_GET_TEXT$(landkarteZahl) + ", Zoom " + FORMAT$(kartenSicht.zoom, "%.1f"))
+            GTK_SET_SELECTED(kWer, 0)
+            pz("alle: " + GTK_GET_TEXT$(landkarteZahl) + ", Weg " + STR$(LEN(kartenWeg)))
+        CASE 55
+            ' unter Orte: die Lage von Bremen von Hand
+            mitteZeigen("orte")
+            ortWaehlen("Bremen")
+            pz("Bremen: " + GTK_GET_TEXT$(oLageL) + " | Übernehmen " + STR$(GTK_GET_PROPERTY_BOOL(kLageSetzen, "sensitive")))
+            GTK_SET_TEXT(eoLage, "Bremen liegt irgendwo")
+            pz("falsch: " + GTK_GET_TEXT$(oLageHinweis) + " | Übernehmen " + STR$(GTK_GET_PROPERTY_BOOL(kLageSetzen, "sensitive")))
+            GTK_SET_TEXT(eoLage, "https://www.openstreetmap.org/#map=13/53.0793/8.8017")
+            pz("Adresse: " + GTK_GET_TEXT$(oLageHinweis))
+            karteTun("lagesetzen")
+            pz("gesetzt: " + GTK_GET_TEXT$(oLageL) + " | " + GTK_GET_TEXT$(statusLinks) + " | Feld leer " + STR$(GTK_GET_TEXT$(eoLage) = ""))
+            karteTun("lagekarte")
+            pz("auf der Karte: " + mitte + ", gewählt " + JOIN$(kartenWahl, ", ") + ", " + GTK_GET_TEXT$(landkarteZahl))
+            ' Friedrichroda im Netz suchen -- die Probe antwortet selbst
+            probeAntworten[ortsucheAdresse$("Friedrichroda")] = "[{" + CHR$(34) + "lat" + CHR$(34) + ":" + CHR$(34) + "50.8578" + CHR$(34) + "," + CHR$(34) + "lon" + CHR$(34) + ":" + CHR$(34) + "10.5651" + CHR$(34) + "}]"
+            pz("suchen: " + STR$(GTK_GET_PROPERTY_BOOL(kOrteSuchen, "sensitive")) + ", " + GTK_GET_PROPERTY$(kOrteSuchen, "tooltip-text"))
+            GTK_BUTTON_CLICK(kOrteSuchen)
+        CASE 56
+            pz("gesucht: " + suchMeldung + " | " + lageText$(lageVon(b, "Friedrichroda")) + " | " + GTK_GET_TEXT$(landkarteZahl) + ", suchen " + STR$(GTK_GET_PROPERTY_BOOL(kOrteSuchen, "sensitive")))
+            ' ein Ort mit Zusatz: erst der dritte Versuch (ohne Klammer und Kirchspiel) findet ihn;
+            ' einen anderen kennt keiner
+            probeAntworten[ortsucheAdresse$("Altenbergen")] = "[{" + CHR$(34) + "lat" + CHR$(34) + ":" + CHR$(34) + "50.8301" + CHR$(34) + "," + CHR$(34) + "lon" + CHR$(34) + ":" + CHR$(34) + "10.6178" + CHR$(34) + "}]"
+            ortsucheStarten(["Altenbergen (bei Gotha), Kirchspiel", "Nirgendwo"])
+        CASE 57
+            pz("nicht gefunden: " + suchMeldung + " | " + lageText$(lageVon(b, "Altenbergen (bei Gotha), Kirchspiel")))
+            ' die Lage wieder weg
+            mitteZeigen("orte")
+            ortWaehlen("Bremen")
+            karteTun("lageweg")
+            pz("gelöscht: " + GTK_GET_TEXT$(oLageL) + " | " + STR$(lageVon(b, "Bremen") = NIL))
+            ' und gesichert steht sie in der Datei
+            DIM gtext AS STRING = gedcomText$(b, "", "")
+            pz("in der Datei: Friedrichroda " + STR$(INSTR(gtext, "LATI N50.8578") >= 0) + ", Bremen " + STR$(INSTR(gtext, "N53.0793") >= 0))
+            mitteZeigen("baum")
         CASE ELSE
             pz("ende")
             beenden()
@@ -748,6 +826,28 @@ FUNCTION probeWeiter() AS BOOLEAN
     END SELECT
     GTK_TIMEOUT(250, probeWeiter)
     RETURN FALSE
+END FUNCTION
+
+' Die Nadeln der Karte, kurz
+FUNCTION probeNadeln$() AS STRING
+    DIM t AS STRING = ""
+    DIM n AS Nadel
+    FOR EACH n IN kartenNadeln
+        t = t + " | " + n.orte[0].ort + IIF(LEN(n.orte) > 1, " +" + STR$(LEN(n.orte) - 1), "") + " " + STR$(n.anzahl)
+    NEXT
+    RETURN t
+END FUNCTION
+
+' Die Nadel, auf der der Ort steht
+FUNCTION probeNadel(ort AS STRING) AS Nadel
+    DIM n AS Nadel
+    FOR EACH n IN kartenNadeln
+        DIM o AS Kartenort
+        FOR EACH o IN n.orte
+            IF LEFT$(o.ort, LEN(ort)) = ort THEN RETURN n
+        NEXT
+    NEXT
+    RETURN NIL
 END FUNCTION
 
 ' Welcher Vorschlag der Forschung so anfaengt (-1 = keiner)

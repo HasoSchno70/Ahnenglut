@@ -103,6 +103,8 @@ CLASS Ereignis
     DIM belege AS ARRAY OF Beleg    ' woher man es weiss
     DIM beteiligte AS ARRAY OF Beteiligter ' Paten, Trauzeugen ...
     DIM fremd AS ARRAY OF Knoten    ' alles andere darunter (Bilder ...)
+    DIM lage AS STRING              ' nur beim Lesen und Schreiben: MAP unter PLAC ("50.94890|10.70180")
+    DIM ortFremd AS ARRAY OF Knoten ' was sonst unter PLAC stand (FORM, ROMN ...)
     SUB Init(a AS STRING)
         art = a
     END SUB
@@ -156,6 +158,7 @@ CLASS Stammbaum
     DIM stammperson AS STRING       ' von wem aus Verwandtschaft gerechnet wird
     DIM einsender AS STRING         ' "@U1@" aus dem Kopf der Datei, "" = keiner
     DIM quelleProgramm AS STRING    ' welches Programm die Datei schrieb
+    DIM ortLage AS MAP OF STRING    ' Ort -> "Breite|Laenge" in Grad (kern/karte.dh)
 END CLASS
 
 ' Die Ereignisse, die Ahnenglut in eigenen Feldern zeigt

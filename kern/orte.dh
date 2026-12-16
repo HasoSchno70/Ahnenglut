@@ -128,6 +128,11 @@ FUNCTION ortUmbenennen(b AS Stammbaum, alt AS STRING, neu AS STRING) AS INTEGER
             zahl = zahl + 1
         END IF
     NEXT
+    ' die Lage zieht mit, wenn der neue Name noch keine hat
+    IF alt <> n AND MAPHAS(b.ortLage, alt) THEN
+        IF NOT MAPHAS(b.ortLage, n) THEN b.ortLage[n] = b.ortLage[alt]
+        MAP_REMOVE(b.ortLage, alt)
+    END IF
     RETURN zahl
 END FUNCTION
 

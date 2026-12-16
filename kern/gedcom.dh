@@ -338,8 +338,18 @@ FUNCTION ereignisAus(k AS Knoten) AS Ereignis
                 ARRAY_PUSH(e.fremd, d)
                 e.datum = ""
             END IF
-        ELSEIF c.tag = "PLAC" AND e.ort = "" AND LEN(c.kinder) = 0 THEN
+        ELSEIF c.tag = "PLAC" AND e.ort = "" THEN
             e.ort = knotenText$(c)
+            ' 3 MAP / 4 LATI N50.9489 / 4 LONG E10.7018: wo der Ort liegt
+            DIM pk AS Knoten
+            FOR EACH pk IN c.kinder
+                IF pk.tag = "MAP" AND e.lage = "" THEN
+                    e.lage = lageAusMap$(pk)
+                    IF e.lage = "" THEN ARRAY_PUSH(e.ortFremd, pk)
+                ELSE
+                    ARRAY_PUSH(e.ortFremd, pk)
+                END IF
+            NEXT
         ELSEIF c.tag = "TYPE" AND e.typ = "" THEN
             e.typ = knotenText$(c)
         ELSEIF c.tag = "NOTE" AND e.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
@@ -594,8 +604,67 @@ FUNCTION gedcomAusZeilen(zeilen AS ARRAY OF STRING) AS Stammbaum
     IF LEN(ohneQuelle) > 0 THEN ARRAY_PUSH(gedcomHinweise, "Belege auf Quellen, die es nicht gibt, wurden übergangen: " + JOIN$(ohneQuelle, ", "))
     DIM ohneMedium AS ARRAY OF STRING = verweiseOhneMedium(b)
     IF LEN(ohneMedium) > 0 THEN ARRAY_PUSH(gedcomHinweise, "Verweise auf Bilder, die es nicht gibt, wurden übergangen: " + JOIN$(ohneMedium, ", "))
+    lagenSammeln(b)
     RETURN b
 END FUNCTION
+
+' --- Wo ein Ort liegt (MAP unter PLAC) ------------------------------------------------
+
+' "N50.9489" -> 50.9489, "W3.5" -> -3.5; auch ohne Buchstaben und mit Komma.
+' Nicht lesbar: -999
+FUNCTION gradAusGed(t AS STRING) AS FLOAT
+    DIM s AS STRING = UPPER$(REPLACE$(TRIM$(t), ",", "."))
+    IF s = "" THEN RETURN -999
+    DIM vz AS FLOAT = 1
+    DIM vorn AS STRING = LEFT$(s, 1)
+    IF vorn = "N" OR vorn = "E" OR vorn = "O" THEN
+        s = TRIM$(MID$(s, 1))
+    ELSEIF vorn = "S" OR vorn = "W" THEN
+        vz = -1
+        s = TRIM$(MID$(s, 1))
+    END IF
+    IF NOT REGEX_TEST(s, "^-?[0-9]+(\.[0-9]+)?$") THEN RETURN -999
+    RETURN vz * VAL(s)
+END FUNCTION
+
+' 50.9489 -> "N50.9489" (hoechstens sechs Stellen, ohne Nullen hinten)
+FUNCTION gradGed$(g AS FLOAT, plus AS STRING, minus AS STRING) AS STRING
+    DIM t AS STRING = FORMAT$(ABS(g), "%.6f")
+    WHILE INSTR(t, ".") >= 0 AND (RIGHT$(t, 1) = "0" OR RIGHT$(t, 1) = ".")
+        t = LEFT$(t, LEN(t) - 1)
+    WEND
+    RETURN IIF(g < 0, minus, plus) + t
+END FUNCTION
+
+' Aus "3 MAP" mit LATI und LONG: "50.9489|10.7018", "" = unbrauchbar
+FUNCTION lageAusMap$(k AS Knoten) AS STRING
+    DIM breite AS FLOAT = -999
+    DIM laenge AS FLOAT = -999
+    DIM c AS Knoten
+    FOR EACH c IN k.kinder
+        IF c.tag = "LATI" THEN breite = gradAusGed(c.wert)
+        IF c.tag = "LONG" THEN laenge = gradAusGed(c.wert)
+    NEXT
+    IF breite < -90 OR breite > 90 OR laenge < -180 OR laenge > 180 THEN RETURN ""
+    RETURN STR$(breite) + "|" + STR$(laenge)
+END FUNCTION
+
+' Nach dem Lesen: die Lage jedes Ortes einmal im Stammbaum (die erste gilt)
+SUB lagenSammeln(b AS Stammbaum)
+    DIM s AS OrtStelle
+    FOR EACH s IN alleStellen(b)
+        IF s.ereignis.lage <> "" AND NOT MAPHAS(b.ortLage, s.ereignis.ort) THEN b.ortLage[s.ereignis.ort] = s.ereignis.lage
+        s.ereignis.lage = ""
+    NEXT
+END SUB
+
+' Vor dem Schreiben: jedes Ereignis bekommt die Lage seines Ortes mit
+SUB lagenVerteilen(b AS Stammbaum)
+    DIM s AS OrtStelle
+    FOR EACH s IN alleStellen(b)
+        s.ereignis.lage = MAPGETOR(b.ortLage, s.ereignis.ort, "")
+    NEXT
+END SUB
 
 ' Was auf eine Person oder Familie zeigt, die es nicht gibt, faellt beim
 ' Abgleichen weg -- hier wird es vorher gesagt
@@ -740,7 +809,19 @@ SUB ereignisSchreiben(aus AS ARRAY OF STRING, e AS Ereignis, ebene AS INTEGER)
     zeileSchreiben(aus, ebene, "", e.art, wert)
     IF e.typ <> "" THEN zeileSchreiben(aus, ebene + 1, "", "TYPE", gedText$(e.typ))
     IF e.datum <> "" THEN zeileSchreiben(aus, ebene + 1, "", "DATE", e.datum)
-    IF e.ort <> "" THEN zeileSchreiben(aus, ebene + 1, "", "PLAC", gedText$(e.ort))
+    IF e.ort <> "" THEN
+        zeileSchreiben(aus, ebene + 1, "", "PLAC", gedText$(e.ort))
+        IF e.lage <> "" THEN
+            DIM ll AS ARRAY OF STRING = SPLIT$(e.lage, "|")
+            zeileSchreiben(aus, ebene + 2, "", "MAP", "")
+            zeileSchreiben(aus, ebene + 3, "", "LATI", gradGed$(VAL(ll[0]), "N", "S"))
+            zeileSchreiben(aus, ebene + 3, "", "LONG", gradGed$(VAL(ll[1]), "E", "W"))
+        END IF
+        DIM ok AS Knoten
+        FOR EACH ok IN e.ortFremd
+            knotenSchreiben(aus, ok, ebene + 2)
+        NEXT
+    END IF
     IF e.notiz <> "" THEN zeileSchreiben(aus, ebene + 1, "", "NOTE", gedText$(e.notiz))
     belegeSchreiben(aus, e.belege, ebene + 1)
     DIM c AS Knoten
@@ -881,6 +962,7 @@ FUNCTION gedcomText$(b AS Stammbaum, heute AS STRING, einsenderName AS STRING) A
         ARRAY_PUSH(aus, "0 " + einsender + " SUBM")
         zeileSchreiben(aus, 1, "", "NAME", gedText$(IIF(einfach$(einsenderName) = "", "Unbekannt", einfach$(einsenderName))))
     END IF
+    lagenVerteilen(b)
     DIM p AS Person
     FOR EACH p IN b.personen
         personSchreiben(aus, p)
