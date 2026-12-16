@@ -116,7 +116,8 @@ jobs:
         env:
           SETUP: installer\output\Ahnenglut-Setup-${{ steps.fassung.outputs.version }}.exe
           MESA: mesa
-        run: installer/probe.ps1 -Setup $env:SETUP -OpenGL $env:MESA
+          BIN: ${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin
+        run: installer/probe.ps1 -Setup $env:SETUP -OpenGL $env:MESA -OpenGLSuchweg $env:BIN
 
       - uses: actions/upload-artifact@v7
         with:

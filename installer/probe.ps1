@@ -6,22 +6,25 @@
 # -OpenGL ORDNER: ein Rechner ohne OpenGL (der Laeufer von GitHub) leiht sich
 # fuer die Selbstprobe Mesas opengl32.dll samt allem, was sie braucht
 # (installer/mesa_leihen.dh legt das in ORDNER), neben das Programm; vor der
-# Pruefung der Herkunft ist alles wieder weg.
-param([Parameter(Mandatory)][string]$Setup, [string]$OpenGL = '')
+# Pruefung der Herkunft ist alles wieder weg. -OpenGLSuchweg ORDNER kommt fuer
+# die Selbstprobe in den Suchweg (was Mesa erst zur Laufzeit nachlaedt), und
+# GALLIUM_DRIVER=llvmpipe legt Mesa auf den Treiber in Software fest.
+param([Parameter(Mandatory)][string]$Setup, [string]$OpenGL = '', [string]$OpenGLSuchweg = '')
 $ErrorActionPreference = 'Stop'
 $name = 'ahnenglut-probe-' + [IO.Path]::GetRandomFileName()
 $ort = Join-Path ([IO.Path]::GetTempPath()) $name
 $ziel = "$ort\programm"
 New-Item -ItemType Directory $ort | Out-Null
 
-function Starten([string[]]$argumente) {
+function Starten([string[]]$argumente, [string]$suchweg = '') {
     $i = New-Object Diagnostics.ProcessStartInfo "$ziel\Ahnenglut.exe"
     $i.Arguments = $argumente -join ' '
     $i.UseShellExecute = $false
     $i.RedirectStandardOutput = $true
     $i.StandardOutputEncoding = [Text.Encoding]::UTF8
     $i.WorkingDirectory = $ort
-    $i.EnvironmentVariables['PATH'] = "$env:SystemRoot\System32;$env:SystemRoot"
+    $i.EnvironmentVariables['PATH'] = "$env:SystemRoot\System32;$env:SystemRoot" + $(if ($suchweg) { ";$suchweg" } else { '' })
+    if ($suchweg) { $i.EnvironmentVariables['GALLIUM_DRIVER'] = 'llvmpipe' }
     $i.EnvironmentVariables['AHNENGLUT_HINTEN'] = '1'
     $i.EnvironmentVariables['AHNENGLUT_RUHE_MS'] = '200'
     $i.EnvironmentVariables['AHNENGLUT_DATEN'] = "$ort\daten"
@@ -42,7 +45,7 @@ try {
         $geliehen | Copy-Item -Destination $ziel
         "Geliehen fuer die Selbstprobe: $($geliehen.Count) Dateien"
     }
-    $p = Starten @('--probe', "`"$ziel\beispiel\familie-brenner.ged`"")
+    $p = Starten @('--probe', "`"$ziel\beispiel\familie-brenner.ged`"") $OpenGLSuchweg
     $aus = $p.StandardOutput.ReadToEnd()
     $p.WaitForExit()
     $geliehen | ForEach-Object { Remove-Item "$ziel\$($_.Name)" }
