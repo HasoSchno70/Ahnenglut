@@ -8,6 +8,8 @@
 DIM probeSchritt AS INTEGER = 0
 DIM probeNeu AS STRING = ""
 DIM probeDruckNr AS INTEGER = 0
+DIM probeWalter AS STRING = ""
+DIM probeGeladen AS STRING = ""             ' der Stammbaum, wie er geladen wurde (fuers Rueckgaengig)
 
 SUB pz(t AS STRING)
     PRINT "probe: " + t
@@ -54,6 +56,7 @@ FUNCTION probeWeiter() AS BOOLEAN
     DIM ka AS Kaestchen
     SELECT CASE probeSchritt
         CASE 1
+            probeGeladen = gedcomText$(b, "", "")
             pz("datei " + dateiName$())
             pz("ueber: " + SPLIT$(ueberText$(), LF)[1])
             pz(zahlText$())
@@ -819,6 +822,58 @@ FUNCTION probeWeiter() AS BOOLEAN
             DIM gtext AS STRING = gedcomText$(b, "", "")
             pz("in der Datei: Friedrichroda " + STR$(INSTR(gtext, "LATI N50.8578") >= 0) + ", Bremen " + STR$(INSTR(gtext, "N53.0793") >= 0))
             mitteZeigen("baum")
+        CASE 58
+            ' Rueckgaengig: Tippen in einem Feld ist ein Schritt, auch ueber eine kurze Pause
+            personWaehlen(werHeisst$("Walter Brenner"), "liste")
+            probeWalter = wahlId
+            GTK_SET_TEXT(eVornamen, "Walther")
+        CASE 59
+            GTK_SET_TEXT(eVornamen, "Walther Karl")
+            pz("getippt: " + vollerName$(personVon(b, probeWalter)) + " | " + GTK_GET_PROPERTY$(kZurueck, "tooltip-text"))
+            GTK_BUTTON_CLICK(kZurueck)
+            pz("rückgängig: " + vollerName$(personVon(b, probeWalter)) + ", im Feld " + GTK_GET_TEXT$(eVornamen) + " | " + GTK_GET_TEXT$(statusLinks) + " | " + GTK_GET_PROPERTY$(kVor, "tooltip-text"))
+            GTK_BUTTON_CLICK(kVor)
+            pz("wiederholt: " + vollerName$(personVon(b, probeWalter)) + " | " + GTK_GET_TEXT$(statusLinks) + " | vor " + STR$(GTK_GET_PROPERTY_BOOL(kVor, "sensitive")))
+            ' gleich eine andere Person gewaehlt: was danach getippt wird, ist ein eigener Schritt
+            GTK_SET_TEXT(eVornamen, "Walther Karl Friedrich")
+            personWaehlen(werHeisst$("Karin Brenner"), "liste")
+            GTK_SET_TEXT(eBeruf, "Lehrerin")
+            GTK_BUTTON_CLICK(kZurueck)
+            pz("nur Karin zurück: " + vollerName$(personVon(b, probeWalter)) + ", Beruf " + ereignisWert$(gewaehlte().ereignisse, "OCCU") + " | " + GTK_GET_TEXT$(statusLinks))
+            ' geloescht und wieder da, mit Familie und im Baum
+            DIM personenVorher AS INTEGER = LEN(b.personen)
+            DIM pid AS STRING = werHeisst$("Paul Brenner")
+            personEntfernen(pid)
+            pz("gelöscht: " + STR$(personenVorher) + " -> " + STR$(LEN(b.personen)) + " | " + GTK_GET_PROPERTY$(kZurueck, "tooltip-text"))
+        CASE 60
+            GTK_BUTTON_CLICK(kZurueck)
+            DIM pw AS Person = personVon(b, werHeisst$("Paul Brenner"))
+            pz("wieder da: " + STR$(LEN(b.personen)) + " Personen, " + vollerName$(pw) + ", Eltern " + vollerName$(vaterVon(b, pw)) + " und " + vollerName$(mutterVon(b, pw)) + ", in der Liste " + STR$(ARRAY_INDEXOF(listenIds, pw.id) >= 0) + " | " + GTK_GET_TEXT$(statusLinks) + " | " + zahlText$())
+            ' getippt, dann gleich ein Knopf: der Knopf ist ein eigener Schritt, beim Namen genannt
+            personWaehlen(werHeisst$("Karin Brenner"), "liste")
+            mitteZeigen("orte")
+            ortWaehlen("Weimar")
+            GTK_SET_TEXT(eBeruf, "Bäckerin")
+            GTK_SET_TEXT(eoNeu, "Weimar, Thüringen")
+            GTK_BUTTON_CLICK(kOrtUm)
+        CASE 61
+            pz("umbenannt: " + STR$(ortGibtEs("Weimar")) + " | " + GTK_GET_PROPERTY$(kZurueck, "tooltip-text"))
+            GTK_BUTTON_CLICK(kZurueck)
+            pz("zurück: Weimar " + STR$(ortGibtEs("Weimar")) + ", Weimar, Thüringen " + STR$(ortGibtEs("Weimar, Thüringen")) + ", Karin " + ereignisWert$(personVon(b, werHeisst$("Karin Brenner")).ereignisse, "OCCU") + " | " + GTK_GET_TEXT$(statusLinks))
+            mitteZeigen("baum")
+        CASE 62
+            ' gesichert ist, was nach dem Rueckgaengig gilt
+            DIM gesichert AS STRING = READALL(pfad)
+            pz("in der Datei: Walther Karl Friedrich " + STR$(INSTR(gesichert, "1 NAME Walther Karl Friedrich /Brenner/") >= 0) + ", Paul " + STR$(INSTR(gesichert, "1 NAME Paul /Brenner/") >= 0) + ", Lehrerin " + STR$(INSTR(gesichert, "Lehrerin") >= 0) + ", Bäckerin " + STR$(INSTR(gesichert, "Bäckerin") >= 0) + ", Weimar umbenannt " + STR$(INSTR(gesichert, "PLAC Weimar, Thüringen") >= 0))
+            ' bis zum Anfang: so weit es Schritte gibt
+            DIM n AS INTEGER = 0
+            WHILE GTK_GET_PROPERTY_BOOL(kZurueck, "sensitive") AND n < 500
+                GTK_BUTTON_CLICK(kZurueck)
+                n = n + 1
+            WEND
+            pz("bis zum Anfang: " + STR$(n) + " Schritte, " + zahlText$() + " | " + GTK_GET_TEXT$(statusLinks) + " | " + GTK_GET_PROPERTY$(kZurueck, "tooltip-text"))
+            GTK_BUTTON_CLICK(kZurueck)
+            pz("noch einmal: " + GTK_GET_TEXT$(statusLinks) + " | wie geladen: " + STR$(gedcomText$(b, "", "") = probeGeladen))
         CASE ELSE
             pz("ende")
             beenden()

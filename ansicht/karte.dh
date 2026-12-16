@@ -781,7 +781,10 @@ END FUNCTION
 
 SUB ortsucheFertig()
     suchLaeuft = FALSE
-    IF LEN(suchGefunden) > 0 THEN aenderung()
+    IF LEN(suchGefunden) > 0 THEN
+        aenderung()
+        schrittBenennen(schritte, "Lage von " + IIF(LEN(suchGefunden) = 1, "„" + suchGefunden[0] + "“", STR$(LEN(suchGefunden)) + " Orten") + " gesucht")
+    END IF
     DIM t AS STRING = STR$(LEN(suchGefunden)) + " von " + STR$(LEN(suchListe)) + IIF(LEN(suchListe) = 1, " Ort", " Orten") + " gefunden"
     IF LEN(suchNicht) > 0 THEN t = t + "; nicht gefunden: " + JOIN$(suchNicht, ", ")
     suchMeldung = t

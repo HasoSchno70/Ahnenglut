@@ -96,16 +96,20 @@ SUB medienUmziehen(b AS Stammbaum, alt AS STRING, neu AS STRING)
     IF pfadVergleich$(alt) = pfadVergleich$(neu) THEN RETURN
     DIM m AS Medium
     FOR EACH m IN b.medien
-        DIM d AS STRING = ohneDateiVorsatz$(m.datei)
-        IF d = "" THEN CONTINUE
-        IF NOT istAbsolut(d) THEN
-            IF alt = "" THEN CONTINUE
-            d = REPLACE$(alt, "\", "/") + "/" + d
-        END IF
-        DIM r AS STRING = relativZu$(d, neu)
-        IF r <> m.datei THEN m.datei = r
+        m.datei = pfadUmziehen$(m.datei, alt, neu)
     NEXT
 END SUB
+
+' Ein Pfad, wie er in FILE steht, wenn der Stammbaum von alt nach neu zieht
+FUNCTION pfadUmziehen$(datei AS STRING, alt AS STRING, neu AS STRING) AS STRING
+    DIM d AS STRING = ohneDateiVorsatz$(datei)
+    IF d = "" THEN RETURN datei
+    IF NOT istAbsolut(d) THEN
+        IF alt = "" THEN RETURN datei
+        d = REPLACE$(alt, "\", "/") + "/" + d
+    END IF
+    RETURN relativZu$(d, neu)
+END FUNCTION
 
 ' "C:/Fotos/anna_1925.jpg" -> "anna_1925"
 FUNCTION dateiTitel$(datei AS STRING) AS STRING

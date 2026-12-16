@@ -227,7 +227,7 @@ FUNCTION quelleFeldGeaendert(w AS GTKWIDGET) AS BOOLEAN
     q.autor = einfach$(GTK_GET_TEXT$(eqAutor))
     q.angaben = einfach$(GTK_GET_TEXT$(eqAngaben))
     q.notiz = GTK_GET_TEXT$(tqNotiz)
-    aenderung()
+    aenderungAls("quelle:" + q.id)
     quelleKopf()
     ' die Liste erst, wenn das Tippen ruht (sie ordnet nach dem Titel)
     IF NOT quellenListeGeplant THEN

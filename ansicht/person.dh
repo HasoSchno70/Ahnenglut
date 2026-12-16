@@ -851,7 +851,7 @@ END SUB
 
 ' Nach einer Aenderung an den Feldern: Kopf, Baum und (bald) die Liste
 SUB feldGeaendert(neuAnordnen AS BOOLEAN)
-    aenderung()
+    aenderungAls("person:" + wahlId)
     kopfNachziehen()
     IF neuAnordnen THEN baumNeu("") ELSE GTK_REDRAW(flaeche)
     IF NOT listeGeplant THEN
@@ -967,7 +967,7 @@ FUNCTION notizGeaendert(w AS GTKWIDGET) AS BOOLEAN
     DIM p AS Person = gewaehlte()
     IF p = NIL THEN RETURN FALSE
     p.notiz = nurLF$(GTK_GET_TEXT$(tNotiz))
-    aenderung()
+    aenderungAls("notiz:" + wahlId)
     RETURN FALSE
 END FUNCTION
 GTK_CONNECT(tNotiz, "changed", notizGeaendert)
@@ -985,7 +985,7 @@ FUNCTION heiratGeaendert(w AS GTKWIDGET) AS BOOLEAN
     ELSE
         ereignisSetzen(f.ereignisse, "MARR", "ort", t)
     END IF
-    aenderung()
+    aenderungAls("heirat:" + f.id)
     RETURN FALSE
 END FUNCTION
 
@@ -1008,6 +1008,7 @@ FUNCTION auftragAusfuehren() AS BOOLEAN
     DIM a AS STRING = karteAuftrag
     karteAuftrag = ""
     IF a = "" OR beendet THEN RETURN FALSE
+    festhaltenJetzt()
     karteTun(a)
     RETURN FALSE
 END FUNCTION

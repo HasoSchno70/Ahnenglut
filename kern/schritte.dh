@@ -1,0 +1,303 @@
+' Ahnenglut -- Rueckgaengig und Wiederholen
+'
+' Jeder Schritt ist der ganze Stammbaum als GEDCOM-Text, wie er davor war:
+' so kommt alles zurueck, was die Datei kennt, auch was ein Schritt an
+' vielen Stellen zugleich aenderte (Orte zusammenlegen, Dubletten). Ein
+' Schritt beginnt mit der ersten Aenderung und endet, wenn der neue Stand
+' festgehalten ist -- Tippen in einem Feld ist ein Schritt, bis man eine
+' Weile innehaelt. Was der Schritt tat, steht daneben ("Lena Brenner
+' geändert"), herausgelesen aus dem Unterschied der beiden Texte.
+'
+' Ohne Oberflaeche; braucht nur text.
+
+CONST SCHRITTE_HOECHSTENS = 100
+CONST SCHRITTE_BYTES = 64000000     ' alle Staende zusammen; die aeltesten gehen zuerst
+
+CLASS Schrittfolge
+    DIM zurueck AS ARRAY OF STRING  ' die Staende davor, der juengste hinten
+    DIM zurueckWas AS ARRAY OF STRING
+    DIM vor AS ARRAY OF STRING      ' was rueckgaengig gemacht wurde, der juengste hinten
+    DIM vorWas AS ARRAY OF STRING
+    DIM stand AS STRING             ' der Stand, wie zuletzt festgehalten
+    DIM fest AS BOOLEAN             ' stimmt der Stammbaum mit stand ueberein?
+    DIM art AS STRING               ' woher der offene Schritt kommt ("" = ein Knopf, gemischt)
+    DIM bytes AS INTEGER
+    DIM name AS STRING              ' was der offene Schritt tat, wenn es der Aufrufer weiss
+END CLASS
+
+' Ein Stammbaum ist neu geladen: nichts davor, nichts danach
+SUB schritteAnfangen(s AS Schrittfolge, text AS STRING)
+    s.zurueck = []
+    s.zurueckWas = []
+    s.vor = []
+    s.vorWas = []
+    s.stand = text
+    s.fest = TRUE
+    s.art = ""
+    s.bytes = 0
+END SUB
+
+' Etwas wird geaendert. Liefert TRUE, wenn damit ein neuer Schritt beginnt;
+' sonst gehoert es zum offenen (art nicht dieselbe: der Schritt ist gemischt)
+FUNCTION schrittBeginnt(s AS Schrittfolge, art AS STRING) AS BOOLEAN
+    IF NOT s.fest THEN
+        IF art <> s.art THEN s.art = ""
+        RETURN FALSE
+    END IF
+    ARRAY_PUSH(s.zurueck, s.stand)
+    ARRAY_PUSH(s.zurueckWas, "")
+    s.bytes = s.bytes + LEN(s.stand)
+    s.vor = []
+    s.vorWas = []
+    s.fest = FALSE
+    s.art = art
+    s.name = ""
+    schritteKuerzen(s)
+    RETURN TRUE
+END FUNCTION
+
+' Der Stand nach dem offenen Schritt; aenderte er nichts, gibt es ihn nicht
+SUB schrittFesthalten(s AS Schrittfolge, text AS STRING)
+    IF s.fest THEN RETURN
+    s.fest = TRUE
+    s.art = ""
+    DIM n AS INTEGER = LEN(s.zurueck)
+    IF n > 0 AND s.zurueck[n - 1] = text THEN
+        s.bytes = s.bytes - LEN(s.zurueck[n - 1])
+        ARRAY_REMOVE_AT(s.zurueck, n - 1)
+        ARRAY_REMOVE_AT(s.zurueckWas, n - 1)
+    ELSEIF n > 0 THEN
+        s.zurueckWas[n - 1] = IIF(s.name <> "", s.name, schrittWas$(s.zurueck[n - 1], text))
+    END IF
+    s.stand = text
+    s.name = ""
+END SUB
+
+' Was der offene Schritt tat, in Worten des Aufrufers ("„Gotha“ überall
+' umbenannt") -- besser als herausgelesen, wenn er viele Personen beruehrt
+SUB schrittBenennen(s AS Schrittfolge, was AS STRING)
+    IF NOT s.fest THEN s.name = was
+END SUB
+
+FUNCTION schrittZurueckMoeglich(s AS Schrittfolge) AS BOOLEAN
+    RETURN LEN(s.zurueck) > 0 OR NOT s.fest
+END FUNCTION
+
+FUNCTION schrittVorMoeglich(s AS Schrittfolge) AS BOOLEAN
+    RETURN LEN(s.vor) > 0 AND s.fest
+END FUNCTION
+
+' Was Rueckgaengig und Wiederholen als naechstes taeten ("" = nichts)
+FUNCTION schrittZurueckWas$(s AS Schrittfolge) AS STRING
+    IF LEN(s.zurueck) = 0 THEN RETURN ""
+    RETURN s.zurueckWas[LEN(s.zurueck) - 1]
+END FUNCTION
+
+FUNCTION schrittVorWas$(s AS Schrittfolge) AS STRING
+    IF LEN(s.vor) = 0 THEN RETURN ""
+    RETURN s.vorWas[LEN(s.vor) - 1]
+END FUNCTION
+
+' Einen Schritt zurueck: liefert den Text, der jetzt gilt ("" = keiner da).
+' Der offene Schritt muss vorher festgehalten sein.
+FUNCTION schrittZurueck$(s AS Schrittfolge) AS STRING
+    IF NOT s.fest OR LEN(s.zurueck) = 0 THEN RETURN ""
+    DIM n AS INTEGER = LEN(s.zurueck) - 1
+    ARRAY_PUSH(s.vor, s.stand)
+    ARRAY_PUSH(s.vorWas, s.zurueckWas[n])
+    s.stand = s.zurueck[n]
+    s.bytes = s.bytes - LEN(s.stand)
+    ARRAY_REMOVE_AT(s.zurueck, n)
+    ARRAY_REMOVE_AT(s.zurueckWas, n)
+    RETURN s.stand
+END FUNCTION
+
+FUNCTION schrittVor$(s AS Schrittfolge) AS STRING
+    IF NOT s.fest OR LEN(s.vor) = 0 THEN RETURN ""
+    DIM n AS INTEGER = LEN(s.vor) - 1
+    ARRAY_PUSH(s.zurueck, s.stand)
+    ARRAY_PUSH(s.zurueckWas, s.vorWas[n])
+    s.bytes = s.bytes + LEN(s.stand)
+    s.stand = s.vor[n]
+    ARRAY_REMOVE_AT(s.vor, n)
+    ARRAY_REMOVE_AT(s.vorWas, n)
+    RETURN s.stand
+END FUNCTION
+
+' Nicht mehr als SCHRITTE_HOECHSTENS und SCHRITTE_BYTES; einer bleibt immer
+SUB schritteKuerzen(s AS Schrittfolge)
+    WHILE LEN(s.zurueck) > 1 AND (LEN(s.zurueck) > SCHRITTE_HOECHSTENS OR s.bytes > SCHRITTE_BYTES)
+        s.bytes = s.bytes - LEN(s.zurueck[0])
+        ARRAY_REMOVE_AT(s.zurueck, 0)
+        ARRAY_REMOVE_AT(s.zurueckWas, 0)
+    WEND
+END SUB
+
+' Der Stammbaum zieht in einen anderen Ordner (Speichern unter): die Pfade
+' der Bilder in allen Staenden ziehen mit, wie medienUmziehen es im Baum tut
+SUB schritteUmziehen(s AS Schrittfolge, alt AS STRING, neu AS STRING)
+    IF pfadVergleich$(alt) = pfadVergleich$(neu) THEN RETURN
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.zurueck) - 1
+        s.zurueck[i] = textUmziehen$(s.zurueck[i], alt, neu)
+    NEXT
+    FOR i = 0 TO LEN(s.vor) - 1
+        s.vor[i] = textUmziehen$(s.vor[i], alt, neu)
+    NEXT
+    s.stand = textUmziehen$(s.stand, alt, neu)
+    s.bytes = 0
+    DIM t AS STRING
+    FOR EACH t IN s.zurueck
+        s.bytes = s.bytes + LEN(t)
+    NEXT
+END SUB
+
+' In einem GEDCOM-Text: "1 FILE" der Bilder und Dokumente (0 @M1@ OBJE)
+FUNCTION textUmziehen$(text AS STRING, alt AS STRING, neu AS STRING) AS STRING
+    IF pfadVergleich$(alt) = pfadVergleich$(neu) OR INSTR(text, " OBJE" + CR + LF + "1 FILE ") < 0 THEN RETURN text
+    DIM z AS ARRAY OF STRING = SPLIT$(text, CR + LF)
+    DIM inObje AS BOOLEAN = FALSE
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(z) - 1
+        IF LEFT$(z[i], 2) = "0 " THEN inObje = RIGHT$(z[i], 5) = " OBJE"
+        ' ein Pfad, der weitergeht (CONC), bleibt, wie er ist
+        IF inObje AND LEFT$(z[i], 7) = "1 FILE " AND NOT (i + 1 < LEN(z) AND LEFT$(z[i + 1], 7) = "2 CONC ") THEN
+            DIM d AS STRING = REPLACE$(MID$(z[i], 7), "@@", "@")
+            z[i] = "1 FILE " + REPLACE$(pfadUmziehen$(d, alt, neu), "@", "@@")
+        END IF
+    NEXT
+    RETURN JOIN$(z, CR + LF)
+END FUNCTION
+
+' --- Was ein Schritt tat ----------------------------------------------------------
+
+' Die Datensaetze eines GEDCOM-Textes: "@I3@ INDI" (bzw. "HEAD") -> ihre Zeilen
+FUNCTION gedSaetze(text AS STRING) AS MAP OF STRING
+    DIM aus AS MAP OF STRING
+    DIM z AS ARRAY OF STRING = SPLIT$(REPLACE$(text, CR, ""), LF)
+    DIM satzKopf AS STRING = ""
+    DIM teile AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(z) - 1
+        IF LEFT$(z[i], 2) = "0 " THEN
+            IF satzKopf <> "" THEN aus[satzKopf] = JOIN$(teile, LF)
+            satzKopf = MID$(z[i], 2)
+            teile = []
+        END IF
+        ARRAY_PUSH(teile, z[i])
+    NEXT
+    IF satzKopf <> "" THEN aus[satzKopf] = JOIN$(teile, LF)
+    RETURN aus
+END FUNCTION
+
+' Der Name aus "1 NAME Lena /Brenner/"
+FUNCTION satzName$(satz AS STRING) AS STRING
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(satz, LF)
+        IF LEFT$(z, 7) = "1 NAME " THEN
+            DIM n AS STRING = einfach$(REPLACE$(MID$(z, 7), "/", " "))
+            RETURN IIF(n = "", "eine Person ohne Namen", n)
+        END IF
+        IF LEFT$(z, 7) = "1 TITL " THEN RETURN "„" + MID$(z, 7) + "“"
+    NEXT
+    RETURN IIF(INSTR(satz, " INDI") >= 0, "eine Person ohne Namen", "")
+END FUNCTION
+
+' Wer zu einer Familie gehoert: "Friedrich Wilhelm Brenner und Anna Brenner"
+FUNCTION familieName$(satz AS STRING, personen AS MAP OF STRING) AS STRING
+    DIM namen AS ARRAY OF STRING
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(satz, LF)
+        IF LEFT$(z, 7) = "1 HUSB " OR LEFT$(z, 7) = "1 WIFE " THEN
+            DIM k AS STRING = MID$(z, 7) + " INDI"
+            IF MAPHAS(personen, k) THEN ARRAY_PUSH(namen, satzName$(personen[k]))
+        END IF
+    NEXT
+    IF LEN(namen) = 0 THEN RETURN "eine Familie"
+    RETURN "die Familie von " + JOIN$(namen, " und ")
+END FUNCTION
+
+' Was sich von alt nach neu aenderte, in wenigen Worten
+FUNCTION schrittWas$(alt AS STRING, neu AS STRING) AS STRING
+    DIM a AS MAP OF STRING = gedSaetze(alt)
+    DIM n AS MAP OF STRING = gedSaetze(neu)
+    DIM neuP AS ARRAY OF STRING
+    DIM wegP AS ARRAY OF STRING
+    DIM andersP AS ARRAY OF STRING
+    DIM sonst AS ARRAY OF STRING
+    DIM k AS STRING
+    FOR EACH k IN MAP_KEYS(n)
+        IF RIGHT$(k, 5) = " INDI" THEN
+            IF NOT MAPHAS(a, k) THEN
+                ARRAY_PUSH(neuP, satzName$(n[k]))
+            ELSEIF a[k] <> n[k] THEN
+                ARRAY_PUSH(andersP, satzName$(n[k]))
+            END IF
+        ELSEIF NOT MAPHAS(a, k) OR a[k] <> n[k] THEN
+            IF k <> "TRLR" THEN ARRAY_PUSH(sonst, k)
+        END IF
+    NEXT
+    FOR EACH k IN MAP_KEYS(a)
+        IF NOT MAPHAS(n, k) THEN
+            IF RIGHT$(k, 5) = " INDI" THEN
+                ARRAY_PUSH(wegP, satzName$(a[k]))
+            ELSE
+                ARRAY_PUSH(sonst, "-" + k)
+            END IF
+        END IF
+    NEXT
+    DIM teile AS ARRAY OF STRING
+    IF LEN(neuP) > 0 THEN ARRAY_PUSH(teile, personenWort$(neuP) + " angelegt")
+    IF LEN(wegP) > 0 THEN ARRAY_PUSH(teile, personenWort$(wegP) + " gelöscht")
+    IF LEN(andersP) > 0 THEN ARRAY_PUSH(teile, personenWort$(andersP) + " geändert")
+    ' was nicht Person ist: nur, wenn sich an keiner Person etwas aenderte, einzeln
+    DIM familien AS INTEGER = 0
+    DIM quellen AS INTEGER = 0
+    DIM medien AS INTEGER = 0
+    DIM kopfAnders AS BOOLEAN = FALSE
+    DIM letzte AS STRING = ""
+    FOR EACH k IN sonst
+        DIM ohne AS STRING = IIF(LEFT$(k, 1) = "-", MID$(k, 1), k)
+        IF RIGHT$(ohne, 4) = " FAM" THEN
+            familien = familien + 1
+            letzte = ohne
+        ELSEIF RIGHT$(ohne, 5) = " SOUR" THEN
+            quellen = quellen + 1
+            letzte = ohne
+        ELSEIF RIGHT$(ohne, 5) = " OBJE" THEN
+            medien = medien + 1
+        ELSEIF ohne = "HEAD" THEN
+            kopfAnders = TRUE
+        END IF
+    NEXT
+    IF LEN(teile) = 0 THEN
+        IF familien = 1 AND quellen = 0 THEN
+            DIM satz AS STRING = IIF(MAPHAS(n, letzte), n[letzte], MAPGETOR(a, letzte, ""))
+            ARRAY_PUSH(teile, ersterGross$(familieName$(satz, IIF(MAPHAS(n, letzte), n, a))))
+        ELSEIF familien > 1 THEN
+            ARRAY_PUSH(teile, STR$(familien) + " Familien")
+        END IF
+        IF quellen = 1 THEN
+            DIM qsatz AS STRING = IIF(MAPHAS(n, letzte), n[letzte], MAPGETOR(a, letzte, ""))
+            ARRAY_PUSH(teile, "Quelle " + satzName$(qsatz))
+        ELSEIF quellen > 1 THEN
+            ARRAY_PUSH(teile, STR$(quellen) + " Quellen")
+        END IF
+        IF medien > 0 THEN ARRAY_PUSH(teile, IIF(medien = 1, "ein Bild oder Dokument", STR$(medien) + " Bilder und Dokumente"))
+        IF LEN(teile) = 0 AND kopfAnders THEN ARRAY_PUSH(teile, "Stammperson")
+    END IF
+    IF LEN(teile) = 0 THEN RETURN "eine Änderung"
+    RETURN JOIN$(teile, ", ")
+END FUNCTION
+
+' Eine Person beim Namen, mehrere gezaehlt
+FUNCTION personenWort$(namen AS ARRAY OF STRING) AS STRING
+    IF LEN(namen) = 1 THEN RETURN namen[0]
+    IF LEN(namen) = 2 THEN RETURN namen[0] + " und " + namen[1]
+    RETURN STR$(LEN(namen)) + " Personen"
+END FUNCTION
+
+FUNCTION ersterGross$(t AS STRING) AS STRING
+    IF t = "" THEN RETURN t
+    RETURN UPPER$(LEFT$(t, 1)) + MID$(t, 1)
+END FUNCTION

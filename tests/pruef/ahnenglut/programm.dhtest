@@ -227,4 +227,15 @@ probe: gesucht: 1 von 1 Ort gefunden | 50,8578° N, 10,5651° O | 11 Orte, suche
 probe: nicht gefunden: 1 von 2 Orten gefunden; nicht gefunden: Nirgendwo | 50,8301° N, 10,6178° O
 probe: gelöscht: Noch keine – ohne Lage steht der Ort nicht auf der Karte. | TRUE
 probe: in der Datei: Friedrichroda TRUE, Bremen FALSE
+probe: getippt: Walther Karl Brenner | Rückgängig: die letzte Änderung (Strg+Z)
+probe: rückgängig: Walter Brenner, im Feld Walter | Rückgängig: Walther Karl Brenner geändert | Wiederholen: Walther Karl Brenner geändert (Strg+Y)
+probe: wiederholt: Walther Karl Brenner | Wiederholt: Walther Karl Brenner geändert | vor FALSE
+probe: nur Karin zurück: Walther Karl Friedrich Brenner, Beruf  | Rückgängig: Karin Brenner geändert
+probe: gelöscht: 33 -> 32 | Rückgängig: die letzte Änderung (Strg+Z)
+probe: wieder da: 33 Personen, Paul Brenner, Eltern Jonas Brenner und Anna Brenner, in der Liste TRUE | Rückgängig: Paul Brenner gelöscht | 33 Personen · 14 Familien
+probe: umbenannt: FALSE | Rückgängig: „Weimar“ überall umbenannt (Strg+Z)
+probe: zurück: Weimar TRUE, Weimar, Thüringen FALSE, Karin Bäckerin | Rückgängig: „Weimar“ überall umbenannt
+probe: in der Datei: Walther Karl Friedrich TRUE, Paul TRUE, Lehrerin FALSE, Bäckerin TRUE, Weimar umbenannt FALSE
+probe: bis zum Anfang: 34 Schritte, 29 Personen · 13 Familien | Rückgängig: Schulz angelegt, Otto Schulz geändert | Nichts rückgängig zu machen (Strg+Z)
+probe: noch einmal: Nichts mehr rückgängig zu machen | wie geladen: TRUE
 probe: ende

@@ -193,6 +193,14 @@ der Standard es will, unter jedem `PLAC` (`3 MAP` / `4 LATI N50.9489` /
 - Gesichert wird **von selbst**, kurz nachdem man aufgehört hat zu tippen.
   Vor dem ersten Schreiben in eine Datei bleibt ihre alte Fassung als
   Sicherung im Datenordner (die letzten 20 je Datei).
+- **Rückgängig** (`Strg+Z`, der Pfeil oben links) und **Wiederholen**
+  (`Strg+Y`) gehen über alles, was den Stammbaum ändert – auch über eine
+  gelöschte Person samt ihren Familien, zusammengeführte Dubletten oder
+  einen überall umbenannten Ort. Was man in ein Feld tippt, ist ein Schritt,
+  bis man eine andere Person wählt, einen Knopf drückt oder kurz innehält.
+  Der Hinweis am Pfeil sagt, was zurückkäme („Rückgängig: Paul Brenner
+  gelöscht“). Bis zu 100 Schritte, solange das Programm offen ist; was nach
+  dem Rückgängig gilt, wird wieder von selbst gesichert.
 - Ohne eigene Datei arbeitet man im **Entwurf**; *Speichern unter* macht eine
   daraus.
 - **Baum als Bild oder PDF** (`Strg+E`): PDF zum Drucken, PNG, oder SVG.
@@ -254,7 +262,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Zeitleiste, Poster, Website, Karte, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Zeitleiste, Poster, Website, Karte, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

@@ -76,6 +76,18 @@ DIM kopf AS GTKWIDGET = GTK_HEADERBAR(fenster, PROGRAMM, "")
 GTK_HEADERBAR_ADD(kopf, knopf("document-new-symbolic", "Neuer Stammbaum (Strg+N)", kNeuGeklickt))
 GTK_HEADERBAR_ADD(kopf, knopf("document-open-symbolic", "Öffnen (Strg+O)", kOeffnenGeklickt))
 GTK_HEADERBAR_ADD(kopf, knopf("document-save-symbolic", "Speichern (Strg+S) – Ahnenglut sichert auch von selbst", kSpeichernGeklickt))
+FUNCTION kZurueckGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    rueckgaengig()
+    RETURN FALSE
+END FUNCTION
+FUNCTION kVorGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    wiederholen()
+    RETURN FALSE
+END FUNCTION
+DIM kZurueck AS GTKWIDGET = knopf("edit-undo-symbolic", "Rückgängig (Strg+Z)", kZurueckGeklickt)
+GTK_HEADERBAR_ADD(kopf, kZurueck)
+DIM kVor AS GTKWIDGET = knopf("edit-redo-symbolic", "Wiederholen (Strg+Y)", kVorGeklickt)
+GTK_HEADERBAR_ADD(kopf, kVor)
 
 DIM kMenue AS GTKWIDGET = GTK_MENU_BUTTON("open-menu-symbolic")
 GTK_SET_PROPERTY(kMenue, "tooltip-text", "Menü")
@@ -88,6 +100,9 @@ GTK_MENU_ITEM(menue, "_Speichern", "speichern", "<Control>s")
 GTK_MENU_ITEM(menue, "Speichern _unter …", "speichern_unter", "<Control><Shift>s")
 GTK_MENU_ITEM(menue, "Für _andere speichern, Lebende geschützt …", "weitergeben")
 GTK_MENU_ITEM(menue, "Die _Beispielfamilie öffnen", "beispiel")
+GTK_MENU_ITEM(menue, "-")
+DIM mZurueck AS GTKWIDGET = GTK_MENU_ITEM(menue, "_Rückgängig", "zurueck", "<Control>z")
+DIM mVor AS GTKWIDGET = GTK_MENU_ITEM(menue, "_Wiederholen", "vor", "<Control>y")
 GTK_MENU_ITEM(menue, "-")
 GTK_MENU_ITEM(menue, "Neue _Person", "person_neu", "<Control><Shift>n")
 GTK_MENU_ITEM(menue, "Person _suchen", "suchen", "<Control>f")

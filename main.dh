@@ -27,6 +27,7 @@ IMPORT "imgfx"
 IMPORT "html"
 IMPORT "json"
 IMPORT "kern/text.dh"
+IMPORT "kern/schritte.dh"
 IMPORT "kern/einstellungen.dh"
 IMPORT "kern/datum.dh"
 IMPORT "kern/kalender.dh"
@@ -84,6 +85,9 @@ IF datenOrdner = "" THEN datenOrdner = DIR_USER_DATA$(PROGRAMM)
 IF NOT DIR_EXISTS(datenOrdner) THEN DIR_CREATE(datenOrdner)
 DIM entwurfDatei AS STRING = datenOrdner + "/entwurf.ged"
 DIM ruheMs AS INTEGER = INT(VAL(ENV_GET$("AHNENGLUT_RUHE_MS", "1500")))
+CONST TIPP_PAUSE = 700                       ' so lange Tippen ruht, endet ein Schritt fuers Rueckgaengig
+DIM schritte AS Schrittfolge = NEW Schrittfolge()
+DIM schrittZuletzt AS INTEGER = 0
 einstLaden(datenOrdner + "/einstellungen.ini")
 
 ' Eine Probe arbeitet an einer Kopie: die Datei selbst bleibt, wie sie ist
@@ -203,6 +207,21 @@ END FUNCTION
 
 ' Jede Aenderung: gleich zeigen, bald sichern
 SUB aenderung()
+    aenderungAls("")
+END SUB
+
+' Eine Aenderung; art sagt, woher (Tippen in einem Feld: "person:I3"). Was
+' nacheinander von derselben Art kommt, ist ein Schritt fuers Rueckgaengig
+SUB aenderungAls(art AS STRING)
+    schrittBeginnt(schritte, art)
+    schrittZuletzt = MILLIS()
+    GTK_TIMEOUT(IIF(art = "", 1, TIPP_PAUSE), festhaltenWennRuhig)
+    nachAenderung()
+    schritteZeigen()
+END SUB
+
+' Was nach jeder Aenderung nachzieht und gesichert wird
+SUB nachAenderung()
     geaendert = TRUE
     zuletztGeaendert = MILLIS()
     titelAktualisieren()
@@ -215,6 +234,77 @@ SUB aenderung()
         sichernGeplant = TRUE
         GTK_TIMEOUT(ruheMs, sichernWennRuhig)
     END IF
+END SUB
+
+' --- Rueckgaengig -----------------------------------------------------------------
+
+' Der Stand nach dem offenen Schritt, wenn das Tippen ruht (nach einem Knopf gleich)
+FUNCTION festhaltenWennRuhig() AS BOOLEAN
+    IF beendet OR schritte.fest THEN RETURN FALSE
+    IF schritte.art <> "" AND MILLIS() - schrittZuletzt < TIPP_PAUSE - 20 THEN RETURN FALSE
+    festhaltenJetzt()
+    RETURN FALSE
+END FUNCTION
+
+' Vor allem, was einen neuen Schritt beginnt (ein Knopf, das Menue, eine andere Person)
+SUB festhaltenJetzt()
+    IF schritte.fest THEN RETURN
+    schrittFesthalten(schritte, gedcomText$(b, "", ""))
+    schritteZeigen()
+END SUB
+
+SUB rueckgaengig()
+    festhaltenJetzt()
+    DIM was AS STRING = schrittZurueckWas$(schritte)
+    DIM text AS STRING = schrittZurueck$(schritte)
+    IF text = "" THEN
+        melden("Nichts mehr rückgängig zu machen")
+        RETURN
+    END IF
+    stammbaumErsetzen(gedcomLesen(text))
+    melden("Rückgängig: " + was)
+END SUB
+
+SUB wiederholen()
+    festhaltenJetzt()
+    DIM was AS STRING = schrittVorWas$(schritte)
+    DIM text AS STRING = schrittVor$(schritte)
+    IF text = "" THEN
+        melden("Nichts zu wiederholen")
+        RETURN
+    END IF
+    stammbaumErsetzen(gedcomLesen(text))
+    melden("Wiederholt: " + was)
+END SUB
+
+' Ein frueherer Stand gilt wieder: alles neu zeigen, die gewaehlte Person bleibt, wenn es sie gibt
+SUB stammbaumErsetzen(neu AS Stammbaum)
+    ereignisFeldSchliessen()
+    b = neu
+    IF personVon(b, fokusId) = NIL THEN fokusId = b.stammperson
+    IF personVon(b, fokusId) = NIL AND LEN(b.personen) > 0 THEN fokusId = b.personen[0].id
+    IF personVon(b, wahlId) = NIL THEN wahlId = fokusId
+    listeFuellen()
+    personZeigen()
+    baumNeu(IIF(kastenVon(bild, wahlId) = NIL, "fokus", ""))
+    quellenNachziehen()
+    orteNachziehen()
+    hilfenNachziehen()
+    nachAenderung()
+    schritteZeigen()
+END SUB
+
+' Knoepfe und Menue: was ginge, und was es taete
+SUB schritteZeigen()
+    DIM z AS BOOLEAN = schrittZurueckMoeglich(schritte)
+    DIM v AS BOOLEAN = schrittVorMoeglich(schritte)
+    GTK_SET_PROPERTY(kZurueck, "sensitive", z)
+    GTK_SET_PROPERTY(mZurueck, "sensitive", z)
+    GTK_SET_PROPERTY(kVor, "sensitive", v)
+    GTK_SET_PROPERTY(mVor, "sensitive", v)
+    DIM wz AS STRING = IIF(schritte.fest, schrittZurueckWas$(schritte), "die letzte Änderung")
+    GTK_SET_PROPERTY(kZurueck, "tooltip-text", IIF(z, "Rückgängig: " + wz, "Nichts rückgängig zu machen") + " (Strg+Z)")
+    GTK_SET_PROPERTY(kVor, "tooltip-text", IIF(v, "Wiederholen: " + schrittVorWas$(schritte), "Nichts zu wiederholen") + " (Strg+Y)")
 END SUB
 
 ' Gesichert wird, wenn eine Weile nichts geaendert wurde
@@ -263,6 +353,8 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     pfad = datei
     geaendert = FALSE
     sicherungVergessen()
+    schritteAnfangen(schritte, gedcomText$(b, "", ""))
+    schritteZeigen()
     fokusId = b.stammperson
     IF personVon(b, fokusId) = NIL AND LEN(b.personen) > 0 THEN fokusId = b.personen[0].id
     wahlId = fokusId
@@ -340,7 +432,8 @@ END FUNCTION
 
 SUB nachDateiSichern(ziel AS STRING)
     DIM warEntwurf AS BOOLEAN = pfad = ""
-    ' Bilder neben der alten Datei: die Pfade zeigen weiter dorthin
+    ' Bilder neben der alten Datei: die Pfade zeigen weiter dorthin (auch die fuers Rueckgaengig)
+    schritteUmziehen(schritte, medienOrdner$(), PATH_DIR(ziel))
     medienUmziehen(b, medienOrdner$(), PATH_DIR(ziel))
     pfad = ziel
     sicherungVergessen()
@@ -421,6 +514,7 @@ END SUB
 ' Baum ist, holt die Person auch in den Baum, wenn sie dort fehlt
 SUB personWaehlen(id AS STRING, woher AS STRING)
     IF personVon(b, id) = NIL THEN RETURN
+    festhaltenJetzt()
     wahlId = id
     personZeigen()
     hilfenNachziehen()
@@ -577,7 +671,12 @@ END SUB
 ' --- Signale mit Kennwort (Menue) --------------------------------------------------
 
 FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    festhaltenJetzt()
     SELECT CASE tag
+        CASE "zurueck"
+            rueckgaengig()
+        CASE "vor"
+            wiederholen()
         CASE "neu"
             neuAnfangen()
         CASE "oeffnen"
@@ -651,6 +750,7 @@ IF startDatei <> "" THEN
     IF FILE_EXISTS(startDatei) THEN
         IF NOT ladenAus(startDatei) THEN stammbaumZeigen(neuerStammbaum(), "")
         IF probeOrdner <> "" THEN
+            schritteUmziehen(schritte, probeOrdner, medienOrdner$())
             medienUmziehen(b, probeOrdner, medienOrdner$())
             personZeigen()
         END IF

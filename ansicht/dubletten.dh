@@ -147,6 +147,7 @@ SUB dubZusammen(d AS Dublette)
     IF fokusId = q.id THEN fokusId = p.id
     wahlId = p.id
     aenderung()
+    schrittBenennen(schritte, name + " mit " + vollerName$(p) + " zusammengeführt")
     listeFuellen()
     personZeigen()
     baumNeu("")

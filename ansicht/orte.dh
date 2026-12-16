@@ -241,6 +241,7 @@ SUB ortUmbenennenJetzt()
     DIM alt AS STRING = ortName
     ortName = neu
     aenderung()
+    schrittBenennen(schritte, IIF(zusammen, "„" + alt + "“ mit „" + neu + "“ zusammengelegt", "„" + alt + "“ überall umbenannt"))
     orteFuellen()
     personZeigen()
     melden(IIF(zusammen, "„" + alt + "“ und „" + neu + "“ sind jetzt ein Ort", "„" + alt + "“ heißt jetzt „" + neu + "“") + " (" + STR$(n) + IIF(n = 1, " Stelle)", " Stellen)"))
@@ -334,6 +335,7 @@ SUB lageAuftrag(was AS STRING)
             IF l = NIL THEN RETURN
             lageSetzen(b, ortName, l)
             aenderung()
+            schrittBenennen(schritte, "Lage von „" + ortName + "“")
             ortLageZeigen()
             landkarteNachziehen()
             melden("„" + ortName + "“ liegt bei " + lageText$(l))
@@ -344,6 +346,7 @@ SUB lageAuftrag(was AS STRING)
         CASE "lageweg"
             lageSetzen(b, ortName, NIL)
             aenderung()
+            schrittBenennen(schritte, "Lage von „" + ortName + "“ gelöscht")
             ortLageZeigen()
             landkarteNachziehen()
             melden("Die Lage von „" + ortName + "“ ist gelöscht")

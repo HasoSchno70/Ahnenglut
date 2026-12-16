@@ -1,0 +1,173 @@
+' Rueckgaengig und Wiederholen (kern/schritte.dh): Schritte als ganze
+' Staende, was zusammengehoert, und was ein Schritt tat.
+
+=== zurueck und vor
+IMPORT "ag.dh"
+DIM s AS Schrittfolge = NEW Schrittfolge()
+schritteAnfangen(s, "A")
+PRINT "am Anfang: zurück "; schrittZurueckMoeglich(s); ", vor "; schrittVorMoeglich(s); ", Text "; schrittZurueck$(s) = ""
+' ein Knopf: ein Schritt
+PRINT "neu: "; schrittBeginnt(s, ""); ", offen: zurück "; schrittZurueckMoeglich(s)
+schrittFesthalten(s, "B")
+' Tippen im selben Feld: ein Schritt, bis es ruht
+PRINT "tippen: "; schrittBeginnt(s, "person:I1"); " "; schrittBeginnt(s, "person:I1"); " '"; s.art; "'"
+schrittFesthalten(s, "C")
+' etwas, das nichts aenderte, ist kein Schritt
+schrittBeginnt(s, "")
+schrittFesthalten(s, "C")
+PRINT "Schritte: "; LEN(s.zurueck); " | "; JOIN$(s.zurueck, ",")
+PRINT "zurück: "; schrittZurueck$(s); " "; schrittZurueck$(s); " "; schrittZurueck$(s) = ""; " | vor "; schrittVorMoeglich(s)
+PRINT "vor: "; schrittVor$(s); " "; schrittVor$(s); " "; schrittVor$(s) = ""
+PRINT "zurück: "; schrittZurueck$(s)
+' eine neue Aenderung: was vorn lag, ist weg
+schrittBeginnt(s, "")
+schrittFesthalten(s, "D")
+PRINT "nach neuer Änderung: vor "; schrittVorMoeglich(s); ", zurück bis "; JOIN$(s.zurueck, ",")
+' ein offener Schritt: erst festhalten, dann zurueck
+schrittBeginnt(s, "notiz:I1")
+PRINT "offen: "; schrittZurueck$(s) = ""; ", vor "; schrittVorMoeglich(s)
+schrittFesthalten(s, "E")
+PRINT "festgehalten: "; schrittZurueck$(s)
+' gemischt: ein Knopf waehrend des Tippens gehoert zum Schritt, der ist dann keine Art mehr
+schrittBeginnt(s, "person:I1")
+schrittBeginnt(s, "")
+PRINT "gemischt: '"; s.art; "'"
+' hoechstens hundert
+DIM t AS Schrittfolge = NEW Schrittfolge()
+schritteAnfangen(t, "0")
+DIM i AS INTEGER
+FOR i = 1 TO 105
+    schrittBeginnt(t, "")
+    schrittFesthalten(t, STR$(i))
+NEXT
+PRINT "nach 105: "; LEN(t.zurueck); ", der älteste "; t.zurueck[0]; ", Bytes "; t.bytes
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+am Anfang: zurück FALSE, vor FALSE, Text TRUE
+neu: TRUE, offen: zurück TRUE
+tippen: TRUE FALSE 'person:I1'
+Schritte: 2 | A,B
+zurück: B A TRUE | vor TRUE
+vor: B C TRUE
+zurück: B
+nach neuer Änderung: vor FALSE, zurück bis A,B
+offen: TRUE, vor FALSE
+festgehalten: D
+gemischt: ''
+nach 105: 100, der älteste 5, Bytes 200
+
+=== was ein schritt tat
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM s AS Schrittfolge = NEW Schrittfolge()
+schritteAnfangen(s, gedcomText$(b, "", ""))
+DIM vorher AS STRING = s.stand
+' eine Person geaendert
+DIM lena AS Person = wer(b, "Lena Brenner")
+schrittBeginnt(s, "person:" + lena.id)
+lena.notiz = "Arbeitet im Archiv."
+schrittFesthalten(s, gedcomText$(b, "", ""))
+PRINT schrittZurueckWas$(s)
+' zwei
+schrittBeginnt(s, "")
+lena.notiz = ""
+wer(b, "Walter Brenner").notiz = "Zwei auf einmal."
+schrittFesthalten(s, gedcomText$(b, "", ""))
+PRINT schrittZurueckWas$(s)
+' eine neue
+schrittBeginnt(s, "")
+DIM neu AS Person = personAnlegen(b, "Emil", "Probe", "M")
+schrittFesthalten(s, gedcomText$(b, "", ""))
+PRINT schrittZurueckWas$(s)
+' geloescht, mit allem, was auf sie zeigte
+schrittBeginnt(s, "")
+personLoeschen(b, wer(b, "Thomas Brenner"))
+schrittFesthalten(s, gedcomText$(b, "", ""))
+PRINT schrittZurueckWas$(s)
+' nur die Heirat: die Familie
+schrittBeginnt(s, "")
+DIM f AS Familie = eigeneFamilien(b, wer(b, "Walter Brenner"))[0]
+ereignisSetzen(f.ereignisse, "MARR", "ort", "Weimar")
+schrittFesthalten(s, gedcomText$(b, "", ""))
+PRINT schrittZurueckWas$(s)
+' eine Quelle
+schrittBeginnt(s, "")
+b.quellen[0].titel = "Kirchenbuch Gotha, neu verzeichnet"
+schrittFesthalten(s, gedcomText$(b, "", ""))
+PRINT schrittZurueckWas$(s)
+' die Stammperson
+schrittBeginnt(s, "")
+b.stammperson = wer(b, "Walter Brenner").id
+schrittFesthalten(s, gedcomText$(b, "", ""))
+PRINT schrittZurueckWas$(s)
+' ein Ort ueberall umbenannt: viele
+schrittBeginnt(s, "")
+ortUmbenennen(b, "Gotha", "Gotha in Thüringen")
+schrittFesthalten(s, gedcomText$(b, "", ""))
+PRINT schrittZurueckWas$(s)
+' ... wer es weiss, sagt es besser
+schrittBeginnt(s, "")
+ortUmbenennen(b, "Gotha in Thüringen", "Gotha")
+schrittBenennen(s, "„Gotha in Thüringen“ überall umbenannt")
+schrittFesthalten(s, gedcomText$(b, "", ""))
+PRINT schrittZurueckWas$(s)
+schrittBeginnt(s, "")
+schrittBenennen(s, "nichts")
+schrittFesthalten(s, gedcomText$(b, "", ""))
+PRINT "benannt, aber nichts geändert: "; schrittZurueckWas$(s)
+' alles zurueck: wieder der Stand vom Anfang, und daraus gelesen wieder derselbe Baum
+DIM zurueck AS STRING = ""
+DIM namen AS ARRAY OF STRING
+WHILE schrittZurueckMoeglich(s)
+    ARRAY_PUSH(namen, schrittZurueckWas$(s))
+    zurueck = schrittZurueck$(s)
+WEND
+PRINT "zurück: "; JOIN$(namen, " / ")
+PRINT "wie vorher: "; zurueck = vorher; ", gelesen gleich: "; gedcomText$(gedcomLesen(zurueck), "", "") = vorher; ", Thomas "; vollerName$(wer(gedcomLesen(zurueck), "Thomas Brenner"))
+PRINT "vor: "; schrittVorWas$(s)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Lena Brenner geändert
+Lena Brenner und Walter Brenner geändert
+Emil Probe angelegt
+Thomas Brenner gelöscht
+Die Familie von Walter Brenner und Erika Schulz
+Quelle „Kirchenbuch Gotha, neu verzeichnet“
+Stammperson
+9 Personen geändert
+„Gotha in Thüringen“ überall umbenannt
+benannt, aber nichts geändert: „Gotha in Thüringen“ überall umbenannt
+zurück: „Gotha in Thüringen“ überall umbenannt / 9 Personen geändert / Stammperson / Quelle „Kirchenbuch Gotha, neu verzeichnet“ / Die Familie von Walter Brenner und Erika Schulz / Thomas Brenner gelöscht / Emil Probe angelegt / Lena Brenner und Walter Brenner geändert / Lena Brenner geändert
+wie vorher: TRUE, gelesen gleich: TRUE, Thomas Thomas Brenner
+vor: Lena Brenner geändert
+
+=== speichern unter: die pfade der bilder ziehen mit
+IMPORT "ag.dh"
+DIM t AS STRING = JOIN$(["0 HEAD", "0 @M1@ OBJE", "1 FILE medien/a.png", "2 FORM png", "0 @M2@ OBJE", "1 FILE C:/neu/bilder/b.png", "0 @M3@ OBJE", "1 FILE D:/woanders/c@@d.png", "0 @I1@ INDI", "1 OBJE", "2 FILE medien/d.png", "0 @X1@ _FREMD", "1 FILE medien/e.png", "0 TRLR"], CR + LF)
+PRINT REPLACE$(textUmziehen$(t, "C:/alt", "C:/neu"), CR + LF, " | ")
+' alle Staende, und mit dem Baum gelesen dieselben Pfade wie medienUmziehen im Baum
+DIM b AS Stammbaum = beispiel()
+DIM s AS Schrittfolge = NEW Schrittfolge()
+schritteAnfangen(s, gedcomText$(b, "", ""))
+schrittBeginnt(s, "")
+wer(b, "Lena Brenner").notiz = "neu"
+schrittFesthalten(s, gedcomText$(b, "", ""))
+DIM bytes AS INTEGER = s.bytes
+schritteUmziehen(s, "C:/Familie", "D:/Sicherung")
+medienUmziehen(b, "C:/Familie", "D:/Sicherung")
+PRINT "Stand wie der Baum: "; s.stand = gedcomText$(b, "", ""); ", Bytes "; s.bytes - bytes
+DIM zurueck AS Stammbaum = gedcomLesen(schrittZurueck$(s))
+PRINT "zurück: "; medienPfad$(zurueck.medien[0], "D:/Sicherung"); " | gleich "; zurueck.medien[0].datei = b.medien[0].datei
+PRINT "gleicher Ordner: "; textUmziehen$(t, "C:/neu", "c:\neu\") = t
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+0 HEAD | 0 @M1@ OBJE | 1 FILE C:/alt/medien/a.png | 2 FORM png | 0 @M2@ OBJE | 1 FILE bilder/b.png | 0 @M3@ OBJE | 1 FILE D:/woanders/c@@d.png | 0 @I1@ INDI | 1 OBJE | 2 FILE medien/d.png | 0 @X1@ _FREMD | 1 FILE medien/e.png | 0 TRLR
+Stand wie der Baum: TRUE, Bytes 88
+zurück: C:/Familie/medien/friedrich-wilhelm-1925.png | gleich TRUE
+gleicher Ordner: TRUE

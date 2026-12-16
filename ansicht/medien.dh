@@ -230,7 +230,7 @@ FUNCTION medienTitelGeaendert(w AS GTKWIDGET) AS BOOLEAN
     DIM m AS Medium = mediumVon(b, mb.gewaehlt)
     IF m = NIL THEN RETURN FALSE
     m.titel = einfach$(GTK_GET_TEXT$(w))
-    aenderung()
+    aenderungAls("medium:" + m.id)
     DIM i AS INTEGER = ARRAY_INDEXOF(mb.titelIds, m.id)
     IF i >= 0 THEN
         DIM alt AS STRING = GTK_GET_TEXT$(mb.titelLabels[i])
