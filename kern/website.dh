@@ -36,6 +36,7 @@ CLASS Webauftrag
     DIM namen AS ARRAY OF STRING    ' die Seiten in ihrer Reihenfolge
     DIM kopieren AS MAP OF STRING   ' Ziel im Ordner -> Quelle
     DIM bildVon AS MAP OF STRING    ' Medium -> Ziel im Ordner ("bilder/M1-anna.png")
+    DIM gesichtVon AS MAP OF STRING ' Person -> ihr Gesicht, wenn ihr Bild ein Ausschnitt ist
 END CLASS
 
 ' --- Worte und Namen ---------------------------------------------------------------
@@ -165,7 +166,11 @@ FUNCTION personSeite$(b AS Stammbaum, p AS Person, w AS Webwahl, a AS Webauftrag
     END IF
     DIM bid AS STRING = portraitId$(b, p)
     s = s + "<div class=" + q + "kopf" + q + ">"
-    IF bid <> "" AND MAPHAS(a.bildVon, bid) THEN s = s + "<img class=" + q + "portrait" + q + " src=" + q + a.bildVon[bid] + q + " alt=" + q + html$(vollerName$(p)) + q + ">"
+    IF MAPHAS(a.gesichtVon, p.id) THEN
+        s = s + "<img class=" + q + "portrait" + q + " src=" + q + a.gesichtVon[p.id] + q + " alt=" + q + html$(vollerName$(p)) + q + ">"
+    ELSEIF bid <> "" AND MAPHAS(a.bildVon, bid) THEN
+        s = s + "<img class=" + q + "portrait" + q + " src=" + q + a.bildVon[bid] + q + " alt=" + q + html$(vollerName$(p)) + q + ">"
+    END IF
     s = s + "<div><h1>" + html$(nameMitGeburt$(p)) + "</h1>"
     IF LEN(unter) > 0 THEN s = s + "<p class=" + q + "unter" + q + ">" + JOIN$(unter, " · ") + "</p>"
     s = s + "</div></div>" + LF
@@ -258,7 +263,7 @@ FUNCTION personSeite$(b AS Stammbaum, p AS Person, w AS Webwahl, a AS Webauftrag
         IF NOT MAPHAS(a.bildVon, m.id) THEN CONTINUE
         DIM ziel AS STRING = a.bildVon[m.id]
         IF istBild(m) THEN
-            bl = bl + "<figure><a href=" + q + ziel + q + "><img src=" + q + ziel + q + " alt=" + q + html$(mediumName$(m)) + q + " loading=" + q + "lazy" + q + "></a><figcaption>" + html$(mediumName$(m)) + "</figcaption></figure>" + LF
+            bl = bl + "<figure><a href=" + q + ziel + q + "><img src=" + q + ziel + q + " alt=" + q + html$(mediumName$(m)) + q + " loading=" + q + "lazy" + q + "></a><figcaption>" + html$(bildUnterschrift$(b, m)) + "</figcaption></figure>" + LF
         ELSE
             dl = dl + "<li><a href=" + q + ziel + q + ">" + html$(mediumName$(m)) + "</a></li>"
         END IF
@@ -427,11 +432,24 @@ FUNCTION webAuftrag(b AS Stammbaum, w AS Webwahl) AS Webauftrag
         a.bildVon[m.id] = ziel
         a.kopieren[ziel] = medienPfad$(m, w.ordner)
     NEXT
+    ' wessen Bild ein Ausschnitt ist, bekommt sein Gesicht als eigene Datei
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        DIM pid AS STRING = portraitId$(b, p)
+        IF NOT MAPHAS(a.bildVon, pid) THEN CONTINUE
+        DIM v AS Verweis = verweisAuf(p.medien, pid)
+        IF v = NIL THEN CONTINUE
+        IF v.breite <= 0 THEN CONTINUE
+        DIM gp AS STRING = ausschnittPfad$(mediumVon(b, pid), v, w.ordner)
+        IF gp = "" OR gp = medienPfad$(mediumVon(b, pid), w.ordner) THEN CONTINUE
+        DIM gz AS STRING = "bilder/" + webName$(p.id) + "-gesicht.png"
+        a.gesichtVon[p.id] = gz
+        a.kopieren[gz] = gp
+    NEXT
     a.seiten["index.html"] = seite$(w, w.titel, startSeite$(b, w))
     ARRAY_PUSH(a.namen, "index.html")
     a.seiten["namen.html"] = seite$(w, "Alle Namen", namenSeite$(b))
     ARRAY_PUSH(a.namen, "namen.html")
-    DIM p AS Person
     FOR EACH p IN nachNamen(b)
         a.seiten[seiteVon$(p)] = seite$(w, vollerName$(p), personSeite$(b, p, w, a))
         ARRAY_PUSH(a.namen, seiteVon$(p))

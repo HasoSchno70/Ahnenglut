@@ -1,0 +1,163 @@
+' Ahnenglut -- Gesichter auf Fotos
+'
+' Wer auf einem Bild zu sehen ist, steht bei der Person: ihr Verweis auf das
+' Bild traegt, wo sie darauf ist (links, oben, breite, hoehe in Bildpunkten
+' des aufrecht gedrehten Bildes; in der Datei _CROP wie CROP in GEDCOM 7).
+' Ein Gruppenbild bleibt so EIN Medium, das mehrere Personen nennen, jede
+' mit ihrem Ausschnitt. Ist ihr Bild im Baum ein solches, zeigen Baum,
+' Karte, Berichte und Website nur das Gesicht: ausschnittPfad$ schneidet es
+' einmal aus und legt es in den Ordner ausschnittOrdner$().
+'
+' Ohne Oberflaeche; braucht stammbaum, medien. Die Ansicht: ansicht/gesichter.dh.
+
+IMPORT "imgfx"
+
+DIM ausschnittAblage AS STRING = ""     ' "" = im Ordner fuer Zwischendateien
+CONST AUSSCHNITT_MINDESTENS = 8         ' kleiner kann man kein Gesicht ziehen
+
+CLASS Markierung
+    DIM person AS STRING
+    DIM links AS INTEGER
+    DIM oben AS INTEGER
+    DIM breite AS INTEGER
+    DIM hoehe AS INTEGER
+END CLASS
+
+' Ihr Verweis auf das Bild, sonst NIL
+FUNCTION verweisAuf(liste AS ARRAY OF Verweis, medium AS STRING) AS Verweis
+    DIM v AS Verweis
+    FOR EACH v IN liste
+        IF v.medium = medium THEN RETURN v
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Wer auf dem Bild markiert ist, von links nach rechts
+FUNCTION markierungen(b AS Stammbaum, medium AS STRING) AS ARRAY OF Markierung
+    DIM aus AS ARRAY OF Markierung
+    DIM schluessel AS ARRAY OF STRING
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        DIM v AS Verweis = verweisAuf(p.medien, medium)
+        IF v = NIL THEN CONTINUE
+        IF v.breite <= 0 THEN CONTINUE
+        DIM mk AS Markierung = NEW Markierung()
+        mk.person = p.id
+        mk.links = v.links
+        mk.oben = v.oben
+        mk.breite = v.breite
+        mk.hoehe = v.hoehe
+        ARRAY_PUSH(aus, mk)
+        ARRAY_PUSH(schluessel, RIGHT$("00000000" + STR$(v.links + v.breite \ 2), 8) + RIGHT$("00000000" + STR$(v.oben), 8) + p.id)
+    NEXT
+    ' nach der Mitte von links nach rechts
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    FOR i = 1 TO LEN(aus) - 1
+        j = i
+        WHILE j > 0 AND schluessel[j - 1] > schluessel[j]
+            SWAP schluessel[j - 1], schluessel[j]
+            SWAP aus[j - 1], aus[j]
+            j = j - 1
+        WEND
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' "Friedrich Wilhelm Brenner, Anna Brenner" -- wer darauf ist, von links
+FUNCTION aufDemBild$(b AS Stammbaum, medium AS STRING) AS STRING
+    DIM namen AS ARRAY OF STRING
+    DIM mk AS Markierung
+    FOR EACH mk IN markierungen(b, medium)
+        ARRAY_PUSH(namen, vollerName$(personVon(b, mk.person)))
+    NEXT
+    RETURN JOIN$(namen, ", ")
+END FUNCTION
+
+' Unter dem Bild: "Hochzeit 1925 – von links: Friedrich Wilhelm Brenner, Anna
+' Brenner"; erst ab zwei Markierten, eine allein nennt die Seite schon
+FUNCTION bildUnterschrift$(b AS Stammbaum, m AS Medium) AS STRING
+    IF LEN(markierungen(b, m.id)) < 2 THEN RETURN mediumName$(m)
+    RETURN mediumName$(m) + " – von links: " + aufDemBild$(b, m.id)
+END FUNCTION
+
+' Die Person ist auf dem Bild, im Rechteck von (x1, y1) nach (x2, y2) --
+' gleich in welcher Richtung gezogen, beschnitten aufs Bild (bildB x bildH,
+' 0 = unbekannt). Nennt sie das Bild noch nicht, nennt sie es jetzt.
+SUB gesichtSetzen(b AS Stammbaum, person AS STRING, medium AS STRING, x1 AS FLOAT, y1 AS FLOAT, x2 AS FLOAT, y2 AS FLOAT, bildB AS INTEGER, bildH AS INTEGER)
+    DIM p AS Person = personVon(b, person)
+    IF p = NIL THEN THROW "Es gibt niemanden mit der Nummer " + person
+    DIM m AS Medium = mediumVon(b, medium)
+    IF m = NIL THEN THROW "Das Bild " + medium + " gibt es nicht"
+    IF NOT istBild(m) THEN THROW "„" + mediumName$(m) + "“ ist kein Bild"
+    DIM l AS INTEGER = INT(MIN(x1, x2) + 0.5)
+    DIM o AS INTEGER = INT(MIN(y1, y2) + 0.5)
+    DIM r AS INTEGER = INT(MAX(x1, x2) + 0.5)
+    DIM u AS INTEGER = INT(MAX(y1, y2) + 0.5)
+    l = MAX(0, l)
+    o = MAX(0, o)
+    IF bildB > 0 THEN r = MIN(r, bildB)
+    IF bildH > 0 THEN u = MIN(u, bildH)
+    IF r - l < AUSSCHNITT_MINDESTENS OR u - o < AUSSCHNITT_MINDESTENS THEN THROW "Der Rahmen ist zu klein – mindestens " + STR$(AUSSCHNITT_MINDESTENS) + " Bildpunkte breit und hoch"
+    mediumDazu(b, person, medium)
+    DIM v AS Verweis = verweisAuf(p.medien, medium)
+    v.links = l
+    v.oben = o
+    v.breite = r - l
+    v.hoehe = u - o
+END SUB
+
+' Nicht mehr markiert; das Bild bleibt bei ihr
+SUB gesichtWeg(b AS Stammbaum, person AS STRING, medium AS STRING)
+    DIM p AS Person = personVon(b, person)
+    IF p = NIL THEN RETURN
+    DIM v AS Verweis = verweisAuf(p.medien, medium)
+    IF v = NIL THEN RETURN
+    v.links = 0
+    v.oben = 0
+    v.breite = 0
+    v.hoehe = 0
+END SUB
+
+FUNCTION ausschnittOrdner$() AS STRING
+    IF ausschnittAblage <> "" THEN RETURN ausschnittAblage
+    RETURN TEMPDIR$() + "/ahnenglut-gesichter"
+END FUNCTION
+
+' Die Datei mit nur dem Ausschnitt -- einmal ausgeschnitten, danach liegt sie
+' bereit; aendert sich das Bild (Groesse, Zeit) oder der Rahmen, gibt es eine
+' neue. Laesst sich das Bild nicht lesen: das ganze Bild, "" ohne Datei.
+FUNCTION ausschnittPfad$(m AS Medium, v AS Verweis, ordner AS STRING) AS STRING
+    DIM pf AS STRING = medienPfad$(m, ordner)
+    IF pf = "" OR NOT FILE_EXISTS(pf) THEN RETURN ""
+    IF v = NIL THEN RETURN pf
+    IF v.breite <= 0 OR v.hoehe <= 0 THEN RETURN pf
+    DIM ziel AS STRING = ausschnittOrdner$() + "/" + LEFT$(SHA256$(pfadVergleich$(pf) + "|" + STR$(FILE_SIZE(pf)) + "|" + STR$(FILE_TIME(pf)) + "|" + STR$(v.links) + "," + STR$(v.oben) + "," + STR$(v.breite) + "," + STR$(v.hoehe)), 24) + ".png"
+    IF FILE_EXISTS(ziel) THEN RETURN ziel
+    TRY
+        DIM bild AS IMAGE = IMAGE_LOAD(pf)
+        ' was ueber den Rand ragt, beschneidet IMAGE_CROP; ganz daneben ist ein
+        ' Fehler -- dann wie bei einem kaputten Bild das ganze
+        DIM teil AS IMAGE = IMAGE_CROP(bild, v.links, v.oben, v.breite, v.hoehe)
+        IF NOT DIR_EXISTS(ausschnittOrdner$()) THEN DIR_CREATE(ausschnittOrdner$())
+        IMAGE_SAVE(teil, ziel)
+        IMAGE_FREE(teil)
+        IMAGE_FREE(bild)
+        RETURN ziel
+    CATCH e
+        RETURN pf
+    END TRY
+END FUNCTION
+
+' Wie gross das Bild ist (aufrecht gedreht); [0, 0], wenn es sich nicht lesen laesst
+FUNCTION bildGroesse(pf AS STRING) AS ARRAY OF INTEGER
+    IF pf = "" OR NOT FILE_EXISTS(pf) THEN RETURN [0, 0]
+    TRY
+        DIM bild AS IMAGE = IMAGE_LOAD(pf)
+        DIM aus AS ARRAY OF INTEGER = [IMAGE_WIDTH(bild), IMAGE_HEIGHT(bild)]
+        IMAGE_FREE(bild)
+        RETURN aus
+    CATCH e
+        RETURN [0, 0]
+    END TRY
+END FUNCTION

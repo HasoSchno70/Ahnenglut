@@ -460,7 +460,11 @@ FUNCTION bildReihe(s AS Satz, t AS BerichtTeil, nr AS INTEGER, reihe AS ARRAY OF
         st.text = t.bilder[m]
         DIM ra AS Stueck = stueck(bl, "rahmen", x, 0, bw, bh)
         ra.farbe = "rahmen"
-        DIM unter AS FLOAT = zeilenStuecke(s, bl, t.zeilen[m], x, bh + 1.2, MAX(bw, 30.0), "sans-kursiv", 8, "leise")
+        ' die Unterschrift des letzten Bildes der Reihe darf weiter nach rechts
+        ' (ein Gruppenbild nennt, wer darauf ist)
+        DIM ub AS FLOAT = MAX(bw, 30.0)
+        IF m = reihe[LEN(reihe) - 1] THEN ub = MAX(ub, MIN(90.0, textBreite() - x))
+        DIM unter AS FLOAT = zeilenStuecke(s, bl, t.zeilen[m], x, bh + 1.2, ub, "sans-kursiv", 8, "leise")
         unten = MAX(unten, unter)
         x = x + MAX(bw, 30.0) + 5
     NEXT

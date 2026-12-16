@@ -151,6 +151,14 @@ FUNCTION angabenBauen(mb AS MedienBereich, m AS Medium, p AS Person, bildId AS S
         GTK_ADD_CLASS(al, "leise")
         feldZeile(g, 2, "Auch bei", al)
     END IF
+    DIM drauf AS STRING = aufDemBild$(b, m.id)
+    IF drauf <> "" THEN
+        DIM dl AS GTKWIDGET = GTK_LABEL(drauf)
+        GTK_SET_PROPERTY(dl, "xalign", 0.0)
+        GTK_SET_PROPERTY(dl, "wrap", TRUE)
+        GTK_ADD_CLASS(dl, "leise")
+        feldZeile(g, 3, IIF(LEN(markierungen(b, m.id)) > 1, "Von links", "Darauf"), dl)
+    END IF
     DIM fuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
     DIM vor AS STRING = "m:" + mb.art + ":"
     IF da THEN
@@ -158,6 +166,7 @@ FUNCTION angabenBauen(mb AS MedienBereich, m AS Medium, p AS Person, bildId AS S
     ELSE
         GTK_ADD(fuss, auftragKnopf("Datei suchen …", "edit-find-symbolic", vor + "suchen:" + m.id, "Wo liegt die Datei jetzt?", "suggested-action"))
     END IF
+    IF da AND istBild(m) THEN GTK_ADD(fuss, auftragKnopf("Gesichter", "avatar-default-symbolic", vor + "gesichter:" + m.id, "Wer ist auf dem Bild? Rahmen um die Gesichter ziehen und sagen, wer es ist – im Baum zeigt sich dann nur das Gesicht", ""))
     IF p <> NIL AND istBild(m) AND m.id <> bildId THEN GTK_ADD(fuss, auftragKnopf("Im Baum", "starred-symbolic", vor + "portrait:" + m.id, "Dieses Bild im Baum zeigen", ""))
     GTK_ADD(fuss, GTK_BOX(FALSE, 0), expand: TRUE)
     DIM wem AS STRING = IIF(p <> NIL, vollerName$(p), "der Quelle")
@@ -187,6 +196,13 @@ FUNCTION kachelMalen(w AS GTKWIDGET) AS BOOLEAN
         TRY
             GTK_DRAW_RECT(0, 0, bw, bh, farbe$(th, "schatten"), 6)
             GTK_DRAW_IMAGE(pf, 0, 0, bw, bh, 6)
+            ' wo die Person darauf ist
+            IF t[1] = "p" THEN
+                DIM mb AS MedienBereich = medienBereichVon("p")
+                DIM kp AS Person = NIL
+                IF mb <> NIL THEN kp = personVon(b, mb.besitzer)
+                IF kp <> NIL THEN gesKachelRahmen(verweisAuf(kp.medien, m.id), pf, bw, bh)
+            END IF
             RETURN FALSE
         CATCH e
             ' laesst sich nicht zeigen: dann ein Blatt wie fuer ein Dokument
@@ -308,6 +324,9 @@ SUB medienTun(auftrag AS STRING)
             IF m = NIL THEN RETURN
             DIM neu AS STRING = GTK_FILE_OPEN$(fenster, "Wo liegt „" + mediumName$(m) + "“ jetzt?", FILTER_MEDIEN, medienStartOrdner$())
             IF neu <> "" THEN medienNeuVerknuepfen(mb, m, neu)
+        CASE "gesichter"
+            IF m = NIL THEN RETURN
+            gesOeffnen(m.id, IIF(mb.art = "p", mb.besitzer, ""))
         CASE "portrait"
             DIM p AS Person = personVon(b, mb.besitzer)
             IF p = NIL OR m = NIL THEN RETURN

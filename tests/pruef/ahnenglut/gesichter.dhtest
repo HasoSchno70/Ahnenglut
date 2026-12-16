@@ -1,0 +1,279 @@
+' Gesichter auf Fotos (kern/gesichter.dh): wer auf einem Bild markiert ist,
+' von links nach rechts; der Ausschnitt in der Datei (_CROP wie CROP in
+' GEDCOM 7) hin und zurueck; setzen und wegnehmen; das ausgeschnittene
+' Gesicht als Bild im Baum, auf der Website und unter dem Bild.
+
+=== aus der beispielfamilie
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM ordner AS STRING = PATH_DIR(BEISPIEL_GED)
+ausschnittAblage = REALPATH$(".") + "/gesichter"
+DIM mk AS Markierung
+FOR EACH mk IN markierungen(b, "M3")
+    PRINT vollerName$(personVon(b, mk.person)); ": "; mk.links; ","; mk.oben; " "; mk.breite; "x"; mk.hoehe
+NEXT
+PRINT "auf M1: "; LEN(markierungen(b, "M1")); " | "; bildUnterschrift$(b, mediumVon(b, "M1"))
+PRINT bildUnterschrift$(b, mediumVon(b, "M3"))
+' im Baum ihr eigenes Bild -- erst wenn das Gruppenbild ihr Bild ist, das Gesicht
+DIM fw AS Person = wer(b, "Friedrich Wilhelm Brenner")
+PRINT "vorher: "; BASENAME(portraitPfad$(b, fw, ordner))
+fw.portrait = "M3"
+DIM pf AS STRING = portraitPfad$(b, fw, ordner)
+PRINT "Gesicht: "; LEFT$(pf, LEN(ausschnittAblage)) = ausschnittAblage; " "; bildGroesse(pf)[0]; "x"; bildGroesse(pf)[1]
+' Anna ist nicht dieselbe Datei
+DIM an AS Person = wer(b, "Anna Brenner")
+an.portrait = "M3"
+DIM pa AS STRING = portraitPfad$(b, an, ordner)
+PRINT "Anna: "; pa <> pf; " "; bildGroesse(pa)[0]; "x"; bildGroesse(pa)[1]
+' das Gesicht hat die Farben des Bildes an der Stelle: die Mitte des Rahmens
+DIM gross AS IMAGE = IMAGE_LOAD(ordner + "/medien/hochzeit-1925.png")
+DIM klein AS IMAGE = IMAGE_LOAD(pa)
+PRINT "dieselben Punkte: "; IMAGE_GET_PIXEL(gross, 128 + 30, 74 + 40) = IMAGE_GET_PIXEL(klein, 30, 40); " "; IMAGE_GET_PIXEL(gross, 128 + 5, 74 + 70) = IMAGE_GET_PIXEL(klein, 5, 70)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Friedrich Wilhelm Brenner: 38,72 70x78
+Anna Brenner: 128,74 76x92
+auf M1: 0 | Friedrich Wilhelm Brenner, um 1925
+Hochzeit Friedrich Wilhelm und Anna, Gotha 1925 – von links: Friedrich Wilhelm Brenner, Anna Brenner
+vorher: friedrich-wilhelm-1925.png
+Gesicht: TRUE 70x78
+Anna: TRUE 76x92
+dieselben Punkte: TRUE TRUE
+
+=== in der datei hin und zurueck
+IMPORT "ag.dh"
+DIM t AS ARRAY OF STRING = ["0 HEAD", "1 GEDC", "2 VERS 5.5.1", "1 CHAR UTF-8"]
+' wie Ahnenglut es schreibt
+ARRAY_PUSH(t, "0 @I1@ INDI")
+ARRAY_PUSH(t, "1 NAME Ada /Erst/")
+ARRAY_PUSH(t, "1 OBJE @M1@")
+ARRAY_PUSH(t, "2 _PRIM Y")
+ARRAY_PUSH(t, "2 _CROP")
+ARRAY_PUSH(t, "3 TOP 10")
+ARRAY_PUSH(t, "3 LEFT 20")
+ARRAY_PUSH(t, "3 HEIGHT 30")
+ARRAY_PUSH(t, "3 WIDTH 40")
+' wie GEDCOM 7, Reihenfolge anders, mit Unterstrich darunter
+ARRAY_PUSH(t, "0 @I2@ INDI")
+ARRAY_PUSH(t, "1 NAME Bert /Zweit/")
+ARRAY_PUSH(t, "1 OBJE @M1@")
+ARRAY_PUSH(t, "2 CROP")
+ARRAY_PUSH(t, "3 _WIDTH 5")
+ARRAY_PUSH(t, "3 _HEIGHT 6")
+ARRAY_PUSH(t, "3 _LEFT 1")
+ARRAY_PUSH(t, "3 _TOP 2")
+' unvollstaendig: bleibt, wie es war
+ARRAY_PUSH(t, "0 @I3@ INDI")
+ARRAY_PUSH(t, "1 NAME Cora /Dritt/")
+ARRAY_PUSH(t, "1 OBJE @M1@")
+ARRAY_PUSH(t, "2 _CROP")
+ARRAY_PUSH(t, "3 TOP 1")
+ARRAY_PUSH(t, "3 LEFT 1")
+' die Datei gleich im Verweis, der Ausschnitt dabei
+ARRAY_PUSH(t, "0 @I4@ INDI")
+ARRAY_PUSH(t, "1 NAME Dora /Viert/")
+ARRAY_PUSH(t, "1 OBJE")
+ARRAY_PUSH(t, "2 FILE gruppe.jpg")
+ARRAY_PUSH(t, "2 _CROP")
+ARRAY_PUSH(t, "3 TOP 7")
+ARRAY_PUSH(t, "3 LEFT 8")
+ARRAY_PUSH(t, "3 HEIGHT 9")
+ARRAY_PUSH(t, "3 WIDTH 11")
+ARRAY_PUSH(t, "0 @M1@ OBJE")
+ARRAY_PUSH(t, "1 FILE gruppe.jpg")
+ARRAY_PUSH(t, "0 TRLR")
+DIM b AS Stammbaum = gedcomLesen(JOIN$(t, LF) + LF)
+DIM p AS Person
+FOR EACH p IN b.personen
+    DIM v AS Verweis = p.medien[0]
+    PRINT p.vornamen; " "; v.medium; ": "; v.links; ","; v.oben; " "; v.breite; "x"; v.hoehe; ", fremd "; LEN(v.fremd)
+NEXT
+PRINT "Medien: "; LEN(b.medien); ", das neue ohne Fremdes "; LEN(mediumVon(b, b.personen[3].medien[0].medium).fremd)
+DIM aus AS STRING = REPLACE$(gedcomText$(b, "", ""), CHR$(13), "")
+DIM z AS ARRAY OF STRING = SPLIT$(aus, LF)
+DIM i AS INTEGER
+FOR i = 0 TO LEN(z) - 1
+    IF INSTR(z[i], "OBJE @") >= 0 AND LEFT$(z[i], 1) = "1" THEN
+        DIM zeile AS STRING = z[i]
+        DIM j AS INTEGER = i + 1
+        WHILE j < LEN(z) AND LEFT$(z[j], 1) > "1"
+            zeile = zeile + " / " + z[j]
+            j = j + 1
+        WEND
+        PRINT zeile
+    END IF
+NEXT
+' und wieder gelesen: dasselbe
+DIM b2 AS Stammbaum = gedcomLesen(aus)
+DIM gleich AS BOOLEAN = TRUE
+FOR i = 0 TO LEN(b.personen) - 1
+    DIM v1 AS Verweis = b.personen[i].medien[0]
+    DIM v2 AS Verweis = b2.personen[i].medien[0]
+    IF v1.links <> v2.links OR v1.oben <> v2.oben OR v1.breite <> v2.breite OR v1.hoehe <> v2.hoehe THEN gleich = FALSE
+NEXT
+' (von der ersten Person bis zum ersten Bild: Kopf und Absender stehen woanders)
+DIM aus2 AS STRING = REPLACE$(gedcomText$(b2, "", ""), CHR$(13), "")
+DIM von1 AS INTEGER = INSTR(aus, "0 @I1@")
+DIM von2 AS INTEGER = INSTR(aus2, "0 @I1@")
+PRINT "wieder gelesen gleich: "; gleich; ", Text gleich "; MID$(aus2, von2, INSTR(aus2, "0 @M1@") - von2) = MID$(aus, von1, INSTR(aus, "0 @M1@") - von1)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Ada M1: 20,10 40x30, fremd 0
+Bert M1: 1,2 5x6, fremd 0
+Cora M1: 0,0 0x0, fremd 1
+Dora M2: 8,7 11x9, fremd 0
+Medien: 2, das neue ohne Fremdes 0
+1 OBJE @M1@ / 2 _PRIM Y / 2 _CROP / 3 TOP 10 / 3 LEFT 20 / 3 HEIGHT 30 / 3 WIDTH 40
+1 OBJE @M1@ / 2 _CROP / 3 TOP 2 / 3 LEFT 1 / 3 HEIGHT 6 / 3 WIDTH 5
+1 OBJE @M1@ / 2 _CROP / 3 TOP 1 / 3 LEFT 1
+1 OBJE @M2@ / 2 _CROP / 3 TOP 7 / 3 LEFT 8 / 3 HEIGHT 9 / 3 WIDTH 11
+wieder gelesen gleich: TRUE, Text gleich TRUE
+
+=== setzen und wegnehmen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+ausschnittAblage = REALPATH$(".") + "/gesichter"
+DIM wa AS Person = wer(b, "Walter Brenner")
+PRINT "Walter hat M3: "; verweisAuf(wa.medien, "M3") <> NIL
+' nur einer auf dem Bild: die Unterschrift nennt ihn nicht noch einmal
+gesichtSetzen(b, wa.id, "M4", 50, 40, 150, 160, 0, 0)
+PRINT bildUnterschrift$(b, mediumVon(b, "M4")); " | "; aufDemBild$(b, "M4")
+' rueckwaerts gezogen, ueber den Rand hinaus: gerade gerueckt und aufs Bild beschnitten
+gesichtSetzen(b, wa.id, "M3", 250.4, 310.6, 100.2, 250.5, 240, 300)
+DIM v AS Verweis = verweisAuf(wa.medien, "M3")
+PRINT "Walter: "; v.links; ","; v.oben; " "; v.breite; "x"; v.hoehe; " | nennt es jetzt "; LEN(wa.medien)
+DIM mk AS Markierung
+DIM namen AS ARRAY OF STRING
+FOR EACH mk IN markierungen(b, "M3")
+    ARRAY_PUSH(namen, wer$(b, mk.person))
+NEXT
+PRINT "von links: "; JOIN$(namen, ", ")
+' ganz links, aber tiefer: die Mitte zaehlt, dann die Hoehe
+gesichtSetzen(b, wer(b, "Lena Brenner").id, "M3", -5, 200, 30, 260, 240, 300)
+PRINT aufDemBild$(b, "M3")
+' noch einmal: der Rahmen wird ersetzt, nicht verdoppelt
+gesichtSetzen(b, wa.id, "M3", 0, 0, 10, 10, 240, 300)
+PRINT "neu: "; v.links; ","; v.oben; " "; v.breite; "x"; v.hoehe; " | "; LEN(wa.medien); " Verweise | "; aufDemBild$(b, "M3")
+' zu klein, kein Bild, niemand
+DIM fehler AS STRING
+TRY
+    gesichtSetzen(b, wa.id, "M3", 10, 10, 15, 40, 240, 300)
+CATCH fehler
+    PRINT fehler
+END TRY
+TRY
+    gesichtSetzen(b, wa.id, "M8", 10, 10, 50, 50, 0, 0)
+CATCH fehler
+    PRINT fehler
+END TRY
+TRY
+    gesichtSetzen(b, "I999", "M3", 10, 10, 50, 50, 0, 0)
+CATCH fehler
+    PRINT fehler
+END TRY
+' weg: das Bild bleibt bei ihm
+gesichtWeg(b, wa.id, "M3")
+PRINT "weg: "; aufDemBild$(b, "M3"); " | Walter hat M3 noch "; verweisAuf(wa.medien, "M3") <> NIL; ", Ausschnitt "; v.breite
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+FUNCTION wer$(b AS Stammbaum, id AS STRING) AS STRING
+    RETURN personVon(b, id).vornamen
+END FUNCTION
+--- erwartet
+Walter hat M3: FALSE
+Walter Brenner, um 1950 | Walter Brenner
+Walter: 100,251 140x49 | nennt es jetzt 2
+von links: Friedrich Wilhelm, Anna, Walter
+Lena Brenner, Friedrich Wilhelm Brenner, Anna Brenner, Walter Brenner
+neu: 0,0 10x10 | 2 Verweise | Walter Brenner, Lena Brenner, Friedrich Wilhelm Brenner, Anna Brenner
+Der Rahmen ist zu klein – mindestens 8 Bildpunkte breit und hoch
+„Erinnerungen von Gertrud“ ist kein Bild
+Es gibt niemanden mit der Nummer I999
+weg: Lena Brenner, Friedrich Wilhelm Brenner, Anna Brenner | Walter hat M3 noch TRUE, Ausschnitt 0
+
+=== das gesicht als datei
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM ordner AS STRING = PATH_DIR(BEISPIEL_GED)
+ausschnittAblage = REALPATH$(".") + "/gesichter"
+DIM m AS Medium = mediumVon(b, "M3")
+DIM v AS Verweis = verweisAuf(wer(b, "Anna Brenner").medien, "M3")
+PRINT "ohne Ordner: "; DIR_EXISTS(ausschnittAblage)
+DIM eins AS STRING = ausschnittPfad$(m, v, ordner)
+PRINT "angelegt: "; DIR_EXISTS(ausschnittAblage); ", "; LEN(DIR_LIST(ausschnittAblage)); " Datei"
+PRINT "noch einmal dieselbe: "; ausschnittPfad$(m, v, ordner) = eins; ", "; LEN(DIR_LIST(ausschnittAblage)); " Datei"
+' sie wird nicht neu geschnitten: was dort liegt, gilt
+IMAGE_SAVE(IMAGE_NEW(3, 3), eins)
+PRINT "aus dem Vorrat: "; bildGroesse(ausschnittPfad$(m, v, ordner))[0]
+' ein anderer Rahmen: eine andere Datei
+v.breite = 50
+DIM zwei AS STRING = ausschnittPfad$(m, v, ordner)
+PRINT "anderer Rahmen: "; zwei <> eins; " "; bildGroesse(zwei)[0]; "x"; bildGroesse(zwei)[1]
+' ueber den Rand: was vom Bild da ist
+v.links = 200
+v.breite = 100
+PRINT "am Rand: "; bildGroesse(ausschnittPfad$(m, v, ordner))[0]
+' ganz daneben: das ganze Bild
+v.links = 240
+PRINT "daneben: "; BASENAME(ausschnittPfad$(m, v, ordner))
+' kein Ausschnitt: das ganze Bild; keine Datei: nichts
+v.breite = 0
+PRINT "ganz: "; BASENAME(ausschnittPfad$(m, v, ordner)); " | ohne Verweis "; BASENAME(ausschnittPfad$(m, NIL, ordner))
+v.breite = 20
+m.datei = "medien/gibtsnicht.png"
+PRINT "fehlt: '"; ausschnittPfad$(m, v, ordner); "'"
+' kein lesbares Bild: das ganze, wie es ist
+WRITEALL("kaputt.png", "kein Bild")
+m.datei = REALPATH$(".") + "/kaputt.png"
+PRINT "kaputt: "; BASENAME(ausschnittPfad$(m, v, ordner)); " "; bildGroesse(m.datei)[0]
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+ohne Ordner: FALSE
+angelegt: TRUE, 1 Datei
+noch einmal dieselbe: TRUE, 1 Datei
+aus dem Vorrat: 3
+anderer Rahmen: TRUE 50x92
+am Rand: 40
+daneben: hochzeit-1925.png
+ganz: hochzeit-1925.png | ohne Verweis hochzeit-1925.png
+fehlt: ''
+kaputt: kaputt.png 0
+
+=== website, zusammenfuehren
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+ausschnittAblage = REALPATH$(".") + "/gesichter"
+DIM w AS Webwahl = NEW Webwahl("Die Familie Brenner")
+w.stand = "16.12.2026"
+w.ordner = PATH_DIR(BEISPIEL_GED)
+DIM an AS Person = wer(b, "Anna Brenner")
+an.portrait = "M3"
+DIM a AS Webauftrag = webAuftrag(b, w)
+PRINT "Gesichter: "; JOIN$(MAP_KEYS(a.gesichtVon), ", "); " -> "; a.gesichtVon[an.id]; ", kopiert "; MAPHAS(a.kopieren, a.gesichtVon[an.id])
+DIM seite AS STRING = a.seiten[seiteVon$(an)]
+PRINT "Kopfbild: "; INSTR(seite, "class=" + CHR$(34) + "portrait" + CHR$(34) + " src=" + CHR$(34) + a.gesichtVon[an.id]) >= 0
+PRINT "Unterschrift: "; INSTR(seite, "<figcaption>Hochzeit Friedrich Wilhelm und Anna, Gotha 1925 – von links: Friedrich Wilhelm Brenner, Anna Brenner</figcaption>") >= 0
+' Friedrich Wilhelm: sein Bild ist sein eigenes, kein Gesicht
+PRINT "Friedrich Wilhelm: "; MAPHAS(a.gesichtVon, wer(b, "Friedrich Wilhelm Brenner").id)
+' zwei werden eins: wo sie auf dem Bild ist, wusste nur die zweite
+DIM neu AS Person = personAnlegen(b, "Anna", "Möller", "F")
+mediumDazu(b, neu.id, "M3")
+personenZusammen(b, neu, an)
+DIM v AS Verweis = verweisAuf(neu.medien, "M3")
+PRINT "zusammen: "; v.links; ","; v.oben; " "; v.breite; "x"; v.hoehe; " | "; aufDemBild$(b, "M3")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Gesichter: I16 -> bilder/i16-gesicht.png, kopiert TRUE
+Kopfbild: TRUE
+Unterschrift: TRUE
+Friedrich Wilhelm: FALSE
+zusammen: 128,74 76x92 | Friedrich Wilhelm Brenner, Anna Brenner

@@ -229,6 +229,30 @@ FUNCTION istPrim(k AS Knoten) AS BOOLEAN
     RETURN k.tag = "_PRIM" AND LEN(k.kinder) = 0
 END FUNCTION
 
+' Wo die Person auf dem Bild ist: GEDCOM 7 hat CROP mit TOP, LEFT, HEIGHT,
+' WIDTH in Bildpunkten, in 5.5.1 schreibt man es _CROP
+FUNCTION istAusschnitt(k AS Knoten) AS BOOLEAN
+    RETURN k.tag = "_CROP" OR k.tag = "CROP"
+END FUNCTION
+
+' Nur ein vollstaendiger Ausschnitt gilt; sonst bleibt er, wie er war (fremd)
+FUNCTION ausschnittLesen(v AS Verweis, k AS Knoten) AS BOOLEAN
+    DIM wert AS MAP OF INTEGER
+    DIM c AS Knoten
+    FOR EACH c IN k.kinder
+        DIM t AS STRING = IIF(LEFT$(c.tag, 1) = "_", MID$(c.tag, 1), c.tag)
+        IF LEN(c.kinder) > 0 OR NOT REGEX_MATCH(TRIM$(c.wert), "[0-9]+") THEN RETURN FALSE
+        wert[t] = VAL(TRIM$(c.wert))
+    NEXT
+    IF NOT (MAPHAS(wert, "TOP") AND MAPHAS(wert, "LEFT") AND MAPHAS(wert, "HEIGHT") AND MAPHAS(wert, "WIDTH")) THEN RETURN FALSE
+    IF wert["WIDTH"] <= 0 OR wert["HEIGHT"] <= 0 THEN RETURN FALSE
+    v.links = wert["LEFT"]
+    v.oben = wert["TOP"]
+    v.breite = wert["WIDTH"]
+    v.hoehe = wert["HEIGHT"]
+    RETURN TRUE
+END FUNCTION
+
 FUNCTION verweisPrim(c AS Knoten) AS BOOLEAN
     DIM k AS Knoten
     FOR EACH k IN c.kinder
@@ -243,12 +267,20 @@ FUNCTION verweisAus(c AS Knoten) AS Verweis
     IF LEFT$(TRIM$(c.wert), 1) <> "@" THEN
         DIM roh AS Verweis = NEW Verweis("")
         roh.roh = c
+        DIM rk AS Knoten
+        FOR EACH rk IN c.kinder
+            IF istAusschnitt(rk) THEN ausschnittLesen(roh, rk)
+        NEXT
         RETURN roh
     END IF
     DIM v AS Verweis = NEW Verweis(ohneKlammeraffen$(c.wert))
     DIM k AS Knoten
     FOR EACH k IN c.kinder
-        IF NOT istPrim(k) THEN ARRAY_PUSH(v.fremd, k)
+        IF istPrim(k) THEN CONTINUE
+        IF istAusschnitt(k) AND v.breite = 0 THEN
+            IF ausschnittLesen(v, k) THEN CONTINUE
+        END IF
+        ARRAY_PUSH(v.fremd, k)
     NEXT
     RETURN v
 END FUNCTION
@@ -284,8 +316,8 @@ FUNCTION mediumAus(r AS Knoten, id AS STRING, drin AS BOOLEAN) AS Medium
             m.titel = knotenText$(c)
         ELSEIF c.tag = "NOTE" AND m.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
             m.notiz = knotenText$(c)
-        ELSEIF c.tag = "CHAN" OR (drin AND istPrim(c)) THEN
-            ' wann geaendert: schreibt das naechste Programm neu; _PRIM gilt dem Verweis
+        ELSEIF c.tag = "CHAN" OR (drin AND (istPrim(c) OR istAusschnitt(c))) THEN
+            ' wann geaendert: schreibt das naechste Programm neu; _PRIM und _CROP gelten dem Verweis
         ELSE
             ARRAY_PUSH(m.fremd, c)
         END IF
@@ -771,6 +803,13 @@ SUB verweiseSchreiben(aus AS ARRAY OF STRING, liste AS ARRAY OF Verweis, portrai
     FOR EACH v IN liste
         zeileSchreiben(aus, ebene, "", "OBJE", "@" + v.medium + "@")
         IF v.medium = portrait THEN zeileSchreiben(aus, ebene + 1, "", "_PRIM", "Y")
+        IF v.breite > 0 THEN
+            zeileSchreiben(aus, ebene + 1, "", "_CROP", "")
+            zeileSchreiben(aus, ebene + 2, "", "TOP", STR$(v.oben))
+            zeileSchreiben(aus, ebene + 2, "", "LEFT", STR$(v.links))
+            zeileSchreiben(aus, ebene + 2, "", "HEIGHT", STR$(v.hoehe))
+            zeileSchreiben(aus, ebene + 2, "", "WIDTH", STR$(v.breite))
+        END IF
         DIM c AS Knoten
         FOR EACH c IN v.fremd
             knotenSchreiben(aus, c, ebene + 1)

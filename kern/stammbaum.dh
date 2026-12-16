@@ -56,8 +56,12 @@ END CLASS
 ' Wo eine Person oder Quelle ein Medium nennt (1 OBJE @M1@)
 CLASS Verweis
     DIM medium AS STRING            ' "M1"
-    DIM fremd AS ARRAY OF Knoten    ' was darunter stand ausser _PRIM
+    DIM fremd AS ARRAY OF Knoten    ' was darunter stand ausser _PRIM und _CROP
     DIM roh AS Knoten               ' nur beim Lesen: ein OBJE mit der Datei gleich darin
+    DIM links AS INTEGER            ' wo die Person auf dem Bild ist (_CROP), in Bildpunkten
+    DIM oben AS INTEGER             ' des aufrecht gedrehten Bildes; breite 0 = das ganze
+    DIM breite AS INTEGER           ' Bild (kern/gesichter.dh)
+    DIM hoehe AS INTEGER
     SUB Init(m AS STRING)
         medium = m
     END SUB

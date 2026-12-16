@@ -83,6 +83,14 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   Das erste Foto einer Person (oder das gewählte) zeigt der Baum rund im
   Kasten und die Karte oben; *Bilder im Baum* im Menü schaltet das ab. Ist
   eine Datei verschwunden, findet *Datei suchen …* sie wieder.
+- **Gesichter auf Fotos**: *Gesichter* bei einem Bild zeigt es groß; mit der
+  Maus zieht man einen Rahmen um ein Gesicht und sagt, wer es ist (wer das
+  Bild schon hat, steht zuerst zur Wahl). Die Namen stehen auf dem Foto, ein
+  Klick wählt einen Rahmen, *Entf* nimmt ihn wieder weg. Ist ein
+  Gruppenbild das Bild einer Person im Baum, zeigen Baum, Karte, Berichte
+  und Website nur ihr Gesicht; unter dem Bild steht in Chronik und Website
+  „von links: …“. In der Datei steht der Rahmen als `_CROP` beim Verweis
+  (wie `CROP` in GEDCOM 7), andere Programme lesen das Bild wie bisher.
 - **Quellen** (F10): woher man es weiß – Kirchenbuch, Standesamtsregister,
   Urkunde, Brief, Grabstein. In der Karte gibt *Quelle angeben* eine an:
   wofür (Geburt, Taufe, Heirat mit …, die Person im Ganzen), welche (eine
@@ -318,7 +326,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Gedenktage, Zusammenführen, Ortsfamilienbuch, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Word, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Gedenktage, Zusammenführen, Ortsfamilienbuch, Gesichter, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Word, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

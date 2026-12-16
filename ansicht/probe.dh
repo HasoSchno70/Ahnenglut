@@ -1016,6 +1016,52 @@ FUNCTION probeWeiter() AS BOOLEAN
             druckNeu()
             pz("Ahnenliste: Ort zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dOrtZeile, "visible")))
             mitteZeigen("baum")
+        CASE 74
+            ' Gesichter auf dem Hochzeitsbild: ist es Annas Bild im Baum, steht dort
+            ' nur ihr Gesicht
+            IF NOT personAn THEN personFeldZeigen(TRUE)
+            personWaehlen("I16", "karte")
+            karteTun("m:p:portrait:M3")
+            DIM annaPf AS STRING = portraitPfad$(b, personVon(b, "I16"), medienOrdner$())
+            pz("Gesichter: Anna im Baum " + portraitId$(b, personVon(b, "I16")) + ", nur das Gesicht " + STR$(LEFT$(annaPf, LEN(datenOrdner + "/gesichter/")) = datenOrdner + "/gesichter/") + " " + STR$(bildGroesse(annaPf)[0]) + "x" + STR$(bildGroesse(annaPf)[1]))
+            karteTun("m:p:wahl:M3")
+            karteTun("m:p:gesichter:M3")
+            pz("Seite: " + mitte + ", sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(gesSeite, "visible")) + ", Baum " + STR$(GTK_GET_PROPERTY_BOOL(tisch, "visible")) + " | " + GTK_GET_TEXT$(gesTitel) + " | " + STR$(gesGroesse[0]) + "x" + STR$(gesGroesse[1]) + " | von links: " + aufDemBild$(b, "M3"))
+            GTK_SNAPSHOT(fenster, datenOrdner + "/gesichter.png")
+            ' ein Klick in Annas Gesicht waehlt ihren Rahmen
+            GTK_EVENT_SEND(gesFlaeche, "button-press-event", gesSchirmX(160), gesSchirmY(110))
+            GTK_EVENT_SEND(gesFlaeche, "button-release-event", gesSchirmX(160), gesSchirmY(110))
+        CASE 75
+            pz("gewählt: " + gesGewaehlt + ", Wahl offen " + STR$(GTK_GET_PROPERTY_BOOL(gesWahl, "visible")))
+            GTK_EVENT_SEND(gesFlaeche, "key-press-event", 0, 0, 1, 1, "Delete")
+        CASE 76
+            DIM gesV AS Verweis = verweisAuf(personVon(b, "I16").medien, "M3")
+            pz("weg: " + aufDemBild$(b, "M3") + " | Anna hat das Bild noch " + STR$(gesV <> NIL) + ", im Baum das ganze " + STR$(portraitPfad$(b, personVon(b, "I16"), medienOrdner$()) = medienPfad$(mediumVon(b, "M3"), medienOrdner$())))
+            ' neu gezogen: wer ist das? Anna steht vorn, sie hat das Bild schon
+            GTK_EVENT_SEND(gesFlaeche, "button-press-event", gesSchirmX(204), gesSchirmY(166))
+            GTK_EVENT_SEND(gesFlaeche, "motion-notify-event", gesSchirmX(170), gesSchirmY(120))
+            GTK_EVENT_SEND(gesFlaeche, "button-release-event", gesSchirmX(128), gesSchirmY(74))
+            pz("gezogen: Wahl offen " + STR$(GTK_GET_PROPERTY_BOOL(gesWahl, "visible")) + ", zur Wahl " + STR$(LEN(gesWahlIds)) + ", zuerst " + vollerName$(personVon(b, gesWahlIds[0])) + ", Friedrich Wilhelm dabei " + STR$(ARRAY_INDEXOF(gesWahlIds, "I15") >= 0))
+            GTK_SNAPSHOT(fenster, datenOrdner + "/gesichter-wahl.png")
+            GTK_SET_TEXT(gesSuche, "möller")
+            pz("gesucht: " + STR$(LEN(gesWahlIds)) + " – " + vollerName$(personVon(b, gesWahlIds[0])))
+            gesSucheBestaetigt(gesSuche)
+        CASE 77
+            DIM gesNeuV AS Verweis = verweisAuf(personVon(b, "I16").medien, "M3")
+            pz("markiert: " + STR$(gesNeuV.links) + "," + STR$(gesNeuV.oben) + " " + STR$(gesNeuV.breite) + "x" + STR$(gesNeuV.hoehe) + " | " + aufDemBild$(b, "M3") + " | gewählt " + gesGewaehlt + ", Wahl offen " + STR$(GTK_GET_PROPERTY_BOOL(gesWahl, "visible")))
+            pz("Karte: Anna im Baum ein Gesicht " + STR$(INSTR(portraitPfad$(b, personVon(b, "I16"), medienOrdner$()), "/gesichter/") >= 0) + ", in der Datei " + STR$(INSTR(REPLACE$(gedcomText$(b, "", ""), CHR$(13), ""), "1 OBJE @M3@" + LF + "2 _PRIM Y" + LF + "2 _CROP" + LF + "3 TOP 74" + LF + "3 LEFT 128" + LF + "3 HEIGHT 92" + LF + "3 WIDTH 76") >= 0))
+            ' ein Rahmen, der zu klein ist, ist nur ein Klick daneben
+            GTK_EVENT_SEND(gesFlaeche, "button-press-event", gesSchirmX(5), gesSchirmY(5))
+            GTK_EVENT_SEND(gesFlaeche, "button-release-event", gesSchirmX(7), gesSchirmY(7))
+            GTK_BUTTON_CLICK(kZurueck)
+            pz("rückgängig: " + aufDemBild$(b, "M3") + " | Liste " + STR$(LEN(gesMarken)))
+            GTK_BUTTON_CLICK(kVor)
+            karteTun("ges:person:I15")
+            pz("Karte von " + vollerName$(gewaehlte()) + ", Seite noch " + mitte)
+            ' Gruppenbild in der Chronik
+            pz("Chronik: " + bildUnterschrift$(b, mediumVon(b, "M3")))
+            gesZuGeklickt(gesSeite)
+            pz("zu: " + mitte + ", Seite sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(gesSeite, "visible")))
         CASE ELSE
             pz("ende")
             beenden()

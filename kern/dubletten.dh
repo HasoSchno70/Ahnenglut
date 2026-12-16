@@ -710,7 +710,16 @@ FUNCTION personenZusammen(b AS Stammbaum, bleibt AS Person, geht AS Person) AS A
         DIM da AS BOOLEAN = FALSE
         DIM u AS Verweis
         FOR EACH u IN bleibt.medien
-            IF u.medium = v.medium THEN da = TRUE
+            IF u.medium = v.medium THEN
+                da = TRUE
+                ' wo sie auf dem Bild ist, wusste vielleicht nur die andere
+                IF u.breite = 0 AND v.breite > 0 THEN
+                    u.links = v.links
+                    u.oben = v.oben
+                    u.breite = v.breite
+                    u.hoehe = v.hoehe
+                END IF
+            END IF
         NEXT
         IF NOT da THEN ARRAY_PUSH(bleibt.medien, v)
     NEXT

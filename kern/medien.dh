@@ -284,10 +284,13 @@ FUNCTION portraitId$(b AS Stammbaum, p AS Person) AS STRING
     RETURN ""
 END FUNCTION
 
-' Die Datei dazu, wenn es sie gibt; sonst ""
+' Die Datei dazu, wenn es sie gibt; sonst "". Ist ihr Gesicht auf dem Bild
+' markiert, nur das Gesicht (kern/gesichter.dh)
 FUNCTION portraitPfad$(b AS Stammbaum, p AS Person, ordner AS STRING) AS STRING
     DIM m AS Medium = mediumVon(b, portraitId$(b, p))
     IF m = NIL THEN RETURN ""
+    DIM v AS Verweis = verweisAuf(p.medien, m.id)
+    IF v <> NIL AND v.breite > 0 THEN RETURN ausschnittPfad$(m, v, ordner)
     DIM pf AS STRING = medienPfad$(m, ordner)
     IF pf = "" OR NOT FILE_EXISTS(pf) THEN RETURN ""
     RETURN pf

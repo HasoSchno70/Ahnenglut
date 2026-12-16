@@ -204,7 +204,7 @@ probe: Doppelklick: Mitte Thomas Brenner, 19 Linien, zuletzt Mia Wagner
 probe: ohne Geschichte: 0 Zeiten, Kopf 112 -> 44
 probe: als Bild: TRUE Zeitleiste | Lena Brenner und die Familie in der Zeit | darin 13 Linien, danach wieder 18
 probe: Poster: Lena Brenner und die Familie in der Zeit – als Zeitleiste, wie auf dem Tisch | A3 liegend, auf 4 A4-Blättern (2 × 2, quer) | darin 13 Linien, danach wieder 18
-probe: Website: TRUE, 35 Seiten, Titel Die Familie Brenner, Baum TRUE, Bilder 8
+probe: Website: TRUE, 35 Seiten, Titel Die Familie Brenner, Baum TRUE, Bilder 9
 probe: Startseite: Baum TRUE, Daten TRUE, Hinweis Von 12 Personen, die vermutlich leben, stehen hier keine Lebensdaten – zu ihrem Schutz.
 probe: Daten: Bilder im Ordner TRUE, Pfade von hier FALSE | Jonas Brenner, geboren 17.09.1985: auf der Seite FALSE, in den Daten FALSE
 probe: nochmal: TRUE, in einen fremden Ordner: FALSE
@@ -277,4 +277,16 @@ probe: Erfurt: Erfurt | 0 Familien · 1 Seite | Ortsfamilienbuch Erfurt.pdf | Le
 probe: Gotha: Thomas TRUE, geschützt TRUE, Walter TRUE
 probe: als PDF: TRUE | Word: TRUE TRUE, Kinder TRUE
 probe: Ahnenliste: Ort zu sehen FALSE
+probe: Gesichter: Anna im Baum M3, nur das Gesicht TRUE 76x92
+probe: Seite: gesichter, sichtbar TRUE, Baum FALSE | Hochzeit Friedrich Wilhelm und Anna, Gotha 1925 | 240x300 | von links: Friedrich Wilhelm Brenner, Anna Brenner
+probe: gewählt: I16, Wahl offen FALSE
+probe: weg: Friedrich Wilhelm Brenner | Anna hat das Bild noch TRUE, im Baum das ganze TRUE
+probe: gezogen: Wahl offen TRUE, zur Wahl 39, zuerst Anna Brenner, Friedrich Wilhelm dabei FALSE
+probe: gesucht: 2 – Anna Brenner
+probe: markiert: 128,74 76x92 | Friedrich Wilhelm Brenner, Anna Brenner | gewählt I16, Wahl offen FALSE
+probe: Karte: Anna im Baum ein Gesicht TRUE, in der Datei TRUE
+probe: rückgängig: Friedrich Wilhelm Brenner | Liste 1
+probe: Karte von Friedrich Wilhelm Brenner, Seite noch gesichter
+probe: Chronik: Hochzeit Friedrich Wilhelm und Anna, Gotha 1925 – von links: Friedrich Wilhelm Brenner, Anna Brenner
+probe: zu: baum, Seite sichtbar FALSE
 probe: ende

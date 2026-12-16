@@ -1023,6 +1023,8 @@ SUB karteTun(auftrag AS STRING)
     SELECT CASE was
         CASE "m"
             medienTun(auftrag)
+        CASE "ges"
+            gesTun(auftrag)
         CASE "druck"
             druckTun(auftrag)
         CASE "personenblatt"

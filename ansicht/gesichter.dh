@@ -1,0 +1,518 @@
+' Ahnenglut -- Gesichter auf einem Foto (in der Mitte statt des Baums)
+'
+' Aus den Angaben eines Bildes ("Gesichter"): das Foto gross, darauf die
+' Rahmen der Personen mit ihrem Namen. Mit der Maus einen Rahmen um ein
+' Gesicht ziehen, dann rechts sagen, wer es ist. Ein Klick auf einen Rahmen
+' waehlt ihn, Entf nimmt ihn wieder weg (das Bild bleibt bei der Person).
+' Gerechnet und gespeichert wird in kern/gesichter.dh.
+'
+' Die Auftraege heissen "ges:<was>[:<person>]".
+
+DIM gesMedium AS STRING = ""            ' welches Bild
+DIM gesVon AS STRING = ""               ' aus wessen Karte, "" = aus einer Quelle
+DIM gesPfad AS STRING = ""
+DIM gesGroesse AS ARRAY OF INTEGER = [0, 0]
+DIM gesGewaehlt AS STRING = ""          ' die Person, deren Rahmen gewaehlt ist
+DIM gesZieht AS BOOLEAN = FALSE
+DIM gesNeu AS BOOLEAN = FALSE           ' ein Rahmen ist gezogen und wartet auf den Namen
+DIM gesX1 AS FLOAT = 0                  ' der gezogene Rahmen, in Bildpunkten
+DIM gesY1 AS FLOAT = 0
+DIM gesX2 AS FLOAT = 0
+DIM gesY2 AS FLOAT = 0
+DIM gesMarken AS ARRAY OF Markierung    ' was gerade gezeigt ist
+DIM gesWahlIds AS ARRAY OF STRING
+DIM gesMass AS FLOAT = 1                ' wie das Bild auf der Flaeche liegt
+DIM gesOx AS FLOAT = 0
+DIM gesOy AS FLOAT = 0
+DIM gesGroessen AS MAP OF STRING        ' Datei -> "breite hoehe" (fuer die Kacheln)
+DIM gesZeiger AS BOOLEAN = FALSE        ' das Fadenkreuz gesetzt (geht erst, wenn die Flaeche zu sehen ist)
+CONST GES_RAND = 28
+CONST GES_HOECHSTENS = 60               ' so viele stehen zur Wahl
+
+FUNCTION gesZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM gesSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(gesSeite, "seite")
+GTK_SET_PROPERTY(gesSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, gesSeite, expand: TRUE)
+DIM gesKopf AS GTKWIDGET = feldKopf("Wer ist auf dem Bild?", gesSeite, "person", gesZuGeklickt)
+DIM gesInnen AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD(gesSeite, gesInnen, expand: TRUE)
+DIM gesFlaeche AS GTKWIDGET = GTK_CANVAS()
+GTK_SET_PROPERTY(gesFlaeche, "can-focus", TRUE)
+GTK_ADD(gesInnen, gesFlaeche, expand: TRUE)
+
+DIM gesRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(gesRoll, "hscrollbar-policy", "never")
+GTK_SET_PROPERTY(gesRoll, "width-request", 250)
+GTK_ADD(gesInnen, gesRoll)
+DIM gesSpalte AS GTKWIDGET = GTK_BOX(TRUE, 6)
+GTK_ADD_CLASS(gesSpalte, "innen")
+GTK_ADD_CLASS(gesSpalte, "blatt")
+GTK_ADD(gesRoll, gesSpalte)
+DIM gesTitel AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(gesTitel, "personname")
+GTK_SET_PROPERTY(gesTitel, "xalign", 0.0)
+GTK_SET_PROPERTY(gesTitel, "wrap", TRUE)
+GTK_ADD(gesSpalte, gesTitel)
+DIM gesHinweis AS GTKWIDGET = GTK_LABEL("Mit der Maus einen Rahmen um ein Gesicht ziehen – dann sagen, wer es ist. Ein Klick wählt einen Rahmen, Entf nimmt ihn weg.")
+GTK_ADD_CLASS(gesHinweis, "leise")
+GTK_SET_PROPERTY(gesHinweis, "xalign", 0.0)
+GTK_SET_PROPERTY(gesHinweis, "wrap", TRUE)
+GTK_ADD(gesSpalte, gesHinweis)
+
+' wer ist das? (nach dem Ziehen)
+DIM gesWahl AS GTKWIDGET = GTK_BOX(TRUE, 6)
+GTK_ADD_CLASS(gesWahl, "wahl")
+GTK_ADD(gesSpalte, gesWahl)
+DIM gesWahlTitel AS GTKWIDGET = GTK_LABEL("Wer ist das?")
+GTK_ADD_CLASS(gesWahlTitel, "wahltitel")
+GTK_SET_PROPERTY(gesWahlTitel, "xalign", 0.0)
+GTK_ADD(gesWahl, gesWahlTitel)
+DIM gesSuche AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(gesSuche, "placeholder-text", "Name oder Jahr suchen …")
+GTK_SET_PROPERTY(gesSuche, "primary-icon-name", "edit-find-symbolic")
+GTK_ADD(gesWahl, gesSuche)
+DIM gesWahlListe AS GTKWIDGET = GTK_LISTBOX()
+GTK_ADD(gesWahl, gesWahlListe)
+DIM gesWahlHinweis AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(gesWahlHinweis, "leise")
+GTK_SET_PROPERTY(gesWahlHinweis, "xalign", 0.0)
+GTK_SET_PROPERTY(gesWahlHinweis, "wrap", TRUE)
+GTK_ADD(gesWahl, gesWahlHinweis)
+DIM gesWahlFuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_ADD(gesWahlFuss, GTK_BOX(FALSE, 0), expand: TRUE)
+GTK_ADD(gesWahlFuss, auftragKnopf("Abbrechen", "", "ges:abbruch", "Den Rahmen verwerfen (Esc)", ""))
+GTK_ADD(gesWahl, gesWahlFuss)
+
+GTK_ADD(gesSpalte, zwischentitel("Auf dem Bild"))
+DIM gesListeHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(gesSpalte, gesListeHalter)
+DIM gesListe AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(gesListeHalter, gesListe)
+
+' --- Oeffnen und fuellen ---
+
+' Das Bild `medium` aus der Karte von `von` ("" = aus einer Quelle)
+SUB gesOeffnen(medium AS STRING, von AS STRING)
+    DIM m AS Medium = mediumVon(b, medium)
+    IF m = NIL THEN RETURN
+    IF NOT istBild(m) THEN RETURN
+    gesMedium = medium
+    gesVon = von
+    gesPfad = medienPfad$(m, medienOrdner$())
+    gesGroesse = bildGroesse(gesPfad)
+    gesGewaehlt = ""
+    gesZieht = FALSE
+    gesNeu = FALSE
+    mitteZeigen("gesichter")
+    GTK_SET_PROPERTY(gesFlaeche, "has-focus", TRUE)
+END SUB
+
+SUB gesFuellen()
+    DIM m AS Medium = mediumVon(b, gesMedium)
+    IF m = NIL THEN
+        mitteZeigen("baum")
+        RETURN
+    END IF
+    GTK_SET_TEXT(gesTitel, mediumName$(m))
+    gesMarken = markierungen(b, gesMedium)
+    DIM da AS BOOLEAN = FALSE
+    DIM mk AS Markierung
+    FOR EACH mk IN gesMarken
+        IF mk.person = gesGewaehlt THEN da = TRUE
+    NEXT
+    IF NOT da THEN gesGewaehlt = ""
+    GTK_FREE(gesListe)
+    gesListe = GTK_BOX(TRUE, 2)
+    GTK_ADD(gesListeHalter, gesListe)
+    IF LEN(gesMarken) = 0 THEN
+        DIM l AS GTKWIDGET = GTK_LABEL("Noch niemand markiert.")
+        GTK_ADD_CLASS(l, "leise")
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_ADD(gesListe, l)
+    END IF
+    FOR EACH mk IN gesMarken
+        DIM p AS Person = personVon(b, mk.person)
+        DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
+        DIM n AS GTKWIDGET = auftragKnopf(vollerName$(p), "", "ges:wahl:" + p.id, "Den Rahmen auf dem Bild zeigen", "zeile")
+        GTK_SET_PROPERTY(n, "relief", "none")
+        GTK_SET_PROPERTY(n, "xalign", 0.0)
+        IF p.id = gesGewaehlt THEN GTK_ADD_CLASS(n, "gewaehlt")
+        GTK_ADD(z, n, expand: TRUE)
+        GTK_ADD(z, auftragKnopf("", "avatar-default-symbolic", "ges:person:" + p.id, "Die Karte von " + vollerName$(p) + " zeigen", ""))
+        GTK_ADD(z, auftragKnopf("", "list-remove-symbolic", "ges:weg:" + p.id, "Nicht mehr markieren – das Bild bleibt bei " + vollerName$(p), "loesen"))
+        GTK_ADD(gesListe, z)
+    NEXT
+    GTK_SHOW(gesListe)
+    IF gesNeu THEN GTK_SHOW(gesWahl) ELSE GTK_SET_PROPERTY(gesWahl, "visible", FALSE)
+    GTK_REDRAW(gesFlaeche)
+END SUB
+
+' Nach einer Aenderung (auch Rueckgaengig): neu zeigen
+SUB gesNachziehen()
+    IF mitte = "gesichter" THEN gesFuellen()
+END SUB
+
+' Wer zur Wahl steht: wer das Bild schon hat, aber noch keinen Rahmen, dann
+' die Person der Karte, dann alle anderen; wer schon markiert ist, nicht
+SUB gesWahlFuellen()
+    GTK_LISTBOX_CLEAR(gesWahlListe)
+    gesWahlIds = []
+    DIM suche AS STRING = GTK_GET_TEXT$(gesSuche)
+    DIM drauf AS MAP OF BOOLEAN
+    DIM mk AS Markierung
+    FOR EACH mk IN gesMarken
+        drauf[mk.person] = TRUE
+    NEXT
+    DIM vorn AS ARRAY OF Person
+    DIM hinten AS ARRAY OF Person
+    DIM p AS Person
+    FOR EACH p IN personenSortiert(b)
+        IF MAPHAS(drauf, p.id) OR NOT passtZu(p, suche) THEN CONTINUE
+        IF verweisAuf(p.medien, gesMedium) <> NIL OR p.id = gesVon THEN
+            ARRAY_PUSH(vorn, p)
+        ELSE
+            ARRAY_PUSH(hinten, p)
+        END IF
+    NEXT
+    DIM alle AS INTEGER = LEN(vorn) + LEN(hinten)
+    FOR EACH p IN hinten
+        ARRAY_PUSH(vorn, p)
+    NEXT
+    FOR EACH p IN vorn
+        IF LEN(gesWahlIds) >= GES_HOECHSTENS THEN EXIT FOR
+        DIM z AS GTKWIDGET = GTK_BOX(TRUE, 0)
+        GTK_ADD_CLASS(z, "zeile")
+        GTK_ADD_CLASS(z, "g_" + IIF(p.geschlecht = "M" OR p.geschlecht = "F", p.geschlecht, "U"))
+        DIM n AS GTKWIDGET = GTK_LABEL(listenName$(p))
+        GTK_SET_PROPERTY(n, "xalign", 0.0)
+        GTK_SET_PROPERTY(n, "ellipsize", "end")
+        GTK_ADD(z, n)
+        DIM unter AS STRING = lebensjahre$(p)
+        IF verweisAuf(p.medien, gesMedium) <> NIL THEN unter = unter + IIF(unter = "", "", " · ") + "hat das Bild schon"
+        IF unter <> "" THEN
+            DIM l AS GTKWIDGET = GTK_LABEL(unter)
+            GTK_ADD_CLASS(l, "leise")
+            GTK_SET_PROPERTY(l, "xalign", 0.0)
+            GTK_ADD(z, l)
+        END IF
+        GTK_ADD(gesWahlListe, z)
+        ARRAY_PUSH(gesWahlIds, p.id)
+    NEXT
+    GTK_SHOW(gesWahlListe)
+    DIM h AS STRING = ""
+    IF alle = 0 THEN
+        h = IIF(TRIM$(suche) = "", "Alle sind schon markiert.", "Niemand passt zu „" + TRIM$(suche) + "“.")
+    ELSEIF alle > LEN(gesWahlIds) THEN
+        h = "… und " + STR$(alle - LEN(gesWahlIds)) + " weitere – die Suche grenzt ein"
+    END IF
+    GTK_SET_TEXT(gesWahlHinweis, h)
+    GTK_SET_PROPERTY(gesWahlHinweis, "visible", h <> "")
+END SUB
+
+SUB gesWahlOeffnen()
+    gesNeu = TRUE
+    setzend = TRUE
+    GTK_SET_TEXT(gesSuche, "")
+    setzend = FALSE
+    gesWahlFuellen()
+    GTK_SHOW(gesWahl)
+    GTK_SET_PROPERTY(gesSuche, "has-focus", TRUE)
+    GTK_REDRAW(gesFlaeche)
+END SUB
+
+SUB gesWahlZu()
+    gesNeu = FALSE
+    GTK_SET_PROPERTY(gesWahl, "visible", FALSE)
+    GTK_REDRAW(gesFlaeche)
+END SUB
+
+' --- Tun ---
+
+' Was sich ausserhalb zeigt, wenn ein Rahmen kommt oder geht: die Karte, ihr
+' Kopfbild, der Baum
+SUB gesUeberall()
+    aenderung()
+    gesFuellen()
+    personZeigen()
+    kopfBildNachziehen()
+    GTK_REDRAW(flaeche)
+END SUB
+
+SUB gesTun(auftrag AS STRING)
+    DIM t AS ARRAY OF STRING = SPLIT$(auftrag, ":")
+    IF LEN(t) < 2 THEN RETURN
+    DIM id AS STRING = IIF(LEN(t) > 2, t[2], "")
+    DIM p AS Person = personVon(b, id)
+    DIM m AS Medium = mediumVon(b, gesMedium)
+    SELECT CASE t[1]
+        CASE "mit"
+            IF p = NIL OR m = NIL OR NOT gesNeu THEN RETURN
+            TRY
+                gesichtSetzen(b, p.id, gesMedium, gesX1, gesY1, gesX2, gesY2, gesGroesse[0], gesGroesse[1])
+            CATCH e
+                melden("Nicht markiert: " + e)
+                RETURN
+            END TRY
+            gesNeu = FALSE
+            gesGewaehlt = p.id
+            GTK_SET_PROPERTY(gesWahl, "visible", FALSE)
+            gesUeberall()
+            GTK_SET_PROPERTY(gesFlaeche, "has-focus", TRUE)
+            melden(vollerName$(p) + " ist auf „" + mediumName$(m) + "“ markiert")
+        CASE "weg"
+            IF p = NIL OR m = NIL THEN RETURN
+            gesichtWeg(b, p.id, gesMedium)
+            IF gesGewaehlt = p.id THEN gesGewaehlt = ""
+            gesUeberall()
+            melden(vollerName$(p) + " ist nicht mehr markiert – „" + mediumName$(m) + "“ bleibt bei " + nachGeschlecht$(p, "ihm", "ihr", "der Person"))
+        CASE "wahl"
+            gesGewaehlt = IIF(gesGewaehlt = id, "", id)
+            IF gesNeu THEN gesWahlZu()
+            gesFuellen()
+        CASE "person"
+            IF p = NIL THEN RETURN
+            IF NOT personAn THEN personFeldZeigen(TRUE)
+            personWaehlen(p.id, "gesichter")
+        CASE "abbruch"
+            gesWahlZu()
+            GTK_SET_PROPERTY(gesFlaeche, "has-focus", TRUE)
+    END SELECT
+END SUB
+
+' --- Zeichnen und Maus ---
+
+' Bildpunkte -> Flaeche und zurueck
+FUNCTION gesSchirmX(x AS FLOAT) AS FLOAT
+    RETURN gesOx + x * gesMass
+END FUNCTION
+FUNCTION gesSchirmY(y AS FLOAT) AS FLOAT
+    RETURN gesOy + y * gesMass
+END FUNCTION
+FUNCTION gesBildX(x AS FLOAT) AS FLOAT
+    RETURN CLAMP((x - gesOx) / gesMass, 0.0, gesGroesse[0] * 1.0)
+END FUNCTION
+FUNCTION gesBildY(y AS FLOAT) AS FLOAT
+    RETURN CLAMP((y - gesOy) / gesMass, 0.0, gesGroesse[1] * 1.0)
+END FUNCTION
+
+' Wo das Bild liegt: so gross es passt, kleine Bilder bis zum Vierfachen
+SUB gesEinpassen(bw AS FLOAT, bh AS FLOAT)
+    IF gesGroesse[0] <= 0 OR gesGroesse[1] <= 0 THEN RETURN
+    gesMass = MIN(4.0, MIN((bw - 2 * GES_RAND) / gesGroesse[0], (bh - 2 * GES_RAND) / gesGroesse[1]))
+    IF gesMass <= 0 THEN gesMass = 0.01
+    gesOx = (bw - gesGroesse[0] * gesMass) / 2
+    gesOy = (bh - gesGroesse[1] * gesMass) / 2
+END SUB
+
+SUB gesStrichRahmen(x AS FLOAT, y AS FLOAT, w AS FLOAT, h AS FLOAT, farbe AS STRING)
+    GTK_DRAW_LINE(x, y, x + w, y, farbe, 2, 6)
+    GTK_DRAW_LINE(x + w, y, x + w, y + h, farbe, 2, 6)
+    GTK_DRAW_LINE(x + w, y + h, x, y + h, farbe, 2, 6)
+    GTK_DRAW_LINE(x, y + h, x, y, farbe, 2, 6)
+END SUB
+
+FUNCTION gesMalen(w AS GTKWIDGET) AS BOOLEAN
+    DIM th AS STRING = thema
+    DIM bw AS FLOAT = GTK_GET_WIDTH(w)
+    DIM bh AS FLOAT = GTK_GET_HEIGHT(w)
+    GTK_DRAW_RECT(0, 0, bw, bh, farbe$(th, "tisch"))
+    IF gesPfad = "" OR NOT FILE_EXISTS(gesPfad) OR gesGroesse[0] <= 0 THEN
+        GTK_DRAW_TEXT("Die Datei fehlt oder lässt sich nicht lesen", 0, bh / 2 - 10, farbe$(th, "fehler"), ZEICHEN_SANS + "Italic 14px", bw, "center")
+        RETURN FALSE
+    END IF
+    gesEinpassen(bw, bh)
+    IF NOT gesZeiger THEN
+        GTK_SET_CURSOR(gesFlaeche, "crosshair")
+        gesZeiger = TRUE
+    END IF
+    DIM iw AS FLOAT = gesGroesse[0] * gesMass
+    DIM ih AS FLOAT = gesGroesse[1] * gesMass
+    GTK_DRAW_RECT(gesOx + 2, gesOy + 3, iw, ih, farbe$(th, "schatten"), 4)
+    GTK_DRAW_IMAGE(gesPfad, gesOx, gesOy, iw, ih, 4)
+    DIM schrift AS STRING = ZEICHEN_SANS + "Bold 12px"
+    ' die Schilder mit den Namen: was schon steht, schiebt das naechste hinab
+    DIM schilder AS ARRAY OF FLOAT
+    DIM mk AS Markierung
+    FOR EACH mk IN gesMarken
+        DIM x AS FLOAT = gesSchirmX(mk.links)
+        DIM y AS FLOAT = gesSchirmY(mk.oben)
+        DIM rw AS FLOAT = mk.breite * gesMass
+        DIM rh AS FLOAT = mk.hoehe * gesMass
+        DIM an AS BOOLEAN = mk.person = gesGewaehlt
+        GTK_DRAW_RECT(x, y, rw, rh, "rgba(0,0,0,0.55)", 4, IIF(an, 6, 4))
+        GTK_DRAW_RECT(x, y, rw, rh, IIF(an, farbe$("nacht", "akzent"), "#ffffff"), 4, IIF(an, 3, 2))
+        ' der Name darunter, auf einem dunklen Schild
+        DIM name AS STRING = vollerName$(personVon(b, mk.person))
+        DIM nw AS FLOAT = GTK_DRAW_TEXT_WIDTH(name, schrift) + 14
+        DIM nx AS FLOAT = CLAMP(x + rw / 2 - nw / 2, 2.0, MAX(2.0, bw - nw - 2))
+        DIM ny AS FLOAT = y + rh + 5
+        DIM frei AS BOOLEAN = FALSE
+        WHILE NOT frei
+            frei = TRUE
+            DIM si AS INTEGER
+            FOR si = 0 TO LEN(schilder) - 4 STEP 4
+                IF nx < schilder[si] + schilder[si + 2] + 3 AND schilder[si] < nx + nw + 3 AND ny < schilder[si + 1] + 23 AND schilder[si + 1] < ny + 23 THEN
+                    ny = schilder[si + 1] + 24
+                    frei = FALSE
+                END IF
+            NEXT
+        WEND
+        ny = MIN(ny, bh - 24)
+        ARRAY_PUSH(schilder, nx)
+        ARRAY_PUSH(schilder, ny)
+        ARRAY_PUSH(schilder, nw)
+        ARRAY_PUSH(schilder, 21.0)
+        GTK_DRAW_RECT(nx, ny, nw, 21, IIF(an, farbe$("papier", "akzent"), "rgba(20,34,42,0.85)"), 10)
+        GTK_DRAW_TEXT(name, nx, ny + 3, "#ffffff", schrift, nw, "center")
+    NEXT
+    IF gesZieht OR gesNeu THEN
+        DIM zx AS FLOAT = gesSchirmX(MIN(gesX1, gesX2))
+        DIM zy AS FLOAT = gesSchirmY(MIN(gesY1, gesY2))
+        DIM zw AS FLOAT = ABS(gesX2 - gesX1) * gesMass
+        DIM zh AS FLOAT = ABS(gesY2 - gesY1) * gesMass
+        GTK_DRAW_RECT(zx, zy, zw, zh, "rgba(0,0,0,0.45)", 4, 4)
+        gesStrichRahmen(zx, zy, zw, zh, farbe$("nacht", "akzent"))
+        IF gesNeu THEN
+            DIM fw AS FLOAT = GTK_DRAW_TEXT_WIDTH("Wer ist das?", schrift) + 14
+            GTK_DRAW_RECT(CLAMP(zx + zw / 2 - fw / 2, 2.0, MAX(2.0, bw - fw - 2)), MIN(zy + zh + 5, bh - 24), fw, 21, farbe$("papier", "akzent"), 10)
+            GTK_DRAW_TEXT("Wer ist das?", CLAMP(zx + zw / 2 - fw / 2, 2.0, MAX(2.0, bw - fw - 2)), MIN(zy + zh + 5, bh - 24) + 3, "#ffffff", schrift, fw, "center")
+        END IF
+    END IF
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION gesGedrueckt(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_EVENT_GET_BUTTON() <> 1 OR gesGroesse[0] <= 0 THEN RETURN FALSE
+    GTK_SET_PROPERTY(gesFlaeche, "has-focus", TRUE)
+    gesZieht = TRUE
+    gesX1 = gesBildX(GTK_EVENT_GET_X())
+    gesY1 = gesBildY(GTK_EVENT_GET_Y())
+    gesX2 = gesX1
+    gesY2 = gesY1
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION gesBewegt(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT gesZieht THEN RETURN FALSE
+    gesX2 = gesBildX(GTK_EVENT_GET_X())
+    gesY2 = gesBildY(GTK_EVENT_GET_Y())
+    GTK_REDRAW(gesFlaeche)
+    RETURN TRUE
+END FUNCTION
+
+' Gezogen: wer ist das? Nur geklickt: den Rahmen darunter waehlen
+FUNCTION gesLosgelassen(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT gesZieht THEN RETURN FALSE
+    gesZieht = FALSE
+    gesX2 = gesBildX(GTK_EVENT_GET_X())
+    gesY2 = gesBildY(GTK_EVENT_GET_Y())
+    IF ABS(gesX2 - gesX1) >= AUSSCHNITT_MINDESTENS AND ABS(gesY2 - gesY1) >= AUSSCHNITT_MINDESTENS AND ABS(gesX2 - gesX1) * gesMass >= 6 THEN
+        gesGewaehlt = ""
+        gesFuellen()
+        gesWahlOeffnen()
+        RETURN TRUE
+    END IF
+    ' der kleinste Rahmen, in dem der Klick liegt
+    DIM treffer AS STRING = ""
+    DIM flaeche0 AS FLOAT = -1
+    DIM mk AS Markierung
+    FOR EACH mk IN gesMarken
+        IF gesX2 >= mk.links AND gesX2 <= mk.links + mk.breite AND gesY2 >= mk.oben AND gesY2 <= mk.oben + mk.hoehe THEN
+            IF flaeche0 < 0 OR mk.breite * mk.hoehe < flaeche0 THEN
+                treffer = mk.person
+                flaeche0 = mk.breite * mk.hoehe
+            END IF
+        END IF
+    NEXT
+    planen("ges:wahl:" + IIF(treffer = "", gesGewaehlt, treffer))
+    IF treffer = "" AND gesGewaehlt = "" THEN planen("ges:abbruch")
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION gesTaste(w AS GTKWIDGET) AS BOOLEAN
+    SELECT CASE GTK_EVENT_GET_KEY$()
+        CASE "Delete", "BackSpace"
+            IF gesGewaehlt = "" THEN RETURN FALSE
+            planen("ges:weg:" + gesGewaehlt)
+        CASE "Escape"
+            IF gesNeu THEN
+                planen("ges:abbruch")
+            ELSE
+                mitteZeigen("baum")
+            END IF
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION
+
+GTK_CONNECT(gesFlaeche, "draw", gesMalen)
+GTK_CONNECT(gesFlaeche, "button-press-event", gesGedrueckt)
+GTK_CONNECT(gesFlaeche, "button-release-event", gesLosgelassen)
+GTK_CONNECT(gesFlaeche, "motion-notify-event", gesBewegt)
+GTK_CONNECT(gesFlaeche, "key-press-event", gesTaste)
+
+FUNCTION gesSucheGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT setzend THEN gesWahlFuellen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(gesSuche, "changed", gesSucheGeaendert)
+
+' Eingabe nimmt den ersten Treffer, Esc verwirft den Rahmen
+FUNCTION gesSucheBestaetigt(w AS GTKWIDGET) AS BOOLEAN
+    IF LEN(gesWahlIds) > 0 THEN planen("ges:mit:" + gesWahlIds[0])
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(gesSuche, "activate", gesSucheBestaetigt)
+
+FUNCTION gesSucheTaste(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_EVENT_GET_KEY$() = "Escape" THEN
+        planen("ges:abbruch")
+        RETURN TRUE
+    END IF
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(gesSuche, "key-press-event", gesSucheTaste)
+
+FUNCTION gesWahlAktiviert(w AS GTKWIDGET) AS BOOLEAN
+    DIM i AS INTEGER = GTK_GET_SELECTED(gesWahlListe)
+    IF i >= 0 AND i < LEN(gesWahlIds) THEN planen("ges:mit:" + gesWahlIds[i])
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(gesWahlListe, "row-activated", gesWahlAktiviert)
+
+' --- Fuer die Kacheln der Karte ---
+
+' Wie gross ein Bild ist, einmal gelesen
+FUNCTION gesGroesseVon(pf AS STRING) AS ARRAY OF INTEGER
+    IF NOT MAPHAS(gesGroessen, pf) THEN
+        DIM g AS ARRAY OF INTEGER = bildGroesse(pf)
+        gesGroessen[pf] = STR$(g[0]) + " " + STR$(g[1])
+    END IF
+    DIM t AS ARRAY OF STRING = SPLIT$(gesGroessen[pf], " ")
+    RETURN [INT(VAL(t[0])), INT(VAL(t[1]))]
+END FUNCTION
+
+' Auf der Kachel (bw x bh, das Bild fuellt sie und ist mittig beschnitten):
+' wo die Person darauf ist, ein feiner Rahmen
+SUB gesKachelRahmen(v AS Verweis, pf AS STRING, bw AS FLOAT, bh AS FLOAT)
+    IF v = NIL THEN RETURN
+    IF v.breite <= 0 THEN RETURN
+    DIM g AS ARRAY OF INTEGER = gesGroesseVon(pf)
+    IF g[0] <= 0 OR g[1] <= 0 THEN RETURN
+    DIM s AS FLOAT = MAX(bw / g[0], bh / g[1])
+    DIM dx AS FLOAT = (bw - g[0] * s) / 2
+    DIM dy AS FLOAT = (bh - g[1] * s) / 2
+    DIM x1 AS FLOAT = CLAMP(dx + v.links * s, 1.0, bw - 1)
+    DIM y1 AS FLOAT = CLAMP(dy + v.oben * s, 1.0, bh - 1)
+    DIM x2 AS FLOAT = CLAMP(dx + (v.links + v.breite) * s, 1.0, bw - 1)
+    DIM y2 AS FLOAT = CLAMP(dy + (v.oben + v.hoehe) * s, 1.0, bh - 1)
+    IF x2 - x1 < 3 OR y2 - y1 < 3 THEN RETURN
+    GTK_DRAW_RECT(x1, y1, x2 - x1, y2 - y1, "rgba(0,0,0,0.5)", 3, 3)
+    GTK_DRAW_RECT(x1, y1, x2 - x1, y2 - y1, "#ffffff", 3, 1.5)
+END SUB

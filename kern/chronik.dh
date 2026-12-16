@@ -666,7 +666,7 @@ SUB bilderErzaehlen(b AS Stammbaum, r AS Bericht, w AS BerichtWahl, besitzer AS 
             reihe.einzug = 1
         END IF
         ARRAY_PUSH(reihe.bilder, medienPfad$(m, w.ordner))
-        ARRAY_PUSH(reihe.zeilen, mediumName$(m))
+        ARRAY_PUSH(reihe.zeilen, bildUnterschrift$(b, m))
     NEXT
 END SUB
 

@@ -41,6 +41,7 @@ IMPORT "kern/dubletten.dh"
 IMPORT "kern/lebende.dh"
 IMPORT "kern/quellen.dh"
 IMPORT "kern/medien.dh"
+IMPORT "kern/gesichter.dh"
 IMPORT "kern/orte.dh"
 IMPORT "kern/karte.dh"
 IMPORT "kern/gedcom.dh"
@@ -88,6 +89,7 @@ WEND
 DIM datenOrdner AS STRING = ENV_GET$("AHNENGLUT_DATEN", "")
 IF datenOrdner = "" THEN datenOrdner = DIR_USER_DATA$(PROGRAMM)
 IF NOT DIR_EXISTS(datenOrdner) THEN DIR_CREATE(datenOrdner)
+ausschnittAblage = datenOrdner + "/gesichter"     ' die ausgeschnittenen Gesichter (kern/gesichter.dh)
 DIM entwurfDatei AS STRING = datenOrdner + "/entwurf.ged"
 DIM ruheMs AS INTEGER = INT(VAL(ENV_GET$("AHNENGLUT_RUHE_MS", "1500")))
 CONST TIPP_PAUSE = 700                       ' so lange Tippen ruht, endet ein Schritt fuers Rueckgaengig
@@ -130,7 +132,7 @@ DIM zuletztGeaendert AS INTEGER = 0
 DIM gesichertUm AS STRING = ""
 DIM fokusId AS STRING = ""          ' um wen der Baum steht
 DIM wahlId AS STRING = ""           ' wessen Karte rechts steht
-DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "karte", "pruefen", "dubletten", "hilfen", "forschung", "statistik", "gedenktage"
+DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "karte", "pruefen", "dubletten", "hilfen", "forschung", "statistik", "gedenktage", "gesichter"
 ' Wie Lebende beim Weitergeben stehen: "daten", "namen" oder "aus" (kern/lebende.dh)
 DIM schutzArt AS STRING = einstText$("weitergeben.lebende", "daten")
 IF ARRAY_INDEXOF(SCHUTZ_ARTEN, schutzArt) < 0 THEN schutzArt = "daten"
@@ -179,6 +181,7 @@ IMPORT "ansicht/dubletten.dh"
 IMPORT "ansicht/forschung.dh"
 IMPORT "ansicht/statistik.dh"
 IMPORT "ansicht/gedenktage.dh"
+IMPORT "ansicht/gesichter.dh"
 IMPORT "ansicht/poster.dh"
 IMPORT "ansicht/drucken.dh"
 IMPORT "ansicht/probe.dh"
@@ -237,6 +240,7 @@ SUB nachAenderung()
     forschNachziehen()
     statNachziehen()
     gedNachziehen()
+    gesNachziehen()
     IF NOT sichernGeplant THEN
         sichernGeplant = TRUE
         GTK_TIMEOUT(ruheMs, sichernWennRuhig)
@@ -377,6 +381,7 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     forschNachziehen()
     statNachziehen()
     gedNachziehen()
+    gesNachziehen()
     titelAktualisieren()
     IF pfad <> "" THEN
         einstSetzen("datei.zuletzt", pfad)
