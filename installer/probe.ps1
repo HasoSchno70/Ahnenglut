@@ -1,7 +1,7 @@
 # Prueft einen fertigen Installer: still in einen eigenen Ordner installieren,
 # das Programm ohne fremdes GTK im Suchweg starten, alles wieder entfernen.
 #
-#     installer/probe.ps1 -Setup installer\output\Ahnenglut-Setup-0.1.exe
+#     installer/probe.ps1 -Setup installer\output\Ahnenglut-Setup-1.0.exe
 #
 # -OpenGL ORDNER: ein Rechner ohne OpenGL (der Laeufer von GitHub) leiht sich
 # fuer die Selbstprobe opengl32.dll von Mesa (MSYS2, Paket mingw-w64-ucrt-x86_64-mesa)
