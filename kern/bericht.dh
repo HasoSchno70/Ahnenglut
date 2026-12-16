@@ -29,6 +29,7 @@ CLASS BerichtWahl
     DIM register AS BOOLEAN         ' ein Namensverzeichnis am Ende
     DIM zeitgeschehen AS BOOLEAN    ' in der Chronik: was in die Lebenszeit einer Generation fiel
     DIM jahr AS INTEGER             ' das Jahr heute: wer vermutlich noch lebt, steht in der Gegenwart
+    DIM kalenderJahr AS INTEGER     ' bei den Gedenktagen: fuer welches Jahr (0 = dieses)
     DIM ordner AS STRING            ' der Ordner des Stammbaums (fuer die Bilder)
     DIM stand AS STRING             ' "15. Dezember 2026" -- steht unten auf jeder Seite
     SUB Init(a AS STRING, p AS STRING)
@@ -213,6 +214,7 @@ END FUNCTION
 
 FUNCTION berichtBauen(b AS Stammbaum, w AS BerichtWahl) AS Bericht
     IF w.art = "forschung" THEN RETURN forschungBericht(b, w)
+    IF w.art = "gedenktage" THEN RETURN gedenkBericht(b, w)
     DIM p AS Person = personVon(b, w.person)
     IF p = NIL THEN THROW "Für einen Bericht braucht es eine Person"
     SELECT CASE w.art

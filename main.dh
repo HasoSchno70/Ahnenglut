@@ -56,6 +56,7 @@ IMPORT "kern/baumlage.dh"
 IMPORT "kern/zeitleiste.dh"
 IMPORT "kern/chronik.dh"
 IMPORT "kern/word.dh"
+IMPORT "kern/gedenktage.dh"
 IMPORT "kern/website.dh"
 IMPORT "kern/sicherung.dh"
 IMPORT "ansicht/stil.dh"
@@ -127,7 +128,7 @@ DIM zuletztGeaendert AS INTEGER = 0
 DIM gesichertUm AS STRING = ""
 DIM fokusId AS STRING = ""          ' um wen der Baum steht
 DIM wahlId AS STRING = ""           ' wessen Karte rechts steht
-DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "karte", "pruefen", "dubletten", "hilfen", "forschung", "statistik"
+DIM mitte AS STRING = "baum"        ' was in der Mitte steht: "baum", "quellen", "orte", "karte", "pruefen", "dubletten", "hilfen", "forschung", "statistik", "gedenktage"
 ' Wie Lebende beim Weitergeben stehen: "daten", "namen" oder "aus" (kern/lebende.dh)
 DIM schutzArt AS STRING = einstText$("weitergeben.lebende", "daten")
 IF ARRAY_INDEXOF(SCHUTZ_ARTEN, schutzArt) < 0 THEN schutzArt = "daten"
@@ -175,6 +176,7 @@ IMPORT "ansicht/hilfen.dh"
 IMPORT "ansicht/dubletten.dh"
 IMPORT "ansicht/forschung.dh"
 IMPORT "ansicht/statistik.dh"
+IMPORT "ansicht/gedenktage.dh"
 IMPORT "ansicht/poster.dh"
 IMPORT "ansicht/drucken.dh"
 IMPORT "ansicht/probe.dh"
@@ -232,6 +234,7 @@ SUB nachAenderung()
     dubNachziehen()
     forschNachziehen()
     statNachziehen()
+    gedNachziehen()
     IF NOT sichernGeplant THEN
         sichernGeplant = TRUE
         GTK_TIMEOUT(ruheMs, sichernWennRuhig)
@@ -370,6 +373,7 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     dubNachziehen()
     forschNachziehen()
     statNachziehen()
+    gedNachziehen()
     titelAktualisieren()
     IF pfad <> "" THEN
         einstSetzen("datei.zuletzt", pfad)
@@ -722,7 +726,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 GTK_REDRAW(flaeche)
                 melden(IIF(bilderImBaum, "Bilder im Baum", "Der Baum ohne Bilder"))
             END IF
-        CASE "quellen", "orte", "karte", "pruefen", "hilfen", "dubletten", "forschung", "statistik"
+        CASE "quellen", "orte", "karte", "pruefen", "hilfen", "dubletten", "forschung", "statistik", "gedenktage"
             mitteZeigen(tag)
         CASE "suchen"
             IF NOT listeAn THEN listeZeigen(TRUE)

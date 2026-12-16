@@ -1057,6 +1057,8 @@ SUB karteTun(auftrag AS STRING)
             forschTun(auftrag)
         CASE "statname", "statort", "statperson"
             statTun(auftrag)
+        CASE "gedperson", "gedics", "geddruck"
+            gedTun(auftrag)
         CASE "netz"
             netzSuchen(t[1])
         CASE "ortstelle"

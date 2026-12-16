@@ -33,6 +33,7 @@ IMPORT "../../../kern/baumlage.dh"
 IMPORT "../../../kern/zeitleiste.dh"
 IMPORT "../../../kern/chronik.dh"
 IMPORT "../../../kern/word.dh"
+IMPORT "../../../kern/gedenktage.dh"
 IMPORT "../../../kern/website.dh"
 IMPORT "../../../kern/sicherung.dh"
 

@@ -1,0 +1,245 @@
+' Ahnenglut -- Gedenktage (in der Mitte statt des Baums, Strg+G)
+'
+' Wer heute Geburtstag hat oder haette, wessen Hochzeit sich jaehrt, wer an
+' diesem Tag starb; darunter die naechsten vier Wochen und ein ganzer Monat
+' eines Jahres. Runde Jahrestage stehen hervorgehoben. Ein Klick auf einen
+' Namen waehlt die Person. Dazu die Kalenderdatei (.ics) und der Kalender
+' zum Drucken. Gerechnet wird in kern/gedenktage.dh.
+'
+' "Heute" ist zeitHeute() -- in der Probe ein fester Tag.
+
+CONST GEDENK_VORAUS = 28                ' so viele Tage nach heute
+DIM gedenkMonat AS INTEGER = 0         ' der gezeigte Monat; 0 = noch der von heute
+DIM gedenkJahr AS INTEGER = 0
+DIM gedHeute AS ARRAY OF Gedenktag     ' was in der Ansicht steht (auch fuer die Probe)
+DIM gedBald AS ARRAY OF Gedenktag
+DIM gedImMonat AS ARRAY OF Gedenktag
+DIM gedGeplant AS BOOLEAN = FALSE
+
+FUNCTION gedZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
+    mitteZeigen("baum")
+    RETURN FALSE
+END FUNCTION
+
+DIM gedSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(gedSeite, "seite")
+GTK_SET_PROPERTY(gedSeite, "no-show-all", TRUE)
+GTK_ADD(mitteBox, gedSeite, expand: TRUE)
+DIM gedKopf AS GTKWIDGET = feldKopf("Gedenktage", gedSeite, "gedenktage", gedZuGeklickt)
+DIM gedRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(gedRoll, "hscrollbar-policy", "never")
+DIM gedBlatt AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD_CLASS(gedBlatt, "innen")
+GTK_ADD_CLASS(gedBlatt, "blatt")
+GTK_ADD(gedRoll, gedBlatt)
+GTK_ADD(gedSeite, gedRoll, expand: TRUE)
+
+DIM gedSumme AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(gedSumme, "personname")
+GTK_SET_PROPERTY(gedSumme, "xalign", 0.0)
+GTK_ADD(gedBlatt, gedSumme)
+DIM gedUnter AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(gedUnter, "leise")
+GTK_SET_PROPERTY(gedUnter, "xalign", 0.0)
+GTK_SET_PROPERTY(gedUnter, "wrap", TRUE)
+GTK_ADD(gedBlatt, gedUnter)
+DIM gedKnoepfe AS GTKWIDGET = GTK_BOX(FALSE, 6)
+GTK_SET_PROPERTY(gedKnoepfe, "margin-top", 4)
+DIM kGedIcs AS GTKWIDGET = auftragKnopf("Als Kalender sichern …", "x-office-calendar-symbolic", "gedics", "Eine Kalenderdatei (.ics) für Outlook, Thunderbird, Google- oder Apple-Kalender: jeder Gedenktag als Termin, der sich jedes Jahr wiederholt – Lebende so geschützt wie beim Weitergeben", "")
+DIM kGedDruck AS GTKWIDGET = auftragKnopf("Drucken …", "document-print-symbolic", "geddruck", "Das gewählte Jahr als Kalender zum Drucken, Monat für Monat", "")
+GTK_ADD(gedKnoepfe, kGedIcs)
+GTK_ADD(gedKnoepfe, kGedDruck)
+GTK_ADD(gedBlatt, gedKnoepfe)
+DIM gedHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(gedBlatt, gedHalter)
+DIM gedInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_ADD(gedHalter, gedInnen)
+
+' der Monat eines Jahres
+DIM gedMonatZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+GTK_SET_PROPERTY(gedMonatZeile, "margin-top", 10)
+DIM gedMonatTitel AS GTKWIDGET = zwischentitel("Im Monat")
+GTK_SET_PROPERTY(gedMonatTitel, "margin-top", 0)
+GTK_SET_PROPERTY(gedMonatTitel, "valign", "center")
+GTK_ADD(gedMonatZeile, gedMonatTitel)
+DIM dGedMonat AS GTKWIDGET = GTK_DROPDOWN(DE_MONATE)
+GTK_ADD(gedMonatZeile, dGedMonat)
+DIM sGedJahr AS GTKWIDGET = GTK_SPINBUTTON(1500, 2300, 1)
+GTK_SET_PROPERTY(sGedJahr, "tooltip-text", "Das Jahr: wie lange es dann her ist; auch für den Kalender zum Drucken")
+GTK_ADD(gedMonatZeile, sGedJahr)
+GTK_ADD(gedBlatt, gedMonatZeile)
+DIM gedMonatInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
+DIM gedMonatHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(gedMonatHalter, gedMonatInnen)
+GTK_ADD(gedBlatt, gedMonatHalter)
+
+' --- Bausteine ---
+
+' "4. Juni" -- und wie weit es weg ist
+FUNCTION gedWann$(g AS Gedenktag, heute AS INTEGER, mitMonat AS BOOLEAN) AS STRING
+    DIM d AS ARRAY OF INTEGER = ausTagGregor(g.tag)
+    DIM s AS STRING = LEFT$(WOCHENTAGE[wochentag(g.tag)], 2) + " " + STR$(d[0]) + "." + IIF(mitMonat, " " + DE_MONATE[d[1] - 1], "")
+    DIM n AS INTEGER = g.tag - heute
+    IF mitMonat AND n = 1 THEN s = s + " · morgen"
+    IF mitMonat AND n > 1 THEN s = s + " · in " + STR$(n) + " Tagen"
+    RETURN s
+END FUNCTION
+
+' Eine Zeile: wann, wer (ein Knopf), was
+FUNCTION gedZeile(g AS Gedenktag, wann AS STRING) AS GTKWIDGET
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 8)
+    GTK_ADD_CLASS(z, "gedenkzeile")
+    IF gedenkRund(g) THEN GTK_ADD_CLASS(z, "rund")
+    IF wann <> "" THEN
+        DIM l AS GTKWIDGET = GTK_LABEL(wann)
+        GTK_ADD_CLASS(l, "leise")
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "width-request", 150)
+        GTK_ADD(z, l)
+    END IF
+    DIM p AS Person = personVon(b, g.person)
+    DIM k AS GTKWIDGET = auftragKnopf(gedenkZeichen$(g) + " " + gedenkWer$(b, g), "", "gedperson:" + g.person, "Die Person zeigen", "verwandter")
+    IF p <> NIL THEN GTK_ADD_CLASS(k, "g_" + p.geschlecht)
+    GTK_SET_PROPERTY(k, "xalign", 0.0)
+    GTK_ADD(z, k)
+    DIM w AS GTKWIDGET = GTK_LABEL(gedenkWas$(b, g, ausTagGregor(zeitHeute())[2]))
+    GTK_ADD_CLASS(w, IIF(gedenkRund(g), "gedenkrund", "leise"))
+    GTK_SET_PROPERTY(w, "xalign", 0.0)
+    GTK_ADD(z, w)
+    RETURN z
+END FUNCTION
+
+FUNCTION gedLabel(text AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_ADD_CLASS(l, "leise")
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    RETURN l
+END FUNCTION
+
+' --- Fuellen ---
+
+SUB gedFuellen()
+    DIM heute AS INTEGER = zeitHeute()
+    DIM hd AS ARRAY OF INTEGER = ausTagGregor(heute)
+    IF gedenkMonat = 0 THEN
+        gedenkMonat = hd[1]
+        gedenkJahr = hd[2]
+        DIM vorher AS BOOLEAN = setzend
+        setzend = TRUE
+        GTK_SET_SELECTED(dGedMonat, gedenkMonat - 1)
+        GTK_SET_VALUE(sGedJahr, gedenkJahr)
+        setzend = vorher
+    END IF
+    GTK_SET_TEXT(gedSumme, "Heute ist " + WOCHENTAGE[wochentag(heute)] + ", der " + STR$(hd[0]) + ". " + DE_MONATE[hd[1] - 1] + " " + STR$(hd[2]))
+    gedHeute = gedenktageZwischen(b, heute, heute)
+    gedBald = gedenktageZwischen(b, heute + 1, heute + GEDENK_VORAUS)
+    DIM imJahr AS INTEGER = LEN(gedenkQuellen(b))
+    GTK_SET_TEXT(gedUnter, IIF(imJahr = 0, "Noch kein Tag, der sich jährt: dafür braucht es Geburt, Hochzeit oder Tod auf den Tag genau.", anzahlWort$(imJahr, "Gedenktag", "Gedenktage") + " im Jahr – Geburt (sonst Taufe), Hochzeit und Tod, wo der Tag genau bekannt ist. Runde Jahrestage sind hervorgehoben."))
+    GTK_SET_PROPERTY(kGedIcs, "sensitive", imJahr > 0)
+
+    GTK_FREE(gedInnen)
+    gedInnen = GTK_BOX(TRUE, 2)
+    GTK_ADD(gedHalter, gedInnen)
+    GTK_ADD(gedInnen, zwischentitel("Heute"))
+    IF LEN(gedHeute) = 0 THEN GTK_ADD(gedInnen, gedLabel("Heute jährt sich nichts."))
+    DIM g AS Gedenktag
+    FOR EACH g IN gedHeute
+        GTK_ADD(gedInnen, gedZeile(g, ""))
+    NEXT
+    GTK_ADD(gedInnen, zwischentitel("Die nächsten vier Wochen"))
+    IF LEN(gedBald) = 0 THEN GTK_ADD(gedInnen, gedLabel("Nichts in den nächsten " + STR$(GEDENK_VORAUS) + " Tagen."))
+    FOR EACH g IN gedBald
+        GTK_ADD(gedInnen, gedZeile(g, gedWann$(g, heute, TRUE)))
+    NEXT
+    GTK_SHOW(gedInnen)
+    gedMonatFuellen()
+END SUB
+
+SUB gedMonatFuellen()
+    DIM heute AS INTEGER = zeitHeute()
+    gedImMonat = gedenktageZwischen(b, tagGregor(1, gedenkMonat, gedenkJahr), tagGregor(tageImMonat(gedenkMonat, gedenkJahr), gedenkMonat, gedenkJahr))
+    GTK_FREE(gedMonatInnen)
+    gedMonatInnen = GTK_BOX(TRUE, 2)
+    GTK_ADD(gedMonatHalter, gedMonatInnen)
+    IF LEN(gedImMonat) = 0 THEN GTK_ADD(gedMonatInnen, gedLabel("Im " + DE_MONATE[gedenkMonat - 1] + " jährt sich nichts."))
+    DIM g AS Gedenktag
+    FOR EACH g IN gedImMonat
+        GTK_ADD(gedMonatInnen, gedZeile(g, gedWann$(g, heute, FALSE)))
+    NEXT
+    GTK_SHOW(gedMonatInnen)
+END SUB
+
+FUNCTION gedMonatGewaehlt(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    gedenkMonat = GTK_GET_SELECTED(dGedMonat) + 1
+    gedenkJahr = INT(GTK_GET_VALUE(sGedJahr))
+    gedMonatFuellen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(dGedMonat, "changed", gedMonatGewaehlt)
+GTK_CONNECT(sGedJahr, "value-changed", gedMonatGewaehlt)
+
+FUNCTION gedJetzt() AS BOOLEAN
+    gedGeplant = FALSE
+    IF NOT beendet AND mitte = "gedenktage" THEN gedFuellen()
+    RETURN FALSE
+END FUNCTION
+
+' Nach einer Aenderung: etwas spaeter neu rechnen
+SUB gedNachziehen()
+    IF mitte <> "gedenktage" OR gedGeplant THEN RETURN
+    gedGeplant = TRUE
+    GTK_TIMEOUT(250, gedJetzt)
+END SUB
+
+' --- Die Kalenderdatei ---
+
+' "Gedenktage Familie Brenner": nach dem Namen der Stammperson
+FUNCTION gedKalenderTitel$() AS STRING
+    DIM p AS Person = personVon(b, b.stammperson)
+    IF p = NIL THEN p = personVon(b, wahlId)
+    IF p = NIL THEN RETURN "Gedenktage"
+    DIM n AS STRING = IIF(p.geboren <> "", p.geboren, p.nachname)
+    RETURN IIF(n = "", "Gedenktage", "Gedenktage Familie " + n)
+END FUNCTION
+
+FUNCTION gedKalenderName$() AS STRING
+    RETURN REGEX_REPLACE(gedKalenderTitel$(), "[\\/:*?""<>|]", "") + ".ics"
+END FUNCTION
+
+SUB gedKalenderFragen()
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Gedenktage als Kalender sichern · " + schutzText$(), gedKalenderName$(), "Kalender|*.ics", IIF(pfad = "", "", PATH_DIR(pfad)))
+    IF ziel = "" THEN RETURN
+    IF LOWER$(RIGHT$(ziel, 4)) <> ".ics" THEN ziel = ziel + ".ics"
+    gedKalenderNach(ziel)
+END SUB
+
+' Die Kalenderdatei schreiben; Lebende geschuetzt wie beim Weitergeben
+FUNCTION gedKalenderNach(ziel AS STRING) AS BOOLEAN
+    TRY
+        DIM wb AS Stammbaum = weitergabeBaum()
+        sicherSchreiben(ziel, gedenkKalender$(wb, gedKalenderTitel$(), zeitHeute()))
+        melden("Gesichert: " + BASENAME(ziel) + " – " + anzahlWort$(LEN(gedenkQuellen(wb)), "Termin", "Termine") + ", jedes Jahr wieder · " + schutzText$())
+        RETURN TRUE
+    CATCH e
+        melden("Der Kalender lässt sich nicht sichern: " + e)
+    END TRY
+    RETURN FALSE
+END FUNCTION
+
+' --- Bedienen ---
+
+SUB gedTun(auftrag AS STRING)
+    DIM t AS ARRAY OF STRING = SPLIT$(auftrag, ":")
+    SELECT CASE t[0]
+        CASE "gedperson"
+            IF NOT personAn THEN personFeldZeigen(TRUE)
+            personWaehlen(t[1], "gedenktage")
+        CASE "gedics"
+            gedKalenderFragen()
+        CASE "geddruck"
+            druckJahr = IIF(gedenkJahr > 0, gedenkJahr, jetztJahr())
+            druckZeigen("gedenktage")
+    END SELECT
+END SUB

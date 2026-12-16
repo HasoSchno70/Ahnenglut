@@ -8,6 +8,7 @@
 DIM probeSchritt AS INTEGER = 0
 DIM probeNeu AS STRING = ""
 DIM probeDruckNr AS INTEGER = 0
+DIM probeMerk AS STRING = ""
 DIM probeWalter AS STRING = ""
 DIM probeGeladen AS STRING = ""             ' der Stammbaum, wie er geladen wurde (fuers Rueckgaengig)
 
@@ -915,6 +916,46 @@ FUNCTION probeWeiter() AS BOOLEAN
             druckNeu()
             pz("Ahnenliste: Zeitgeschehen zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dZeit, "visible")))
             mitteZeigen("baum")
+        CASE 65
+            ' Gedenktage: am 4. Juni 2026 hat Lena Geburtstag
+            pruefHeute = tagGregor(4, 6, 2026)
+            gedenkMonat = 0
+            beiSignal("gedenktage", "activate")
+            pz("gedenktage: " + mitte + ", Knopf " + STR$(GTK_GET_CHECKED(kGedenk)) + " | " + GTK_GET_TEXT$(gedSumme) + " | " + GTK_GET_TEXT$(gedUnter))
+            pz("heute: " + probeGedenk$(gedHeute))
+            pz("bald: " + probeGedenk$(gedBald) + " | " + gedWann$(gedBald[0], zeitHeute(), TRUE))
+            pz("im Monat " + DE_MONATE[GTK_GET_SELECTED(dGedMonat)] + " " + STR$(INT(GTK_GET_VALUE(sGedJahr))) + ": " + probeGedenk$(gedImMonat))
+            ' Juli 2029: Walter waere 100 geworden
+            GTK_SET_SELECTED(dGedMonat, 6)
+            GTK_SET_VALUE(sGedJahr, 2029)
+            pz("Juli 2029: " + probeGedenk$(gedImMonat))
+        CASE 66
+            GTK_SNAPSHOT(fenster, datenOrdner + "/gedenktage.png")
+            ' ein Name waehlt die Person
+            karteTun("gedperson:" + gedHeute[0].person)
+            pz("Person: " + vollerName$(gewaehlte()) + " | " + mitte)
+            ' der Kalender: Lebende geschuetzt wie beim Weitergeben
+            pz("Kalender: " + STR$(gedKalenderNach(datenOrdner + "/gedenktage.ics")) + " | " + GTK_GET_TEXT$(statusLinks))
+            DIM ics AS STRING = READALL(datenOrdner + "/gedenktage.ics")
+            pz("in der Datei: " + STR$(LEN(SPLIT$(ics, "BEGIN:VEVENT")) - 1) + " Termine, Walter " + STR$(INSTR(ics, "Walter Brenner") >= 0) + ", Lena " + STR$(INSTR(ics, "Lena") >= 0))
+            ' Felix hat jetzt auch heute Geburtstag: die Gedenktage ziehen nach
+            personWaehlen(werHeisst$("Felix Wagner"), "liste")
+            probeMerk = GTK_GET_TEXT$(eDatum[0])
+            GTK_SET_TEXT(eDatum[0], "4.6.1986")
+        CASE 67
+            pz("nachgezogen: " + probeGedenk$(gedHeute))
+            GTK_SET_TEXT(eDatum[0], probeMerk)
+            ' gedruckt: das Jahr 2029 aus der Ansicht, Monat fuer Monat
+            karteTun("geddruck")
+            pz("drucken: " + mitte + " | " + druckArt + " | " + GTK_GET_TEXT$(dFuer) + " | " + GTK_GET_TEXT$(dStand) + " | " + druckDateiName$())
+            pz("zu sehen: Jahr " + STR$(GTK_GET_PROPERTY_BOOL(dJahrZeile, "visible")) + " " + STR$(INT(GTK_GET_VALUE(dJahr))) + ", Generationen " + STR$(GTK_GET_PROPERTY_BOOL(dGenZeile, "visible")) + ", Schutz " + STR$(GTK_GET_PROPERTY_BOOL(dSchutz, "visible")) + ", Hinweis Person " + STR$(GTK_GET_PROPERTY_BOOL(dFuerHinweis, "visible")))
+            pz("im Bericht: Juli " + STR$(berichtNennt(druckBericht, "Juli")) + ", Walter " + STR$(berichtNennt(druckBericht, "Walter Brenner")))
+            druckJahr = 0
+            pruefHeute = tagGregor(15, 12, 2026)
+            GTK_SET_SELECTED(dArt, 0)
+            druckNeu()
+            pz("Ahnenliste: Jahr zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dJahrZeile, "visible")) + " | Knopf Gedenktage " + STR$(GTK_GET_CHECKED(kGedenk)))
+            mitteZeigen("baum")
         CASE ELSE
             pz("ende")
             beenden()
@@ -922,6 +963,18 @@ FUNCTION probeWeiter() AS BOOLEAN
     END SELECT
     GTK_TIMEOUT(250, probeWeiter)
     RETURN FALSE
+END FUNCTION
+
+'' Gedenktage, kurz: "* Lena Brenner wird 38 (rund)"
+FUNCTION probeGedenk$(liste AS ARRAY OF Gedenktag) AS STRING
+    DIM teile AS ARRAY OF STRING
+    DIM g AS Gedenktag
+    FOR EACH g IN liste
+        DIM d AS ARRAY OF INTEGER = ausTagGregor(g.tag)
+        ARRAY_PUSH(teile, STR$(d[0]) + "." + STR$(d[1]) + ". " + gedenkZeichen$(g) + " " + gedenkWer$(b, g) + " " + gedenkWas$(b, g, jetztJahr()) + IIF(gedenkRund(g), " (rund)", ""))
+    NEXT
+    IF LEN(teile) = 0 THEN RETURN "-"
+    RETURN JOIN$(teile, " | ")
 END FUNCTION
 
 ' Die Nadeln der Karte, kurz

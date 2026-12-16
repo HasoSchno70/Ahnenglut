@@ -15,11 +15,12 @@ CONST DRUCK_VORSCHAU_PX = 1100      ' so breit wird jede Seite gerechnet
 CONST DRUCK_RAND = 24               ' um die Seiten herum
 CONST DRUCK_LUECKE = 20             ' zwischen zwei Seiten
 CONST DRUCK_HOECHSTENS = 760        ' so breit wird eine Seite hoechstens gezeigt
-DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person", "chronik", "nachchronik", "forschung", "poster"]
+DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person", "chronik", "nachchronik", "forschung", "gedenktage", "poster"]
 
 DIM druckArt AS STRING = einstText$("drucken.art", "ahnen")
 IF ARRAY_INDEXOF(DRUCK_ARTEN, druckArt) < 0 THEN druckArt = "ahnen"
 DIM druckGen AS INTEGER = CLAMP(einstZahl("drucken.generationen", 5), 1, 12)
+DIM druckJahr AS INTEGER = 0         ' fuer die Gedenktage; 0 = dieses Jahr
 DIM druckSatz AS Satz = NIL          ' der gesetzte Bericht
 DIM druckBericht AS Bericht = NIL
 DIM druckBilder AS ARRAY OF STRING   ' die Seiten der Vorschau
@@ -59,8 +60,8 @@ GTK_ADD(dLinksRoll, dLinks)
 GTK_ADD(druckInnen, dLinksRoll)
 
 GTK_ADD(dLinks, zwischentitel("Bericht"))
-DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt", "Chronik der Vorfahren", "Chronik der Nachfahren", "Forschungsliste", "Poster vom Baum"])
-GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person · Chronik: die Familie erzählt, Generation für Generation, in ganzen Sätzen · Forschungsliste: was noch zu suchen ist, nach dem Ort · Poster: der Baum oder Fächer, wie er auf dem Tisch steht, auf A4 bis A0")
+DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt", "Chronik der Vorfahren", "Chronik der Nachfahren", "Forschungsliste", "Gedenktage im Jahr", "Poster vom Baum"])
+GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person · Chronik: die Familie erzählt, Generation für Generation, in ganzen Sätzen · Forschungsliste: was noch zu suchen ist, nach dem Ort · Gedenktage: Geburts-, Hochzeits- und Todestage eines Jahres, Monat für Monat · Poster: der Baum oder Fächer, wie er auf dem Tisch steht, auf A4 bis A0")
 GTK_ADD(dLinks, dArt)
 DIM dFuer AS GTKWIDGET = GTK_LABEL("")
 GTK_SET_PROPERTY(dFuer, "xalign", 0.0)
@@ -81,6 +82,14 @@ GTK_SET_VALUE(dGen, druckGen)
 GTK_SET_PROPERTY(dGen, "tooltip-text", "Wie viele Generationen, die Person selbst mitgezählt")
 GTK_ADD(dGenZeile, dGen)
 GTK_ADD(dLinks, dGenZeile)
+DIM dJahrZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+DIM dJahrL AS GTKWIDGET = GTK_LABEL("Jahr")
+GTK_SET_PROPERTY(dJahrL, "xalign", 0.0)
+GTK_ADD(dJahrZeile, dJahrL, expand: TRUE)
+DIM dJahr AS GTKWIDGET = GTK_SPINBUTTON(1500, 2300, 1)
+GTK_SET_PROPERTY(dJahr, "tooltip-text", "Für welches Jahr: wie lange es dann her ist")
+GTK_ADD(dJahrZeile, dJahr)
+GTK_ADD(dLinks, dJahrZeile)
 
 ' das Poster: welches Papier, und ob auf A4-Blaetter verteilt
 DIM dPosterZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
@@ -201,6 +210,8 @@ FUNCTION druckWahl() AS BerichtWahl
     w.zeitgeschehen = GTK_GET_CHECKED(dZeit)
     w.ordner = medienOrdner$()
     w.stand = IIF(probe, "", datumAnzeige$(gedHeute$()))
+    w.jahr = jetztJahr()
+    w.kalenderJahr = IIF(druckJahr > 0, druckJahr, jetztJahr())
     RETURN w
 END FUNCTION
 
@@ -221,8 +232,12 @@ SUB druckNeu()
     DIM vorher AS BOOLEAN = setzend
     setzend = TRUE
     GTK_SET_SELECTED(dArt, ARRAY_INDEXOF(DRUCK_ARTEN, druckArt))
-    DIM fl AS BOOLEAN = druckArt = "forschung"
+    DIM gt AS BOOLEAN = druckArt = "gedenktage"
+    ' Gedenktage brauchen wie die Forschungsliste keine Person
+    DIM fl AS BOOLEAN = druckArt = "forschung" OR gt
     DIM po AS BOOLEAN = druckArt = "poster"
+    GTK_SET_PROPERTY(dJahrZeile, "visible", gt)
+    GTK_SET_VALUE(dJahr, IIF(druckJahr > 0, druckJahr, jetztJahr()))
     GTK_SET_PROPERTY(dGenZeile, "visible", druckArt <> "person" AND NOT fl AND NOT po)
     GTK_SET_PROPERTY(dRegister, "visible", druckArt <> "person" AND NOT fl AND NOT po)
     GTK_SET_PROPERTY(dZeit, "visible", druckArt = "chronik" OR druckArt = "nachchronik")
@@ -234,9 +249,9 @@ SUB druckNeu()
     GTK_SET_PROPERTY(dPosterZeile, "visible", po)
     GTK_SET_PROPERTY(dTeilen, "visible", po)
     GTK_SET_PROPERTY(dTeilen, "sensitive", posterFormat <> "a4")
-    GTK_SET_PROPERTY(dLebende, "visible", NOT fl)
-    GTK_SET_PROPERTY(dSchutz, "visible", NOT fl)
-    GTK_SET_PROPERTY(dSchutzHinweis, "visible", NOT fl)
+    GTK_SET_PROPERTY(dLebende, "visible", NOT fl OR gt)
+    GTK_SET_PROPERTY(dSchutz, "visible", NOT fl OR gt)
+    GTK_SET_PROPERTY(dSchutzHinweis, "visible", NOT fl OR gt)
     ' ein Poster ist ein Bild, kein Text zum Weiterschreiben
     GTK_SET_PROPERTY(kDruckWord, "visible", NOT po)
     setzend = vorher
@@ -248,7 +263,7 @@ SUB druckNeu()
     alleDazu(druckWeg, druckBilder)
     druckBilder = []
     DIM p AS Person = personVon(b, wahlId)
-    GTK_SET_TEXT(dFuer, IIF(fl, "Alle offenen Aufgaben, nach dem Ort geordnet – für den Weg ins Archiv.", IIF(p = NIL, "Noch ist niemand gewählt.", "Für " + nameMitGeburt$(p))))
+    GTK_SET_TEXT(dFuer, IIF(gt, "Ein Jahr Gedenktage, Monat für Monat: wer Geburtstag hat oder hätte, Hochzeitstage, Todestage.", IIF(fl, "Alle offenen Aufgaben, nach dem Ort geordnet – für den Weg ins Archiv.", IIF(p = NIL, "Noch ist niemand gewählt.", "Für " + nameMitGeburt$(p)))))
     schutzHinweisSetzen()
     GTK_SET_PROPERTY(kDruckLos, "sensitive", FALSE)
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", FALSE)
@@ -265,7 +280,7 @@ SUB druckNeu()
     END IF
     TRY
         ' die Forschungsliste ist fuer einen selbst: dort gilt der Schutz der Lebenden nicht
-        druckBericht = berichtBauen(IIF(fl, b, weitergabeBaum()), druckWahl())
+        druckBericht = berichtBauen(IIF(fl AND NOT gt, b, weitergabeBaum()), druckWahl())
         druckSatz = berichtSetzen(druckBericht)
         druckVorschau()
     CATCH e
@@ -406,6 +421,7 @@ FUNCTION druckDateiName$() AS STRING
     IF druckBericht = NIL THEN RETURN "Bericht.pdf"
     DIM p AS Person = personVon(b, wahlId)
     IF druckArt = "forschung" THEN RETURN "Forschungsliste.pdf"
+    IF druckArt = "gedenktage" THEN RETURN "Gedenktage " + STR$(IIF(druckJahr > 0, druckJahr, jetztJahr())) + ".pdf"
     DIM wort AS STRING = IIF(druckArt = "ahnen", "Ahnenliste", IIF(druckArt = "nachfahren", "Nachfahren", IIF(druckArt = "chronik", "Chronik der Vorfahren", IIF(druckArt = "nachchronik", "Chronik der Nachfahren", "Personenblatt"))))
     RETURN REGEX_REPLACE(wort + " " + vollerName$(p), "[\\/:*?""<>|]", "") + ".pdf"
 END FUNCTION
@@ -516,6 +532,7 @@ END FUNCTION
 FUNCTION dWahlGeaendert(w AS GTKWIDGET) AS BOOLEAN
     IF setzend THEN RETURN FALSE
     druckGen = INT(GTK_GET_VALUE(dGen))
+    IF druckArt = "gedenktage" THEN druckJahr = INT(GTK_GET_VALUE(dJahr))
     posterFormat = POSTER_FORMATE[MAX(0, GTK_GET_SELECTED(dPapier))]
     druckWahlMerken()
     druckNachziehen()
@@ -530,6 +547,7 @@ END FUNCTION
 
 GTK_CONNECT(dArt, "changed", dArtGeaendert)
 GTK_CONNECT(dGen, "value-changed", dWahlGeaendert)
+GTK_CONNECT(dJahr, "value-changed", dWahlGeaendert)
 GTK_CONNECT(dQuellen, "toggled", dWahlGeaendert)
 GTK_CONNECT(dBilder, "toggled", dWahlGeaendert)
 GTK_CONNECT(dRegister, "toggled", dWahlGeaendert)

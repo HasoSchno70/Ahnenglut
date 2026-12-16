@@ -1,0 +1,278 @@
+' Gedenktage: Geburts-, Tauf-, Hochzeits- und Todestage eines Zeitraums,
+' runde Jahrestage, die Kalenderdatei und der Kalender zum Drucken
+' (kern/gedenktage.dh)
+
+=== ein jahr der beispielfamilie
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM g AS Gedenktag
+FOR EACH g IN gedenktageImJahr(b, 2026)
+    PRINT gedenkTagWort$(g.tag); " | "; gedenkZeichen$(g); " "; gedenkWer$(b, g); " | "; gedenkWas$(b, g, 2026); IIF(gedenkRund(g), " | rund", "")
+NEXT
+PRINT "~ 1929: wer schon geboren war"
+FOR EACH g IN gedenktageImJahr(b, 1929)
+    PRINT gedenkTagWort$(g.tag); " | "; gedenkWer$(b, g); " | "; gedenkWas$(b, g, 2026)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Sonntag, 11. Januar | * Felix Wagner | wird 40 | rund
+Montag, 12. Januar | † Erika Schulz | gestorben 2019 · 7 Jahre
+Montag, 2. Februar | * Thomas Brenner | wird 68
+Donnerstag, 12. März | * Friedrich Wilhelm Brenner | geboren 1898 · 128 Jahre
+Montag, 30. März | * Emil Wagner | wird 9
+Freitag, 3. April | * Erika Schulz | geboren 1932 · 94 Jahre
+Dienstag, 5. Mai | * Johann Georg Brenner | geboren 1865 · 161 Jahre
+Donnerstag, 14. Mai | * Paul Brenner | wird 14
+Donnerstag, 4. Juni | * Lena Brenner | wird 38
+Samstag, 6. Juni | ⚭ Thomas Brenner und Sabine Kühn | 42. Hochzeitstag
+Donnerstag, 9. Juli | * Walter Brenner | geboren 1929 · 97 Jahre
+Samstag, 8. August | * Mia Wagner | wird 6
+Samstag, 15. August | * Karin Brenner | wird 71
+Samstag, 22. August | ⚭ Felix Wagner und Lena Brenner | 11. Hochzeitstag
+Donnerstag, 17. September | * Jonas Brenner | wird 41
+Freitag, 23. Oktober | * Sabine Kühn | wird 65
+Samstag, 21. November | † Walter Brenner | gestorben 2004 · 22 Jahre
+Mittwoch, 2. Dezember | * Gertrud Vogel | geboren 1934 · 92 Jahre
+~ 1929: wer schon geboren war
+Dienstag, 12. März | Friedrich Wilhelm Brenner | geboren 1898 · 31 Jahre
+Sonntag, 5. Mai | Johann Georg Brenner | geboren 1865 · 64 Jahre
+
+=== sonderfaelle
+IMPORT "ag.dh"
+' Schalttag, nur die Taufe, ungenaue Daten, julianisch, geschieden,
+' goldene Hochzeit von Lebenden und von Toten, ueber den Jahreswechsel
+DIM z AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8"]
+FUNCTION satz(z AS ARRAY OF STRING, zeilen AS ARRAY OF STRING) AS INTEGER
+    DIM t AS STRING
+    FOR EACH t IN zeilen
+        ARRAY_PUSH(z, t)
+    NEXT
+    RETURN 0
+END FUNCTION
+satz(z, ["0 @I1@ INDI", "1 NAME Lea /Schalt/", "1 SEX F", "1 BIRT", "2 DATE 29 FEB 1904", "1 DEAT", "2 DATE 31 DEC 1990"])
+satz(z, ["0 @I2@ INDI", "1 NAME Jakob /Taufe/", "1 SEX M", "1 CHR", "2 DATE 2 MAR 1801"])
+satz(z, ["0 @I3@ INDI", "1 NAME Ungenau /Um/", "1 SEX U", "1 BIRT", "2 DATE ABT 3 MAR 1850", "1 DEAT", "2 DATE MAR 1900"])
+satz(z, ["0 @I4@ INDI", "1 NAME Kaspar /Alt/", "1 SEX M", "1 BIRT", "2 DATE @#DJULIAN@ 1 MAR 1700", "1 CHR", "2 DATE 5 MAR 1700"])
+satz(z, ["0 @I5@ INDI", "1 NAME Karl /Gold/", "1 SEX M", "1 BIRT", "2 DATE 1 JAN 1950", "1 FAMS @F1@", "1 FAMS @F2@"])
+satz(z, ["0 @I6@ INDI", "1 NAME Gerda /Gold/", "1 SEX F", "1 BIRT", "2 DATE 1952", "1 FAMS @F1@"])
+satz(z, ["0 @I7@ INDI", "1 NAME Ruth /Fort/", "1 SEX F", "1 FAMS @F2@"])
+satz(z, ["0 @I8@ INDI", "1 NAME Emil /Tot/", "1 SEX M", "1 BIRT", "2 DATE 1 JAN 1890", "1 DEAT", "2 DATE 1960", "1 FAMS @F3@"])
+satz(z, ["0 @I9@ INDI", "1 NAME Neu /Geboren/", "1 SEX U", "1 BIRT", "2 DATE 2 JAN 2026"])
+satz(z, ["0 @I10@ INDI", "1 NAME Anna /Ab/", "1 SEX F", "1 DEAT", "2 DATE 1 JAN 1980"])
+satz(z, ["0 @I11@ INDI", "1 NAME Otto /Witwer/", "1 SEX M", "1 BIRT", "2 DATE 1940", "1 FAMS @F4@"])
+satz(z, ["0 @I12@ INDI", "1 NAME Hilde /Witwer/", "1 SEX F", "1 BIRT", "2 DATE 1942", "1 DEAT", "2 DATE 2010", "1 FAMS @F4@"])
+satz(z, ["0 @F1@ FAM", "1 HUSB @I5@", "1 WIFE @I6@", "1 MARR", "2 DATE 1 MAR 1976"])
+satz(z, ["0 @F2@ FAM", "1 HUSB @I5@", "1 WIFE @I7@", "1 MARR", "2 DATE 3 MAR 1970", "1 DIV", "2 DATE 1974"])
+satz(z, ["0 @F3@ FAM", "1 HUSB @I8@", "1 MARR", "2 DATE 1 JAN 1926"])
+satz(z, ["0 @F4@ FAM", "1 HUSB @I11@", "1 WIFE @I12@", "1 MARR", "2 DATE 2 MAR 1966", "0 TRLR"])
+DIM b AS Stammbaum = gedcomLesen(JOIN$(z, LF) + LF)
+DIM g AS Gedenktag
+DIM jahr AS INTEGER
+FOR EACH jahr IN [2026, 2028]
+    PRINT "~ Februar und März "; jahr
+    FOR EACH g IN gedenktageZwischen(b, tagGregor(1, 2, jahr), tagGregor(31, 3, jahr))
+        PRINT gedenkTagWort$(g.tag); " | "; gedenkZeichen$(g); " "; gedenkWer$(b, g); " | "; gedenkWas$(b, g, 2026); IIF(gedenkRund(g), " | rund", "")
+    NEXT
+NEXT
+PRINT "~ über den Jahreswechsel"
+FOR EACH g IN gedenktageZwischen(b, tagGregor(30, 12, 2025), tagGregor(3, 1, 2026))
+    PRINT gedenkTagWort$(g.tag); " "; ausTagGregor(g.tag)[2]; " | "; gedenkWer$(b, g); " | "; gedenkWas$(b, g, 2026); IIF(gedenkRund(g), " | rund", "")
+NEXT
+PRINT "~ dasselbe Jahr später"
+FOR EACH g IN gedenktageZwischen(b, tagGregor(1, 1, 2027), tagGregor(1, 1, 2027))
+    PRINT gedenkWer$(b, g); " | "; gedenkWas$(b, g, 2030)
+NEXT
+PRINT "~ runde Hochzeiten"
+DIM j AS INTEGER
+FOR EACH j IN [25, 40, 60, 65, 70, 75]
+    FOR EACH g IN gedenktageZwischen(b, tagGregor(1, 3, 1976 + j), tagGregor(1, 3, 1976 + j))
+        PRINT gedenkWas$(b, g, 1976 + j); IIF(gedenkRund(g), " | rund", "")
+    NEXT
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+~ Februar und März 2026
+Samstag, 28. Februar | * Lea Schalt | geboren 1904 · 122 Jahre (am 29. Februar)
+Sonntag, 1. März | * Kaspar Alt | geboren 1700 · 326 Jahre (julianisch)
+Sonntag, 1. März | ⚭ Karl Gold und Gerda Gold | Goldene Hochzeit | rund
+Montag, 2. März | ≈ Jakob Taufe | getauft 1801 · 225 Jahre | rund
+Montag, 2. März | ⚭ Otto Witwer und Hilde Witwer | geheiratet 1966 · 60 Jahre | rund
+~ Februar und März 2028
+Dienstag, 29. Februar | * Lea Schalt | geboren 1904 · 124 Jahre
+Mittwoch, 1. März | * Kaspar Alt | geboren 1700 · 328 Jahre (julianisch)
+Mittwoch, 1. März | ⚭ Karl Gold und Gerda Gold | 52. Hochzeitstag
+Donnerstag, 2. März | ≈ Jakob Taufe | getauft 1801 · 227 Jahre
+Donnerstag, 2. März | ⚭ Otto Witwer und Hilde Witwer | geheiratet 1966 · 62 Jahre
+~ über den Jahreswechsel
+Mittwoch, 31. Dezember 2025 | Lea Schalt | gestorben 1990 · 35 Jahre
+Donnerstag, 1. Januar 2026 | Karl Gold | wird 76
+Donnerstag, 1. Januar 2026 | Emil Tot | geboren 1890 · 136 Jahre
+Donnerstag, 1. Januar 2026 | Emil Tot | geheiratet 1926 · 100 Jahre | rund
+Donnerstag, 1. Januar 2026 | Anna Ab | gestorben 1980 · 46 Jahre
+~ dasselbe Jahr später
+Karl Gold | wurde 77
+Emil Tot | geboren 1890 · 137 Jahre
+Emil Tot | geheiratet 1926 · 101 Jahre
+Anna Ab | gestorben 1980 · 47 Jahre
+~ runde Hochzeiten
+geboren 1700 · 301 Jahre (julianisch)
+Silberne Hochzeit | rund
+geboren 1700 · 316 Jahre (julianisch)
+40. Hochzeitstag | rund
+geboren 1700 · 336 Jahre (julianisch)
+Diamantene Hochzeit | rund
+geboren 1700 · 341 Jahre (julianisch)
+Eiserne Hochzeit | rund
+geboren 1700 · 346 Jahre (julianisch)
+Gnadenhochzeit | rund
+geboren 1700 · 351 Jahre (julianisch)
+Kronjuwelenhochzeit | rund
+
+=== die kalenderdatei
+IMPORT "ag.dh"
+DIM z AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8"]
+FUNCTION satz(z AS ARRAY OF STRING, zeilen AS ARRAY OF STRING) AS INTEGER
+    DIM t AS STRING
+    FOR EACH t IN zeilen
+        ARRAY_PUSH(z, t)
+    NEXT
+    RETURN 0
+END FUNCTION
+satz(z, ["0 @I1@ INDI", "1 NAME Lea /Schalt/", "1 SEX F", "1 BIRT", "2 DATE 29 FEB 1804"])
+satz(z, ["0 @I2@ INDI", "1 NAME Maria Theresia Walburga Amalia Christina; genannt \Resi\, /Österreicher-Lämmerhübl/", "1 SEX F", "1 BIRT", "2 DATE @#DJULIAN@ 13 MAY 1917", "1 FAMS @F1@"])
+satz(z, ["0 @I3@ INDI", "1 NAME Ole Ühlenbrück-Größmann /Brun/", "1 SEX M", "1 FAMS @F1@"])
+satz(z, ["0 @F1@ FAM", "1 HUSB @I3@", "1 WIFE @I2@", "1 MARR", "2 DATE 1 MAY 1937", "0 TRLR"])
+DIM b AS Stammbaum = gedcomLesen(JOIN$(z, LF) + LF)
+DIM ics AS STRING = gedenkKalender$(b, "Gedenktage Familie Brun", tagGregor(16, 12, 2026))
+PRINT "nur CRLF: "; INSTR(REPLACE$(ics, CHR$(13) + LF, ""), LF) < 0; ", endet mit CRLF: "; RIGHT$(ics, 2) = CHR$(13) + LF
+DIM laengste AS INTEGER = 0
+DIM zeile AS STRING
+FOR EACH zeile IN SPLIT$(ics, CHR$(13) + LF)
+    laengste = MAX(laengste, BUFFER_LEN(BUFFER_FROM_STRING(zeile)))
+NEXT
+PRINT "längste Zeile: "; laengste; " Bytes"
+PRINT REPLACE$(ics, CHR$(13) + LF, "¶" + LF)
+PRINT "~ wieder zusammengesetzt"
+PRINT SPLIT$(REPLACE$(ics, CHR$(13) + LF + " ", ""), CHR$(13) + LF)[28]
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+nur CRLF: TRUE, endet mit CRLF: TRUE
+längste Zeile: 73 Bytes
+BEGIN:VCALENDAR¶
+VERSION:2.0¶
+PRODID:-//Ahnenglut//Gedenktage//DE¶
+CALSCALE:GREGORIAN¶
+X-WR-CALNAME:Gedenktage Familie Brun¶
+BEGIN:VEVENT¶
+UID:ahnenglut-birt-I1@ahnenglut¶
+DTSTAMP:20261216T000000Z¶
+DTSTART;VALUE=DATE:19040229¶
+RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1¶
+SUMMARY:Geburtstag: Lea Schalt (1804)¶
+DESCRIPTION:Geburt am 29. Februar 1804 – aus Ahnenglut¶
+TRANSP:TRANSPARENT¶
+END:VEVENT¶
+BEGIN:VEVENT¶
+UID:ahnenglut-birt-I2@ahnenglut¶
+DTSTAMP:20261216T000000Z¶
+DTSTART;VALUE=DATE:19170513¶
+RRULE:FREQ=YEARLY¶
+SUMMARY:Geburtstag: Maria Theresia Walburga Amalia Christina\; genannt \\¶
+ Resi\\\, Österreicher-Lämmerhübl (1917)¶
+DESCRIPTION:Geburt am 13. Mai 1917 (julianisch) – aus Ahnenglut¶
+TRANSP:TRANSPARENT¶
+END:VEVENT¶
+BEGIN:VEVENT¶
+UID:ahnenglut-marr-F1@ahnenglut¶
+DTSTAMP:20261216T000000Z¶
+DTSTART;VALUE=DATE:19370501¶
+RRULE:FREQ=YEARLY¶
+SUMMARY:Hochzeitstag: Ole Ühlenbrück-Größmann Brun und Maria Theresia¶
+  Walburga Amalia Christina\; genannt \\Resi\\\, Österreicher-Lämmerhü¶
+ bl (1937)¶
+DESCRIPTION:Heirat am 1. Mai 1937 – aus Ahnenglut¶
+TRANSP:TRANSPARENT¶
+END:VEVENT¶
+END:VCALENDAR¶
+
+~ wieder zusammengesetzt
+SUMMARY:Hochzeitstag: Ole Ühlenbrück-Größmann Brun und Maria Theresia Walburga Amalia Christina\; genannt \\Resi\\\, Österreicher-Lämmerhübl (1937)
+
+=== zum drucken und fuer andere
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS BerichtWahl = NEW BerichtWahl("gedenktage", "")
+w.jahr = 2026
+w.kalenderJahr = 2029
+PRINT berichtText$(berichtBauen(b, w))
+PRINT "~ für andere: Lebende ohne ihre Tage"
+DIM wb AS Stammbaum = zumWeitergeben(b, 2026, "daten")
+w.kalenderJahr = 0
+PRINT berichtText$(berichtBauen(wb, w))
+DIM ics AS STRING = gedenkKalender$(wb, "x", tagGregor(1, 1, 2026))
+PRINT "im Kalender: "; LEN(SPLIT$(ics, "BEGIN:VEVENT")) - 1; " Termine, Lena "; INSTR(ics, "Lena") >= 0; ", Walter "; INSTR(ics, "Walter") >= 0
+PRINT "~ ohne einen genauen Tag"
+PRINT berichtText$(berichtBauen(neuerStammbaum(), w))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+# Gedenktage 2029
+## 18 Gedenktage aus dem Stammbaum: Geburt, Hochzeit, Tod
+== Januar
+11.  Felix Wagner – * wird 43
+12.  Erika Schulz – † gestorben 2019 · 10 Jahre
+== Februar
+2.  Thomas Brenner – * wird 71
+== März
+12.  Friedrich Wilhelm Brenner – * geboren 1898 · 131 Jahre
+30.  Emil Wagner – * wird 12
+== April
+3.  Erika Schulz – * geboren 1932 · 97 Jahre
+== Mai
+5.  Johann Georg Brenner – * geboren 1865 · 164 Jahre
+14.  Paul Brenner – * wird 17
+== Juni
+4.  Lena Brenner – * wird 41
+6.  Thomas Brenner und Sabine Kühn – ⚭ 45. Hochzeitstag
+== Juli
+9.  Walter Brenner – * geboren 1929 · 100 Jahre
+== August
+8.  Mia Wagner – * wird 9
+15.  Karin Brenner – * wird 74
+22.  Felix Wagner und Lena Brenner – ⚭ 14. Hochzeitstag
+== September
+17.  Jonas Brenner – * wird 44
+== Oktober
+23.  Sabine Kühn – * wird 68
+== November
+21.  Walter Brenner – † gestorben 2004 · 25 Jahre
+== Dezember
+2.  Gertrud Vogel – * geboren 1934 · 95 Jahre
+~ für andere: Lebende ohne ihre Tage
+# Gedenktage 2026
+## 7 Gedenktage aus dem Stammbaum: Geburt, Hochzeit, Tod
+== Januar
+12.  Erika Schulz – † gestorben 2019 · 7 Jahre
+== März
+12.  Friedrich Wilhelm Brenner – * geboren 1898 · 128 Jahre
+== April
+3.  Erika Schulz – * geboren 1932 · 94 Jahre
+== Mai
+5.  Johann Georg Brenner – * geboren 1865 · 161 Jahre
+== Juli
+9.  Walter Brenner – * geboren 1929 · 97 Jahre
+== November
+21.  Walter Brenner – † gestorben 2004 · 22 Jahre
+== Dezember
+2.  Gertrud Vogel – * geboren 1934 · 92 Jahre
+im Kalender: 7 Termine, Lena FALSE, Walter TRUE
+~ ohne einen genauen Tag
+# Gedenktage 2026
+## keine – dafür braucht es Daten auf den Tag genau

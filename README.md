@@ -156,6 +156,19 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   nicht mit, ein Monat nur, wenn er dasteht). Ein Klick auf einen Namen
   sucht ihn in der Liste, ein Klick auf einen Ort zeigt ihn auf der Seite
   *Orte*.
+- **Gedenktage** (`Strg+G`): wer heute Geburtstag hat oder hätte, wessen
+  Hochzeit sich jährt, wer an diesem Tag starb – darunter die nächsten vier
+  Wochen und jeder Monat eines wählbaren Jahres, mit Wochentag. Lebende
+  „werden 38“, bei Verstorbenen steht, wie lange es her ist („geboren 1929 ·
+  100 Jahre“); runde Jahrestage sind hervorgehoben, eine Hochzeit von
+  Lebenden heißt nach 25 Jahren silbern, nach 50 golden, nach 60 diamanten.
+  Es zählt nur ein Datum auf den Tag genau; ohne Geburt die Taufe, eine
+  geschiedene Ehe nicht, wer am 29. Februar geboren ist, steht in den
+  anderen Jahren am 28. *Als Kalender sichern* schreibt eine `.ics`-Datei
+  für Outlook, Thunderbird, Google- oder Apple-Kalender (jeder Tag ein
+  Termin, der sich jedes Jahr wiederholt), *Drucken* das gewählte Jahr
+  Monat für Monat – beide mit dem Schutz der Lebenden wie beim
+  Weitergeben.
 - **Hilfen für alte Quellen** (`Strg+H`):
   - *Datum aus dem Kirchenbuch*: „Dominica Laetare 1765“, „3. Sonntag nach
     Trinitatis 1712“ (auch „Dom. 3 p. Trin.“), „Montag nach Michaelis 1790“,
@@ -231,7 +244,7 @@ der Standard es will, unter jedem `PLAC` (`3 MAP` / `4 LATI N50.9489` /
   Generation, wer zweimal vorkommt, steht beim zweiten Mal als „siehe Nr. 8“),
   die **Nachfahrenliste** mit Nummern wie 1.2.1 samt Ehepartnern und deren
   Eltern, das **Personenblatt** – alles über eine Person auf einer Seite,
-  mit Bild – und die **Forschungsliste**. Links wählt man Bericht, Generationen, Quellen, Bilder und das
+  mit Bild –, die **Forschungsliste** und die **Gedenktage** eines Jahres. Links wählt man Bericht, Generationen, Quellen, Bilder und das
   Namensverzeichnis; in der Mitte steht die Vorschau, die jeder Änderung im
   Stammbaum folgt. *Drucken* geht an den gewählten Drucker, *Als PDF …*
   sichert die Datei, *Als Word …* eine `.docx` zum Weiterschreiben: mit
@@ -281,7 +294,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Word, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Gedenktage, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Word, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

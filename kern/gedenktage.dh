@@ -1,0 +1,297 @@
+' Ahnenglut -- Gedenktage: Geburts-, Tauf-, Hochzeits- und Todestage
+'
+' Wer an einem Tag Geburtstag hat (oder haette), wessen Hochzeit sich jaehrt,
+' wer an diesem Tag starb -- fuer heute, die naechsten Wochen oder ein ganzes
+' Jahr; runde Jahrestage (10, 20 … 25, 50, 75, 100 …) sind markiert, eine
+' Hochzeit von Lebenden heisst bei 25 Jahren silbern, bei 50 golden.
+'
+' Gezaehlt wird nur ein Datum auf den Tag genau ("12 MAR 1898"; nicht "um",
+' "vor", "zwischen"). Ohne Geburtsdatum zaehlt die Taufe. Eine geschiedene Ehe
+' hat keinen Hochzeitstag. Wer am 29. Februar geboren ist, feiert in den
+' anderen Jahren am 28. Ein julianisches Datum zaehlt, wie es dasteht.
+'
+' Dazu eine Kalenderdatei (.ics) mit einem jaehrlichen Termin je Tag und
+' der Bericht "gedenktage" zum Drucken, Monat fuer Monat.
+'
+' Ohne Oberflaeche; braucht stammbaum, datum, kalender, lebende und bericht.
+
+CONST GEDENK_ARTEN = "BIRT CHR MARR DEAT"
+DIM HOCHZEITEN AS MAP OF STRING
+HOCHZEITEN["25"] = "Silberne Hochzeit"
+HOCHZEITEN["50"] = "Goldene Hochzeit"
+HOCHZEITEN["60"] = "Diamantene Hochzeit"
+HOCHZEITEN["65"] = "Eiserne Hochzeit"
+HOCHZEITEN["70"] = "Gnadenhochzeit"
+HOCHZEITEN["75"] = "Kronjuwelenhochzeit"
+
+CLASS Gedenktag
+    DIM art AS STRING               ' BIRT, CHR, MARR, DEAT
+    DIM am AS ARRAY OF INTEGER      ' [tag, monat, jahr], wie es war
+    DIM julianisch AS BOOLEAN
+    DIM person AS STRING            ' Id; bei MARR der Mann (oder wer da ist)
+    DIM partner AS STRING           ' bei MARR
+    DIM familie AS STRING           ' bei MARR
+    DIM tag AS INTEGER              ' Tagesnummer (kern/kalender.dh) im gefragten Jahr
+    DIM jahre AS INTEGER            ' wie lange es dann her ist
+    DIM schaltTag AS BOOLEAN        ' am 29. Februar, in diesem Jahr am 28.
+END CLASS
+
+' [tag, monat, jahr], wenn das Datum auf den Tag genau ist; sonst leer
+FUNCTION gedenkDatum(ged AS STRING) AS ARRAY OF INTEGER
+    DIM leer AS ARRAY OF INTEGER
+    IF TRIM$(ged) = "" THEN RETURN leer
+    DIM d AS ARRAY OF INTEGER = gedTeil(ged)
+    IF LEN(d) = 0 THEN RETURN leer
+    IF d[0] = 0 OR d[1] = 0 THEN RETURN leer
+    RETURN d
+END FUNCTION
+
+FUNCTION gedenkNeu(art AS STRING, ged AS STRING, person AS STRING) AS Gedenktag
+    DIM d AS ARRAY OF INTEGER = gedenkDatum(ged)
+    IF LEN(d) = 0 THEN RETURN NIL
+    DIM g AS Gedenktag = NEW Gedenktag()
+    g.art = art
+    g.am = d
+    g.julianisch = INSTR(ged, JULIANISCH) >= 0
+    g.person = person
+    RETURN g
+END FUNCTION
+
+' Jeder Tag, der sich jaehrt (ohne Jahr)
+FUNCTION gedenkQuellen(b AS Stammbaum) AS ARRAY OF Gedenktag
+    DIM aus AS ARRAY OF Gedenktag
+    DIM p AS Person
+    DIM g AS Gedenktag
+    FOR EACH p IN b.personen
+        g = gedenkNeu("BIRT", ereignisDatum$(p.ereignisse, "BIRT"), p.id)
+        ' ohne Geburtstag der Tauftag
+        IF g = NIL THEN g = gedenkNeu("CHR", ereignisDatum$(p.ereignisse, "CHR"), p.id)
+        IF g <> NIL THEN ARRAY_PUSH(aus, g)
+        g = gedenkNeu("DEAT", ereignisDatum$(p.ereignisse, "DEAT"), p.id)
+        IF g <> NIL THEN ARRAY_PUSH(aus, g)
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        IF ereignisVon(f.ereignisse, "DIV") <> NIL THEN CONTINUE
+        g = gedenkNeu("MARR", ereignisDatum$(f.ereignisse, "MARR"), IIF(f.mann <> "", f.mann, f.frau))
+        IF g = NIL THEN CONTINUE
+        g.partner = IIF(f.mann <> "", f.frau, "")
+        g.familie = f.id
+        ARRAY_PUSH(aus, g)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Alle Gedenktage von Tag von bis Tag bis (Tagesnummern, beide mit), nach
+' dem Datum; am selben Tag Geburt vor Hochzeit vor Tod
+FUNCTION gedenktageZwischen(b AS Stammbaum, von AS INTEGER, bis AS INTEGER) AS ARRAY OF Gedenktag
+    DIM aus AS ARRAY OF Gedenktag
+    DIM schluessel AS ARRAY OF STRING
+    DIM jahrVon AS INTEGER = ausTagGregor(von)[2]
+    DIM jahrBis AS INTEGER = ausTagGregor(bis)[2]
+    DIM q AS Gedenktag
+    FOR EACH q IN gedenkQuellen(b)
+        DIM y AS INTEGER
+        FOR y = MAX(jahrVon, q.am[2] + 1) TO jahrBis
+            DIM t AS INTEGER = q.am[0]
+            DIM schalt AS BOOLEAN = FALSE
+            IF q.am[1] = 2 AND t = 29 AND tageImMonat(2, y) = 28 THEN
+                t = 28
+                schalt = TRUE
+            END IF
+            DIM n AS INTEGER = tagGregor(t, q.am[1], y)
+            IF n < von OR n > bis THEN CONTINUE
+            DIM g AS Gedenktag = NEW Gedenktag()
+            g.art = q.art
+            g.am = q.am
+            g.julianisch = q.julianisch
+            g.person = q.person
+            g.partner = q.partner
+            g.familie = q.familie
+            g.tag = n
+            g.jahre = y - q.am[2]
+            g.schaltTag = schalt
+            ARRAY_PUSH(schluessel, PADL$(STR$(n), 8, "0") + STR$(INSTR("BCMD", LEFT$(g.art, 1))) + sortSchluessel$(personVon(b, g.person)) + "|" + PADL$(STR$(LEN(aus)), 6, "0"))
+            ARRAY_PUSH(aus, g)
+        NEXT
+    NEXT
+    SORT(schluessel)
+    DIM sortiert AS ARRAY OF Gedenktag
+    DIM k AS STRING
+    FOR EACH k IN schluessel
+        ARRAY_PUSH(sortiert, aus[INT(VAL(RIGHT$(k, 6)))])
+    NEXT
+    RETURN sortiert
+END FUNCTION
+
+FUNCTION gedenktageImJahr(b AS Stammbaum, jahr AS INTEGER) AS ARRAY OF Gedenktag
+    RETURN gedenktageZwischen(b, tagGregor(1, 1, jahr), tagGregor(31, 12, jahr))
+END FUNCTION
+
+' --- In Worten -------------------------------------------------------------------
+
+' Ein runder Jahrestag: 10, 20, 30 … und 25, 50, 75 …; bei einer Hochzeit
+' auch die mit eigenem Namen (65 = Eiserne)
+FUNCTION gedenkRund(g AS Gedenktag) AS BOOLEAN
+    IF g.jahre MOD 10 = 0 OR g.jahre MOD 25 = 0 THEN RETURN TRUE
+    RETURN g.art = "MARR" AND MAPHAS(HOCHZEITEN, STR$(g.jahre))
+END FUNCTION
+
+' Wer: "Walter Brenner", bei einer Hochzeit "Walter Brenner und Erika Schulz"
+FUNCTION gedenkWer$(b AS Stammbaum, g AS Gedenktag) AS STRING
+    DIM p AS Person = personVon(b, g.person)
+    DIM s AS STRING = IIF(p = NIL, "?", vollerName$(p))
+    IF g.art = "MARR" AND g.partner <> "" THEN
+        DIM q AS Person = personVon(b, g.partner)
+        IF q <> NIL THEN s = s + " und " + vollerName$(q)
+    END IF
+    RETURN s
+END FUNCTION
+
+' Ob alle, um die es geht, (vermutlich) noch leben
+FUNCTION gedenkLebt(b AS Stammbaum, g AS Gedenktag, heuteJahr AS INTEGER) AS BOOLEAN
+    DIM p AS Person = personVon(b, g.person)
+    IF p = NIL THEN RETURN FALSE
+    IF NOT lebensstand(b, p, heuteJahr).lebend THEN RETURN FALSE
+    IF g.art = "MARR" THEN
+        IF g.partner = "" THEN RETURN FALSE
+        RETURN lebensstand(b, personVon(b, g.partner), heuteJahr).lebend
+    END IF
+    RETURN TRUE
+END FUNCTION
+
+' Was: "wird 38", "Goldene Hochzeit", "geboren 1926 · 100 Jahre"; heuteJahr
+' sagt, ob es kommt (wird) oder war (wurde)
+FUNCTION gedenkWas$(b AS Stammbaum, g AS Gedenktag, heuteJahr AS INTEGER) AS STRING
+    DIM jahr AS STRING = STR$(g.am[2])
+    DIM kommt AS BOOLEAN = g.am[2] + g.jahre >= heuteJahr
+    DIM s AS STRING
+    SELECT CASE g.art
+        CASE "BIRT"
+            IF gedenkLebt(b, g, heuteJahr) THEN
+                s = IIF(kommt, "wird ", "wurde ") + STR$(g.jahre)
+            ELSE
+                s = "geboren " + jahr + " · " + STR$(g.jahre) + " Jahre"
+            END IF
+        CASE "CHR"
+            s = "getauft " + jahr + " · " + STR$(g.jahre) + " Jahre"
+        CASE "MARR"
+            IF gedenkLebt(b, g, heuteJahr) THEN
+                s = STR$(g.jahre) + ". Hochzeitstag"
+                IF MAPHAS(HOCHZEITEN, STR$(g.jahre)) THEN s = HOCHZEITEN[STR$(g.jahre)]
+            ELSE
+                s = "geheiratet " + jahr + " · " + STR$(g.jahre) + " Jahre"
+            END IF
+        CASE "DEAT"
+            s = "gestorben " + jahr + " · " + STR$(g.jahre) + " Jahre"
+    END SELECT
+    IF g.schaltTag THEN s = s + " (am 29. Februar)"
+    IF g.julianisch THEN s = s + " (julianisch)"
+    RETURN s
+END FUNCTION
+
+' Das Zeichen davor, wie im Baum
+FUNCTION gedenkZeichen$(g AS Gedenktag) AS STRING
+    RETURN ereignisZeichen$(g.art)
+END FUNCTION
+
+' "Montag, 12. März"
+FUNCTION gedenkTagWort$(n AS INTEGER) AS STRING
+    DIM d AS ARRAY OF INTEGER = ausTagGregor(n)
+    RETURN WOCHENTAGE[wochentag(n)] + ", " + STR$(d[0]) + ". " + DE_MONATE[d[1] - 1]
+END FUNCTION
+
+' --- Kalenderdatei ----------------------------------------------------------------
+
+' Text in einer Zeile des Kalenders: \ ; , und Zeilenenden geschuetzt
+FUNCTION icsText$(t AS STRING) AS STRING
+    DIM s AS STRING = REPLACE$(t, "\", "\\")
+    s = REPLACE$(s, ";", "\;")
+    s = REPLACE$(s, ",", "\,")
+    RETURN REPLACE$(REPLACE$(s, CHR$(13), ""), LF, "\n")
+END FUNCTION
+
+' Eine Zeile, nach 73 Bytes umbrochen (die Fortsetzung beginnt mit einem
+' Leerzeichen); nie mitten in einem Zeichen
+FUNCTION icsZeile$(zeile AS STRING) AS STRING
+    DIM CRLF AS STRING = CHR$(13) + LF
+    DIM aus AS STRING = ""
+    DIM stueck AS STRING = ""
+    DIM bytes AS INTEGER = 0
+    DIM grenze AS INTEGER = 73
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeile) - 1
+        DIM c AS STRING = MID$(zeile, i, 1)
+        DIM n AS INTEGER = BUFFER_LEN(BUFFER_FROM_STRING(c))
+        IF bytes + n > grenze THEN
+            aus = aus + stueck + CRLF + " "
+            stueck = ""
+            bytes = 0
+            grenze = 72
+        END IF
+        stueck = stueck + c
+        bytes = bytes + n
+    NEXT
+    RETURN aus + stueck + CRLF
+END FUNCTION
+
+FUNCTION icsDatum$(t AS INTEGER, m AS INTEGER, j AS INTEGER) AS STRING
+    RETURN PADL$(STR$(j), 4, "0") + PADL$(STR$(m), 2, "0") + PADL$(STR$(t), 2, "0")
+END FUNCTION
+
+' Die Kalenderdatei: je Gedenktag ein ganztaegiger Termin, der sich jedes
+' Jahr wiederholt -- ab dem Tag selbst, frueher als 1900 ab 1900 (manche
+' Kalender verschlucken sich an alten Jahren); der 29. Februar faellt in den
+' anderen Jahren auf den letzten Tag des Februars. heute: Tagesnummer
+FUNCTION gedenkKalender$(b AS Stammbaum, titel AS STRING, heute AS INTEGER) AS STRING
+    DIM s AS STRING = icsZeile$("BEGIN:VCALENDAR") + icsZeile$("VERSION:2.0") + icsZeile$("PRODID:-//Ahnenglut//Gedenktage//DE") + icsZeile$("CALSCALE:GREGORIAN")
+    s = s + icsZeile$("X-WR-CALNAME:" + icsText$(titel))
+    DIM hd AS ARRAY OF INTEGER = ausTagGregor(heute)
+    DIM stempel AS STRING = icsDatum$(hd[0], hd[1], hd[2]) + "T000000Z"
+    DIM g AS Gedenktag
+    FOR EACH g IN gedenkQuellen(b)
+        DIM j AS INTEGER = MAX(g.am[2], 1900)
+        DIM schalt AS BOOLEAN = g.am[1] = 2 AND g.am[0] = 29
+        IF schalt THEN
+            WHILE tageImMonat(2, j) < 29
+                j = j + 1
+            WEND
+        END IF
+        DIM wort AS STRING = IIF(g.art = "BIRT", "Geburtstag", IIF(g.art = "CHR", "Tauftag", IIF(g.art = "MARR", "Hochzeitstag", "Todestag")))
+        s = s + icsZeile$("BEGIN:VEVENT")
+        s = s + icsZeile$("UID:ahnenglut-" + LOWER$(g.art) + "-" + IIF(g.familie <> "", g.familie, g.person) + "@ahnenglut")
+        s = s + icsZeile$("DTSTAMP:" + stempel)
+        s = s + icsZeile$("DTSTART;VALUE=DATE:" + icsDatum$(g.am[0], g.am[1], j))
+        s = s + icsZeile$("RRULE:FREQ=YEARLY" + IIF(schalt, ";BYMONTH=2;BYMONTHDAY=-1", ""))
+        s = s + icsZeile$("SUMMARY:" + icsText$(wort + ": " + gedenkWer$(b, g) + " (" + STR$(g.am[2]) + ")"))
+        s = s + icsZeile$("DESCRIPTION:" + icsText$(ereignisName$(g.art) + " am " + STR$(g.am[0]) + ". " + DE_MONATE[g.am[1] - 1] + " " + STR$(g.am[2]) + IIF(g.julianisch, " (julianisch)", "") + " – aus Ahnenglut"))
+        s = s + icsZeile$("TRANSP:TRANSPARENT")
+        s = s + icsZeile$("END:VEVENT")
+    NEXT
+    RETURN s + icsZeile$("END:VCALENDAR")
+END FUNCTION
+
+' --- Zum Drucken -------------------------------------------------------------------
+
+' Ein Jahr Gedenktage, Monat fuer Monat: links der Tag, dann wer und was
+FUNCTION gedenkBericht(b AS Stammbaum, w AS BerichtWahl) AS Bericht
+    DIM jahr AS INTEGER = IIF(w.kalenderJahr > 0, w.kalenderJahr, w.jahr)
+    DIM tage AS ARRAY OF Gedenktag = gedenktageImJahr(b, jahr)
+    DIM r AS Bericht = berichtNeu("gedenktage", "Gedenktage " + STR$(jahr), IIF(LEN(tage) = 0, "keine – dafür braucht es Daten auf den Tag genau", anzahlWort$(LEN(tage), "Gedenktag", "Gedenktage") + " aus dem Stammbaum: Geburt, Hochzeit, Tod"), w)
+    DIM monat AS INTEGER = 0
+    DIM g AS Gedenktag
+    FOR EACH g IN tage
+        DIM d AS ARRAY OF INTEGER = ausTagGregor(g.tag)
+        IF d[1] <> monat THEN
+            monat = d[1]
+            ARRAY_PUSH(r.teile, NEW BerichtTeil("ueber", DE_MONATE[monat - 1]))
+        END IF
+        ' das Zeichen vorn im Zusatz: die fette Serifenschrift kennt kein ⚭
+        DIM t AS BerichtTeil = NEW BerichtTeil("eintrag", gedenkWer$(b, g))
+        t.nr = STR$(d[0]) + "."
+        t.zusatz = gedenkZeichen$(g) + " " + gedenkWas$(b, g, w.jahr)
+        t.person = g.person
+        ARRAY_PUSH(r.teile, t)
+    NEXT
+    RETURN r
+END FUNCTION

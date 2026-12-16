@@ -118,6 +118,7 @@ GTK_MENU_ITEM(menue, "An_gaben prüfen (F12)", "pruefen")
 GTK_MENU_ITEM(menue, "_Doppelte Personen finden", "dubletten", "<Control>d")
 GTK_MENU_ITEM(menue, "Forschungs_liste: was noch zu suchen ist", "forschung", "<Control>t")
 GTK_MENU_ITEM(menue, "S_tatistik: Namen, Orte, Lebensalter", "statistik", "<Control>i")
+GTK_MENU_ITEM(menue, "_Gedenktage: Geburtstage, Hochzeitstage, Todestage", "gedenktage", "<Control>g")
 GTK_MENU_ITEM(menue, "_Hilfen: Kirchenbuch-Datum, Lexikon, Suche", "hilfen", "<Control>h")
 GTK_MENU_ITEM(menue, "-")
 GTK_MENU_ITEM(menue, "_Nacht ein und aus", "nacht", "<Control><Shift>l")
@@ -147,6 +148,7 @@ DIM kPruefen AS GTKWIDGET = bereichKnopf("emblem-important-symbolic", "Prüfen",
 DIM kDubletten AS GTKWIDGET = bereichKnopf("edit-copy-symbolic", "Doppelte", "Wer zweimal im Stammbaum steht – vergleichen und zusammenführen (Strg+D)", "dubletten", FALSE)
 DIM kForschung AS GTKWIDGET = bereichKnopf("task-due-symbolic", "Forschung", "Was noch zu suchen ist, und wo – mit Vorschlägen, was bei den Vorfahren fehlt (Strg+T)", "forschung", FALSE)
 DIM kStatistik AS GTKWIDGET = bereichKnopf("x-office-spreadsheet-symbolic", "Zahlen", "Statistik: häufigste Namen und Orte, Lebensalter, Heirat, wie vollständig die Ahnen sind (Strg+I)", "statistik", FALSE)
+DIM kGedenk AS GTKWIDGET = bereichKnopf("starred-symbolic", "Gedenktage", "Wer heute und in den nächsten Wochen Geburtstag hat oder hätte, Hochzeitstage, Todestage – runde hervorgehoben; als Kalender zum Sichern und Drucken (Strg+G)", "gedenktage", FALSE)
 DIM kHilfen AS GTKWIDGET = bereichKnopf("x-office-calendar-symbolic", "Hilfen", "Datum aus dem Kirchenbuch, alte Berufe und Latein, Suche bei FamilySearch und Matricula (Strg+H)", "hilfen", FALSE)
 DIM kListe AS GTKWIDGET = bereichKnopf("system-users-symbolic", "Personen", "Die Liste aller Personen (F8)", "personen", listeAn)
 DIM kPerson AS GTKWIDGET = bereichKnopf("avatar-default-symbolic", "Person", "Die Karte der gewählten Person (F9)", "person", personAn)
@@ -163,6 +165,7 @@ GTK_ADD(schiene, kPruefen)
 GTK_ADD(schiene, kDubletten)
 GTK_ADD(schiene, kForschung)
 GTK_ADD(schiene, kStatistik)
+GTK_ADD(schiene, kGedenk)
 GTK_ADD(schiene, kHilfen)
 GTK_ADD(schiene, GTK_SEPARATOR())
 GTK_ADD(schiene, kListe)
@@ -339,6 +342,7 @@ SUB schieneSetzen()
     GTK_SET_CHECKED(kDubletten, mitte = "dubletten")
     GTK_SET_CHECKED(kForschung, mitte = "forschung")
     GTK_SET_CHECKED(kStatistik, mitte = "statistik")
+    GTK_SET_CHECKED(kGedenk, mitte = "gedenktage")
     GTK_SET_CHECKED(kHilfen, mitte = "hilfen")
     setzend = vorher
 END SUB
@@ -356,6 +360,7 @@ SUB mitteZeigen(was AS STRING)
     GTK_SET_PROPERTY(dubSeite, "no-show-all", FALSE)
     GTK_SET_PROPERTY(forschSeite, "no-show-all", FALSE)
     GTK_SET_PROPERTY(statSeite, "no-show-all", FALSE)
+    GTK_SET_PROPERTY(gedSeite, "no-show-all", FALSE)
     GTK_SET_PROPERTY(druckSeite, "no-show-all", FALSE)
     IF was = "drucken" THEN GTK_SHOW(druckSeite) ELSE GTK_SET_PROPERTY(druckSeite, "visible", FALSE)
     IF was = "drucken" THEN druckNeu()
@@ -375,6 +380,8 @@ SUB mitteZeigen(was AS STRING)
     IF was = "forschung" THEN forschFuellen()
     IF was = "statistik" THEN GTK_SHOW(statSeite) ELSE GTK_SET_PROPERTY(statSeite, "visible", FALSE)
     IF was = "statistik" THEN statFuellen()
+    IF was = "gedenktage" THEN GTK_SHOW(gedSeite) ELSE GTK_SET_PROPERTY(gedSeite, "visible", FALSE)
+    IF was = "gedenktage" THEN gedFuellen()
     IF was = "baum" THEN baumNeu("")
 END SUB
 
@@ -391,6 +398,7 @@ SUB artSetzen(art AS STRING)
     GTK_SET_PROPERTY(dubSeite, "visible", FALSE)
     GTK_SET_PROPERTY(forschSeite, "visible", FALSE)
     GTK_SET_PROPERTY(statSeite, "visible", FALSE)
+    GTK_SET_PROPERTY(gedSeite, "visible", FALSE)
     GTK_SET_PROPERTY(druckSeite, "visible", FALSE)
     GTK_SET_PROPERTY(sAhnen, "sensitive", art <> "nachfahren")
     GTK_SET_PROPERTY(lAhnen, "sensitive", art <> "nachfahren")
@@ -436,6 +444,10 @@ FUNCTION artGeklickt(w AS GTKWIDGET) AS BOOLEAN
     END IF
     IF w = kStatistik THEN
         mitteZeigen("statistik")
+        RETURN FALSE
+    END IF
+    IF w = kGedenk THEN
+        mitteZeigen("gedenktage")
         RETURN FALSE
     END IF
     DIM art AS STRING = "sanduhr"

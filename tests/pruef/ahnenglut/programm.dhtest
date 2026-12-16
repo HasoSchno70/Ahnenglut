@@ -247,4 +247,17 @@ probe: Nachfahren-Chronik: Die Nachfahren von Johann Georg Brenner · 4 Generati
 probe: wieder aus dem Menü: nachchronik | drucken
 probe: Poster: Als Word zu sehen FALSE
 probe: Ahnenliste: Zeitgeschehen zu sehen FALSE
+probe: gedenktage: gedenktage, Knopf TRUE | Heute ist Donnerstag, der 4. Juni 2026 | 18 Gedenktage im Jahr – Geburt (sonst Taufe), Hochzeit und Tod, wo der Tag genau bekannt ist. Runde Jahrestage sind hervorgehoben.
+probe: heute: 4.6. * Lena Brenner wird 38
+probe: bald: 6.6. ⚭ Thomas Brenner und Sabine Kühn 42. Hochzeitstag | Sa 6. Juni · in 2 Tagen
+probe: im Monat Juni 2026: 4.6. * Lena Brenner wird 38 | 6.6. ⚭ Thomas Brenner und Sabine Kühn 42. Hochzeitstag
+probe: Juli 2029: 9.7. * Walter Brenner geboren 1929 · 100 Jahre (rund)
+probe: Person: Lena Brenner | gedenktage
+probe: Kalender: TRUE | Gesichert: gedenktage.ics – 7 Termine, jedes Jahr wieder · 10 Personen ohne Lebensdaten (leben vermutlich)
+probe: in der Datei: 7 Termine, Walter TRUE, Lena FALSE
+probe: nachgezogen: 4.6. * Lena Brenner wird 38 | 4.6. * Felix Wagner wird 40 (rund)
+probe: drucken: drucken | gedenktage | Ein Jahr Gedenktage, Monat für Monat: wer Geburtstag hat oder hätte, Hochzeitstage, Todestage. | 7 Gedenktage aus dem Stammbaum: Geburt, Hochzeit, Tod · 1 Seite | Gedenktage 2029.pdf
+probe: zu sehen: Jahr TRUE 2029, Generationen FALSE, Schutz TRUE, Hinweis Person FALSE
+probe: im Bericht: Juli TRUE, Walter TRUE
+probe: Ahnenliste: Jahr zu sehen FALSE | Knopf Gedenktage FALSE
 probe: ende
