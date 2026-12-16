@@ -1,0 +1,29 @@
+' Legt fuer die Probe auf einem Rechner ohne OpenGL (den Laeufer von GitHub)
+' Mesas opengl32.dll (llvmpipe, in Software) samt allem, was sie braucht, in
+' einen Ordner; installer/probe.ps1 -OpenGL ORDNER legt das neben das
+' installierte Programm und nimmt es vor der Pruefung der Herkunft wieder weg.
+' Neben dem Programm, weil Windows dort immer sucht -- der Suchweg (PATH)
+' zaehlt fuer GTK und die Laufzeit nicht.
+'
+'     dhrt run installer/mesa_leihen.dh -- C:/msys64/ucrt64/bin ziel
+
+IMPORT "gtk_sammeln.dh"
+
+IF ARGC() < 2 THEN
+    PRINT "Aufruf: mesa_leihen.dh MSYS2-BIN ZIEL"
+    EXIT(1)
+END IF
+DIM bin AS STRING = REPLACE$(ARGPATH$(0), CHR$(92), "/")
+DIM ziel AS STRING = REPLACE$(ARGPATH$(1), CHR$(92), "/")
+IF NOT FILE_EXISTS(bin + "/opengl32.dll") THEN
+    PRINT "In "; bin; " liegt keine opengl32.dll (Paket mingw-w64-ucrt-x86_64-mesa)"
+    EXIT(1)
+END IF
+IF NOT DIR_EXISTS(ziel) THEN DIR_CREATE(ziel)
+DIM n AS STRING
+DIM alle AS ARRAY OF STRING = dllHuelle(bin, [bin + "/opengl32.dll"])
+ARRAY_PUSH(alle, "opengl32.dll")
+FOR EACH n IN alle
+    FILE_COPY(bin + "/" + n, ziel + "/" + n)
+NEXT
+PRINT "Mesa: "; LEN(alle); " Dateien nach "; ziel

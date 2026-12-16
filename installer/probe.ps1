@@ -4,8 +4,9 @@
 #     installer/probe.ps1 -Setup installer\output\Ahnenglut-Setup-1.0.exe
 #
 # -OpenGL ORDNER: ein Rechner ohne OpenGL (der Laeufer von GitHub) leiht sich
-# fuer die Selbstprobe opengl32.dll von Mesa (MSYS2, Paket mingw-w64-ucrt-x86_64-mesa)
-# samt Suchweg auf diesen Ordner; vor der Pruefung der Herkunft ist sie wieder weg.
+# fuer die Selbstprobe Mesas opengl32.dll samt allem, was sie braucht
+# (installer/mesa_leihen.dh legt das in ORDNER), neben das Programm; vor der
+# Pruefung der Herkunft ist alles wieder weg.
 param([Parameter(Mandatory)][string]$Setup, [string]$OpenGL = '')
 $ErrorActionPreference = 'Stop'
 $name = 'ahnenglut-probe-' + [IO.Path]::GetRandomFileName()
@@ -13,14 +14,14 @@ $ort = Join-Path ([IO.Path]::GetTempPath()) $name
 $ziel = "$ort\programm"
 New-Item -ItemType Directory $ort | Out-Null
 
-function Starten([string[]]$argumente, [string]$suchweg = '') {
+function Starten([string[]]$argumente) {
     $i = New-Object Diagnostics.ProcessStartInfo "$ziel\Ahnenglut.exe"
     $i.Arguments = $argumente -join ' '
     $i.UseShellExecute = $false
     $i.RedirectStandardOutput = $true
     $i.StandardOutputEncoding = [Text.Encoding]::UTF8
     $i.WorkingDirectory = $ort
-    $i.EnvironmentVariables['PATH'] = "$env:SystemRoot\System32;$env:SystemRoot" + $(if ($suchweg) { ";$suchweg" } else { '' })
+    $i.EnvironmentVariables['PATH'] = "$env:SystemRoot\System32;$env:SystemRoot"
     $i.EnvironmentVariables['AHNENGLUT_HINTEN'] = '1'
     $i.EnvironmentVariables['AHNENGLUT_RUHE_MS'] = '200'
     $i.EnvironmentVariables['AHNENGLUT_DATEN'] = "$ort\daten"
@@ -34,14 +35,17 @@ try {
     # 1. Die Selbstprobe an der mitgelieferten Beispielfamilie: klickt sich
     #    durch Baum, Karte, Berichte, Website, Bilder und Gesichter und endet
     if (-not (Test-Path "$ziel\beispiel\familie-brenner.ged")) { throw 'Die Beispielfamilie fehlt' }
+    $geliehen = @()
     if ($OpenGL) {
         if (-not (Test-Path "$OpenGL\opengl32.dll")) { throw "In $OpenGL liegt keine opengl32.dll" }
-        Copy-Item "$OpenGL\opengl32.dll" "$ziel\opengl32.dll"
+        $geliehen = Get-ChildItem "$OpenGL\*.dll" | Where-Object { -not (Test-Path "$ziel\$($_.Name)") }
+        $geliehen | Copy-Item -Destination $ziel
+        "Geliehen fuer die Selbstprobe: $($geliehen.Count) Dateien"
     }
-    $p = Starten @('--probe', "`"$ziel\beispiel\familie-brenner.ged`"") $OpenGL
+    $p = Starten @('--probe', "`"$ziel\beispiel\familie-brenner.ged`"")
     $aus = $p.StandardOutput.ReadToEnd()
     $p.WaitForExit()
-    if ($OpenGL) { Remove-Item "$ziel\opengl32.dll" }
+    $geliehen | ForEach-Object { Remove-Item "$ziel\$($_.Name)" }
     if ($p.ExitCode -ne 0 -or $aus -notmatch '(?m)^probe: ende') {
         $zuletzt = ($aus.TrimEnd() -split "`n" | Select-Object -Last 8) -join "`n"
         throw "Die Selbstprobe scheitert ($($p.ExitCode)), zuletzt:`n$zuletzt"
