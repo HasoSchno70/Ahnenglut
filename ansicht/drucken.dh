@@ -14,7 +14,7 @@ CONST DRUCK_VORSCHAU_PX = 1100      ' so breit wird jede Seite gerechnet
 CONST DRUCK_RAND = 24               ' um die Seiten herum
 CONST DRUCK_LUECKE = 20             ' zwischen zwei Seiten
 CONST DRUCK_HOECHSTENS = 760        ' so breit wird eine Seite hoechstens gezeigt
-DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person", "forschung"]
+DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person", "forschung", "poster"]
 
 DIM druckArt AS STRING = einstText$("drucken.art", "ahnen")
 IF ARRAY_INDEXOF(DRUCK_ARTEN, druckArt) < 0 THEN druckArt = "ahnen"
@@ -29,6 +29,9 @@ DIM druckDrucker AS ARRAY OF STRING
 DIM druckNach AS STRING = ENV_GET$("AHNENGLUT_DRUCKEN_NACH", "")
 IF probe AND druckNach = "" THEN druckNach = datenOrdner + "/gedruckt.pdf"
 DIM druckHoehe AS INTEGER = 0
+DIM druckSeitenform AS FLOAT = SEITE_H / SEITE_B   ' Hoehe durch Breite einer Seite
+DIM posterFormat AS STRING = einstText$("drucken.papier", "a2")
+IF ARRAY_INDEXOF(POSTER_FORMATE, posterFormat) < 0 THEN posterFormat = "a2"
 
 FUNCTION druckZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
     mitteZeigen("baum")
@@ -55,8 +58,8 @@ GTK_ADD(dLinksRoll, dLinks)
 GTK_ADD(druckInnen, dLinksRoll)
 
 GTK_ADD(dLinks, zwischentitel("Bericht"))
-DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt", "Forschungsliste"])
-GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person · Forschungsliste: was noch zu suchen ist, nach dem Ort")
+DIM dArt AS GTKWIDGET = GTK_DROPDOWN(["Ahnenliste", "Nachfahrenliste", "Personenblatt", "Forschungsliste", "Poster vom Baum"])
+GTK_SET_PROPERTY(dArt, "tooltip-text", "Ahnenliste: die Vorfahren nach Kekulé · Nachfahrenliste: Kinder, Enkel … mit ihren Ehen · Personenblatt: alles über eine Person · Forschungsliste: was noch zu suchen ist, nach dem Ort · Poster: der Baum oder Fächer, wie er auf dem Tisch steht, auf A4 bis A0")
 GTK_ADD(dLinks, dArt)
 DIM dFuer AS GTKWIDGET = GTK_LABEL("")
 GTK_SET_PROPERTY(dFuer, "xalign", 0.0)
@@ -77,6 +80,20 @@ GTK_SET_VALUE(dGen, druckGen)
 GTK_SET_PROPERTY(dGen, "tooltip-text", "Wie viele Generationen, die Person selbst mitgezählt")
 GTK_ADD(dGenZeile, dGen)
 GTK_ADD(dLinks, dGenZeile)
+
+' das Poster: welches Papier, und ob auf A4-Blaetter verteilt
+DIM dPosterZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+DIM dPapierL AS GTKWIDGET = GTK_LABEL("Papier")
+GTK_SET_PROPERTY(dPapierL, "xalign", 0.0)
+GTK_ADD(dPosterZeile, dPapierL, expand: TRUE)
+DIM dPapier AS GTKWIDGET = GTK_DROPDOWN(["A4", "A3", "A2", "A1", "A0"])
+GTK_SET_SELECTED(dPapier, ARRAY_INDEXOF(POSTER_FORMATE, posterFormat))
+GTK_SET_PROPERTY(dPapier, "tooltip-text", "Wie groß das Poster wird; stehend oder liegend, je nachdem, wie der Baum größer wird")
+GTK_ADD(dPosterZeile, dPapier)
+GTK_ADD(dLinks, dPosterZeile)
+DIM dTeilen AS GTKWIDGET = GTK_CHECKBOX("Auf A4-Blätter verteilt", einstJa("drucken.teilen", TRUE))
+GTK_SET_PROPERTY(dTeilen, "tooltip-text", "Für den Drucker zu Hause: jedes Blatt trägt ein Stück, mit Schnittmarken – beschnitten und aneinandergelegt ergeben sie das Poster")
+GTK_ADD(dLinks, dTeilen)
 
 DIM dMit AS GTKWIDGET = zwischentitel("Mit")
 GTK_ADD(dLinks, dMit)
@@ -145,7 +162,7 @@ FUNCTION druckMalen(w AS GTKWIDGET) AS BOOLEAN
         RETURN FALSE
     END IF
     DIM pw AS FLOAT = MIN(bw - 2 * DRUCK_RAND, DRUCK_HOECHSTENS * 1.0)
-    DIM ph AS FLOAT = pw * SEITE_H / SEITE_B
+    DIM ph AS FLOAT = pw * druckSeitenform
     DIM x AS FLOAT = (bw - pw) / 2
     DIM i AS INTEGER
     FOR i = 0 TO n - 1
@@ -198,12 +215,17 @@ SUB druckNeu()
     setzend = TRUE
     GTK_SET_SELECTED(dArt, ARRAY_INDEXOF(DRUCK_ARTEN, druckArt))
     DIM fl AS BOOLEAN = druckArt = "forschung"
-    GTK_SET_PROPERTY(dGenZeile, "visible", druckArt <> "person" AND NOT fl)
-    GTK_SET_PROPERTY(dRegister, "visible", druckArt <> "person" AND NOT fl)
+    DIM po AS BOOLEAN = druckArt = "poster"
+    GTK_SET_PROPERTY(dGenZeile, "visible", druckArt <> "person" AND NOT fl AND NOT po)
+    GTK_SET_PROPERTY(dRegister, "visible", druckArt <> "person" AND NOT fl AND NOT po)
     GTK_SET_PROPERTY(dFuerHinweis, "visible", NOT fl)
-    GTK_SET_PROPERTY(dMit, "visible", NOT fl)
-    GTK_SET_PROPERTY(dQuellen, "visible", NOT fl)
-    GTK_SET_PROPERTY(dBilder, "visible", NOT fl)
+    GTK_SET_PROPERTY(dFuerHinweis, "label", IIF(po, "Art und Generationen stellt man im Baum ein; die Bilder nach „Bilder im Baum“ im Menü.", "Eine andere Person: in der Liste oder im Baum wählen."))
+    GTK_SET_PROPERTY(dMit, "visible", NOT fl AND NOT po)
+    GTK_SET_PROPERTY(dQuellen, "visible", NOT fl AND NOT po)
+    GTK_SET_PROPERTY(dBilder, "visible", NOT fl AND NOT po)
+    GTK_SET_PROPERTY(dPosterZeile, "visible", po)
+    GTK_SET_PROPERTY(dTeilen, "visible", po)
+    GTK_SET_PROPERTY(dTeilen, "sensitive", posterFormat <> "a4")
     GTK_SET_PROPERTY(dLebende, "visible", NOT fl)
     GTK_SET_PROPERTY(dSchutz, "visible", NOT fl)
     GTK_SET_PROPERTY(dSchutzHinweis, "visible", NOT fl)
@@ -220,6 +242,11 @@ SUB druckNeu()
     schutzHinweisSetzen()
     GTK_SET_PROPERTY(kDruckLos, "sensitive", FALSE)
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", FALSE)
+    druckSeitenform = SEITE_H / SEITE_B
+    IF po THEN
+        posterNeu()
+        RETURN
+    END IF
     IF p = NIL AND NOT fl THEN
         GTK_SET_TEXT(dStand, "Wähle eine Person – in der Liste links oder im Baum.")
         GTK_REDRAW(dSeiten)
@@ -245,6 +272,30 @@ SUB druckNeu()
         t = t + LF + "Nicht zu laden: " + JOIN$(namen, ", ")
     END IF
     GTK_SET_TEXT(dStand, t)
+    GTK_SET_PROPERTY(kDruckPdf, "sensitive", TRUE)
+    GTK_SET_PROPERTY(kDruckLos, "sensitive", LEN(druckDrucker) > 0 OR druckNach <> "")
+    GTK_REDRAW(dSeiten)
+END SUB
+
+' Das Poster: der Baum, wie er auf dem Tisch steht
+SUB posterNeu()
+    IF baumLeer() THEN
+        GTK_SET_TEXT(dFuer, "Noch steht kein Baum auf dem Tisch.")
+        GTK_SET_TEXT(dStand, "Für ein Poster braucht es einen Baum – leg eine Person an oder öffne eine Datei.")
+        GTK_REDRAW(dSeiten)
+        RETURN
+    END IF
+    GTK_SET_TEXT(dFuer, ausgabeTitel$() + " – " + IIF(baumArt = "faecher", "als Fächer", IIF(baumArt = "sanduhr", "als Sanduhr", IIF(baumArt = "ahnen", "als Ahnenbaum", "als Nachfahrenbaum"))) + ", wie auf dem Tisch")
+    TRY
+        druckSatz = posterSetzen(posterFormat, GTK_GET_CHECKED(dTeilen))
+        druckSeitenform = PDF_PAGE_HEIGHT(druckSatz.p) / PDF_PAGE_WIDTH(druckSatz.p)
+        druckVorschau()
+    CATCH e
+        GTK_SET_TEXT(dStand, "Das Poster lässt sich nicht setzen: " + e)
+        GTK_REDRAW(dSeiten)
+        RETURN
+    END TRY
+    GTK_SET_TEXT(dStand, posterWort$(posterPlan) + IIF(posterPlan.geteilt, "", " · " + IIF(druckSatz.seiten = 1, "1 Seite", STR$(druckSatz.seiten) + " Seiten")))
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", TRUE)
     GTK_SET_PROPERTY(kDruckLos, "sensitive", LEN(druckDrucker) > 0 OR druckNach <> "")
     GTK_REDRAW(dSeiten)
@@ -339,6 +390,7 @@ END SUB
 ' --- Drucken und als PDF ---
 
 FUNCTION druckDateiName$() AS STRING
+    IF druckArt = "poster" THEN RETURN REGEX_REPLACE("Poster " + baumWort$() + " " + vollerName$(personVon(b, fokusId)), "[\\/:*?""<>|]", "") + ".pdf"
     IF druckBericht = NIL THEN RETURN "Bericht.pdf"
     DIM p AS Person = personVon(b, wahlId)
     IF druckArt = "forschung" THEN RETURN "Forschungsliste.pdf"
@@ -377,7 +429,12 @@ END SUB
 
 FUNCTION druckPdfNach(ziel AS STRING) AS BOOLEAN
     TRY
-        PDF_SAVE(druckSatz.p, ziel)
+        ' ein ganzes Poster verlustfrei, gezeichnet wie der Baum; geteilt die Blaetter
+        IF druckArt = "poster" AND NOT posterPlan.geteilt THEN
+            posterPdfSichern(ziel)
+        ELSE
+            PDF_SAVE(druckSatz.p, ziel)
+        END IF
     CATCH e
         GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht sichern:" + LF + e, "error")
         RETURN FALSE
@@ -405,6 +462,8 @@ SUB druckWahlMerken()
     einstSetzenJa("drucken.quellen", GTK_GET_CHECKED(dQuellen))
     einstSetzenJa("drucken.bilder", GTK_GET_CHECKED(dBilder))
     einstSetzenJa("drucken.register", GTK_GET_CHECKED(dRegister))
+    einstSetzen("drucken.papier", posterFormat)
+    einstSetzenJa("drucken.teilen", GTK_GET_CHECKED(dTeilen))
 END SUB
 
 FUNCTION dArtGeaendert(w AS GTKWIDGET) AS BOOLEAN
@@ -418,6 +477,7 @@ END FUNCTION
 FUNCTION dWahlGeaendert(w AS GTKWIDGET) AS BOOLEAN
     IF setzend THEN RETURN FALSE
     druckGen = INT(GTK_GET_VALUE(dGen))
+    posterFormat = POSTER_FORMATE[MAX(0, GTK_GET_SELECTED(dPapier))]
     druckWahlMerken()
     druckNachziehen()
     RETURN FALSE
@@ -434,6 +494,8 @@ GTK_CONNECT(dGen, "value-changed", dWahlGeaendert)
 GTK_CONNECT(dQuellen, "toggled", dWahlGeaendert)
 GTK_CONNECT(dBilder, "toggled", dWahlGeaendert)
 GTK_CONNECT(dRegister, "toggled", dWahlGeaendert)
+GTK_CONNECT(dPapier, "changed", dWahlGeaendert)
+GTK_CONNECT(dTeilen, "toggled", dWahlGeaendert)
 GTK_CONNECT(dDrucker, "changed", dDruckerGeaendert)
 
 SUB schutzHinweisSetzen()

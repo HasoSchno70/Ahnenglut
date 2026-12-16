@@ -23,6 +23,7 @@ probe: karte Lena Brenner | Die Stammperson – von ihr aus wird gerechnet
 probe: ahnen: 29 Kaesten, 0 Ueberlappungen
 probe: nachfahren: 4 Kaesten, 0 Ueberlappungen
 probe: sanduhr: 32 Kaesten, 0 Ueberlappungen
+probe: faecher: 15 Stuecke
 probe: liegend: 32 Kaesten, 0 Ueberlappungen
 probe: klick: gewaehlt Thomas Brenner, Mitte bleibt Lena Brenner
 probe: karte Thomas / Brenner | Vater von Lena Brenner
@@ -177,4 +178,18 @@ probe: Name: Suche „Kühn“, Liste zu sehen TRUE | In der Liste: Kühn
 probe: Ort: orte | Suche „Arnstadt“
 probe: Person: Erika Schulz
 probe: nachgezogen: 34 Personen · 14 Familien · 9 Orte · 4 Quellen | Nachnamen: Brenner 11, Kühn 4, Wagner 3, Hoffmann 2, Möller 2, Schulz 2, Vogel 2, Fischer 1, Hartung 1, Kirchner 1 | am ältesten: Ottilie Kühn mit 99
+probe: faecher: 15 Stuecke, 240.0 Grad | Liegend zu sehen FALSE, Winkel zu sehen TRUE, Nachfahren FALSE
+probe: Klick auf Sabine Kühn -> gewählt Sabine Kühn | Mitte Lena Brenner
+probe: Doppelklick auf Walter Brenner -> Mitte Walter Brenner, 15 Stuecke
+probe: Klick auf Vater? (Nummer 10) -> angelegt für Christiane Sauer, 3 Stuecke
+probe: Halbkreis: 180.0 Grad, unten 78, oben -300
+probe: als Bild: TRUE Ahnenfächer
+probe: poster: Die Ahnen von Lena Brenner – als Fächer, wie auf dem Tisch | A2 liegend, auf 8 A4-Blättern (4 × 2) | Seiten 8, 210 x 297 mm
+probe: zu sehen: Papier TRUE, Generationen FALSE, Quellen FALSE, Lebende TRUE | Datei Poster Ahnenfächer Lena Brenner.pdf
+probe: Stücke verschieden: TRUE TRUE
+probe: ungeteilt: A2 liegend · 1 Seite | 594 x 420 mm
+probe: als PDF: TRUE %PDF-, gross TRUE, gezeichnet statt Bild im Drucksatz TRUE
+probe: A4: A4 liegend · 1 Seite | teilen geht FALSE
+probe: sanduhr: Lena Brenner – Vorfahren und Nachfahren – als Sanduhr, wie auf dem Tisch | A1 liegend, auf 15 A4-Blättern (5 × 3)
+probe: gedruckt: 15 Seiten
 probe: ende

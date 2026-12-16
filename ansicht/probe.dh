@@ -64,8 +64,13 @@ FUNCTION probeWeiter() AS BOOLEAN
             DIM art AS STRING
             FOR EACH art IN BAUMARTEN
                 artSetzen(art)
-                pz(art + ": " + STR$(LEN(bild.kaestchen)) + " Kaesten, " + STR$(ueberlappungen(bild)) + " Ueberlappungen")
+                IF art = "faecher" THEN
+                    pz(art + ": " + STR$(LEN(faecher.sektoren)) + " Stuecke")
+                ELSE
+                    pz(art + ": " + STR$(LEN(bild.kaestchen)) + " Kaesten, " + STR$(ueberlappungen(bild)) + " Ueberlappungen")
+                END IF
             NEXT
+            artSetzen("sanduhr")
             querKlicken(TRUE)
             pz("liegend: " + STR$(LEN(bild.kaestchen)) + " Kaesten, " + STR$(ueberlappungen(bild)) + " Ueberlappungen")
             querKlicken(FALSE)
@@ -611,6 +616,69 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("nachgezogen: " + GTK_GET_TEXT$(statSumme) + " | Nachnamen: " + probeZaehlung$(statistik.nachnamen) + " | am ältesten: " + vollerName$(personVon(b, statistik.aeltester)) + " mit " + STR$(statistik.aeltesterJahre))
             personEntfernen(wahlId)
             artSetzen("sanduhr")
+        CASE 43
+            ' der Faecher: vier Generationen, drei Viertel eines Kreises
+            setzend = TRUE
+            GTK_SET_VALUE(sAhnen, 4)
+            setzend = FALSE
+            ahnenGen = 4
+            GTK_SET_SELECTED(dFWinkel, 1)
+            artSetzen("faecher")
+            pz("faecher: " + STR$(LEN(faecher.sektoren)) + " Stuecke, " + STR$(faecher.winkel) + " Grad | Liegend zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(kQuer, "visible")) + ", Winkel zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dFWinkel, "visible")) + ", Nachfahren " + STR$(GTK_GET_PROPERTY_BOOL(sNach, "sensitive")))
+        CASE 44
+            GTK_SNAPSHOT(flaeche, datenOrdner + "/faecher.png")
+            ' ein Klick auf das Stueck der Mutter waehlt sie, ein Doppelklick
+            ' auf den Grossvater stellt den Faecher um ihn
+            pz("Klick auf " + probeFaecherKlick(3, 1) + " -> gewählt " + vollerName$(gewaehlte()) + " | Mitte " + vollerName$(personVon(b, fokusId)))
+            pz("Doppelklick auf " + probeFaecherKlick(4, 2) + " -> Mitte " + vollerName$(personVon(b, fokusId)) + ", " + STR$(LEN(faecher.sektoren)) + " Stuecke")
+        CASE 45
+            ' ein leerer Platz legt den fehlenden Elternteil an
+            DIM leer AS Sektor = NIL
+            DIM st AS Sektor
+            FOR EACH st IN faecher.sektoren
+                IF st.person = "" AND leer = NIL THEN leer = st
+            NEXT
+            DIM kind AS Person = personVon(b, leer.bezug)
+            pz("Klick auf " + probeFaecherKlick(leer.nr, 1) + " (Nummer " + STR$(leer.nr) + ") -> " + IIF(vaterVon(b, kind) = gewaehlte() OR mutterVon(b, kind) = gewaehlte(), "angelegt für " + vollerName$(kind), "nichts") + ", " + STR$(LEN(faecher.sektoren)) + " Stuecke")
+            ' wieder weg, die Mitte zurueck
+            personEntfernen(wahlId)
+            fokusSetzen(b.stammperson)
+            ' halb offen: alles liegt ueber der Mitte
+            GTK_SET_SELECTED(dFWinkel, 0)
+            pz("Halbkreis: " + STR$(faecher.winkel) + " Grad, unten " + STR$(INT(faecher.unten)) + ", oben " + STR$(INT(faecher.oben)))
+            pz("als Bild: " + STR$(bildSichern(datenOrdner + "/faecher-bild.png")) + " " + baumWort$())
+        CASE 46
+            ' das Poster vom Faecher: A2, auf A4-Blaetter verteilt
+            setzend = TRUE
+            GTK_SET_SELECTED(dPapier, 2)
+            GTK_SET_CHECKED(dTeilen, TRUE)
+            setzend = FALSE
+            posterFormat = "a2"
+            druckZeigen("poster")
+            pz("poster: " + GTK_GET_TEXT$(dFuer) + " | " + GTK_GET_TEXT$(dStand) + " | Seiten " + STR$(PDF_PAGE_COUNT(druckSatz.p)) + ", " + STR$(INT(PDF_PAGE_WIDTH(druckSatz.p))) + " x " + STR$(INT(PDF_PAGE_HEIGHT(druckSatz.p))) + " mm")
+            pz("zu sehen: Papier " + STR$(GTK_GET_PROPERTY_BOOL(dPosterZeile, "visible")) + ", Generationen " + STR$(GTK_GET_PROPERTY_BOOL(dGenZeile, "visible")) + ", Quellen " + STR$(GTK_GET_PROPERTY_BOOL(dQuellen, "visible")) + ", Lebende " + STR$(GTK_GET_PROPERTY_BOOL(dSchutz, "visible")) + " | Datei " + druckDateiName$())
+            ' jedes Blatt traegt ein anderes Stueck: nebeneinander und untereinander
+            pz("Stücke verschieden: " + STR$(posterStuecke[0] <> posterStuecke[1]) + " " + STR$(posterStuecke[1] <> posterStuecke[5]))
+            GTK_SNAPSHOT(druckSeite, datenOrdner + "/poster.png")
+        CASE 47
+            ' ein ganzes Blatt A2: verlustfrei als PDF; A4 ist nie geteilt
+            GTK_SET_CHECKED(dTeilen, FALSE)
+            druckNeu()
+            GTK_SNAPSHOT(dSeiten, datenOrdner + "/poster-ganz.png")
+            pz("ungeteilt: " + GTK_GET_TEXT$(dStand) + " | " + STR$(INT(PDF_PAGE_WIDTH(druckSatz.p))) + " x " + STR$(INT(PDF_PAGE_HEIGHT(druckSatz.p))) + " mm")
+            pz("als PDF: " + STR$(druckPdfNach(datenOrdner + "/poster.pdf")) + " " + BUFFER_TO_STRING(BUFFER_SLICE(FILE_READ_BYTES(datenOrdner + "/poster.pdf"), 0, 5)) + ", gross " + STR$(FILE_SIZE(datenOrdner + "/poster.pdf") > 20000) + ", gezeichnet statt Bild im Drucksatz " + STR$(BUFFER_INDEXOF(FILE_READ_BYTES(datenOrdner + "/poster.pdf"), BUFFER_FROM_STRING("Producer(Drachenhauch")) < 0))
+            GTK_SET_CHECKED(dTeilen, TRUE)
+            GTK_SET_SELECTED(dPapier, 0)
+            druckNeu()
+            pz("A4: " + GTK_GET_TEXT$(dStand) + " | teilen geht " + STR$(GTK_GET_PROPERTY_BOOL(dTeilen, "sensitive")))
+            ' der Sanduhrbaum als Poster
+            artSetzen("sanduhr")
+            GTK_SET_SELECTED(dPapier, 3)
+            druckZeigen("poster")
+            pz("sanduhr: " + GTK_GET_TEXT$(dFuer) + " | " + GTK_GET_TEXT$(dStand))
+            druckLos()
+            pz("gedruckt: " + STR$(probePdfSeiten(druckNach)) + " Seiten")
+            artSetzen("sanduhr")
         CASE ELSE
             pz("ende")
             beenden()
@@ -627,6 +695,35 @@ FUNCTION probeLuecke(anfang AS STRING) AS INTEGER
         IF LEFT$(forschLuecken[i].text, LEN(anfang)) = anfang THEN RETURN i
     NEXT
     RETURN -1
+END FUNCTION
+
+' Ein Klick auf das Stueck Nummer nr des Faechers, mitten hinein; liefert, wer dort steht
+FUNCTION probeFaecherKlick(nr AS INTEGER, klicks AS INTEGER) AS STRING
+    DIM s AS Sektor
+    FOR EACH s IN faecher.sektoren
+        IF s.nr = nr THEN
+            DIM l AS Schriftlage = schriftlage(s)
+            baumKlick(l.x * sichtMass + sichtX, l.y * sichtMass + sichtY, klicks)
+            IF s.person = "" THEN RETURN IIF(s.geschlecht = "M", "Vater?", "Mutter?")
+            RETURN vollerName$(personVon(b, s.person))
+        END IF
+    NEXT
+    RETURN "(keins)"
+END FUNCTION
+
+' Wie viele Seiten eine PDF-Datei laut ihrem Seitenbaum hat ("/Type/Pages/Count n"); -1 = steht nicht offen da
+FUNCTION probePdfSeiten(datei AS STRING) AS INTEGER
+    DIM d AS BUFFER = FILE_READ_BYTES(datei)
+    DIM such AS BUFFER = BUFFER_FROM_STRING("/Type/Pages/Count ")
+    DIM i AS INTEGER = BUFFER_INDEXOF(d, such)
+    IF i < 0 THEN RETURN -1
+    i = i + BUFFER_LEN(such)
+    DIM n AS INTEGER = 0
+    WHILE BUFFER_GET(d, i) >= 48 AND BUFFER_GET(d, i) <= 57
+        n = n * 10 + BUFFER_GET(d, i) - 48
+        i = i + 1
+    WEND
+    RETURN n
 END FUNCTION
 
 ' Eine Liste aus der Statistik: "Brenner 10, Kühn 3"

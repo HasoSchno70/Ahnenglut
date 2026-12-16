@@ -59,6 +59,15 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#9fb0b4 #3c4c53"
         CASE "ehe"
             RETURN "#a8410f #ff9a4d"
+        ' die vier Linien der Grosseltern im Faecher
+        CASE "linie1"
+            RETURN "#3f6fa0 #74a8e0"
+        CASE "linie2"
+            RETURN "#3f7a5a #7fc99f"
+        CASE "linie3"
+            RETURN "#a5622e #f0a86b"
+        CASE "linie4"
+            RETURN "#8a4a8a #d39ad3"
         CASE "leerkarte"
             RETURN "#e4ecec #16232a"
         ' die Geschlechter: ein Streifen oben auf der Karte

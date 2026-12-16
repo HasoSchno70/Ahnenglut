@@ -1,0 +1,103 @@
+' Ahnenglut -- das Poster: der Baum, wie er auf dem Tisch steht, auf A4 bis A0
+'
+' Gezeichnet von derselben Funktion wie der Baum auf dem Schirm und als Bild
+' (baumMalen, mit ausgabe): fuer Vorschau und Drucker als Bild in ein PDF,
+' fein genug fuer den Druck; "Als PDF …" sichert ein ungeteiltes Poster
+' verlustfrei (das braucht die Druckerei). Geteilt traegt jedes A4-Blatt ein
+' Stueck, mit Schnittmarken und dem Hinweis, wohin es gehoert.
+'
+' Die Aufteilung rechnet kern/poster.dh.
+
+CONST POSTER_DPI = 180              ' so fein wird jedes Stueck gerechnet ...
+CONST POSTER_PX = 7000              ' ... und ein ungeteiltes Poster hoechstens so viele Punkte lang
+
+DIM posterPlan AS Posterplan = NIL
+DIM posterStuecke AS ARRAY OF INTEGER   ' wie gross jedes Stueck als PNG war (fuer die Probe)
+
+' Wie gross Titel und Raender auf diesem Papier werden: A4 = 1
+FUNCTION posterSchrift(pl AS Posterplan) AS FLOAT
+    RETURN MIN(pl.b, pl.h) / 210
+END FUNCTION
+
+' Liegend, wenn der Baum dann groesser wird
+FUNCTION posterQuer(format AS STRING) AS BOOLEAN
+    DIM m AS ARRAY OF FLOAT = formatMass(format)
+    DIM k AS FLOAT = m[0] / 210
+    RETURN ausgabeMassFuer(m[1] * MM_PT, m[0] * MM_PT, k) > ausgabeMassFuer(m[0] * MM_PT, m[1] * MM_PT, k) * 1.02
+END FUNCTION
+
+' Schnittmarken an den Ecken des Stuecks und unten, wohin das Blatt gehoert
+SUB blattMarken(p AS PDF, pl AS Posterplan, reihe AS INTEGER, spalte AS INTEGER, nr AS INTEGER)
+    DIM x0 AS FLOAT = BLATT_RAND
+    DIM y0 AS FLOAT = BLATT_RAND
+    DIM x1 AS FLOAT = BLATT_RAND + pl.stueckB
+    DIM y1 AS FLOAT = BLATT_RAND + pl.stueckH
+    DIM m AS FLOAT = 6.0
+    PDF_SET_COLOR(p, RGB(120, 120, 120))
+    PDF_LINE_WIDTH(p, 0.2)
+    PDF_LINE(p, x0 - m, y0, x0 - 1, y0)
+    PDF_LINE(p, x0, y0 - m, x0, y0 - 1)
+    PDF_LINE(p, x1 + 1, y0, x1 + m, y0)
+    PDF_LINE(p, x1, y0 - m, x1, y0 - 1)
+    PDF_LINE(p, x0 - m, y1, x0 - 1, y1)
+    PDF_LINE(p, x0, y1 + 1, x0, y1 + m)
+    PDF_LINE(p, x1 + 1, y1, x1 + m, y1)
+    PDF_LINE(p, x1, y1 + 1, x1, y1 + m)
+    PDF_SET_FONT(p, "sans", 7)
+    DIM t AS STRING = "Blatt " + STR$(nr) + " von " + STR$(pl.blaetter()) + " · Reihe " + STR$(reihe + 1) + ", Spalte " + STR$(spalte + 1) + " · an den Marken beschneiden und aneinanderlegen"
+    PDF_TEXT(p, x0 + 8, y1 + 4.5, t)
+END SUB
+
+' Das Poster setzen: ein Satz wie ein Bericht (p, seiten, bilder)
+FUNCTION posterSetzen(format AS STRING, teilen AS BOOLEAN) AS Satz
+    DIM pl AS Posterplan = posterPlanen(format, posterQuer(format), teilen)
+    posterPlan = pl
+    ausgabeLegen(pl.b * MM_PT, pl.h * MM_PT, posterSchrift(pl))
+    DIM s AS Satz = NEW Satz()
+    IF pl.geteilt THEN
+        s.p = PDF_NEW("a4", IIF(pl.blattQuer, "quer", "hoch"))
+    ELSE
+        s.p = PDF_NEW(pl.format, IIF(pl.quer, "quer", "hoch"))
+    END IF
+    PDF_TITLE(s.p, ausgabeTitel$() + " – Poster " + UPPER$(pl.format))
+    DIM ordner AS STRING = datenOrdner + "/vorschau"
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    ' die Bilder der Laufzeit wecken (LOADIMAGE, PDF_PREVIEW)
+    IMAGE_FREE(IMAGE_NEW(1, 1))
+    DIM fein AS FLOAT = POSTER_DPI / 72.0
+    IF NOT pl.geteilt THEN fein = MIN(fein, POSTER_PX / (MAX(pl.b, pl.h) * MM_PT))
+    DIM rand AS FLOAT = IIF(pl.geteilt, BLATT_RAND, 0.0)
+    DIM nr AS INTEGER = 0
+    posterStuecke = []
+    DIM reihe, spalte AS INTEGER
+    FOR reihe = 0 TO pl.reihen - 1
+        FOR spalte = 0 TO pl.spalten - 1
+            nr = nr + 1
+            IF nr > 1 THEN PDF_PAGE(s.p)
+            ausgabeVersatzX = spalte * pl.stueckB * MM_PT
+            ausgabeVersatzY = reihe * pl.stueckH * MM_PT
+            DIM datei AS STRING = ordner + "/poster-" + STR$(nr) + ".png"
+            ausgabeSichern(datei, pl.stueckB * MM_PT, pl.stueckH * MM_PT, fein)
+            ARRAY_PUSH(posterStuecke, FILE_SIZE(datei))
+            DIM bild AS IMAGE = LOADIMAGE(datei)
+            s.bilder[datei] = bild
+            PDF_IMAGE(s.p, bild, rand, rand, pl.stueckB, pl.stueckH)
+            TRY
+                FILE_DELETE(datei)
+            CATCH e
+            END TRY
+            IF pl.geteilt THEN blattMarken(s.p, pl, reihe, spalte, nr)
+        NEXT
+    NEXT
+    ausgabeVersatzX = 0
+    ausgabeVersatzY = 0
+    s.seiten = nr
+    RETURN s
+END FUNCTION
+
+' Ein ungeteiltes Poster verlustfrei als PDF (gezeichnet wie der Baum, ohne Bild dazwischen)
+SUB posterPdfSichern(ziel AS STRING)
+    DIM pl AS Posterplan = posterPlan
+    ausgabeLegen(pl.b * MM_PT, pl.h * MM_PT, posterSchrift(pl))
+    ausgabeSichern(ziel, pl.b * MM_PT, pl.h * MM_PT, 1)
+END SUB

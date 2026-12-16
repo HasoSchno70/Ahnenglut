@@ -1,0 +1,87 @@
+' Ahnenglut -- ein Poster: der Baum (oder Faecher) auf einem grossen Blatt
+'
+' Formate A4 bis A0; die Ausrichtung so, dass der Baum am groessten wird.
+' Wer keinen grossen Drucker hat, laesst es auf A4-Blaetter verteilen: jedes
+' Blatt traegt ein Stueck, rundherum ein Rand mit Schnittmarken; beschnitten
+' und aneinandergelegt ergeben sie das Poster. Gerechnet wird in mm.
+'
+' Ohne Oberflaeche.
+
+DIM POSTER_FORMATE AS ARRAY OF STRING = ["a4", "a3", "a2", "a1", "a0"]
+CONST BLATT_RAND = 10.0             ' mm um das Stueck auf einem A4-Blatt
+CONST MM_PT = 2.834645669           ' Punkte je mm (72 / 25,4)
+
+' Breite und Hoehe eines Formats, stehend, in mm
+FUNCTION formatMass(format AS STRING) AS ARRAY OF FLOAT
+    SELECT CASE LOWER$(format)
+        CASE "a0"
+            RETURN [841.0, 1189.0]
+        CASE "a1"
+            RETURN [594.0, 841.0]
+        CASE "a2"
+            RETURN [420.0, 594.0]
+        CASE "a3"
+            RETURN [297.0, 420.0]
+    END SELECT
+    RETURN [210.0, 297.0]
+END FUNCTION
+
+CLASS Posterplan
+    DIM format AS STRING
+    DIM quer AS BOOLEAN             ' das Poster liegt
+    DIM b AS FLOAT                  ' mm
+    DIM h AS FLOAT
+    DIM geteilt AS BOOLEAN          ' auf A4-Blaetter verteilt
+    DIM blattQuer AS BOOLEAN        ' die A4-Blaetter liegen
+    DIM spalten AS INTEGER
+    DIM reihen AS INTEGER
+    DIM stueckB AS FLOAT            ' so viel vom Poster traegt ein Blatt (mm)
+    DIM stueckH AS FLOAT
+    FUNCTION blaetter() AS INTEGER
+        IF NOT geteilt THEN RETURN 1
+        RETURN spalten * reihen
+    END FUNCTION
+END CLASS
+
+' Wie viele Stuecke von `stueck` mm es braucht, um `laenge` mm zu decken
+FUNCTION stueckZahl(laenge AS FLOAT, stueck AS FLOAT) AS INTEGER
+    RETURN MAX(1, INT((laenge - 0.01) / stueck) + 1)
+END FUNCTION
+
+' quer = das Poster liegt (das waehlt die Oberflaeche nach dem Baum);
+' teilen gilt erst ab A3 -- ein A4-Poster ist ein Blatt
+FUNCTION posterPlanen(format AS STRING, quer AS BOOLEAN, teilen AS BOOLEAN) AS Posterplan
+    DIM pl AS Posterplan = NEW Posterplan()
+    pl.format = LOWER$(format)
+    IF ARRAY_INDEXOF(POSTER_FORMATE, pl.format) < 0 THEN pl.format = "a4"
+    DIM m AS ARRAY OF FLOAT = formatMass(pl.format)
+    pl.quer = quer
+    pl.b = IIF(quer, m[1], m[0])
+    pl.h = IIF(quer, m[0], m[1])
+    pl.geteilt = teilen AND pl.format <> "a4"
+    IF NOT pl.geteilt THEN
+        pl.spalten = 1
+        pl.reihen = 1
+        pl.stueckB = pl.b
+        pl.stueckH = pl.h
+        RETURN pl
+    END IF
+    ' A4-Blaetter stehend oder liegend: was weniger Blaetter braucht
+    DIM sb AS FLOAT = 210 - 2 * BLATT_RAND
+    DIM sh AS FLOAT = 297 - 2 * BLATT_RAND
+    DIM stehend AS INTEGER = stueckZahl(pl.b, sb) * stueckZahl(pl.h, sh)
+    DIM liegend AS INTEGER = stueckZahl(pl.b, sh) * stueckZahl(pl.h, sb)
+    pl.blattQuer = liegend < stehend
+    pl.stueckB = IIF(pl.blattQuer, sh, sb)
+    pl.stueckH = IIF(pl.blattQuer, sb, sh)
+    pl.spalten = stueckZahl(pl.b, pl.stueckB)
+    pl.reihen = stueckZahl(pl.h, pl.stueckH)
+    RETURN pl
+END FUNCTION
+
+' "A2 stehend, auf 6 A4-Blättern (2 × 3)"
+FUNCTION posterWort$(pl AS Posterplan) AS STRING
+    DIM w AS STRING = UPPER$(pl.format) + IIF(pl.quer, " liegend", " stehend")
+    IF pl.geteilt THEN w = w + ", auf " + STR$(pl.blaetter()) + " A4-Blättern (" + STR$(pl.spalten) + " × " + STR$(pl.reihen) + IIF(pl.blattQuer, ", quer", "") + ")"
+    RETURN w
+END FUNCTION

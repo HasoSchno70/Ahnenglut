@@ -31,14 +31,26 @@ DIM zugX AS FLOAT = 0.0
 DIM zugY AS FLOAT = 0.0
 DIM ueberKarte AS BOOLEAN = FALSE
 DIM ausgabe AS BOOLEAN = FALSE       ' zeichnet gerade in eine Datei
-DIM ausgabeB AS FLOAT = 0.0
+DIM ausgabeB AS FLOAT = 0.0          ' so gross ist die Seite (Punkte)
 DIM ausgabeH AS FLOAT = 0.0
+DIM ausgabeSchrift AS FLOAT = 1.0    ' Titel und Raender wachsen mit dem Papier
+DIM ausgabeMass AS FLOAT = 1.0       ' der Baum auf der Seite: Welt * Mass + X0/Y0
+DIM ausgabeX0 AS FLOAT = 0.0
+DIM ausgabeY0 AS FLOAT = 0.0
+DIM ausgabeVersatzX AS FLOAT = 0.0   ' ein Blatt eines geteilten Posters: wo es beginnt
+DIM ausgabeVersatzY AS FLOAT = 0.0
 
 ' Neu anordnen; `ziel` sagt, was danach in Sicht soll ("" = alles bleibt, wo es ist)
 SUB baumNeu(ziel AS STRING)
     DIM f AS Person = personVon(b, fokusId)
     ' ohne Ahnen gaebe es in den Ahnen nur die Person selbst
-    bild = baumAnordnen(b, f, baumArt, baumHoch, ahnenGen, nachGen)
+    IF baumArt = "faecher" THEN
+        faecher = faecherAnordnen(b, f, ahnenGen, faecherWinkel)
+        bild = faecherBild(faecher)
+    ELSE
+        faecher = NEW Faecher()
+        bild = baumAnordnen(b, f, baumArt, baumHoch, ahnenGen, nachGen)
+    END IF
     IF ziel <> "" THEN baumZiel = ziel
     GTK_REDRAW(flaeche)
 END SUB
@@ -107,6 +119,13 @@ SUB zielAnwenden(breit AS FLOAT, hoch AS FLOAT)
         DIM bh AS FLOAT = bild.unten - bild.oben
         IF bb > 0 AND MIN((breit - 60) / bb, (hoch - 60) / bh) >= 0.65 THEN
             einpassen(breit, hoch)
+        ELSEIF baumArt = "faecher" THEN
+            ' zu gross: die Person in der Mitte, die Ringe um sie herum
+            sichtMass = MAX(sichtMass, 0.75)
+            sichtX = breit / 2
+            sichtY = hoch / 2
+            sichtX = sichtAchse(sichtX, bild.links, bild.rechts, breit)
+            sichtY = sichtAchse(sichtY, bild.oben, bild.unten, hoch)
         ELSE
             sichtMass = MAX(sichtMass, 0.75)
             DIM f AS Kaestchen = kastenVon(bild, fokusId)
@@ -254,11 +273,24 @@ SUB leerMalen(breit AS FLOAT, hoch AS FLOAT)
     GTK_DRAW_TEXT("oder schau dir im Menü die Beispielfamilie an.", 0, y + 84, farbe$(t, "leise"), ZEICHEN_SANS + "14px", breit, "center")
 END SUB
 
+'  Wie die Art in einem Dateinamen heisst
+FUNCTION baumWort$() AS STRING
+    SELECT CASE baumArt
+        CASE "ahnen"
+            RETURN "Ahnen"
+        CASE "nachfahren"
+            RETURN "Nachfahren"
+        CASE "faecher"
+            RETURN "Ahnenfächer"
+    END SELECT
+    RETURN "Stammbaum"
+END FUNCTION
+
 FUNCTION ausgabeTitel$() AS STRING
     DIM f AS Person = personVon(b, fokusId)
     IF f = NIL THEN RETURN "Stammbaum"
     SELECT CASE baumArt
-        CASE "ahnen"
+        CASE "ahnen", "faecher"
             RETURN "Die Ahnen von " + vollerName$(f)
         CASE "nachfahren"
             RETURN "Die Nachfahren von " + vollerName$(f)
@@ -270,21 +302,28 @@ FUNCTION baumMalen(w AS GTKWIDGET) AS BOOLEAN
     DIM breit AS FLOAT = IIF(ausgabe, ausgabeB, GTK_GET_WIDTH(flaeche) * 1.0)
     DIM hoch AS FLOAT = IIF(ausgabe, ausgabeH, GTK_GET_HEIGHT(flaeche) * 1.0)
     DIM t AS STRING = malThema$()
+    IF ausgabe THEN GTK_DRAW_SCALE(1.0, -ausgabeVersatzX, -ausgabeVersatzY)
     GTK_DRAW_RECT(0, 0, breit, hoch, farbe$(t, IIF(ausgabe, "seite", "tisch")))
     IF LEN(b.personen) = 0 OR personVon(b, fokusId) = NIL THEN
         leerMalen(breit, hoch)
         RETURN FALSE
     END IF
     IF ausgabe THEN
-        GTK_DRAW_TEXT(ausgabeTitel$(), BILD_RAND, BILD_RAND - 8, farbe$(t, "tinte"), ZEICHEN_SERIF + "28px", breit - 2 * BILD_RAND)
+        DIM k AS FLOAT = ausgabeSchrift
+        DIM rand AS FLOAT = BILD_RAND * k
+        GTK_DRAW_TEXT(ausgabeTitel$(), rand, rand - 8 * k, farbe$(t, "tinte"), ZEICHEN_SERIF + STR$(INT(28 * k)) + "px", breit - 2 * rand)
         DIM f AS Person = personVon(b, fokusId)
-        GTK_DRAW_TEXT(lebensjahre$(f), BILD_RAND, BILD_RAND + 32, farbe$(t, "leise"), ZEICHEN_SANS + "14px", breit - 2 * BILD_RAND)
-        GTK_DRAW_LINE(BILD_RAND, BILD_RAND + BILD_TITEL - 22, breit - BILD_RAND, BILD_RAND + BILD_TITEL - 22, farbe$(t, "linie"), 1)
-        GTK_DRAW_TEXT("Ahnenglut · " + datumAnzeige$(gedHeute$()), BILD_RAND, hoch - BILD_FUSS, farbe$(t, "leise"), ZEICHEN_SANS + "11px", breit - 2 * BILD_RAND, "right")
-        GTK_DRAW_SCALE(1.0, BILD_RAND - bild.links, BILD_RAND + BILD_TITEL - bild.oben)
+        GTK_DRAW_TEXT(lebensjahre$(f), rand, rand + 32 * k, farbe$(t, "leise"), ZEICHEN_SANS + STR$(INT(14 * k)) + "px", breit - 2 * rand)
+        GTK_DRAW_LINE(rand, rand + (BILD_TITEL - 22) * k, breit - rand, rand + (BILD_TITEL - 22) * k, farbe$(t, "linie"), k)
+        GTK_DRAW_TEXT("Ahnenglut · " + datumAnzeige$(gedHeute$()), rand, hoch - BILD_FUSS * k, farbe$(t, "leise"), ZEICHEN_SANS + STR$(INT(11 * k)) + "px", breit - 2 * rand, "right")
+        GTK_DRAW_SCALE(ausgabeMass, ausgabeX0, ausgabeY0)
     ELSE
         zielAnwenden(breit, hoch)
         GTK_DRAW_SCALE(sichtMass, sichtX, sichtY)
+    END IF
+    IF baumArt = "faecher" THEN
+        faecherMalen()
+        RETURN FALSE
     END IF
     DIM l AS Baumlinie
     FOR EACH l IN bild.linien
@@ -300,6 +339,18 @@ GTK_CONNECT(flaeche, "draw", baumMalen)
 
 ' --- Maus und Tasten ------------------------------------------------------------------
 
+'  Was unter einem Punkt der Welt liegt: ein Kasten oder ein Stueck des Faechers
+FUNCTION trefferBei(x AS FLOAT, y AS FLOAT) AS Kaestchen
+    IF baumArt = "faecher" THEN RETURN faecherTreffer(x, y)
+    RETURN kastenBei(bild, x, y)
+END FUNCTION
+
+' Ist etwas zu sehen, das sich sichern laesst?
+FUNCTION baumLeer() AS BOOLEAN
+    IF baumArt = "faecher" THEN RETURN LEN(faecher.sektoren) = 0
+    RETURN LEN(bild.kaestchen) = 0
+END FUNCTION
+
 FUNCTION weltX(x AS FLOAT) AS FLOAT
     RETURN (x - sichtX) / sichtMass
 END FUNCTION
@@ -310,7 +361,7 @@ END FUNCTION
 
 ' Ein Klick auf den Baum, auch fuer die Probe
 SUB baumKlick(x AS FLOAT, y AS FLOAT, klicks AS INTEGER)
-    DIM ka AS Kaestchen = kastenBei(bild, weltX(x), weltY(y))
+    DIM ka AS Kaestchen = trefferBei(weltX(x), weltY(y))
     IF ka = NIL THEN
         zieht = TRUE
         zugX = x
@@ -353,7 +404,7 @@ FUNCTION baumBewegt(w AS GTKWIDGET) AS BOOLEAN
         GTK_REDRAW(flaeche)
         RETURN TRUE
     END IF
-    DIM ueber AS BOOLEAN = kastenBei(bild, weltX(x), weltY(y)) <> NIL
+    DIM ueber AS BOOLEAN = trefferBei(weltX(x), weltY(y)) <> NIL
     IF ueber <> ueberKarte THEN
         ueberKarte = ueber
         GTK_SET_CURSOR(flaeche, IIF(ueber, "pointer", ""))
@@ -412,7 +463,7 @@ END SUB
 FUNCTION baumTaste(w AS GTKWIDGET) AS BOOLEAN
     DIM taste AS STRING = GTK_EVENT_GET_KEY$()
     ' liegend zeigen die Ahnen nach rechts (in der Sanduhr nach links)
-    IF NOT baumHoch THEN
+    IF NOT baumHoch AND baumArt <> "faecher" THEN
         DIM ahnenRechts AS BOOLEAN = baumArt = "ahnen"
         SELECT CASE taste
             CASE "Left"
@@ -457,40 +508,73 @@ GTK_CONNECT(flaeche, "key-press-event", baumTaste)
 
 ' --- Als Bild ---------------------------------------------------------------------
 
-' PNG, SVG oder PDF, nach der Endung; FALSE = es ging nicht
-FUNCTION bildSichern(ziel AS STRING) AS BOOLEAN
-    IF LEN(bild.kaestchen) = 0 THEN RETURN FALSE
-    ausgabeB = (bild.rechts - bild.links) + 2 * BILD_RAND
-    ausgabeH = (bild.unten - bild.oben) + 2 * BILD_RAND + BILD_TITEL + BILD_FUSS
-    ' der Titel braucht Platz, auch ueber einem schmalen Baum
-    ausgabeB = MAX(ausgabeB, 620.0)
-    DIM endung AS STRING = LOWER$(RIGHT$(ziel, 4))
+' Wie der Baum auf einer Seite von seiteB mal seiteH Punkten liegt: so gross
+' wie moeglich, in der Mitte unter dem Titel; k = wie gross Titel und Raender
+SUB ausgabeLegen(seiteB AS FLOAT, seiteH AS FLOAT, k AS FLOAT)
+    ausgabeB = seiteB
+    ausgabeH = seiteH
+    ausgabeSchrift = k
+    ausgabeVersatzX = 0
+    ausgabeVersatzY = 0
+    DIM bb AS FLOAT = MAX(1.0, bild.rechts - bild.links)
+    DIM bh AS FLOAT = MAX(1.0, bild.unten - bild.oben)
+    DIM platzB AS FLOAT = seiteB - 2 * BILD_RAND * k
+    DIM platzH AS FLOAT = seiteH - (2 * BILD_RAND + BILD_TITEL + BILD_FUSS) * k
+    ausgabeMass = MAX(0.01, MIN(platzB / bb, platzH / bh))
+    ausgabeX0 = BILD_RAND * k + (platzB - bb * ausgabeMass) / 2 - bild.links * ausgabeMass
+    ausgabeY0 = (BILD_RAND + BILD_TITEL) * k + (platzH - bh * ausgabeMass) / 2 - bild.oben * ausgabeMass
+END SUB
+
+' Wie gross der Baum wird, wenn er so liegt (fuer: hoch oder quer?)
+FUNCTION ausgabeMassFuer(seiteB AS FLOAT, seiteH AS FLOAT, k AS FLOAT) AS FLOAT
+    DIM bb AS FLOAT = MAX(1.0, bild.rechts - bild.links)
+    DIM bh AS FLOAT = MAX(1.0, bild.unten - bild.oben)
+    RETURN MIN((seiteB - 2 * BILD_RAND * k) / bb, (seiteH - (2 * BILD_RAND + BILD_TITEL + BILD_FUSS) * k) / bh)
+END FUNCTION
+
+' Zeichnet den Baum in eine Datei (PNG, SVG, PDF nach der Endung), so wie
+' ausgabeLegen ihn gelegt hat; b = die Kopie mit den geschuetzten Lebenden.
+' breit/hoch/fein: was GTK_CANVAS_SAVE bekommt
+SUB ausgabeSichern(ziel AS STRING, breit AS FLOAT, hoch AS FLOAT, fein AS FLOAT)
     ausgabe = TRUE
-    ' gezeichnet wird die Kopie, in der Lebende geschuetzt sind
     DIM echt AS Stammbaum = b
     TRY
         b = weitergabeBaum()
-        ' ein PNG doppelt so fein: gedruckt bleibt es scharf
-        GTK_CANVAS_SAVE(flaeche, ziel, ausgabeB, ausgabeH, IIF(endung = ".png", 2, 1))
+        GTK_CANVAS_SAVE(flaeche, ziel, breit, hoch, fein)
     CATCH e
         b = echt
         ausgabe = FALSE
-        melden("Nicht gesichert: " + e)
-        RETURN FALSE
+        THROW e
     END TRY
     b = echt
     ausgabe = FALSE
+END SUB
+
+' PNG, SVG oder PDF, nach der Endung; FALSE = es ging nicht
+FUNCTION bildSichern(ziel AS STRING) AS BOOLEAN
+    IF baumLeer() THEN RETURN FALSE
+    ' so gross wie der Baum; der Titel braucht Platz, auch ueber einem schmalen
+    ausgabeLegen(MAX((bild.rechts - bild.links) + 2 * BILD_RAND, 620.0), (bild.unten - bild.oben) + 2 * BILD_RAND + BILD_TITEL + BILD_FUSS, 1.0)
+    DIM endung AS STRING = LOWER$(RIGHT$(ziel, 4))
+    TRY
+        ' gezeichnet wird die Kopie, in der Lebende geschuetzt sind; ein PNG
+        ' doppelt so fein: gedruckt bleibt es scharf
+        ausgabeSichern(ziel, ausgabeB, ausgabeH, IIF(endung = ".png", 2, 1))
+    CATCH e
+        melden("Nicht gesichert: " + e)
+        RETURN FALSE
+    END TRY
     GTK_REDRAW(flaeche)
     RETURN TRUE
 END FUNCTION
 
 SUB bildSichernFragen()
-    IF LEN(bild.kaestchen) = 0 THEN
+    IF baumLeer() THEN
         melden("Noch ist kein Baum da, der sich sichern ließe")
         RETURN
     END IF
     DIM f AS Person = personVon(b, fokusId)
-    DIM name AS STRING = IIF(baumArt = "ahnen", "Ahnen", IIF(baumArt = "nachfahren", "Nachfahren", "Stammbaum")) + " " + vollerName$(f) + ".pdf"
+    DIM name AS STRING = baumWort$() + " " + vollerName$(f) + ".pdf"
     DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Baum als Bild oder PDF sichern", name, "PDF zum Drucken|*.pdf|PNG-Bild|*.png|SVG-Bild (verlustfrei vergrößerbar)|*.svg", IIF(pfad = "", "", PATH_DIR(pfad)))
     IF ziel = "" THEN RETURN
     DIM endung AS STRING = LOWER$(RIGHT$(ziel, 4))

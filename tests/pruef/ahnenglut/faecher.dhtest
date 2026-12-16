@@ -1,0 +1,164 @@
+' Ahnenfaecher (kern/faecher.dh) und Poster (kern/poster.dh): wo jeder Ahn
+' im Faecher steht, was unter einem Punkt liegt, wie die Schrift steht, und
+' wie ein Poster auf Papier und A4-Blaetter kommt.
+
+=== ringe nach kekule
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM f AS Faecher = faecherAnordnen(b, personVon(b, b.stammperson), 4, 240)
+DIM s AS Sektor
+FOR EACH s IN f.sektoren
+    PRINT s.nr; " "; IIF(s.person = "", IIF(s.geschlecht = "M", "Vater", "Mutter") + "? von " + vollerName$(personVon(b, s.bezug)), vollerName$(personVon(b, s.person))); ": "; INT(s.von); " bis "; INT(s.bis); " Grad, "; INT(s.innen); " bis "; INT(s.aussen); IIF(s.quer, " quer", " zur Mitte")
+NEXT
+PRINT "Grenzen "; INT(f.links); " "; INT(f.oben); " "; INT(f.rechts); " "; INT(f.unten)
+' eine Generation mehr: aussen breiter, die Schrift zur Mitte hin
+f = faecherAnordnen(b, personVon(b, b.stammperson), 5, 240)
+PRINT LEN(f.sektoren); " Stuecke, das 16.: "; INT(f.sektoren[15].innen); " bis "; INT(f.sektoren[15].aussen); IIF(f.sektoren[15].quer, " quer", " zur Mitte")
+' und die Ringe dahinter schliessen ohne Luecke an
+PRINT "Ring 6: "; INT(ringInnen(6)); " bis "; INT(ringInnen(6) + ringBreite(6)); ", Ring 7 ab "; INT(ringInnen(7))
+' ohne Person: leer
+PRINT LEN(faecherAnordnen(b, NIL, 4, 240).sektoren)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+1 Lena Brenner: -120 bis 120 Grad, 0 bis 78 quer
+2 Thomas Brenner: -120 bis 0 Grad, 78 bis 152 quer
+3 Sabine Kühn: 0 bis 120 Grad, 78 bis 152 quer
+4 Walter Brenner: -120 bis -60 Grad, 152 bis 226 quer
+5 Erika Schulz: -60 bis 0 Grad, 152 bis 226 quer
+6 Heinz Kühn: 0 bis 60 Grad, 152 bis 226 quer
+7 Gertrud Vogel: 60 bis 120 Grad, 152 bis 226 quer
+8 Friedrich Wilhelm Brenner: -120 bis -90 Grad, 226 bis 300 quer
+9 Anna Brenner: -90 bis -60 Grad, 226 bis 300 quer
+10 Otto Schulz: -60 bis -30 Grad, 226 bis 300 quer
+11 Martha Schulz: -30 bis 0 Grad, 226 bis 300 quer
+12 Karl Kühn: 0 bis 30 Grad, 226 bis 300 quer
+13 Frieda Ritter: 30 bis 60 Grad, 226 bis 300 quer
+14 Vater? von Gertrud Vogel: 60 bis 90 Grad, 226 bis 300 quer
+15 Elisabeth Vogel: 90 bis 120 Grad, 226 bis 300 quer
+Grenzen -300 -300 300 149
+29 Stuecke, das 16.: 300 bis 428 zur Mitte
+Ring 6: 428 bis 556, Ring 7 ab 556
+0
+
+=== was unter einem punkt liegt
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM p AS Person = personVon(b, b.stammperson)
+FUNCTION wer$(f AS Faecher, x AS FLOAT, y AS FLOAT) AS STRING
+    DIM s AS Sektor = sektorBei(f, x, y)
+    IF s = NIL THEN RETURN "-"
+    RETURN STR$(s.nr)
+END FUNCTION
+DIM f AS Faecher = faecherAnordnen(b, p, 3, 240)
+' die Mitte (auch unten, wo der Faecher offen ist), links oben der Vater,
+' rechts oben die Mutter, darunter offen
+PRINT wer$(f, 0, 40); " "; wer$(f, -40, -100); " "; wer$(f, 40, -100); " "; wer$(f, 0, 120); " "; wer$(f, 0, -500)
+' ganz aussen links unten (bei -110 Grad) und rechts unten (bei 110 Grad)
+PRINT wer$(f, kreisX(190, -110), kreisY(190, -110)); " "; wer$(f, kreisX(190, 110), kreisY(190, 110))
+' im vollen Kreis: unten links und unten rechts liegen beieinander (-170 und 190 Grad)
+f = faecherAnordnen(b, p, 3, 360)
+PRINT wer$(f, kreisX(190, -175), kreisY(190, -175)); " "; wer$(f, kreisX(190, 175), kreisY(190, 175)); " "; wer$(f, kreisX(190, 185), kreisY(190, 185))
+' die Mitte jedes Stuecks liegt in ihm
+DIM falsch AS INTEGER = 0
+DIM w AS INTEGER
+FOR EACH w IN [180, 240, 360]
+    f = faecherAnordnen(b, p, 7, w)
+    DIM s AS Sektor
+    FOR EACH s IN f.sektoren
+        DIM l AS Schriftlage = schriftlage(s)
+        IF sektorBei(f, l.x, l.y) <> s THEN falsch = falsch + 1
+    NEXT
+NEXT
+PRINT "daneben "; falsch
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+1 2 3 - -
+4 7
+4 7 4
+daneben 0
+
+=== die schrift steht nie auf dem kopf
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM f AS Faecher = faecherAnordnen(b, personVon(b, b.stammperson), 6, 360)
+DIM kopf AS INTEGER = 0
+DIM s AS Sektor
+FOR EACH s IN f.sektoren
+    DIM l AS Schriftlage = schriftlage(s)
+    IF l.drehung < -90 OR l.drehung > 90 THEN kopf = kopf + 1
+NEXT
+PRINT "auf dem Kopf "; kopf
+' oben waagrecht, rechts quer zum Kreis
+FUNCTION lage$(f AS Faecher, nr AS INTEGER) AS STRING
+    DIM s AS Sektor
+    FOR EACH s IN f.sektoren
+        IF s.nr = nr THEN
+            DIM l AS Schriftlage = schriftlage(s)
+            RETURN STR$(nr) + ": " + STR$(INT(l.drehung)) + " Grad, " + STR$(INT(l.laenge)) + " lang, " + STR$(INT(l.hoehe)) + " hoch"
+        END IF
+    NEXT
+    RETURN STR$(nr) + ": -"
+END FUNCTION
+PRINT lage$(f, 2); " | "; lage$(f, 3); " | "; lage$(f, 5); " | "; lage$(f, 6)
+' aussen zur Mitte hin: rechts von innen nach aussen, links von aussen nach innen
+PRINT lage$(f, 16); " | "; lage$(f, 31)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+auf dem Kopf 0
+2: -90 Grad, 332 lang, 63 hoch | 3: 90 Grad, 332 lang, 63 hoch | 5: -45 Grad, 273 lang, 63 hoch | 6: 45 Grad, 273 lang, 63 hoch
+16: -79 Grad, 115 lang, 106 hoch | 31: 78 Grad, 115 lang, 106 hoch
+
+=== ahnenschwund: zweimal im faecher
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM kind AS Person = personAnlegen(b, "Paul", "Roth", "M")
+DIM vater AS Person = elternteilAnlegen(b, kind, "M")
+DIM mutter AS Person = elternteilAnlegen(b, kind, "F")
+DIM gv AS Person = elternteilAnlegen(b, vater, "M")
+' Vater und Mutter sind Geschwister: derselbe Grossvater zweimal
+kindDazu(b, herkunft(b, vater), mutter)
+DIM f AS Faecher = faecherAnordnen(b, kind, 3, 180)
+DIM s AS Sektor
+FOR EACH s IN f.sektoren
+    PRINT s.nr; " "; IIF(s.person = "", "leer " + s.geschlecht, vollerName$(personVon(b, s.person)))
+NEXT
+PRINT "zuerst bei "; sektorVon(f, gv.id).nr; ", niemand bei "; sektorVon(f, "") = NIL
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+1 Paul Roth
+2 Roth
+3 (ohne Namen)
+4 Roth
+5 leer F
+6 Roth
+7 leer F
+zuerst bei 4, niemand bei TRUE
+
+=== poster: papier und blaetter
+IMPORT "ag.dh"
+DIM f AS STRING
+FOR EACH f IN POSTER_FORMATE
+    PRINT posterWort$(posterPlanen(f, FALSE, TRUE)); " | "; posterWort$(posterPlanen(f, TRUE, TRUE)); " | "; posterWort$(posterPlanen(f, TRUE, FALSE))
+NEXT
+DIM pl AS Posterplan = posterPlanen("A1", FALSE, TRUE)
+PRINT pl.b; " x "; pl.h; " mm, Stück "; pl.stueckB; " x "; pl.stueckH; ", "; pl.blaetter(); " Blätter"
+PRINT posterWort$(posterPlanen("b5", FALSE, TRUE)); " | "; stueckZahl(190, 190); " "; stueckZahl(190.5, 190); " "; stueckZahl(0, 190)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+A4 stehend | A4 liegend | A4 liegend
+A3 stehend, auf 4 A4-Blättern (2 × 2) | A3 liegend, auf 4 A4-Blättern (2 × 2, quer) | A3 liegend
+A2 stehend, auf 8 A4-Blättern (2 × 4, quer) | A2 liegend, auf 8 A4-Blättern (4 × 2) | A2 liegend
+A1 stehend, auf 15 A4-Blättern (3 × 5, quer) | A1 liegend, auf 15 A4-Blättern (5 × 3) | A1 liegend
+A0 stehend, auf 25 A4-Blättern (5 × 5) | A0 liegend, auf 25 A4-Blättern (5 × 5, quer) | A0 liegend
+594.0 x 841.0 mm, Stück 277.0 x 190.0, 15 Blätter
+A4 stehend | 1 2 1

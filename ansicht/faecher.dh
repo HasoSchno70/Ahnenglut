@@ -1,0 +1,166 @@
+' Ahnenglut -- der Ahnenfaecher auf dem Tisch (die vierte Art des Baums)
+'
+' Gerechnet wird in kern/faecher.dh, gezeichnet hier, auf dieselbe Flaeche
+' wie der Baum: Zoom, Verschieben, Klicks und "als Bild sichern" gehen wie
+' dort. Die vier Linien der Grosseltern haben je eine Farbe, aussen an jedem
+' Stueck ein Streifen in der Farbe des Geschlechts.
+
+DIM faecher AS Faecher = NEW Faecher()
+
+' Die Farbe der Linie, zu der ein Ahn gehoert: welcher der vier Grosseltern
+FUNCTION linienFarbe$(t AS STRING, s AS Sektor) AS STRING
+    IF s.generation < 3 THEN RETURN karteGrund$(t, IIF(s.person = "", s.geschlecht, personVon(b, s.person).geschlecht))
+    DIM linie AS INTEGER = s.nr \ (2 ^ (s.generation - 3))      ' 4 bis 7
+    RETURN misch$(farbe$(t, "seite"), farbe$(t, "linie" + STR$(linie - 3)), IIF(t = "nacht", 0.22, 0.16))
+END FUNCTION
+
+' Zeilen in einem gedrehten Feld, um seine Mitte; jede Zeile [text, schrift, farbe, hoehe]
+SUB zeilenMalen(l AS Schriftlage, zeilen AS ARRAY OF STRING, schriften AS ARRAY OF STRING, farben AS ARRAY OF STRING, hoehen AS ARRAY OF FLOAT)
+    DIM ganz AS FLOAT = 0
+    DIM h AS FLOAT
+    FOR EACH h IN hoehen
+        ganz = ganz + h
+    NEXT
+    IF l.drehung <> 0 THEN GTK_DRAW_ROTATE(l.drehung, l.x, l.y)
+    DIM y AS FLOAT = l.y - ganz / 2
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        IF zeilen[i] <> "" THEN GTK_DRAW_TEXT(zeilen[i], l.x - l.laenge / 2, y, farben[i], schriften[i], l.laenge, "center")
+        y = y + hoehen[i]
+    NEXT
+    IF l.drehung <> 0 THEN GTK_DRAW_ROTATE(-l.drehung, l.x, l.y)
+END SUB
+
+' Was in einem Stueck steht, je nach Platz: Vornamen, Nachname, Lebensjahre
+SUB sektorSchrift(s AS Sektor, p AS Person)
+    DIM t AS STRING = malThema$()
+    DIM l AS Schriftlage = schriftlage(s)
+    ' wie gross die Schrift sein darf: in der Mitte und innen gross, aussen
+    ' nach dem Platz quer zur Zeile
+    DIM px AS FLOAT = IIF(s.generation = 1, 15, IIF(s.quer, 13, 12))
+    DIM zeilen AS INTEGER = 3
+    WHILE zeilen > 0 AND zeilen * px * 1.3 > l.hoehe
+        IF px > 9 THEN
+            px = px - 1
+        ELSE
+            zeilen = zeilen - 1
+        END IF
+    WEND
+    IF zeilen = 0 OR l.laenge < 24 THEN RETURN
+    DIM vn AS STRING = IIF(p.vornamen = "", "–", p.vornamen)
+    DIM nn AS STRING = IIF(p.nachname = "", "", p.nachname)
+    DIM jahre AS STRING = lebensjahre$(p)
+    DIM groesse AS STRING = STR$(INT(px)) + "px"
+    DIM klein AS STRING = STR$(INT(MAX(8, px - 2))) + "px"
+    DIM z AS ARRAY OF STRING
+    DIM f AS ARRAY OF STRING
+    DIM fa AS ARRAY OF STRING
+    DIM hh AS ARRAY OF FLOAT
+    IF zeilen >= 3 THEN
+        z = [vn, nn, jahre]
+        f = [ZEICHEN_SERIF + groesse, ZEICHEN_SERIF + "Bold " + groesse, ZEICHEN_SANS + klein]
+        fa = [farbe$(t, "tinte"), farbe$(t, "tinte"), farbe$(t, "leise")]
+        hh = [px * 1.3, px * 1.3, px * 1.25]
+    ELSEIF zeilen = 2 THEN
+        z = [vn + " " + nn, jahre]
+        f = [ZEICHEN_SERIF + "Bold " + groesse, ZEICHEN_SANS + klein]
+        fa = [farbe$(t, "tinte"), farbe$(t, "leise")]
+        hh = [px * 1.3, px * 1.25]
+    ELSE
+        z = [vn + " " + nn]
+        f = [ZEICHEN_SERIF + groesse]
+        fa = [farbe$(t, "tinte")]
+        hh = [px * 1.3]
+    END IF
+    zeilenMalen(l, z, f, fa, hh)
+END SUB
+
+SUB sektorMalen(s AS Sektor)
+    DIM t AS STRING = malThema$()
+    DIM pkt AS ARRAY OF FLOAT = sektorUmriss(s)
+    IF s.person = "" THEN
+        GTK_DRAW_POLYGON(pkt, farbe$(t, "leerkarte"))
+        GTK_DRAW_POLYGON(pkt, farbe$(t, "astleer"), 1)
+        IF NOT ausgabe THEN
+            DIM l AS Schriftlage = schriftlage(s)
+            IF l.hoehe >= 14 AND l.laenge >= 40 THEN zeilenMalen(l, [IIF(s.geschlecht = "M", "Vater", "Mutter") + "?"], [ZEICHEN_SANS + "Italic 11px"], [farbe$(t, "leise")], [14.0])
+        END IF
+        RETURN
+    END IF
+    DIM p AS Person = personVon(b, s.person)
+    IF p = NIL THEN RETURN
+    DIM gf AS STRING = farbe$(t, "g_" + LOWER$(IIF(p.geschlecht = "M" OR p.geschlecht = "F", p.geschlecht, "U")))
+    IF s.generation = 1 THEN
+        ' die Person in der Mitte, mit dem Schein der Glut
+        IF NOT ausgabe THEN GTK_DRAW_CIRCLE(0, 0, s.aussen + 6, misch$(farbe$(t, "tisch"), farbe$(t, "akzent"), 0.28))
+        GTK_DRAW_CIRCLE(0, 0, s.aussen, karteGrund$(t, p.geschlecht))
+        GTK_DRAW_CIRCLE(0, 0, s.aussen - 2, gf, 3)
+    ELSE
+        GTK_DRAW_POLYGON(pkt, linienFarbe$(t, s))
+        ' aussen ein Streifen in der Farbe des Geschlechts
+        DIM st AS Sektor = NEW Sektor()
+        st.von = s.von
+        st.bis = s.bis
+        st.aussen = s.aussen
+        st.innen = s.aussen - IIF(s.quer, 5, 4)
+        GTK_DRAW_POLYGON(sektorUmriss(st), gf)
+    END IF
+    sektorSchrift(s, p)
+END SUB
+
+SUB faecherMalen()
+    DIM t AS STRING = malThema$()
+    DIM s AS Sektor
+    FOR EACH s IN faecher.sektoren
+        IF NOT (ausgabe AND s.person = "") THEN sektorMalen(s)
+    NEXT
+    ' die Fugen zwischen den Stuecken: in der Farbe des Grunds
+    DIM grund AS STRING = farbe$(t, IIF(ausgabe, "seite", "tisch"))
+    FOR EACH s IN faecher.sektoren
+        IF s.generation > 1 AND NOT (ausgabe AND s.person = "") THEN GTK_DRAW_POLYGON(sektorUmriss(s), grund, 1.5)
+    NEXT
+    ' die gewaehlte Person umrandet (bei Ahnenschwund jedes Mal)
+    IF NOT ausgabe THEN
+        FOR EACH s IN faecher.sektoren
+            IF s.person = wahlId AND wahlId <> "" THEN
+                IF s.generation = 1 THEN
+                    GTK_DRAW_CIRCLE(0, 0, s.aussen + 1, farbe$(t, "akzent"), 2.5)
+                ELSE
+                    GTK_DRAW_POLYGON(sektorUmriss(s), farbe$(t, "akzent"), 2.5)
+                END IF
+            END IF
+        NEXT
+    END IF
+END SUB
+
+' Fuer Klicks: das Stueck unter dem Punkt als Kaestchen, wie es der Baum kennt
+FUNCTION faecherTreffer(x AS FLOAT, y AS FLOAT) AS Kaestchen
+    DIM s AS Sektor = sektorBei(faecher, x, y)
+    IF s = NIL THEN RETURN NIL
+    DIM ka AS Kaestchen = NEW Kaestchen()
+    ka.person = s.person
+    ka.bezug = s.bezug
+    ka.geschlecht = s.geschlecht
+    ka.nr = s.nr
+    ka.rolle = IIF(s.generation = 1, "fokus", IIF(s.person = "", "leer", "ahn"))
+    RETURN ka
+END FUNCTION
+
+' Das Bild des Baums bekommt die Grenzen des Faechers: Zoom, Einpassen und
+' das Sichern rechnen damit
+FUNCTION faecherBild(f AS Faecher) AS Baumbild
+    DIM bb AS Baumbild = NEW Baumbild()
+    bb.links = f.links
+    bb.oben = f.oben
+    bb.rechts = f.rechts
+    bb.unten = f.unten
+    bb.hoch = TRUE
+    RETURN bb
+END FUNCTION
+
+FUNCTION fWinkelGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    faecherWinkel = FAECHER_WINKEL[MAX(0, GTK_GET_SELECTED(w))]
+    baumNeu("einpassen")
+    RETURN FALSE
+END FUNCTION

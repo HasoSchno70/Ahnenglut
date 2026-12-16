@@ -14,8 +14,8 @@ das Schreibprogramm [Rauchzeichen](https://github.com/HasoSchno70/Rauchzeichen).
 
 ## Die Oberfläche
 
-Ganz links stehen die **Bereiche**, jeder in seiner Farbe: die drei Arten des
-Baums (*Ahnen*, *Nachfahren*, *Sanduhr*), die Liste der *Personen* und die
+Ganz links stehen die **Bereiche**, jeder in seiner Farbe: die vier Arten des
+Baums (*Ahnen*, *Nachfahren*, *Sanduhr*, *Fächer*), die Liste der *Personen* und die
 Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
 
 - **Der Baum** auf dem Tisch in der Mitte: als Ahnentafel (die Vorfahren, nach
@@ -24,6 +24,13 @@ Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
   Klick wählt eine Person, Doppelklick stellt den Baum um sie, Ziehen
   verschiebt, das Mausrad zoomt; die Pfeiltasten gehen zu Eltern, Kindern und
   Geschwistern.
+- **Der Ahnenfächer** (`F4`): die Vorfahren als Ringe um die Person – die
+  Eltern im ersten, die Großeltern im zweiten Ring, links die Seite des
+  Vaters, rechts die der Mutter. Die vier Linien der Großeltern haben je eine
+  Farbe; außen wird die Schrift gedreht und läuft zur Mitte hin. Als
+  Halbkreis, Dreiviertel- oder Vollkreis; Klick, Doppelklick und das Sichern
+  als Bild gehen wie im Baum, ein leeres Stück legt den fehlenden Elternteil
+  an.
 - **Fehlt ein Elternteil**, steht ein gestrichelter Kasten da: ein Klick
   darauf legt Vater oder Mutter an.
 - **Die Karte** rechts: Namen, Geschlecht, Geburt, Taufe, Tod, Begräbnis (je
@@ -173,6 +180,11 @@ als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
   Namensverzeichnis; in der Mitte steht die Vorschau, die jeder Änderung im
   Stammbaum folgt. *Drucken* geht an den gewählten Drucker, *Als PDF …*
   sichert die Datei.
+- **Poster** (unter *Drucken*): der Baum oder Fächer, wie er auf dem Tisch
+  steht, auf A4 bis A0 – stehend oder liegend, je nachdem, wie er größer
+  wird; Titel und Ränder wachsen mit. Für den Drucker zu Hause verteilt auf
+  A4-Blätter mit Schnittmarken und dem Hinweis, wohin jedes gehört; ein
+  ganzes Blatt sichert *Als PDF …* verlustfrei für die Druckerei.
 - Im Menü liegt eine **Beispielfamilie** zum Ausprobieren – die Familie
   Brenner aus Thüringen, vollständig erfunden.
 
@@ -184,7 +196,8 @@ dhrt run main.dh
 dhrt run main.dh -- meine-familie.ged
 ```
 
-`dhrt paket hole` holt das Modul `gtk` nach `pakete/`. GTK 3 selbst bringt
+`dhrt paket hole` holt das Modul `gtk` nach `pakete/` (der Fächer braucht
+`GTK_DRAW_ROTATE`, ab `modul-gtk-10`). GTK 3 selbst bringt
 unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 
 ## Prüfungen
@@ -193,7 +206,7 @@ unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 dhrt test tests/pruef
 ```
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Verwandtschaft, Verbinden, Quellen, Orte,
+Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Fächer, Poster, Verwandtschaft, Verbinden, Quellen, Orte,
 Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es

@@ -1,0 +1,232 @@
+' Ahnenglut -- der Ahnenfaecher: die Vorfahren als Ringe um die Person
+'
+' In der Mitte die Person, im ersten Ring ihre Eltern, im zweiten die
+' Grosseltern ... Jeder Ahn bekommt das Stueck seines Rings, das ihm nach der
+' Nummer nach Kekulé zusteht: links (gegen den Uhrzeigersinn) die Seite des
+' Vaters, rechts die der Mutter. Wer nicht bekannt ist, laesst seinen Platz
+' frei; ein leerer Platz ueber einem Bekannten wird gezeigt ("Vater?"), wie im
+' Baum -- eine Ebene ueber dem Bekannten, nicht weiter.
+'
+' Winkel in Grad, im Uhrzeigersinn ab oben (0 = zwoelf Uhr). Die inneren
+' Ringe sind schmal und tragen die Schrift quer, entlang des Bogens; aussen,
+' wo die Stuecke spitz werden, sind sie breit und die Schrift laeuft zur Mitte
+' hin.
+'
+' Ohne Oberflaeche; braucht stammbaum und verwandt (ahnenliste).
+
+CONST FAECHER_MITTE = 78.0          ' Halbmesser des Kreises in der Mitte
+CONST FAECHER_RING = 74.0           ' so breit sind die inneren Ringe ...
+CONST FAECHER_RING_AUSSEN = 128.0   ' ... und die aeusseren (Schrift zur Mitte hin)
+CONST FAECHER_QUER_BIS = 4          ' bis zu dieser Generation (4 = Urgrosseltern) steht die Schrift quer
+CONST FAECHER_SCHRITT = 2.0         ' Grad je Punkt auf einem Bogen
+
+CLASS Sektor
+    DIM person AS STRING            ' "" = ein leerer Platz
+    DIM nr AS INTEGER               ' Kekulé-Nummer
+    DIM generation AS INTEGER       ' 1 = die Person, 2 = Eltern ...
+    DIM von AS FLOAT                ' Winkel
+    DIM bis AS FLOAT
+    DIM innen AS FLOAT              ' Halbmesser
+    DIM aussen AS FLOAT
+    DIM bezug AS STRING             ' leer: das Kind, dem der Elternteil fehlt
+    DIM geschlecht AS STRING        ' leer: "M" = Vater fehlt, "F" = Mutter fehlt
+    DIM quer AS BOOLEAN             ' die Schrift laeuft entlang des Bogens
+    FUNCTION mitte() AS FLOAT
+        RETURN (von + bis) / 2
+    END FUNCTION
+END CLASS
+
+CLASS Faecher
+    DIM sektoren AS ARRAY OF Sektor
+    DIM winkel AS FLOAT             ' so weit offen: 180, 240 oder 360
+    DIM generationen AS INTEGER
+    DIM links AS FLOAT              ' die Grenzen, der Mittelpunkt liegt bei 0, 0
+    DIM oben AS FLOAT
+    DIM rechts AS FLOAT
+    DIM unten AS FLOAT
+END CLASS
+
+' Wie weit Ring g (2 = Eltern) von der Mitte beginnt
+FUNCTION ringInnen(g AS INTEGER) AS FLOAT
+    IF g <= 1 THEN RETURN 0
+    IF g <= FAECHER_QUER_BIS + 1 THEN RETURN FAECHER_MITTE + (g - 2) * FAECHER_RING
+    RETURN FAECHER_MITTE + (FAECHER_QUER_BIS - 1) * FAECHER_RING + (g - FAECHER_QUER_BIS - 1) * FAECHER_RING_AUSSEN
+END FUNCTION
+
+FUNCTION ringBreite(g AS INTEGER) AS FLOAT
+    IF g <= 1 THEN RETURN FAECHER_MITTE
+    IF g <= FAECHER_QUER_BIS THEN RETURN FAECHER_RING
+    RETURN FAECHER_RING_AUSSEN
+END FUNCTION
+
+' Ein Punkt auf dem Kreis: Winkel im Uhrzeigersinn ab oben
+FUNCTION kreisX(r AS FLOAT, grad AS FLOAT) AS FLOAT
+    RETURN r * SIN(grad * PI / 180)
+END FUNCTION
+
+FUNCTION kreisY(r AS FLOAT, grad AS FLOAT) AS FLOAT
+    RETURN -r * COS(grad * PI / 180)
+END FUNCTION
+
+' Der Umriss eines Stuecks als Punkte [x, y, x, y ...] (die Mitte als Kreis)
+FUNCTION sektorUmriss(s AS Sektor) AS ARRAY OF FLOAT
+    DIM pkt AS ARRAY OF FLOAT
+    DIM n AS INTEGER = MAX(2, INT((s.bis - s.von) / FAECHER_SCHRITT + 0.999))
+    DIM i AS INTEGER
+    IF s.innen <= 0 THEN
+        n = 90
+        FOR i = 0 TO n - 1
+            ARRAY_PUSH(pkt, kreisX(s.aussen, i * 360.0 / n))
+            ARRAY_PUSH(pkt, kreisY(s.aussen, i * 360.0 / n))
+        NEXT
+        RETURN pkt
+    END IF
+    FOR i = 0 TO n
+        DIM a AS FLOAT = s.von + (s.bis - s.von) * i / n
+        ARRAY_PUSH(pkt, kreisX(s.aussen, a))
+        ARRAY_PUSH(pkt, kreisY(s.aussen, a))
+    NEXT
+    FOR i = n TO 0 STEP -1
+        DIM a2 AS FLOAT = s.von + (s.bis - s.von) * i / n
+        ARRAY_PUSH(pkt, kreisX(s.innen, a2))
+        ARRAY_PUSH(pkt, kreisY(s.innen, a2))
+    NEXT
+    RETURN pkt
+END FUNCTION
+
+FUNCTION sektorNeu(nr AS INTEGER, g AS INTEGER, winkel AS FLOAT) AS Sektor
+    DIM s AS Sektor = NEW Sektor()
+    s.nr = nr
+    s.generation = g
+    s.innen = ringInnen(g)
+    s.aussen = s.innen + ringBreite(g)
+    s.quer = g <= FAECHER_QUER_BIS
+    IF g = 1 THEN
+        s.von = -winkel / 2
+        s.bis = winkel / 2
+    ELSE
+        DIM breit AS FLOAT = winkel / (2 ^ (g - 2) * 2)
+        DIM i AS INTEGER = nr - 2 ^ (g - 1)
+        s.von = -winkel / 2 + i * breit
+        s.bis = s.von + breit
+    END IF
+    RETURN s
+END FUNCTION
+
+' Der Faecher um p, mit `bis` Generationen (die Person mitgezaehlt), `winkel`
+' Grad weit offen
+FUNCTION faecherAnordnen(b AS Stammbaum, p AS Person, bis AS INTEGER, winkel AS FLOAT) AS Faecher
+    DIM f AS Faecher = NEW Faecher()
+    f.winkel = CLAMP(winkel, 90, 360)
+    f.generationen = MAX(1, bis)
+    IF p = NIL THEN RETURN f
+    DIM wer AS MAP OF STRING        ' Nummer -> Person
+    DIM a AS Ahn
+    FOR EACH a IN ahnenliste(b, p, f.generationen)
+        wer[STR$(a.nr)] = a.person.id
+    NEXT
+    ' die Person, dann Ring um Ring nach der Nummer
+    DIM nr AS INTEGER
+    DIM hoechste AS INTEGER = 2 ^ f.generationen - 1
+    FOR nr = 1 TO hoechste
+        DIM g AS INTEGER = INT(LOG(nr) / LOG(2) + 0.000001) + 1
+        DIM k AS STRING = STR$(nr)
+        IF MAPHAS(wer, k) THEN
+            DIM s AS Sektor = sektorNeu(nr, g, f.winkel)
+            s.person = wer[k]
+            ARRAY_PUSH(f.sektoren, s)
+        ELSEIF nr > 1 AND MAPHAS(wer, STR$(nr \ 2)) THEN
+            ' ein leerer Platz ueber einem Bekannten
+            DIM l AS Sektor = sektorNeu(nr, g, f.winkel)
+            l.bezug = wer[STR$(nr \ 2)]
+            l.geschlecht = IIF(nr MOD 2 = 0, "M", "F")
+            ARRAY_PUSH(f.sektoren, l)
+        END IF
+    NEXT
+    ' die Grenzen: Ecken der Stuecke, dazu die Bogen bei 0, 90, 180, 270 Grad
+    f.links = -FAECHER_MITTE
+    f.rechts = FAECHER_MITTE
+    f.oben = -FAECHER_MITTE
+    f.unten = FAECHER_MITTE
+    DIM t AS Sektor
+    FOR EACH t IN f.sektoren
+        DIM pkt AS ARRAY OF FLOAT = sektorUmriss(t)
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(pkt) - 1 STEP 2
+            f.links = MIN(f.links, pkt[i])
+            f.rechts = MAX(f.rechts, pkt[i])
+            f.oben = MIN(f.oben, pkt[i + 1])
+            f.unten = MAX(f.unten, pkt[i + 1])
+        NEXT
+    NEXT
+    RETURN f
+END FUNCTION
+
+' Das Stueck unter einem Punkt (Mittelpunkt bei 0, 0); NIL = keins
+FUNCTION sektorBei(f AS Faecher, x AS FLOAT, y AS FLOAT) AS Sektor
+    DIM r AS FLOAT = SQR(x * x + y * y)
+    DIM a AS FLOAT = ATAN2(x, -y) * 180 / PI       ' im Uhrzeigersinn ab oben
+    DIM s AS Sektor
+    FOR EACH s IN f.sektoren
+        ' ATAN2 liefert -180 bis 180, so liegen auch die Stuecke
+        IF r >= s.innen AND r <= s.aussen THEN
+            IF s.generation = 1 THEN RETURN s
+            IF a >= s.von AND a <= s.bis THEN RETURN s
+        END IF
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Das Stueck einer Person (das erste, bei Ahnenschwund steht sie mehrfach)
+FUNCTION sektorVon(f AS Faecher, id AS STRING) AS Sektor
+    DIM s AS Sektor
+    FOR EACH s IN f.sektoren
+        IF s.person = id AND id <> "" THEN RETURN s
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Wie die Schrift eines Stuecks steht: Mittelpunkt, Drehung (Grad im
+' Uhrzeigersinn, so dass sie nie auf dem Kopf steht), wie lang eine Zeile
+' werden darf und wie viel Platz quer zu ihr ist
+CLASS Schriftlage
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM drehung AS FLOAT
+    DIM laenge AS FLOAT
+    DIM hoehe AS FLOAT
+END CLASS
+
+FUNCTION schriftlage(s AS Sektor) AS Schriftlage
+    DIM l AS Schriftlage = NEW Schriftlage()
+    IF s.generation = 1 THEN
+        l.laenge = s.aussen * 1.6
+        l.hoehe = s.aussen * 1.2
+        RETURN l
+    END IF
+    DIM a AS FLOAT = s.mitte()
+    DIM rm AS FLOAT = (s.innen + s.aussen) / 2
+    l.x = kreisX(rm, a)
+    l.y = kreisY(rm, a)
+    ' a auf -180..180
+    DIM w AS FLOAT = a
+    WHILE w > 180
+        w = w - 360
+    WEND
+    WHILE w < -180
+        w = w + 360
+    WEND
+    DIM bogen AS FLOAT = (s.bis - s.von) * PI / 180
+    IF s.quer THEN
+        ' entlang des Bogens; unten herum gedreht, damit sie lesbar bleibt
+        l.drehung = IIF(w > 90, w - 180, IIF(w < -90, w + 180, w))
+        l.laenge = rm * bogen * 0.92
+        l.hoehe = (s.aussen - s.innen) * 0.86
+    ELSE
+        ' zur Mitte hin: rechts von innen nach aussen, links von aussen nach innen
+        l.drehung = IIF(w >= 0, w - 90, w + 90)
+        l.laenge = (s.aussen - s.innen) * 0.9
+        l.hoehe = s.innen * bogen * 0.9
+    END IF
+    RETURN l
+END FUNCTION
