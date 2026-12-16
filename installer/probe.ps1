@@ -33,7 +33,10 @@ try {
     $p = Starten '--probe', "`"$ziel\beispiel\familie-brenner.ged`""
     $aus = $p.StandardOutput.ReadToEnd()
     $p.WaitForExit()
-    if ($p.ExitCode -ne 0 -or $aus -notmatch '(?m)^probe: ende') { throw "Die Selbstprobe scheitert ($($p.ExitCode)): $aus" }
+    if ($p.ExitCode -ne 0 -or $aus -notmatch '(?m)^probe: ende') {
+        $zuletzt = ($aus.TrimEnd() -split "`n" | Select-Object -Last 8) -join "`n"
+        throw "Die Selbstprobe scheitert ($($p.ExitCode)), zuletzt:`n$zuletzt"
+    }
     "Selbstprobe: $(($aus -split "`n").Count) Zeilen"
 
     # 2. Woher kommt GTK, und sind die Sinnbilder da? Der Bildlader fuer SVG

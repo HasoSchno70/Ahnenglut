@@ -95,10 +95,13 @@ jobs:
         run: dhrt run installer/bauen.dh -- --gtk $env:GTK --quellen pakete-gtk.txt
 
       # So, wie es ein Nutzer hat: installiert, ohne MSYS2 und Drachenhauch im
-      # Suchweg. Dieselbe Selbstprobe einmal mit dhrt gerechnet.
+      # Suchweg. Dieselbe Selbstprobe einmal mit dhrt gerechnet. Der Laeufer
+      # hat kein OpenGL; ohne den Schalter scheitern Bilder der Laufzeit
+      # (IMAGE_NEW vor PDF_PREVIEW), mit ihm rechnet sie sie ohne Grafik.
       - name: Installieren und starten
         shell: pwsh
         env:
+          DHRT_NO_GRAPHICS: '1'
           SETUP: installer\output\Ahnenglut-Setup-${{ steps.fassung.outputs.version }}.exe
         run: installer/probe.ps1 -Setup $env:SETUP
 
