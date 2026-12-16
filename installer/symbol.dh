@@ -1,0 +1,66 @@
+' Macht aus symbol.svg das Programmsymbol:
+'
+'     dhrt run installer/symbol.dh
+'
+'     installer/ahnenglut.ico    fuer die .exe, den Installer und Windows
+'     installer/ahnenglut.png    256 x 256
+'
+' Beide liegen im Repository: ein SVG zu rastern braucht ein Fenster, und das
+' hat ein Bau-Rechner nicht. Neu machen nur, wenn sich das Bild aendert.
+'
+' .ico: ein Kopf, je Groesse ein Verzeichniseintrag, dann die Bilder. 256 als
+' PNG, die kleineren als Bitmap (von unten nach oben, Blau Gruen Rot Deckkraft,
+' dahinter die alte Maske) -- so liest es jedes Windows-Programm.
+
+IMPORT "imgfx"
+
+FUNCTION bitmap(b AS IMAGE, n AS INTEGER) AS BUFFER
+    DIM maske AS INTEGER = ((n + 31) \ 32) * 4
+    DIM aus AS BUFFER = BUFFER_NEW(40 + n * n * 4 + maske * n)
+    BUFFER_SET_U32(aus, 0, 40)
+    BUFFER_SET_I32(aus, 4, n)
+    BUFFER_SET_I32(aus, 8, n * 2)       ' Bild und Maske uebereinander
+    BUFFER_SET_U16(aus, 12, 1)
+    BUFFER_SET_U16(aus, 14, 32)
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR y = 0 TO n - 1
+        FOR x = 0 TO n - 1
+            DIM f AS INTEGER = GETPIXEL(b, x, y)
+            DIM p AS INTEGER = 40 + ((n - 1 - y) * n + x) * 4
+            BUFFER_SET(aus, p, f BAND 255)
+            BUFFER_SET(aus, p + 1, (f \ 256) BAND 255)
+            BUFFER_SET(aus, p + 2, (f \ 65536) BAND 255)
+            BUFFER_SET(aus, p + 3, GETALPHA(b, x, y))
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+CONST GROESSEN = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+DIM kopf AS BUFFER = BUFFER_NEW(6 + 16 * LEN(GROESSEN))
+DIM rumpf AS BUFFER = BUFFER_NEW(0)
+BUFFER_SET_U16(kopf, 2, 1)
+BUFFER_SET_U16(kopf, 4, LEN(GROESSEN))
+DIM i AS INTEGER
+FOR i = 0 TO LEN(GROESSEN) - 1
+    DIM n AS INTEGER = GROESSEN[i]
+    DIM bild AS IMAGE = IMAGE_LOAD_SVG("symbol.svg", n, n)
+    DIM teil AS BUFFER
+    IF n = 256 THEN
+        IMAGE_SAVE(bild, "ahnenglut.png", TRUE)
+        teil = FILE_READ_BYTES("ahnenglut.png")
+    ELSE
+        teil = bitmap(bild, n)
+    END IF
+    DIM e AS INTEGER = 6 + 16 * i
+    BUFFER_SET(kopf, e, n MOD 256)      ' 0 heisst 256
+    BUFFER_SET(kopf, e + 1, n MOD 256)
+    BUFFER_SET_U16(kopf, e + 4, 1)
+    BUFFER_SET_U16(kopf, e + 6, 32)
+    BUFFER_SET_U32(kopf, e + 8, BUFFER_LEN(teil))
+    BUFFER_SET_U32(kopf, e + 12, BUFFER_LEN(kopf) + BUFFER_LEN(rumpf))
+    rumpf = BUFFER_CONCAT(rumpf, teil)
+NEXT
+FILE_WRITE_BYTES("ahnenglut.ico", BUFFER_CONCAT(kopf, rumpf))
+PRINT "ahnenglut.ico: "; BUFFER_LEN(kopf) + BUFFER_LEN(rumpf); " Byte, "; LEN(GROESSEN); " Groessen"

@@ -1,0 +1,31 @@
+Ahnenglut -- was darin nicht von uns ist
+========================================
+
+Ahnenglut selbst: MIT oder Apache-2.0, nach Wahl (LIZENZ-MIT.txt,
+LIZENZ-APACHE.txt). Geschrieben von Hans Schnorrenberger.
+Quelltext: https://github.com/HasoSchno70/Ahnenglut
+
+Die Beispielfamilie Brenner im Ordner beispiel ist erfunden, samt ihrer
+Bilder; sie steht unter derselben Lizenz wie Ahnenglut.
+
+Drachenhauch, die Laufzeit in Ahnenglut.exe, und das Modul gtk.dll: MIT oder
+Apache-2.0. Was darin steckt, nennt FREMDES-DRACHENHAUCH.txt.
+Quelltext: https://github.com/HasoSchno70/Drachenhauch
+
+GTK 3 und die Bibliotheken, auf denen es aufbaut (GLib, Pango, Cairo,
+HarfBuzz, gdk-pixbuf, librsvg, libtiff, libwebp und weitere), liegen
+unveraendert als einzelne Dateien in gtk3\bin. GTK, GLib, Pango, gdk-pixbuf,
+librsvg und andere stehen unter der GNU LGPL: du darfst sie durch eigene
+Fassungen ersetzen, indem du die Dateien dort austauschst. Die Lizenztexte
+aller Pakete liegen in gtk3\share\licenses.
+
+Die Dateien stammen von MSYS2 (https://www.msys2.org). Welche Pakete in
+welcher Fassung es sind, steht in gtk3\PAKETE.txt; zu jedem gibt es dort den
+Quelltext: https://packages.msys2.org und https://repo.msys2.org/mingw/sources/
+
+Die Sinnbilder sind das Adwaita-Thema des GNOME-Projekts, LGPL-3.0 oder
+CC BY-SA 3.0: https://gitlab.gnome.org/GNOME/adwaita-icon-theme
+
+Die Karte laedt ihre Kacheln beim Ansehen von OpenStreetMap und sucht Orte
+ueber dessen Nominatim ((c) OpenStreetMap-Mitwirkende, ODbL,
+https://www.openstreetmap.org/copyright); im Programm liegt nichts davon.

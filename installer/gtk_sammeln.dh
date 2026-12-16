@@ -1,0 +1,184 @@
+' Sucht aus einem grossen GTK-3-Ordner zusammen, was Ahnenglut braucht:
+' die DLLs, von denen GTK abhaengt (nachgelesen in den Dateien selbst), die
+' Bildlader, Sinnbilder, Einstellungen, deutsche Texte und die Lizenzen.
+'
+'     gtkSammeln("C:/msys64/ucrt64", ziel)
+
+CONST GTK_LADER = "lib/gdk-pixbuf-2.0/2.10.0/loaders"
+' Die Bildarten, die Ahnenglut zeigt (MEDIEN_BILDER in kern/medien.dh): SVG
+' fuer die Sinnbilder, dazu, was in Familienalben und Archiven vorkommt
+CONST GTK_BILDARTEN = ["svg", "png", "jpeg", "gif", "bmp", "tiff", "ico", "webp"]
+
+' Wo im Abbild die Adresse `rva` in der Datei steht, -1 = nirgends
+FUNCTION peStelle(b AS BUFFER, kopf AS INTEGER, rva AS INTEGER) AS INTEGER
+    DIM n AS INTEGER = BUFFER_GET_U16(b, kopf + 6)
+    DIM s AS INTEGER = kopf + 24 + BUFFER_GET_U16(b, kopf + 20)
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        DIM va AS INTEGER = BUFFER_GET_U32(b, s + 12)
+        IF rva >= va AND rva < va + MAX(BUFFER_GET_U32(b, s + 8), BUFFER_GET_U32(b, s + 16)) THEN RETURN rva - va + BUFFER_GET_U32(b, s + 20)
+        s = s + 40
+    NEXT
+    RETURN -1
+END FUNCTION
+
+FUNCTION peText$(b AS BUFFER, ab AS INTEGER) AS STRING
+    DIM ende AS INTEGER = ab
+    WHILE BUFFER_GET(b, ende) <> 0
+        ende = ende + 1
+    WEND
+    RETURN BUFFER_TO_STRING$(BUFFER_SLICE(b, ab, ende))
+END FUNCTION
+
+' Die Namen der DLLs, die diese Datei braucht -- auch die, die sie erst bei
+' Bedarf laedt (zweite Liste, "delay import").
+FUNCTION peBraucht(datei AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM b AS BUFFER = FILE_READ_BYTES(datei)
+    IF BUFFER_GET_U16(b, 0) <> &H5A4D THEN THROW datei + " ist keine DLL"
+    DIM kopf AS INTEGER = BUFFER_GET_U32(b, 60)
+    DIM liste AS INTEGER = kopf + 24 + IIF(BUFFER_GET_U16(b, kopf + 24) = &H20B, 112, 96)
+    DIM art AS INTEGER
+    FOR art = 0 TO 1
+        DIM rva AS INTEGER = BUFFER_GET_U32(b, liste + IIF(art = 0, 8, 104))
+        IF rva <> 0 THEN
+            DIM p AS INTEGER = peStelle(b, kopf, rva)
+            DIM name AS INTEGER = BUFFER_GET_U32(b, p + IIF(art = 0, 12, 4))
+            WHILE name <> 0
+                ARRAY_PUSH(aus, peText$(b, peStelle(b, kopf, name)))
+                p = p + IIF(art = 0, 20, 32)
+                name = BUFFER_GET_U32(b, p + IIF(art = 0, 12, 4))
+            WEND
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Diese Dateien und alles, was sie brauchen und in `ordner` liegt. Was dort
+' nicht liegt, bringt Windows mit.
+FUNCTION dllHuelle(ordner AS STRING, anfang AS ARRAY OF STRING) AS ARRAY OF STRING
+    DIM da AS MAP OF STRING
+    DIM n AS STRING
+    FOR EACH n IN DIR_LIST(ordner, "*.dll")
+        da[LOWER$(n)] = n
+    NEXT
+    DIM aus AS ARRAY OF STRING
+    DIM gesehen AS MAP OF BOOLEAN
+    DIM offen AS ARRAY OF STRING
+    FOR EACH n IN anfang
+        ARRAY_PUSH(offen, n)
+    NEXT
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(offen)
+        FOR EACH n IN peBraucht(offen[i])
+            DIM k AS STRING = LOWER$(n)
+            IF MAPHAS(da, k) AND NOT MAPHAS(gesehen, k) THEN
+                gesehen[k] = TRUE
+                ARRAY_PUSH(aus, da[k])
+                ARRAY_PUSH(offen, ordner + "/" + da[k])
+            END IF
+        NEXT
+        i = i + 1
+    WEND
+    SORT(aus)
+    RETURN aus
+END FUNCTION
+
+SUB gtkKopie(von AS STRING, nach AS STRING)
+    IF NOT DIR_EXISTS(PATH_DIR(nach)) THEN DIR_CREATE(PATH_DIR(nach))
+    FILE_COPY(von, nach)
+END SUB
+
+' Einen Ordner samt Unterordnern; `ohne` = Anfaenge, die wegbleiben
+FUNCTION gtkOrdner(von AS STRING, nach AS STRING, ohne AS ARRAY OF STRING) AS INTEGER
+    DIM zahl AS INTEGER = 0
+    DIM n AS STRING
+    DIM o AS STRING
+    FOR EACH n IN DIR_LIST(von, "", TRUE, "files")
+        DIM weg AS BOOLEAN = FALSE
+        FOR EACH o IN ohne
+            IF LEFT$(REPLACE$(n, CHR$(92), "/"), LEN(o)) = o THEN weg = TRUE
+        NEXT
+        IF NOT weg THEN
+            gtkKopie(von + "/" + n, nach + "/" + n)
+            zahl = zahl + 1
+        END IF
+    NEXT
+    RETURN zahl
+END FUNCTION
+
+' Der Abschnitt eines Laders aus loaders.cache, mit einem Pfad, der sich auf
+' den GTK-Ordner bezieht -- der urspruengliche kann ein voller sein.
+FUNCTION laderEintrag$(cache AS STRING, datei AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM drin AS BOOLEAN = FALSE
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(REPLACE$(cache, CHR$(13), ""), CHR$(10))
+        IF NOT drin AND LEFT$(z, 1) = CHR$(34) AND INSTR(LOWER$(REPLACE$(z, "/", CHR$(92))), CHR$(92) + LOWER$(datei) + CHR$(34)) >= 0 THEN
+            drin = TRUE
+            DIM t AS STRING = CHR$(92) + CHR$(92)
+            z = CHR$(34) + REPLACE$(GTK_LADER, "/", t) + t + datei + CHR$(34)
+        ELSEIF drin AND z = "" THEN
+            RETURN aus + CHR$(10)
+        END IF
+        IF drin THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Welche Bildart ein Lader liest: "libpixbufloader-tiff.dll" -> "tiff",
+' "pixbufloader_svg.dll" -> "svg", "libpixbufloader-webp.dll" -> "webp"
+FUNCTION laderArt$(datei AS STRING) AS STRING
+    DIM k AS STRING = LOWER$(datei)
+    IF RIGHT$(k, 4) = ".dll" THEN k = LEFT$(k, LEN(k) - 4)
+    DIM vorn AS STRING
+    FOR EACH vorn IN ["libpixbufloader-", "libpixbufloader_", "pixbufloader-", "pixbufloader_"]
+        IF LEFT$(k, LEN(vorn)) = vorn THEN RETURN MID$(k, LEN(vorn))
+    NEXT
+    RETURN k
+END FUNCTION
+
+' Alles nach `ziel`; liefert, was davon zu berichten ist.
+FUNCTION gtkSammeln$(quelle AS STRING, ziel AS STRING) AS STRING
+    DIM n AS STRING
+    IF NOT FILE_EXISTS(quelle + "/bin/libgtk-3-0.dll") THEN THROW "Kein GTK 3 in " + quelle + " (bin/libgtk-3-0.dll fehlt)"
+    ' Bildlader: SVG fuer die Sinnbilder, die anderen fuer Fotos und Scans
+    DIM anfang AS ARRAY OF STRING = [quelle + "/bin/libgtk-3-0.dll"]
+    DIM cache AS STRING = FILE_READ$(quelle + "/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache")
+    DIM neu AS STRING = ""
+    DIM svg AS BOOLEAN = FALSE
+    DIM arten AS INTEGER = 0
+    FOR EACH n IN DIR_LIST(quelle + "/" + GTK_LADER, "*.dll")
+        DIM k AS STRING = laderArt$(n)
+        IF ARRAY_INDEXOF(GTK_BILDARTEN, k) >= 0 THEN
+            IF k = "svg" THEN svg = TRUE
+            arten = arten + 1
+            gtkKopie(quelle + "/" + GTK_LADER + "/" + n, ziel + "/" + GTK_LADER + "/" + n)
+            ARRAY_PUSH(anfang, quelle + "/" + GTK_LADER + "/" + n)
+            DIM e AS STRING = laderEintrag$(cache, n)
+            IF e = "" THEN THROW n + " steht nicht in loaders.cache"
+            neu = neu + e
+        END IF
+    NEXT
+    IF NOT svg THEN THROW "Kein Bildlader fuer SVG in " + quelle + " -- ohne ihn fehlen alle Sinnbilder (librsvg)"
+    FILE_WRITE_BYTES(ziel + "/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache", BUFFER_FROM_STRING(neu))
+    DIM dlls AS ARRAY OF STRING = dllHuelle(quelle + "/bin", anfang)
+    FOR EACH n IN ["libgtk-3-0.dll", "gspawn-win64-helper.exe", "gspawn-win64-helper-console.exe"]
+        IF ARRAY_INDEXOF(dlls, n) < 0 THEN ARRAY_PUSH(dlls, n)
+    NEXT
+    FOR EACH n IN dlls
+        gtkKopie(quelle + "/bin/" + n, ziel + "/bin/" + n)
+    NEXT
+    ' Ohne die Einstellungen bricht GTK beim Dateidialog den Prozess ab
+    gtkKopie(quelle + "/share/glib-2.0/schemas/gschemas.compiled", ziel + "/share/glib-2.0/schemas/gschemas.compiled")
+    ' Die Mauszeiger stellt Windows; der Zwischenspeicher passte nicht mehr
+    DIM bilder AS INTEGER = gtkOrdner(quelle + "/share/icons/Adwaita", ziel + "/share/icons/Adwaita", ["cursors/", "icon-theme.cache"])
+    gtkKopie(quelle + "/share/icons/hicolor/index.theme", ziel + "/share/icons/hicolor/index.theme")
+    FOR EACH n IN ["glib20.mo", "gtk30.mo", "gdk-pixbuf.mo"]
+        DIM mo AS STRING = "/share/locale/de/LC_MESSAGES/" + n
+        IF FILE_EXISTS(quelle + mo) THEN gtkKopie(quelle + mo, ziel + mo)
+    NEXT
+    DIM lizenzen AS INTEGER = 0
+    IF DIR_EXISTS(quelle + "/share/licenses") THEN lizenzen = gtkOrdner(quelle + "/share/licenses", ziel + "/share/licenses", [])
+    RETURN STR$(LEN(dlls)) + " Programmteile, " + STR$(arten) + " Bildarten, " + STR$(bilder) + " Sinnbilder, " + STR$(lizenzen) + " Lizenztexte"
+END FUNCTION

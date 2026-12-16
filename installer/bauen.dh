@@ -1,0 +1,157 @@
+' Baut Ahnenglut als eigenstaendiges Windows-Programm und daraus den
+' Installer. Wer ihn benutzt, braucht weder Drachenhauch noch GTK.
+'
+'     dhrt run installer/bauen.dh
+'
+'     --gtk ORDNER       woher GTK 3 kommt (bin/, lib/, share/ darin);
+'                        Vorgabe C:/msys64/ucrt64
+'     --quellen DATEI    Liste der GTK-Pakete samt Fassung, kommt ins Programm
+'     --ausgabe ORDNER   Vorgabe installer/output
+'     --zum-probieren    auch ohne Lizenztexte bauen -- so ein Installer heisst
+'                        "...-nur-zum-probieren.exe" und ist nicht zum Weitergeben
+'     --nur-ordner       keinen Installer, nur den fertigen Programmordner
+'
+' GTK 3 zum Weitergeben kommt von MSYS2 (Paket mingw-w64-ucrt-x86_64-gtk3, dazu
+' librsvg und webp-pixbuf-loader); .github/workflows/installer.yml macht das
+' von selbst. Das GTK aus Inkscape laeuft genauso, hat aber keine Lizenztexte
+' dabei. Neben das Programm kommt die Beispielfamilie (Menue "Die
+' Beispielfamilie oeffnen").
+
+IMPORT "gtk_sammeln.dh"
+
+' Pfade gelten dort, wo der Aufruf herkommt
+FUNCTION vomAufrufer$(i AS INTEGER) AS STRING
+    IF i >= ARGC() THEN
+        PRINT ARG$(i - 1); " braucht eine Angabe"
+        EXIT(1)
+    END IF
+    RETURN REPLACE$(ARGPATH$(i), CHR$(92), "/")
+END FUNCTION
+
+FUNCTION windowsPfad$(p AS STRING) AS STRING
+    RETURN REPLACE$(p, "/", CHR$(92))
+END FUNCTION
+
+SUB mussLaufen(p AS PROCESS, was AS STRING, zeigen AS BOOLEAN)
+    DIM alles AS STRING = ""
+    DIM leer AS INTEGER = 0
+    WHILE leer < 5
+        DIM t AS STRING = PROCESS_READ$(p) + PROCESS_ERR$(p)
+        alles = alles + t
+        IF t <> "" THEN
+            leer = 0
+            IF zeigen THEN PRINT REPLACE$(t, CHR$(13), "");
+        ELSEIF NOT PROCESS_RUNNING(p) THEN
+            leer = leer + 1
+        END IF
+        SLEEP(20)
+    WEND
+    IF PROCESS_CODE(p) <> 0 THEN
+        IF NOT zeigen THEN PRINT alles
+        PRINT was; " ist fehlgeschlagen."
+        EXIT(1)
+    END IF
+END SUB
+
+' Die Fassung steht nur in kern/gedcom.dh (sie kommt auch in jede GEDCOM-Datei)
+FUNCTION fassungLesen$(datei AS STRING) AS STRING
+    DIM z AS STRING
+    DIM vorn AS STRING = "CONST AHNENGLUT_FASSUNG = "
+    FOR EACH z IN FILE_READ_LINES(datei)
+        IF LEFT$(z, LEN(vorn)) = vorn THEN RETURN REPLACE$(TRIM$(MID$(z, LEN(vorn))), CHR$(34), "")
+    NEXT
+    THROW "In " + datei + " steht keine FASSUNG"
+END FUNCTION
+
+FUNCTION isccFinden$() AS STRING
+    DIM k AS STRING
+    FOR EACH k IN [ENV_GET$("ISCC", ""), "C:/Program Files (x86)/Inno Setup 6/ISCC.exe", "C:/Program Files/Inno Setup 6/ISCC.exe"]
+        IF k <> "" AND FILE_EXISTS(k) THEN RETURN k
+    NEXT
+    RETURN ""
+END FUNCTION
+
+DIM hier AS STRING = REPLACE$(DIR_CURRENT$(), CHR$(92), "/")
+DIM wurzel AS STRING = REPLACE$(PATH_DIR(hier), CHR$(92), "/")
+DIM gtk AS STRING = "C:/msys64/ucrt64"
+DIM quellen AS STRING = ""
+DIM ausgabe AS STRING = hier + "/output"
+DIM probieren AS BOOLEAN = FALSE
+DIM nurOrdner AS BOOLEAN = FALSE
+DIM ai AS INTEGER = 0
+WHILE ai < ARGC()
+    IF ARG$(ai) = "--gtk" THEN
+        ai = ai + 1
+        gtk = vomAufrufer$(ai)
+    ELSEIF ARG$(ai) = "--quellen" THEN
+        ai = ai + 1
+        quellen = vomAufrufer$(ai)
+    ELSEIF ARG$(ai) = "--ausgabe" THEN
+        ai = ai + 1
+        ausgabe = vomAufrufer$(ai)
+    ELSEIF ARG$(ai) = "--zum-probieren" THEN
+        probieren = TRUE
+    ELSEIF ARG$(ai) = "--nur-ordner" THEN
+        nurOrdner = TRUE
+    ELSE
+        PRINT "Unbekanntes Argument: "; ARG$(ai)
+        EXIT(1)
+    END IF
+    ai = ai + 1
+WEND
+
+IF NOT FILE_EXISTS(gtk + "/bin/libgtk-3-0.dll") THEN
+    PRINT "Kein GTK 3 in "; gtk; " -- mit --gtk einen Ordner nennen, in dem bin/libgtk-3-0.dll liegt."
+    EXIT(1)
+END IF
+IF NOT probieren AND NOT DIR_EXISTS(gtk + "/share/licenses") THEN
+    PRINT "In "; gtk; " liegen keine Lizenztexte (share/licenses)."
+    PRINT "Zum Weitergeben braucht es sie. Nur fuer den eigenen Rechner: --zum-probieren"
+    EXIT(1)
+END IF
+
+DIM fassung AS STRING = fassungLesen$(wurzel + "/kern/gedcom.dh")
+PRINT "Ahnenglut "; fassung
+
+' --- Der Programmordner, jedes Mal neu ------------------------------------
+DIM stufe AS STRING = ausgabe + "/Ahnenglut"
+IF DIR_EXISTS(stufe) THEN DIR_DELETE(stufe, TRUE)
+DIR_CREATE(stufe)
+IF NOT DIR_EXISTS(wurzel + "/pakete/gtk") THEN mussLaufen(PROCESS_START("dhrt", "paket", "hole"), "dhrt paket hole", TRUE)
+mussLaufen(PROCESS_START("dhrt", "--export", wurzel + "/main.dh", stufe + "/Ahnenglut.exe", "--fenster", "--symbol", hier + "/ahnenglut.ico"), "Der Export", FALSE)
+PRINT "Programm: "; FILE_SIZE(stufe + "/Ahnenglut.exe") \ 1048576; " MB"
+PRINT "GTK: "; gtkSammeln$(gtk, stufe + "/gtk3")
+' Die Beispielfamilie: erfunden, mit ihren Bildern. --export nimmt sie schon
+' mit, weil ihr Pfad im Code steht; hier ganz, damit es nicht davon abhaengt.
+DIM bn AS STRING
+FOR EACH bn IN DIR_LIST(wurzel + "/beispiel", "", TRUE, "files")
+    gtkKopie(wurzel + "/beispiel/" + bn, stufe + "/beispiel/" + REPLACE$(bn, CHR$(92), "/"))
+NEXT
+PRINT "Beispiel: "; LEN(DIR_LIST(stufe + "/beispiel", "", TRUE, "files")); " Dateien"
+
+' --- Lizenzen ---------------------------------------------------------------
+FILE_COPY(wurzel + "/LICENSE-MIT", stufe + "/LIZENZ-MIT.txt")
+FILE_COPY(wurzel + "/LICENSE-APACHE", stufe + "/LIZENZ-APACHE.txt")
+FILE_COPY(hier + "/FREMDES.txt", stufe + "/FREMDES.txt")
+IF quellen <> "" THEN FILE_COPY(quellen, stufe + "/gtk3/PAKETE.txt")
+DIM rust AS STRING = PATH_DIR(SYSTEM_EXE_PATH$()) + "/THIRD-PARTY-NOTICES-IDE.txt"
+IF FILE_EXISTS(rust) THEN
+    FILE_COPY(rust, stufe + "/FREMDES-DRACHENHAUCH.txt")
+ELSEIF NOT probieren THEN
+    PRINT "Neben dhrt liegt keine THIRD-PARTY-NOTICES-IDE.txt -- zum Weitergeben braucht es sie."
+    EXIT(1)
+END IF
+IF nurOrdner THEN
+    PRINT "FERTIG -> "; stufe
+    END
+END IF
+
+' --- Der Installer ------------------------------------------------------------
+DIM iscc AS STRING = isccFinden$()
+IF iscc = "" THEN
+    PRINT "Inno Setup 6 (ISCC.exe) nicht gefunden; der Programmordner ist fertig: "; stufe
+    EXIT(1)
+END IF
+DIM name AS STRING = "Ahnenglut-Setup-" + fassung + IIF(probieren, "-nur-zum-probieren", "")
+mussLaufen(PROCESS_START(iscc, "/DFassung=" + fassung, "/DStufe=" + windowsPfad$(stufe), "/O" + windowsPfad$(ausgabe), "/F" + name, windowsPfad$(hier + "/ahnenglut.iss")), "Inno Setup", FALSE)
+PRINT "FERTIG -> "; ausgabe; "/"; name; ".exe ("; FILE_SIZE(ausgabe + "/" + name + ".exe") \ 1048576; " MB)"

@@ -1,0 +1,196 @@
+' Was der Installer aus einem GTK-Ordner mitnimmt (installer/gtk_sammeln.dh,
+' wie bei Rauchzeichen; dazu die Bildarten alter Fotos und Scans).
+' Die DLLs sind hier gebastelt: nur so viel davon, wie der Leser ansieht.
+' Den ganzen Weg -- bauen, installieren, starten, entfernen -- geht
+' installer/probe.ps1 im Workflow.
+
+=== welche dlls eine dll braucht
+IMPORT "inst.dh"
+IMPORT "dll.dh"
+dllBasteln("a.dll", ["KERNEL32.dll", "B.dll"], [])
+dllBasteln("b.dll", [], ["c.dll"])
+dllBasteln("c.dll", ["a.dll", "liblerc.dll"], [])
+dllBasteln("libLerc.dll", [], [])
+dllBasteln("uebrig.dll", ["a.dll"], [])
+dllBasteln("start.dll", ["b.dll"], [])
+PRINT "a: "; JOIN$(peBraucht("a.dll"), " ")
+PRINT "b, erst bei Bedarf: "; JOIN$(peBraucht("b.dll"), " ")
+PRINT "huelle: "; JOIN$(dllHuelle(".", ["start.dll"]), " ")
+FILE_WRITE_BYTES("falsch.dll", BUFFER_FROM_STRING("kein Programm"))
+TRY
+    PRINT LEN(peBraucht("falsch.dll"))
+CATCH e
+    PRINT INSTR(e, "falsch.dll ist keine DLL") >= 0
+END TRY
+--- datei dll.dh
+' Ein Abbild mit einem Abschnitt: Adresse 4096 liegt in der Datei bei 512
+SUB dllBasteln(name AS STRING, gleich AS ARRAY OF STRING, spaeter AS ARRAY OF STRING)
+    DIM b AS BUFFER = BUFFER_NEW(2048)
+    BUFFER_SET_U16(b, 0, &H5A4D)
+    BUFFER_SET_U32(b, 60, 64)
+    BUFFER_SET_U16(b, 70, 1)
+    BUFFER_SET_U16(b, 84, 240)
+    BUFFER_SET_U16(b, 88, &H20B)
+    BUFFER_SET_U32(b, 336, 1536)
+    BUFFER_SET_U32(b, 340, 4096)
+    BUFFER_SET_U32(b, 344, 1536)
+    BUFFER_SET_U32(b, 348, 512)
+    DIM text AS INTEGER = 1024
+    DIM n AS INTEGER
+    DIM i AS INTEGER
+    DIM art AS INTEGER
+    FOR art = 0 TO 1
+        DIM namen AS ARRAY OF STRING = IIF(art = 0, gleich, spaeter)
+        DIM ab AS INTEGER = IIF(art = 0, 512, 768)
+        IF LEN(namen) > 0 THEN BUFFER_SET_U32(b, IIF(art = 0, 208, 304), ab - 512 + 4096)
+        FOR n = 0 TO LEN(namen) - 1
+            BUFFER_SET_U32(b, ab + IIF(art = 0, 20 * n + 12, 32 * n + 4), text - 512 + 4096)
+            DIM t AS BUFFER = BUFFER_FROM_STRING(namen[n])
+            FOR i = 0 TO BUFFER_LEN(t) - 1
+                BUFFER_SET(b, text + i, BUFFER_GET(t, i))
+            NEXT
+            text = text + BUFFER_LEN(t) + 1
+        NEXT
+    NEXT
+    FILE_WRITE_BYTES(name, b)
+END SUB
+--- datei inst.dh
+IMPORT "{sammlung}/../../../installer/gtk_sammeln.dh"
+--- erwartet
+a: KERNEL32.dll B.dll
+b, erst bei Bedarf: c.dll
+huelle: a.dll b.dll c.dll libLerc.dll
+TRUE
+
+=== der eintrag eines bildladers, auch aus einer liste mit vollen pfaden
+IMPORT "inst.dh"
+DIM cache AS STRING = FILE_READ$("loaders.cache")
+PRINT laderEintrag$(cache, "libpixbufloader-png.dll");
+PRINT laderEintrag$(cache, "pixbufloader_svg.dll");
+PRINT laderEintrag$(cache, "libpixbufloader-jpeg.dll");
+PRINT "unbekannt: ["; laderEintrag$(cache, "svg.dll"); "]"
+--- datei loaders.cache
+# LoaderDir = D:\msys64\ucrt64\lib
+#
+"D:\\msys64\\ucrt64\\lib\\gdk-pixbuf-2.0\\2.10.0\\loaders\\libpixbufloader-png.dll"
+"png" 5 "gdk-pixbuf" "PNG" "LGPL"
+
+"lib\\gdk-pixbuf-2.0\\2.10.0\\loaders\\pixbufloader_svg.dll"
+"svg" 6 "gdk-pixbuf" "Scalable Vector Graphics" "LGPL"
+" <svg" "*    " 100
+
+"D:/msys64/ucrt64/lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-jpeg.dll"
+"jpeg" 5 "gdk-pixbuf" "JPEG" "LGPL"
+
+--- datei inst.dh
+IMPORT "{sammlung}/../../../installer/gtk_sammeln.dh"
+--- erwartet
+"lib\\gdk-pixbuf-2.0\\2.10.0\\loaders\\libpixbufloader-png.dll"
+"png" 5 "gdk-pixbuf" "PNG" "LGPL"
+
+"lib\\gdk-pixbuf-2.0\\2.10.0\\loaders\\pixbufloader_svg.dll"
+"svg" 6 "gdk-pixbuf" "Scalable Vector Graphics" "LGPL"
+" <svg" "*    " 100
+
+"lib\\gdk-pixbuf-2.0\\2.10.0\\loaders\\libpixbufloader-jpeg.dll"
+"jpeg" 5 "gdk-pixbuf" "JPEG" "LGPL"
+
+unbekannt: []
+
+=== ein ordner ohne gtk und eine auswahl ohne mauszeiger
+IMPORT "inst.dh"
+TRY
+    PRINT gtkSammeln$("thema", "ziel")
+CATCH e
+    PRINT INSTR(e, "Kein GTK 3 in thema") >= 0
+END TRY
+PRINT gtkOrdner("thema", "neu", ["cursors/", "icon-theme.cache"]); " "; FILE_EXISTS("neu/index.theme"); FILE_EXISTS("neu/symbolic/a.svg"); " "; FILE_EXISTS("neu/cursors/c.cur"); FILE_EXISTS("neu/icon-theme.cache")
+--- datei thema/index.theme
+x
+--- datei thema/icon-theme.cache
+x
+--- datei thema/symbolic/a.svg
+x
+--- datei thema/cursors/c.cur
+x
+--- datei inst.dh
+IMPORT "{sammlung}/../../../installer/gtk_sammeln.dh"
+--- erwartet
+TRUE
+2 TRUETRUE FALSEFALSE
+
+=== welche bildlader mitkommen
+IMPORT "inst.dh"
+PRINT laderArt$("libpixbufloader-tiff.dll"); " "; laderArt$("pixbufloader_svg.dll"); " "; laderArt$("libpixbufloader-WEBP.DLL"); " "; laderArt$("libpixbufloader-icns.dll")
+' ein GTK-Ordner im Kleinen: was dort liegt, sind gebastelte DLLs
+DIM lz AS STRING = "lib/gdk-pixbuf-2.0/2.10.0/loaders/"
+DIM l AS STRING = "gtk/" + lz
+DIR_CREATE("gtk/bin")
+DIR_CREATE(l)
+dllBasteln("gtk/bin/libgtk-3-0.dll", ["libgdk.dll"], [])
+dllBasteln("gtk/bin/libgdk.dll", [], [])
+dllBasteln("gtk/bin/libtiff.dll", [], [])
+dllBasteln("gtk/bin/libunnoetig.dll", [], [])
+dllBasteln("gtk/bin/gspawn-win64-helper.exe", [], [])
+dllBasteln("gtk/bin/gspawn-win64-helper-console.exe", [], [])
+DIM c AS STRING = ""
+DIM n AS STRING
+FOR EACH n IN ["pixbufloader_svg.dll", "libpixbufloader-tiff.dll", "libpixbufloader-gif.dll", "libpixbufloader-ani.dll", "libpixbufloader-pnm.dll", "libpixbufloader-icns.dll"]
+    dllBasteln(l + n, IIF(INSTR(n, "tiff") >= 0, ["libtiff.dll"], []), [])
+    c = c + CHR$(34) + "lib" + CHR$(92) + CHR$(92) + n + CHR$(34) + CHR$(10) + CHR$(34) + laderArt$(n) + CHR$(34) + " 5" + CHR$(10) + CHR$(10)
+NEXT
+WRITEALL("gtk/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache", c)
+FOR EACH n IN ["share/glib-2.0/schemas/gschemas.compiled", "share/icons/Adwaita/index.theme", "share/icons/hicolor/index.theme"]
+    DIR_CREATE(PATH_DIR("gtk/" + n))
+    WRITEALL("gtk/" + n, "x")
+NEXT
+PRINT gtkSammeln$("gtk", "ziel")
+PRINT "Lader: "; JOIN$(DIR_LIST("ziel/" + lz), " ")
+PRINT "bin: "; JOIN$(DIR_LIST("ziel/bin"), " ")
+DIM z AS STRING
+FOR EACH z IN SPLIT$(FILE_READ$("ziel/" + lz + "../loaders.cache"), CHR$(10))
+    IF LEFT$(z, 1) = CHR$(34) AND INSTR(z, ".dll") >= 0 THEN PRINT "im Verzeichnis: "; z
+NEXT
+--- datei dll.dh
+' Ein Abbild mit einem Abschnitt: Adresse 4096 liegt in der Datei bei 512
+SUB dllBasteln(name AS STRING, gleich AS ARRAY OF STRING, spaeter AS ARRAY OF STRING)
+    DIM b AS BUFFER = BUFFER_NEW(2048)
+    BUFFER_SET_U16(b, 0, &H5A4D)
+    BUFFER_SET_U32(b, 60, 64)
+    BUFFER_SET_U16(b, 70, 1)
+    BUFFER_SET_U16(b, 84, 240)
+    BUFFER_SET_U16(b, 88, &H20B)
+    BUFFER_SET_U32(b, 336, 1536)
+    BUFFER_SET_U32(b, 340, 4096)
+    BUFFER_SET_U32(b, 344, 1536)
+    BUFFER_SET_U32(b, 348, 512)
+    DIM text AS INTEGER = 1024
+    DIM n AS INTEGER
+    DIM i AS INTEGER
+    DIM art AS INTEGER
+    FOR art = 0 TO 1
+        DIM namen AS ARRAY OF STRING = IIF(art = 0, gleich, spaeter)
+        DIM ab AS INTEGER = IIF(art = 0, 512, 768)
+        IF LEN(namen) > 0 THEN BUFFER_SET_U32(b, IIF(art = 0, 208, 304), ab - 512 + 4096)
+        FOR n = 0 TO LEN(namen) - 1
+            BUFFER_SET_U32(b, ab + IIF(art = 0, 20 * n + 12, 32 * n + 4), text - 512 + 4096)
+            DIM t AS BUFFER = BUFFER_FROM_STRING(namen[n])
+            FOR i = 0 TO BUFFER_LEN(t) - 1
+                BUFFER_SET(b, text + i, BUFFER_GET(t, i))
+            NEXT
+            text = text + BUFFER_LEN(t) + 1
+        NEXT
+    NEXT
+    FILE_WRITE_BYTES(name, b)
+END SUB
+--- datei inst.dh
+IMPORT "{sammlung}/../../../installer/gtk_sammeln.dh"
+IMPORT "dll.dh"
+--- erwartet
+tiff svg webp icns
+5 Programmteile, 3 Bildarten, 1 Sinnbilder, 0 Lizenztexte
+Lader: libpixbufloader-gif.dll libpixbufloader-tiff.dll pixbufloader_svg.dll
+bin: gspawn-win64-helper-console.exe gspawn-win64-helper.exe libgdk.dll libgtk-3-0.dll libtiff.dll
+im Verzeichnis: "lib\\gdk-pixbuf-2.0\\2.10.0\\loaders\\libpixbufloader-gif.dll"
+im Verzeichnis: "lib\\gdk-pixbuf-2.0\\2.10.0\\loaders\\libpixbufloader-tiff.dll"
+im Verzeichnis: "lib\\gdk-pixbuf-2.0\\2.10.0\\loaders\\pixbufloader_svg.dll"

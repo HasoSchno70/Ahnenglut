@@ -320,6 +320,39 @@ dhrt run main.dh -- meine-familie.ged
 `GTK_DRAW_ROTATE`, ab `modul-gtk-10`). GTK 3 selbst bringt
 unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 
+## Der Installer für Windows
+
+Wer nur forschen will, nimmt den Installer: `Ahnenglut-Setup-<Fassung>.exe`
+bei den Releases. Dafür braucht es weder Drachenhauch noch GTK. Er installiert
+für den angemeldeten Benutzer oder für alle und legt einen Eintrag im
+Startmenü an. Neben das Programm kommt die Beispielfamilie (*Menü → Die
+Beispielfamilie öffnen*). GEDCOM-Dateien (`.ged`) öffnet Ahnenglut per
+Doppelklick nur, wenn man das beim Installieren ankreuzt; sonst steht es dort
+unter „Öffnen mit“, und das bisherige Programm bleibt. Beim Entfernen bleiben
+Stammbäume, Bilder und Einstellungen liegen.
+
+Selbst bauen:
+
+```
+dhrt run installer/bauen.dh
+```
+
+baut daraus `installer/output/Ahnenglut-Setup-<Fassung>.exe` (die Fassung steht
+in `kern/gedcom.dh`). Gebraucht werden Inno Setup 6, das Modul `gtk` und GTK 3
+von MSYS2 (`mingw-w64-ucrt-x86_64-gtk3`, `-librsvg` und
+`-webp-pixbuf-loader`; ein anderer Ort mit `--gtk`). Mitgenommen werden die
+Bildlader für SVG, PNG, JPEG, GIF, BMP, TIFF, ICO und WebP, die Bildarten
+alter Fotos und Scans. Mit `--zum-probieren` geht auch das GTK von Inkscape
+(ohne WebP). So ein Installer ist nur für den eigenen Rechner: Inkscape
+liefert die Lizenztexte nicht mit, die zum Weitergeben dazugehören.
+
+Auf GitHub macht das der Workflow *Installer*, von Hand oder für ein Tag
+`v<Fassung>` samt Release-Entwurf. `installer/probe.ps1` installiert das
+Ergebnis. Dann lässt es die Selbstprobe an der mitgelieferten Beispielfamilie
+laufen, startet das Programm ohne fremdes GTK im Suchweg und entfernt es
+wieder. Das Symbol, eine glühende Ahnentafel, zeichnet `installer/symbol.dh`
+aus `installer/symbol.svg`.
+
 ## Prüfungen
 
 ```
@@ -327,7 +360,7 @@ dhrt test tests/pruef
 ```
 
 Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Gedenktage, Zusammenführen, Ortsfamilienbuch, Gesichter, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Word, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
-Bilder, Lage des Baums, Berichte und ihr Satz, Farben) sind
+Bilder, Lage des Baums, Berichte und ihr Satz, Farben, was der Installer von GTK mitnimmt) sind
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es
 sieht.

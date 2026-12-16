@@ -1,0 +1,126 @@
+# Baut den Windows-Installer von Ahnenglut.
+#
+# Von Hand (Actions, "Installer", Run workflow): der Installer haengt als
+# Datei am Lauf. Auf ein Tag v<fassung> hin zusaetzlich ein Release-ENTWURF,
+# den der Besitzer veroeffentlicht; das Tag muss zu AHNENGLUT_FASSUNG in
+# kern/gedcom.dh passen.
+#
+# GTK 3 kommt frisch von MSYS2, samt Lizenztexten und der Liste der Pakete
+# (gtk3\PAKETE.txt im Programm). Gesammelt und gepackt wird es von
+# installer/bauen.dh, in Drachenhauch.
+
+name: Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      drachenhauch:
+        description: "Welches Drachenhauch hineinkommt: vorschau oder ein Tag wie v2026.62"
+        default: vorschau
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+env:
+  # Die Vorschau, bis es eine Fassung nach 2026.62 gibt: erst sie setzt
+  # Ligaturen in der PDF-Vorschau richtig (#721).
+  DRACHENHAUCH: ${{ inputs.drachenhauch || 'vorschau' }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fassung und Tag
+        id: fassung
+        shell: bash
+        run: |
+          v=$(sed -n 's/^CONST AHNENGLUT_FASSUNG = "\(.*\)".*/\1/p' kern/gedcom.dh | tr -d '\r')
+          [ -n "$v" ] || { echo "::error::keine AHNENGLUT_FASSUNG in kern/gedcom.dh"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] && [ "${GITHUB_REF_NAME#v}" != "$v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zu AHNENGLUT_FASSUNG $v in kern/gedcom.dh"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: GTK 3 von MSYS2
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gtk3
+            mingw-w64-ucrt-x86_64-librsvg
+            mingw-w64-ucrt-x86_64-webp-pixbuf-loader
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+
+      - name: Liste der Pakete
+        shell: msys2 {0}
+        run: |
+          { echo "Pakete von MSYS2 (UCRT64), aus denen die Dateien hier stammen."
+            echo "Quelltext: https://repo.msys2.org/mingw/sources/"
+            echo
+            pacman -Q | grep '^mingw-w64-ucrt-x86_64-'; } > pakete-gtk.txt
+          cat pakete-gtk.txt
+
+      - name: Drachenhauch
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $env:DRACHENHAUCH -R HasoSchno70/Drachenhauch -p 'Drachenhauch-IDE-Setup-*.exe' -p SHA256SUMS.txt -D _dh
+          $setup = Get-ChildItem _dh/*.exe
+          $soll = (Select-String -Path _dh/SHA256SUMS.txt -SimpleMatch $setup.Name).Line.Split(' ')[0]
+          if ((Get-FileHash $setup).Hash -ne $soll) { throw "Pruefsumme von $($setup.Name) stimmt nicht" }
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          $ort = 'C:\Program Files\Drachenhauch-IDE'
+          & "$ort\dhrt.exe" --version
+          $ort | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Modul gtk
+        shell: pwsh
+        run: dhrt paket hole
+
+      - name: Bauen
+        shell: pwsh
+        env:
+          GTK: ${{ steps.msys2.outputs.msys2-location }}\ucrt64
+        run: dhrt run installer/bauen.dh -- --gtk $env:GTK --quellen pakete-gtk.txt
+
+      # So, wie es ein Nutzer hat: installiert, ohne MSYS2 und Drachenhauch im
+      # Suchweg. Dieselbe Selbstprobe einmal mit dhrt gerechnet.
+      - name: Installieren und starten
+        shell: pwsh
+        env:
+          SETUP: installer\output\Ahnenglut-Setup-${{ steps.fassung.outputs.version }}.exe
+        run: installer/probe.ps1 -Setup $env:SETUP
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Ahnenglut-Setup
+          path: installer/output/*.exe
+
+  entwurf:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Ahnenglut-Setup
+          path: dist
+      - name: Release-Entwurf
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && sha256sum *.exe > SHA256SUMS.txt && cd ..
+          gh release create "$GITHUB_REF_NAME" dist/* -R "$GITHUB_REPOSITORY" --draft --title "Ahnenglut ${GITHUB_REF_NAME#v}" --generate-notes
