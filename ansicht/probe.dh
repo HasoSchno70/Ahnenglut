@@ -1187,6 +1187,13 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("gespeichert: " + dateiName$() + " | Erna in " + STR$(probeEntwuerfe("Erna")) + ", Hugo in " + STR$(probeEntwuerfe("Hugo")) + ", Menü " + STR$(GTK_GET_PROPERTY_BOOL(mEntwurf, "sensitive")))
             beiSignal("entwurf", "")
             pz("zuletzt: " + b.personen[0].vornamen + " [" + einstText$("datei.zuletzt", "") + "], Menü " + STR$(GTK_GET_PROPERTY_BOOL(mEntwurf, "sensitive")))
+            ' die gemerkte Groesse gibt beim naechsten Start dasselbe Fenster
+            probeBreite = GTK_GET_WIDTH(fenster)
+            probeZahl = GTK_GET_HEIGHT(fenster)
+            fensterMerken()
+            GTK_WINDOW_SET_SIZE(fenster, einstZahl("fenster.breite", 0), einstZahl("fenster.hoehe", 0))
+        CASE 94
+            pz("gemerktes Fenster: gewachsen um " + STR$(GTK_GET_WIDTH(fenster) - probeBreite) + " x " + STR$(GTK_GET_HEIGHT(fenster) - probeZahl))
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")

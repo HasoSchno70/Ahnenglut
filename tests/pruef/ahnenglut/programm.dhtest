@@ -306,6 +306,7 @@ probe: zurückgeholt: Entwurf Hugo | Der Entwurf: 1 Person · 0 Familien
 probe: noch einmal: Erna | Erna in 1, Hugo in 1
 probe: gespeichert: erna.ged | Erna in 0, Hugo in 1, Menü TRUE
 probe: zuletzt: Hugo [], Menü FALSE
+probe: gemerktes Fenster: gewachsen um 0 x 0
 probe: karte: immer gleich breit
 probe: ende
 

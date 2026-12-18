@@ -55,3 +55,13 @@ END SUB
 SUB einstSetzenJa(schluessel AS STRING, wert AS BOOLEAN)
     MAPPUT(einst, schluessel, IIF(wert, "ja", "nein"))
 END SUB
+
+' So gross geht das Fenster auf: wie beim letzten Mal, solange das gut auf den
+' Schirm passt. Sonst (ein kleinerer Schirm, oder bis Fassung 1.2 die Groesse
+' des maximierten Fensters) ragte es ueber den Rand: dann die Vorgabe.
+' schirm 0 = unbekannt
+FUNCTION fensterGroesse(gemerkt AS INTEGER, schirm AS INTEGER, vorgabe AS INTEGER) AS INTEGER
+    IF gemerkt <= 0 THEN RETURN vorgabe
+    IF schirm > 0 AND gemerkt > schirm * 95 \ 100 THEN RETURN MIN(vorgabe, schirm * 90 \ 100)
+    RETURN gemerkt
+END FUNCTION

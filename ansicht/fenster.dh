@@ -66,7 +66,17 @@ FUNCTION feldAbschnitt(halter AS GTKWIDGET, titel AS GTKWIDGET, farbe AS STRING)
     RETURN a
 END FUNCTION
 
-DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, einstZahl("fenster.breite", 1320), einstZahl("fenster.hoehe", 840))
+FUNCTION fensterMass(hoch AS BOOLEAN) AS INTEGER
+    DIM schirm AS INTEGER = 0
+    TRY
+        schirm = IIF(hoch, MONITOR_HEIGHT(0), MONITOR_WIDTH(0))
+    CATCH e
+        schirm = 0                       ' kein Bildschirm zu erfragen
+    END TRY
+    RETURN fensterGroesse(einstZahl(IIF(hoch, "fenster.hoehe", "fenster.breite"), 0), schirm, IIF(hoch, 840, 1320))
+END FUNCTION
+DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, fensterMass(FALSE), fensterMass(TRUE))
+IF einstJa("fenster.maximiert", FALSE) THEN GTK_WINDOW_SET_MAXIMIZED(fenster, TRUE)
 GTK_SET_PROPERTY(fenster, "border-width", 0)
 GTK_ADD_CLASS(fenster, thema)
 

@@ -703,6 +703,21 @@ SUB themaSetzen(t AS STRING)
     GTK_REDRAW(flaeche)
 END SUB
 
+' Wie gross das Fenster ist -- ohne seinen Schatten: GTK_GET_WIDTH zaehlt ihn
+' mit, und das Fenster waere bei jedem Start ein Stueck gewachsen. War
+' es maximiert, ist es das wieder; die Groesse davor bleibt gemerkt.
+SUB fensterMerken()
+    DIM ganz AS BOOLEAN = GTK_WINDOW_GET_MAXIMIZED(fenster)
+    einstSetzenJa("fenster.maximiert", ganz)
+    IF ganz THEN RETURN
+    DIM w AS INTEGER = GTK_WINDOW_GET_WIDTH(fenster)
+    DIM h AS INTEGER = GTK_WINDOW_GET_HEIGHT(fenster)
+    IF w > 200 AND h > 200 THEN
+        einstSetzen("fenster.breite", STR$(w))
+        einstSetzen("fenster.hoehe", STR$(h))
+    END IF
+END SUB
+
 SUB einstellungenSichern()
     einstSetzen("ansicht.thema", thema)
     einstSetzen("ansicht.art", baumArt)
@@ -714,14 +729,7 @@ SUB einstellungenSichern()
     einstSetzenJa("ansicht.geschichte", mitGeschichte)
     einstSetzenJa("ansicht.liste", listeAn)
     einstSetzenJa("ansicht.person", personAn)
-    IF NOT probe AND fotoZiel = "" THEN
-        DIM w AS INTEGER = GTK_GET_WIDTH(fenster)
-        DIM h AS INTEGER = GTK_GET_HEIGHT(fenster)
-        IF w > 200 AND h > 200 THEN
-            einstSetzen("fenster.breite", STR$(w))
-            einstSetzen("fenster.hoehe", STR$(h))
-        END IF
-    END IF
+    IF NOT probe AND fotoZiel = "" THEN fensterMerken()
     einstSpeichern()
 END SUB
 
