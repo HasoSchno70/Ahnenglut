@@ -54,6 +54,27 @@ FUNCTION artIndex(e AS Ereignis) AS INTEGER
     RETURN -1
 END FUNCTION
 
+' Was eine Weile dauert: "1960-1972" heisst dort "von 1960 bis 1972"
+FUNCTION artDauert(e AS Ereignis) AS BOOLEAN
+    IF ARRAY_INDEXOF(["RESI", "EDUC", "PROP", "OCCU"], e.art) >= 0 THEN RETURN TRUE
+    RETURN e.art = "EVEN" AND e.typ = "Militärdienst"
+END FUNCTION
+
+' "1960-1972": zwei Jahre, sonst nichts
+FUNCTION istJahrBisJahr(eingabe AS STRING) AS BOOLEAN
+    RETURN REGEX_TEST(TRIM$(eingabe), "^[0-9]{3,4} *[-–] *[0-9]{3,4}$")
+END FUNCTION
+
+' Was im Datumsfeld eines Ereignisses steht -> GEDCOM. Sonst ist "1960-1972"
+' ein ungefaehrer Zeitpunkt ("zwischen"), beim Wohnort die Zeit dazwischen.
+FUNCTION datumFuerArt$(eingabe AS STRING, e AS Ereignis) AS STRING
+    DIM d AS STRING = datumAusEingabe$(eingabe)
+    IF e <> NIL THEN
+        IF artDauert(e) AND LEFT$(d, 4) = "BET " AND istJahrBisJahr(eingabe) THEN RETURN "FROM " + REPLACE$(MID$(d, 4), " AND ", " TO ")
+    END IF
+    RETURN d
+END FUNCTION
+
 ' "Militärdienst", "Konfirmation", ein frei benanntes Ereignis
 FUNCTION ereignisTitel$(e AS Ereignis) AS STRING
     IF (e.art = "EVEN" OR e.art = "FACT") AND e.typ <> "" THEN RETURN e.typ

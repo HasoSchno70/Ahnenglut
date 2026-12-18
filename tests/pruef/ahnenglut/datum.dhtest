@@ -36,13 +36,16 @@ von 1850 bis 1860 -> FROM 1850 TO 1860 -> von 1850 bis 1860 | TRUE
 === was nicht verstanden wird, bleibt als text
 IMPORT "ag.dh"
 DIM e AS STRING
-FOR EACH e IN ["31.2.1850", "29.2.1900", "29.2.2000", "Sommer 1850", "13.13.1850", "", "  "]
+FOR EACH e IN ["12/1933", "13/1933", "3/4/1850", "31.2.1850", "29.2.1900", "29.2.2000", "Sommer 1850", "13.13.1850", "", "  "]
     PRINT "["; e; "] -> ["; datumAusEingabe$(e); "] "; datumVerstanden(e); " ["; datumAnzeige$(datumAusEingabe$(e)); "]"
 NEXT
 --- datei ag.dh
 CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
 IMPORT "{sammlung}/_kern.dh"
 --- erwartet
+[12/1933] -> [DEC 1933] TRUE [Dezember 1933]
+[13/1933] -> [(13/1933)] FALSE [13/1933]
+[3/4/1850] -> [(3/4/1850)] FALSE [3/4/1850]
 [31.2.1850] -> [(31.2.1850)] FALSE [31.2.1850]
 [29.2.1900] -> [(29.2.1900)] FALSE [29.2.1900]
 [29.2.2000] -> [29 FEB 2000] TRUE [29.02.2000]

@@ -68,12 +68,13 @@ FUNCTION tageImMonat(monat AS INTEGER, jahr AS INTEGER) AS INTEGER
 END FUNCTION
 
 ' Ein einzelnes Datum ohne Zusatz: [tag, monat, jahr], 0 = unbekannt; leer = keins.
-' Nimmt "12.3.1850", "3.1850", "1850", "12. März 1850", "März 1850",
+' Nimmt "12.3.1850", "3.1850", "3/1850", "1850", "12. März 1850", "März 1850",
 ' "12 MAR 1850", "1850-03-12" und das Doppeljahr "1699/00" (zaehlt als 1699).
 FUNCTION einfachesDatum(eingabe AS STRING) AS ARRAY OF INTEGER
     DIM leer AS ARRAY OF INTEGER
     DIM t AS STRING = einfach$(eingabe)
     IF t = "" THEN RETURN leer
+    IF REGEX_TEST(t, "^[0-9]{1,2}/[0-9]{3,4}$") THEN t = REPLACE$(t, "/", ".")
     DIM tag AS INTEGER = 0
     DIM monat AS INTEGER = 0
     DIM jahr AS INTEGER = 0

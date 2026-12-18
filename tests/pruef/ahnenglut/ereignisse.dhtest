@@ -234,3 +234,24 @@ Heirat | 1954, Gotha
 == Pate und Zeuge
  | Pate bei der Taufe von Thomas Brenner (1958)
 Militärdienst | von 1916 bis 1918, Infanterie, an der Westfront
+
+=== was eine weile dauert: von ... bis
+' "1960-1972" ist beim Wohnort die Zeit dazwischen, bei der Auswanderung ein
+' ungefaehrer Zeitpunkt
+IMPORT "ag.dh"
+DIM art AS STRING
+FOR EACH art IN ["RESI", "EDUC", "EMIG"]
+    DIM e AS Ereignis = NEW Ereignis(art)
+    PRINT art; ": "; datumFuerArt$("1960-1972", e); " | "; datumFuerArt$("1960 – 1972", e); " | "; datumFuerArt$("zwischen 1960 und 1972", e); " | "; datumFuerArt$("12.3.1960", e)
+NEXT
+DIM m AS Ereignis = NEW Ereignis("EVEN")
+m.typ = "Militärdienst"
+PRINT datumFuerArt$("1939-1945", m); " -> "; datumAnzeige$(datumFuerArt$("1939-1945", m)); " | "; datumFuerArt$("1939-1945", NIL)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+RESI: FROM 1960 TO 1972 | FROM 1960 TO 1972 | BET 1960 AND 1972 | 12 MAR 1960
+EDUC: FROM 1960 TO 1972 | FROM 1960 TO 1972 | BET 1960 AND 1972 | 12 MAR 1960
+EMIG: BET 1960 AND 1972 | BET 1960 AND 1972 | BET 1960 AND 1972 | 12 MAR 1960
+FROM 1939 TO 1945 -> von 1939 bis 1945 | BET 1939 AND 1945
