@@ -166,15 +166,16 @@ FUNCTION statistikRechnen(b AS Stammbaum, stamm AS Person) AS Statistik
         DIM gt AS INTEGER = genauerTag(geburtSpanne(p))
         DIM tt AS INTEGER = genauerTag(todSpanne(p))
         IF gt >= 0 AND tt >= gt THEN
+            ' gezaehlt werden vollendete Jahre, wie man ein Alter nennt
             DIM jahre AS FLOAT = (tt - gt) / TAGE_JAHR
             IF jahre < 125 THEN
                 DIM jh AS STRING = STR$((ausTagGregor(gt)[2] \ 100) * 100)
                 IF MAPHAS(jahrhundert, jh) THEN
                     jahrhundert[jh] = jahrhundert[jh] + 1
-                    jahrhundertSumme[jh] = jahrhundertSumme[jh] + jahre
+                    jahrhundertSumme[jh] = jahrhundertSumme[jh] + INT(jahre)
                 ELSE
                     jahrhundert[jh] = 1
-                    jahrhundertSumme[jh] = jahre
+                    jahrhundertSumme[jh] = INT(jahre)
                 END IF
                 IF INT(jahre) > s.aeltesterJahre OR s.aeltester = "" THEN
                     s.aeltester = p.id
@@ -195,10 +196,10 @@ FUNCTION statistikRechnen(b AS Stammbaum, stamm AS Person) AS Statistik
                 IF hj >= 12 AND hj < 90 THEN
                     IF p.geschlecht = "M" THEN
                         s.heiratM.anzahl = s.heiratM.anzahl + 1
-                        heiratSummeM = heiratSummeM + hj
+                        heiratSummeM = heiratSummeM + INT(hj)
                     ELSEIF p.geschlecht = "F" THEN
                         s.heiratF.anzahl = s.heiratF.anzahl + 1
-                        heiratSummeF = heiratSummeF + hj
+                        heiratSummeF = heiratSummeF + INT(hj)
                     END IF
                 END IF
             END IF
@@ -276,8 +277,11 @@ END FUNCTION
 
 ' "58 Jahre" -- gerundet
 FUNCTION jahreWort$(j AS FLOAT) AS STRING
-    DIM n AS INTEGER = INT(j + 0.5)
-    RETURN STR$(n) + IIF(n = 1, " Jahr", " Jahre")
+    ' ein Mittel mit einer Stelle, wenn es nicht aufgeht: gerundet widerspraeche
+    ' es den Jahren daneben
+    DIM z AS INTEGER = INT(j * 10 + 0.5)
+    IF z MOD 10 <> 0 THEN RETURN kommaZahl$(j) + " Jahre"
+    RETURN STR$(z \ 10) + IIF(z = 10, " Jahr", " Jahre")
 END FUNCTION
 
 ' "2,4" -- eine Nachkommastelle, mit Komma

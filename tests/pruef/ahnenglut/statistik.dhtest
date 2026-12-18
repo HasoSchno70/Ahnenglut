@@ -16,8 +16,8 @@ Nachnamen: Brenner 10, Kühn 3, Wagner 3, Möller 2, Schulz 2, Vogel 2, Fischer 
 Männer: Karl 2, Emil 1, Felix 1, Friedrich 1, Georg 1, Heinrich 1, Heinz 1, Johann 1, Jonas 1, Otto 1
 Frauen: Anna 2, Christiane 1, Dorothea 1, Elisabeth 1, Erika 1, Frieda 1, Gertrud 1, Karin 1, Lena 1, Luise 1
 Orte: Gotha 20, Erfurt 6, Arnstadt 5, Jena 3, Friedrichroda 2, Ilmenau 2, Ohrdruf 2, Bremen 1, Waltershausen 1, Weimar 1
-Alter: 19. Jh. 62 Jahre (4), 20. Jh. 75 Jahre (6) · am ältesten: Erika Schulz mit 86
-Heirat: Männer 27 Jahre (8), Frauen 24 Jahre (7)
+Alter: 19. Jh. 61,3 Jahre (4), 20. Jh. 74,2 Jahre (6) · am ältesten: Erika Schulz mit 86
+Heirat: Männer 27 Jahre (8), Frauen 23,6 Jahre (7)
 Kinder: 1,2 je Familie (13), die meisten 2
 geboren je Monat: 1 1 2 1 2 1 1 2 1 1 0 1
 gestorben je Monat: 1 0 0 0 0 0 0 0 0 0 1 0
@@ -72,8 +72,8 @@ Nachnamen: Roth 5, Müller 3, Kurz 1, Weber 1
 Männer: Johann 2, Karl 1, Methusalem 1, Peter 1
 Frauen: Anna 2, Grete 1, Ida 1, Liese 1
 Orte: Gotha 2, Erfurt 1
-Alter: 18. Jh. 70 Jahre (1), 19. Jh. 60 Jahre (2) · am ältesten: Anna Maria Müller mit 70
-Heirat: Männer 27 Jahre (1), Frauen 22 Jahre (1)
+Alter: 18. Jh. 69 Jahre (1), 19. Jh. 59,5 Jahre (2) · am ältesten: Anna Maria Müller mit 70
+Heirat: Männer 26 Jahre (1), Frauen 22 Jahre (1)
 Kinder: 1,0 je Familie (1), die meisten 1
 geboren je Monat: 0 1 1 0 0 1 0 0 0 0 0 0
 gestorben je Monat: 1 0 0 0 0 0 0 0 0 0 1 0
@@ -110,7 +110,7 @@ Generation 4: 4 von 8
 IMPORT "ag.dh"
 DIM b AS Stammbaum = neuerStammbaum()
 PRINT statistikText$(b, statistikRechnen(b, NIL))
-PRINT jahreWort$(1.4); " / "; jahreWort$(57.5); " / "; kommaZahl$(2.35); " / "; kommaZahl$(3); " / "; jahrhundertWort$("1800")
+PRINT jahreWort$(1); " / "; jahreWort$(57.5); " / "; jahreWort$(57.96); " / "; kommaZahl$(2.35); " / "; kommaZahl$(3); " / "; jahrhundertWort$("1800")
 --- datei ag.dh
 CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
 IMPORT "{sammlung}/_kern.dh"
@@ -126,4 +126,4 @@ Kinder: -
 geboren je Monat: 0 0 0 0 0 0 0 0 0 0 0 0
 gestorben je Monat: 0 0 0 0 0 0 0 0 0 0 0 0
 Ahnen:  · 0 Menschen auf 0 Plätzen
-1 Jahr / 58 Jahre / 2,4 / 3,0 / 19. Jh.
+1 Jahr / 57,5 Jahre / 58 Jahre / 2,4 / 3,0 / 19. Jh.
