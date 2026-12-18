@@ -523,9 +523,7 @@ SUB personZeigen()
     ' jemand anderes: die Karte beginnt wieder oben, beim Namen
     IF p.id <> karteZeigt THEN
         karteZeigt = p.id
-        GTK_SCROLL_TO(kopfZeile)
-        ' und noch ueber den Namen hinaus: der Rand gehoert dazu
-        GTK_EVENT_SEND(personRoll, "scroll-event", 10, 10, -1)
+        GTK_SCROLL_TO(personInnen)
     END IF
 END SUB
 

@@ -1145,7 +1145,7 @@ FUNCTION probeWeiter() AS BOOLEAN
             personWaehlen(werHeisst$("Thomas Brenner"), "karte")
         CASE 89
             GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-a.png")
-            GTK_SCROLL_TO(kopfZeile)
+            GTK_SCROLL_TO(personInnen)
         CASE 90
             GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-b.png")
             GTK_SET_PROPERTY(personRoll, "vscrollbar-policy", "automatic")
