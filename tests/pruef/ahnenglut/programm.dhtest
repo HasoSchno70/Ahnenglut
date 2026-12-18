@@ -209,13 +209,13 @@ probe: Startseite: Baum TRUE, Daten TRUE, Hinweis Von 12 Personen, die vermutlic
 probe: Daten: Bilder im Ordner TRUE, Pfade von hier FALSE | Jonas Brenner, geboren 17.09.1985: auf der Seite FALSE, in den Daten FALSE
 probe: nochmal: TRUE, in einen fremden Ordner: FALSE
 probe: Karte: karte, 9 Orte · 2 ohne Lage, Orte 9
-probe: Nadeln: 7 | Gotha, Thüringen +2 21 | Erfurt 6 | Arnstadt 5 | Jena 3 | Ilmenau 2 | Ohrdruf 2 | Weimar 1, Zoom 9.2
+probe: Nadeln: 7 | Gotha, Thüringen +2 21 | Erfurt 6 | Arnstadt 5 | Jena 3 | Ilmenau 2 | Ohrdruf 2 | Weimar 1, Zoom 9.9
 probe: Klick: Gotha, Thüringen, Gotha, St. Margarethen, Gotha, Hauptfriedhof | 21 Ereignisse, zuerst Geburt von Johann Georg Brenner, 1865
 probe: Weg: Thomas Brenner: Gotha, Thüringen → Gotha, St. Margarethen → Erfurt, 24 km
 probe: daneben: gewählt 0, Weg 3
-probe: Rad: Zoom 9.2 -> 10.2, Gotha versetzt um 0 px
+probe: Rad: Zoom 9.9 -> 10.9, Gotha versetzt um 0 px
 probe: gezogen: Gotha um 120 px, gewählt 0
-probe: Familie: 8 Orte, Zoom 9.7
+probe: Familie: 8 Orte, Zoom 10.4
 probe: alle: 9 Orte · 2 ohne Lage, Weg 3
 probe: Bremen: Noch keine – ohne Lage steht der Ort nicht auf der Karte. | Übernehmen FALSE
 probe: falsch: Daraus wird keine Lage – Breite und Länge, z. B. 50.9489, 10.7018. | Übernehmen FALSE
@@ -289,6 +289,7 @@ probe: rückgängig: Friedrich Wilhelm Brenner | Liste 1
 probe: Karte von Friedrich Wilhelm Brenner, Seite noch gesichter
 probe: Chronik: Hochzeit Friedrich Wilhelm und Anna, Gotha 1925 – von links: Friedrich Wilhelm Brenner, Anna Brenner
 probe: zu: baum, Seite sichtbar FALSE
+probe: karte: immer gleich breit
 probe: ende
 
 === die kurze probe, wie der installer sie nimmt
@@ -378,4 +379,5 @@ probe: Bilder im Baum FALSE
 probe: Quelle S2: Kacheln 1, Taufen 1900, Seite 112
 probe: fehlt: Die Datei fehlt: verschollen.png
 probe: wiedergefunden: da TRUE | <beispiel>/medien/kirchenbuch-waltershausen-1900.png
+probe: karte: immer gleich breit
 probe: ende

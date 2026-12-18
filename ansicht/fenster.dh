@@ -316,9 +316,14 @@ END FUNCTION
 DIM personFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
 GTK_ADD_CLASS(personFeld, "personfeld")
 GTK_SET_PROPERTY(personFeld, "width-request", 340)
+' ausdruecklich: sonst reichen die Felder darin ihr "hexpand" bis hierher
+' durch, und die Karte teilt sich freien Platz mit der Mitte
+GTK_SET_PROPERTY(personFeld, "hexpand", FALSE)
 DIM personKopf AS GTKWIDGET = feldKopf("Person", personFeld, "person", personZuGeklickt)
 DIM personRoll AS GTKWIDGET = GTK_SCROLLED()
-GTK_SET_PROPERTY(personRoll, "hscrollbar-policy", "never")
+' "external" statt "never": die Karte behaelt ihre Breite, gleich wie lang
+' die Namen und Orte darin sind
+GTK_SET_PROPERTY(personRoll, "hscrollbar-policy", "external")
 DIM personInnen AS GTKWIDGET = GTK_BOX(TRUE, 4)
 GTK_ADD_CLASS(personInnen, "innen")
 GTK_ADD(personRoll, personInnen)

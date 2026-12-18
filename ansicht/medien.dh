@@ -167,7 +167,12 @@ FUNCTION angabenBauen(mb AS MedienBereich, m AS Medium, p AS Person, bildId AS S
         GTK_ADD(fuss, auftragKnopf("Datei suchen …", "edit-find-symbolic", vor + "suchen:" + m.id, "Wo liegt die Datei jetzt?", "suggested-action"))
     END IF
     IF da AND istBild(m) THEN GTK_ADD(fuss, auftragKnopf("Gesichter", "avatar-default-symbolic", vor + "gesichter:" + m.id, "Wer ist auf dem Bild? Rahmen um die Gesichter ziehen und sagen, wer es ist – im Baum zeigt sich dann nur das Gesicht", ""))
-    IF p <> NIL AND istBild(m) AND m.id <> bildId THEN GTK_ADD(fuss, auftragKnopf("Im Baum", "starred-symbolic", vor + "portrait:" + m.id, "Dieses Bild im Baum zeigen", ""))
+    IF p <> NIL AND istBild(m) AND m.id <> bildId THEN
+        ' eine Zeile fuer sich: alle Knoepfe nebeneinander passen nicht in die Karte
+        DIM imBaumZeile AS GTKWIDGET = GTK_BOX(FALSE, 4)
+        GTK_ADD(imBaumZeile, auftragKnopf("Im Baum zeigen", "starred-symbolic", vor + "portrait:" + m.id, "Dieses Bild im Baum zeigen", ""))
+        GTK_ADD(a, imBaumZeile)
+    END IF
     GTK_ADD(fuss, GTK_BOX(FALSE, 0), expand: TRUE)
     DIM wem AS STRING = IIF(p <> NIL, vollerName$(p), "der Quelle")
     GTK_ADD(fuss, auftragKnopf("", "list-remove-symbolic", vor + "weg:" + m.id, "Nicht mehr bei " + wem + " – die Datei bleibt liegen", "loesen"))

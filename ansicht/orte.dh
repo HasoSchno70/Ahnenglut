@@ -181,8 +181,7 @@ SUB ortKarte()
     GTK_ADD(oDaHalter, oDa)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(ortDa) - 1
-        DIM k AS GTKWIDGET = auftragKnopf(stelleText$(b, ortDa[i]), "", "ortstelle:" + STR$(i), "Die Person zeigen", "verwandter")
-        GTK_SET_PROPERTY(k, "xalign", 0.0)
+        DIM k AS GTKWIDGET = zeilenKnopf(stelleText$(b, ortDa[i]), "ortstelle:" + STR$(i), "Die Person zeigen", "verwandter")
         GTK_ADD(oDa, k)
     NEXT
     GTK_SHOW(oDa)
@@ -193,8 +192,7 @@ SUB ortKarte()
     DIM aehnlich AS ARRAY OF STRING = ortAehnliche(b, ortName)
     DIM a AS STRING
     FOR EACH a IN aehnlich
-        DIM ka AS GTKWIDGET = auftragKnopf(a, "", "ortwahl:" + a, "Diesen Ort zeigen – zum Zusammenführen dort umbenennen", "verwandter")
-        GTK_SET_PROPERTY(ka, "xalign", 0.0)
+        DIM ka AS GTKWIDGET = zeilenKnopf(a, "ortwahl:" + a, "Diesen Ort zeigen – zum Zusammenführen dort umbenennen", "verwandter")
         GTK_ADD(oAehnlich, ka)
     NEXT
     GTK_SET_PROPERTY(oaAehnlich, "visible", LEN(aehnlich) > 0)

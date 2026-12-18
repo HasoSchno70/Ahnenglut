@@ -45,6 +45,7 @@ feldZeile(ereignisGitter, 1, "Datum", eEreignisDatum)
 DIM lEreignisDatum AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(lEreignisDatum, "leise")
 GTK_SET_PROPERTY(lEreignisDatum, "xalign", 0.0)
+GTK_SET_PROPERTY(lEreignisDatum, "wrap", TRUE)
 GTK_SET_PROPERTY(lEreignisDatum, "no-show-all", TRUE)
 GTK_ATTACH(ereignisGitter, lEreignisDatum, 1, 2)
 DIM eEreignisOrt AS GTKWIDGET = GTK_ENTRY("")
@@ -63,6 +64,7 @@ DIM dRolle AS GTKWIDGET = GTK_DROPDOWN(ROLLEN)
 GTK_ADD(beteiligtZeile, dRolle)
 DIM eBeteiligt AS GTKWIDGET = GTK_ENTRY("")
 GTK_SET_PROPERTY(eBeteiligt, "placeholder-text", "Name wie im Kirchenbuch – oder im Stammbaum suchen")
+GTK_SET_PROPERTY(eBeteiligt, "width-chars", 8)          ' sonst passt die Zeile nicht in die Karte
 GTK_ADD(beteiligtZeile, eBeteiligt, expand: TRUE)
 DIM kBeteiligtDazu AS GTKWIDGET = auftragKnopf("Dazu", "", "beteiligtdazu", "Mit diesem Namen dazunehmen (Eingabe)", "")
 GTK_ADD(beteiligtZeile, kBeteiligtDazu)
@@ -103,8 +105,7 @@ SUB ereignisseAufbauen(p AS Person)
     gezeigtTeil = beteiligtBei(b, p.id)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(gezeigtTeil) - 1
-        DIM k AS GTKWIDGET = auftragKnopf(teilnahmeText$(b, gezeigtTeil[i]), "", "teilnahme:" + STR$(i), "Die Person zeigen, deren Ereignis es war", "verwandter")
-        GTK_SET_PROPERTY(k, "xalign", 0.0)
+        DIM k AS GTKWIDGET = zeilenKnopf(teilnahmeText$(b, gezeigtTeil[i]), "teilnahme:" + STR$(i), "Die Person zeigen, deren Ereignis es war", "verwandter")
         GTK_ADD(ereignisInnen, k)
     NEXT
     IF LEN(gezeigtE) = 0 AND LEN(gezeigtTeil) = 0 THEN
@@ -123,21 +124,32 @@ SUB ereignisseAufbauen(p AS Person)
         mehr = TRUE
     END IF
     DIM fs AS ARRAY OF Familie = eigeneFamilien(b, p)
+    ' bei mehreren Ehen je eine Zeile: nebeneinander passen die Namen nicht
+    DIM zeugen AS ARRAY OF GTKWIDGET
+    DIM einzeln AS BOOLEAN = LEN(fs) > 1
     FOR EACH f IN fs
         DIM heirat AS Ereignis = ereignisVon(f.ereignisse, "MARR")
         IF heirat <> NIL AND LEN(heirat.beteiligte) > 0 THEN CONTINUE
         DIM qq AS Person = partnerIn(b, f, p)
         DIM mit AS STRING = IIF(qq = NIL, "", vollerName$(qq))
-        GTK_ADD(knoepfe, neuKnopf(IIF(LEN(fs) > 1 AND mit <> "", "Trauzeugen (" + mit + ")", "Trauzeugen"), "zeugen:" + f.id, "Die Trauzeugen bei der Heirat" + IIF(mit = "", "", " mit " + mit)), expand: TRUE)
-        mehr = TRUE
+        DIM kz AS GTKWIDGET = neuKnopf(IIF(LEN(fs) > 1 AND mit <> "", "Trauzeugen (" + mit + ")", "Trauzeugen"), "zeugen:" + f.id, "Die Trauzeugen bei der Heirat" + IIF(mit = "", "", " mit " + mit))
+        IF einzeln THEN
+            ARRAY_PUSH(zeugen, kz)
+        ELSE
+            GTK_ADD(knoepfe, kz, expand: TRUE)
+            mehr = TRUE
+        END IF
     NEXT
     IF mehr THEN GTK_ADD(ereignisInnen, knoepfe)
+    DIM z1 AS GTKWIDGET
+    FOR EACH z1 IN zeugen
+        GTK_ADD(ereignisInnen, z1)
+    NEXT
     GTK_SHOW(ereignisInnen)
 END SUB
 
 SUB ereignisZeileDazu(text AS STRING, e AS Ereignis, bei AS STRING)
-    DIM k AS GTKWIDGET = auftragKnopf(text, "", "ereignis:" + STR$(LEN(gezeigtE)), "Bearbeiten: Datum, Ort, Paten und Zeugen", "beleg")
-    GTK_SET_PROPERTY(k, "xalign", 0.0)
+    DIM k AS GTKWIDGET = zeilenKnopf(text, "ereignis:" + STR$(LEN(gezeigtE)), "Bearbeiten: Datum, Ort, Paten und Zeugen", "beleg")
     GTK_ADD(ereignisInnen, k)
     ARRAY_PUSH(gezeigtE, e)
     ARRAY_PUSH(gezeigtBei, bei)
@@ -285,8 +297,7 @@ SUB beteiligteAufbauen()
         DIM text AS STRING = IIF(t.rolle = "", "", t.rolle + " · ") + beteiligterName$(b, t)
         DIM q AS Person = personVon(b, t.person)
         IF q <> NIL AND lebensjahre$(q) <> "" THEN text = text + " (" + lebensjahre$(q) + ")"
-        DIM k AS GTKWIDGET = auftragKnopf(text, "", IIF(q = NIL, "", "waehlen:" + t.person), IIF(q = NIL, "Steht nicht im Stammbaum", "Die Person zeigen"), IIF(q = NIL, "beleg", "verwandter"))
-        GTK_SET_PROPERTY(k, "xalign", 0.0)
+        DIM k AS GTKWIDGET = zeilenKnopf(text, IIF(q = NIL, "", "waehlen:" + t.person), IIF(q = NIL, "Steht nicht im Stammbaum", "Die Person zeigen"), IIF(q = NIL, "beleg", "verwandter"))
         IF q = NIL THEN GTK_SET_PROPERTY(k, "sensitive", FALSE)
         GTK_ADD(z, k, expand: TRUE)
         GTK_ADD(z, auftragKnopf("", "list-remove-symbolic", "beteiligtweg:" + STR$(i), "Nicht mehr dabei", "loesen"))

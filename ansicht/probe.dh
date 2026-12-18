@@ -18,6 +18,17 @@ DIM probeZahl AS INTEGER = 0
 DIM probeWalter AS STRING = ""
 DIM probeGeladen AS STRING = ""             ' der Stammbaum, wie er geladen wurde (fuers Rueckgaengig)
 
+' Die Karte rechts soll ihre Breite behalten und ihr Inhalt hineinpassen, was
+' auch immer darin offen ist: vor jedem Schritt nachgemessen, am Ende gemeldet
+CONST PROBE_KARTE = 340
+DIM probeZuBreit AS INTEGER = 0
+SUB probeKarteMessen()
+    IF NOT GTK_GET_PROPERTY_BOOL(personFeld, "visible") THEN RETURN
+    IF GTK_GET_WIDTH(personFeld) = PROBE_KARTE AND GTK_GET_WIDTH(personInnen) <= PROBE_KARTE THEN RETURN
+    probeZuBreit = probeZuBreit + 1
+    pz("karte zu breit vor Schritt " + STR$(probeSchritt) + ": " + STR$(GTK_GET_WIDTH(personFeld)) + ", Inhalt " + STR$(GTK_GET_WIDTH(personInnen)))
+END SUB
+
 SUB pz(t AS STRING)
     PRINT "probe: " + t
 END SUB
@@ -59,6 +70,7 @@ END FUNCTION
 FUNCTION probeWeiter() AS BOOLEAN
     IF beendet THEN RETURN FALSE
     probeSchritt = probeSchritt + 1
+    probeKarteMessen()
     IF probeKurz AND probeSchritt > PROBE_START_BIS THEN probeSchritt = 1000000
     DIM p AS Person
     DIM ka AS Kaestchen
@@ -1069,6 +1081,7 @@ FUNCTION probeWeiter() AS BOOLEAN
             gesZuGeklickt(gesSeite)
             pz("zu: " + mitte + ", Seite sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(gesSeite, "visible")))
         CASE ELSE
+            pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")
             beenden()
             RETURN FALSE

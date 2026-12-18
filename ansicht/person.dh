@@ -128,9 +128,10 @@ FOR li = 0 TO LEN(LEBENSDATEN) - 1
     DIM ld AS GTKWIDGET = GTK_LABEL("")
     GTK_ADD_CLASS(ld, "leise")
     GTK_SET_PROPERTY(ld, "xalign", 0.0)
+    GTK_SET_PROPERTY(ld, "wrap", TRUE)
     GTK_SET_PROPERTY(ld, "no-show-all", TRUE)
     GTK_ADD(unter, ld)
-    DIM ov AS GTKWIDGET = GTK_BOX(FALSE, 4)
+    DIM ov AS GTKWIDGET = GTK_BOX(TRUE, 2)
     GTK_ADD_CLASS(ov, "ortvorschlag")
     GTK_SET_PROPERTY(ov, "no-show-all", TRUE)
     GTK_ADD(unter, ov)
@@ -295,6 +296,19 @@ FUNCTION auftragKnopf(text AS STRING, sinnbild AS STRING, auftrag AS STRING, hin
     IF hinweis <> "" THEN GTK_SET_PROPERTY(k, "tooltip-text", hinweis)
     IF klasse <> "" THEN GTK_ADD_CLASS(k, klasse)
     GTK_CONNECT(k, "clicked", auftragGeklickt)
+    RETURN k
+END FUNCTION
+
+' Dasselbe als Zeile mit Text, der laenger sein darf als die Karte breit: er
+' endet dann mit "…" (die Karte bliebe sonst nicht so schmal), ganz steht er
+' im Hinweis
+CONST ZEILE_KURZ = 36
+FUNCTION zeilenKnopf(text AS STRING, auftrag AS STRING, hinweis AS STRING, klasse AS STRING) AS GTKWIDGET
+    DIM k AS GTKWIDGET = auftragKnopf("", "", auftrag, IIF(LEN(text) > ZEILE_KURZ, text + LF, "") + hinweis, klasse)
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
+    GTK_ADD(k, l)
     RETURN k
 END FUNCTION
 
@@ -475,8 +489,7 @@ SUB belegeAufbauen(p AS Person)
     FOR i = 0 TO LEN(belegNennungen) - 1
         DIM n AS Nennung = belegNennungen[i]
         DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
-        DIM k AS GTKWIDGET = auftragKnopf(nennungWofuer$(b, n, p) + " · " + belegText$(b, n.beleg), "", "quelle:" + n.beleg.quelle, "Die Quelle ansehen", "beleg")
-        GTK_SET_PROPERTY(k, "xalign", 0.0)
+        DIM k AS GTKWIDGET = zeilenKnopf(nennungWofuer$(b, n, p) + " · " + belegText$(b, n.beleg), "quelle:" + n.beleg.quelle, "Die Quelle ansehen", "beleg")
         GTK_ADD(z, k, expand: TRUE)
         GTK_ADD(z, auftragKnopf("", "list-remove-symbolic", "belegweg:" + STR$(i), "Diesen Beleg entfernen – die Quelle bleibt", "loesen"))
         GTK_ADD(belegInnen, z)
@@ -740,9 +753,8 @@ GTK_CONNECT(wahlListe, "row-activated", wahlAktiviert)
 FUNCTION verwandterZeile(q AS Person, rolle AS STRING, loesen AS STRING) AS GTKWIDGET
     DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
     DIM j AS STRING = lebensjahre$(q)
-    DIM k AS GTKWIDGET = auftragKnopf(IIF(rolle = "", "", rolle + ": ") + vollerName$(q) + IIF(j = "", "", "  " + j), "", "waehlen:" + q.id, "Zu " + vollerName$(q) + " (Doppelklick im Baum stellt ihn in die Mitte)", "verwandter")
+    DIM k AS GTKWIDGET = zeilenKnopf(IIF(rolle = "", "", rolle + ": ") + vollerName$(q) + IIF(j = "", "", "  " + j), "waehlen:" + q.id, "Zu " + vollerName$(q) + " (Doppelklick im Baum stellt ihn in die Mitte)", "verwandter")
     GTK_ADD_CLASS(k, "g_" + IIF(q.geschlecht = "M" OR q.geschlecht = "F", q.geschlecht, "U"))
-    GTK_SET_PROPERTY(k, "xalign", 0.0)
     GTK_ADD(z, k, expand: TRUE)
     IF loesen <> "" THEN GTK_ADD(z, auftragKnopf("", "list-remove-symbolic", loesen, "Die Verbindung lösen – " + vollerName$(q) + " bleibt im Stammbaum", "loesen"))
     RETURN z
@@ -764,6 +776,7 @@ END FUNCTION
 FUNCTION unterTitel(text AS STRING) AS GTKWIDGET
     DIM l AS GTKWIDGET = GTK_LABEL(text)
     GTK_ADD_CLASS(l, "familie")
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
     GTK_SET_PROPERTY(l, "xalign", 0.0)
     RETURN l
 END FUNCTION
@@ -931,7 +944,8 @@ SUB ortVorschlaegeZeigen(i AS INTEGER)
     DIM box AS GTKWIDGET = ortVorschlag[i]
     ' die alten Knoepfe weg (der Kasten bleibt)
     GTK_FREE(box)
-    box = GTK_BOX(FALSE, 4)
+    ' untereinander: nebeneinander passen lange Orte nicht in die Karte
+    box = GTK_BOX(TRUE, 2)
     GTK_ADD_CLASS(box, "ortvorschlag")
     GTK_SET_PROPERTY(box, "no-show-all", TRUE)
     ortVorschlag[i] = box
@@ -940,7 +954,7 @@ SUB ortVorschlaegeZeigen(i AS INTEGER)
     IF LEN(orte) = 0 THEN RETURN
     DIM o AS STRING
     FOR EACH o IN orte
-        DIM k AS GTKWIDGET = auftragKnopf(o, "", "ort:" + STR$(i) + ":" + o, "Diesen Ort nehmen – er steht schon im Stammbaum", "vorschlag")
+        DIM k AS GTKWIDGET = zeilenKnopf(o, "ort:" + STR$(i) + ":" + o, "Diesen Ort nehmen – er steht schon im Stammbaum", "vorschlag")
         GTK_ADD(box, k)
         GTK_SHOW(k)
     NEXT

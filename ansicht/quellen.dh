@@ -181,8 +181,7 @@ SUB quelleKarte()
         DIM n AS Nennung = quellNennungen[i]
         DIM t AS STRING = nennungWofuer$(b, n, NIL)
         IF n.beleg.seite <> "" THEN t = t + " · " + n.beleg.seite
-        DIM k AS GTKWIDGET = auftragKnopf(t, "", "nennung:" + STR$(i), "Die Person zeigen", "verwandter")
-        GTK_SET_PROPERTY(k, "xalign", 0.0)
+        DIM k AS GTKWIDGET = zeilenKnopf(t, "nennung:" + STR$(i), "Die Person zeigen", "verwandter")
         GTK_ADD(qGenannt, k)
     NEXT
     IF LEN(quellNennungen) = 0 THEN
