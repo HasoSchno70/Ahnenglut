@@ -22,7 +22,9 @@ GTK_SET_PROPERTY(statSeite, "no-show-all", TRUE)
 GTK_ADD(mitteBox, statSeite, expand: TRUE)
 DIM statKopf AS GTKWIDGET = feldKopf("Statistik", statSeite, "statistik", statZuGeklickt)
 DIM statRoll AS GTKWIDGET = GTK_SCROLLED()
-GTK_SET_PROPERTY(statRoll, "hscrollbar-policy", "never")
+' "external": die Seite darf schmaler werden als ihre Balken, sonst zoege sie
+' das Fenster breiter -- und es bliebe so
+GTK_SET_PROPERTY(statRoll, "hscrollbar-policy", "external")
 DIM statBlatt AS GTKWIDGET = GTK_BOX(TRUE, 4)
 GTK_ADD_CLASS(statBlatt, "innen")
 GTK_ADD_CLASS(statBlatt, "blatt")
@@ -108,8 +110,19 @@ FUNCTION namenBlock(titel AS STRING, liste AS ARRAY OF Zaehlung, auftragArt AS S
     RETURN box
 END FUNCTION
 
-' Zwei Bloecke nebeneinander
+' Zwei Bloecke nebeneinander, auf einem schmalen Tisch untereinander
+CONST ZWEI_SPALTEN_AB = 1040
+DIM statSchmal AS BOOLEAN = FALSE
+FUNCTION statIstSchmal() AS BOOLEAN
+    RETURN GTK_GET_WIDTH(mitteBox) < ZWEI_SPALTEN_AB
+END FUNCTION
 FUNCTION nebeneinander(a AS GTKWIDGET, c AS GTKWIDGET) AS GTKWIDGET
+    IF statSchmal THEN
+        DIM u AS GTKWIDGET = GTK_BOX(TRUE, 2)
+        GTK_ADD(u, a)
+        GTK_ADD(u, c)
+        RETURN u
+    END IF
     DIM z AS GTKWIDGET = GTK_BOX(FALSE, 24)
     GTK_SET_PROPERTY(z, "homogeneous", TRUE)
     GTK_ADD(z, a, expand: TRUE)
@@ -120,6 +133,7 @@ END FUNCTION
 ' --- Fuellen ---
 
 SUB statFuellen()
+    statSchmal = statIstSchmal()
     DIM stamm AS Person = personVon(b, b.stammperson)
     IF stamm = NIL THEN stamm = personVon(b, wahlId)
     statistik = statistikRechnen(b, stamm)
@@ -221,6 +235,13 @@ SUB statNachziehen()
     statGeplant = TRUE
     GTK_TIMEOUT(250, statJetzt)
 END SUB
+
+' Das Fenster ist breiter oder schmaler geworden: eine Spalte oder zwei?
+FUNCTION statNeueGroesse(w AS GTKWIDGET) AS BOOLEAN
+    IF mitte = "statistik" AND statIstSchmal() <> statSchmal THEN statNachziehen()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(mitteBox, "size-allocate", statNeueGroesse)
 
 ' --- Bedienen ---
 

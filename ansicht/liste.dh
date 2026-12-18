@@ -61,7 +61,8 @@ END SUB
 ' Die gewaehlte Person auch in der Liste markieren
 SUB listeWahlSetzen()
     setzend = TRUE
-    GTK_SET_SELECTED(liste, ARRAY_INDEXOF(listenIds, wahlId))
+    ' ohne Wahl keine: "" steht auch bei den Zeilen, die niemand sind
+    GTK_SET_SELECTED(liste, IIF(wahlId = "", -1, ARRAY_INDEXOF(listenIds, wahlId)))
     setzend = FALSE
 END SUB
 

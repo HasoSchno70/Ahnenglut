@@ -65,6 +65,9 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     FOR EACH feld IN [k + " .navigator", k + " .personfeld", k + " .seite"]
         c = c + feld + " entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
         c = c + feld + " entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
+        ' was beim Verlassen markiert war, bleibt in GTK blau stehen -- als waere
+        ' man noch in dem Feld
+        c = c + feld + " entry:not(:focus) selection { background-color: transparent; color: " + farbe$(t, "tinte") + "; }" + nl
         c = c + feld + " entry.unklar { border-color: " + farbe$(t, "fehler") + "; }" + nl
         c = c + feld + " combobox button { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
         c = c + feld + " textview, " + feld + " textview text { background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; caret-color: " + farbe$(t, "akzent") + "; }" + nl
@@ -105,6 +108,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + k + " " + kf + " .wahl list { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + farbe$(t, "linie") + "; }" + nl
         c = c + k + " " + kf + " .wahl row { padding: 3px 6px; }" + nl
         c = c + k + " " + kf + " .wahl row:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
+        c = c + k + " " + kf + " .wahl row:selected { background-color: " + farbe$(t, "schweben") + "; box-shadow: inset 3px 0 0 " + farbe$(t, "akzent") + "; }" + nl
         c = c + k + " " + kf + " .wahl row label { color: " + farbe$(t, "tinte") + "; }" + nl
         c = c + k + " " + kf + " .wahl row label.leise { color: " + farbe$(t, "leise") + "; }" + nl
         c = c + k + " " + kf + " .wahl box.zeile { border-left: 3px solid transparent; padding-left: 6px; }" + nl
@@ -150,7 +154,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .baumleiste button:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
     c = c + k + " .baumleiste button:checked { background-color: " + misch$(farbe$(t, "leiste"), farbe$(t, "b_baum"), 0.16) + "; color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .baumleiste spinbutton, " + k + " .baumleiste spinbutton entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
-    c = c + k + " .baumleiste spinbutton button { border-color: transparent; }" + nl
+    c = c + k + " .baumleiste spinbutton button { border-color: transparent; padding: 0 5px; min-width: 18px; }" + nl
     c = c + k + " .baumleiste separator { background-color: " + farbe$(t, "linie") + "; }" + nl
     RETURN c
 END FUNCTION

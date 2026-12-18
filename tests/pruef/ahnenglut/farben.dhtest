@@ -48,6 +48,10 @@ FOR EACH t IN SPLIT$(THEMEN, " ")
         pruefe(t + " leise im abschnitt " + n, farbe$(t, "leise"), abschnittGrund$(t, n), 4.5)
         pruefe(t + " fehler im abschnitt " + n, farbe$(t, "fehler"), abschnittGrund$(t, n), 4.5)
     NEXT
+    ' die gewaehlte Zeile in einer Auswahl der Karte, auch "+ Neue Quelle ..."
+    FOR EACH n IN ["tinte", "leise", "b_quellen"]
+        pruefe(t + " " + n + " gewaehlt", farbe$(t, n), farbe$(t, "schweben"), 4.5)
+    NEXT
     pruefe(t + " fehler auf der seite", farbe$(t, "fehler"), farbe$(t, "seite"), 4.5)
     pruefe(t + " rahmentext", farbe$(t, "rahmentext"), farbe$(t, "rahmen"), 4.5)
     pruefe(t + " rahmenleise", farbe$(t, "rahmenleise"), farbe$(t, "rahmen"), 4.5)
@@ -69,10 +73,18 @@ zu schwach: 0
 IMPORT "ag.dh"
 DIM c AS STRING = stilCss$()
 PRINT INSTR(c, ".papier ") >= 0; " "; INSTR(c, ".nacht ") >= 0; " "; INSTR(c, "#ff00ff") < 0
+' eine gewaehlte Zeile ist nicht blau, und in einem verlassenen Feld bleibt
+' nichts markiert
+DIM t AS STRING
+FOR EACH t IN SPLIT$(THEMEN, " ")
+    PRINT t; ": "; INSTR(c, "window." + t + " .personfeld .wahl row:selected {") >= 0; " "; INSTR(c, "window." + t + " .personfeld entry:not(:focus) selection {") >= 0
+NEXT
 --- datei ag.dh
 IMPORT "{sammlung}/../../../ansicht/stil.dh"
 --- erwartet
 TRUE TRUE TRUE
+papier: TRUE TRUE
+nacht: TRUE TRUE
 
 === jeder abschnitt beim eintragen hat seine farbe
 ' feldAbschnitt(..., "farbe") in den Ansichten: steht sie in ABSCHNITTE, gibt

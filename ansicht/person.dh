@@ -112,30 +112,34 @@ GTK_ADD(aLeben, gLeben)
 DIM eDatum AS ARRAY OF GTKWIDGET
 DIM eOrt AS ARRAY OF GTKWIDGET
 DIM lDatum AS ARRAY OF GTKWIDGET         ' wie das Datum verstanden wurde
+DIM ortHalter AS ARRAY OF GTKWIDGET      ' der Platz unter dem Ort, fuer die Vorschlaege
 DIM ortVorschlag AS ARRAY OF GTKWIDGET   ' Orte, die schon im Stammbaum stehen, beim Tippen
+CONST LEBEN_ZEILEN = 4                   ' je Ereignis: Datum, wie es verstanden wurde, Ort, Vorschlaege
 CONST ORT_VORSCHLAEGE = 3
 DIM li AS INTEGER
 FOR li = 0 TO LEN(LEBENSDATEN) - 1
     DIM ed AS GTKWIDGET = GTK_ENTRY("")
     GTK_SET_PROPERTY(ed, "placeholder-text", "Datum, z. B. 12.3.1850 oder um 1850")
     GTK_SET_PROPERTY(ed, "name", LEBENSDATEN[li])
-    feldZeile(gLeben, li * 3, ereignisZeichen$(LEBENSDATEN[li]) + " " + ereignisName$(LEBENSDATEN[li]), ed)
+    feldZeile(gLeben, li * LEBEN_ZEILEN, ereignisZeichen$(LEBENSDATEN[li]) + " " + ereignisName$(LEBENSDATEN[li]), ed)
     DIM eo AS GTKWIDGET = GTK_ENTRY("")
     GTK_SET_PROPERTY(eo, "placeholder-text", "Ort")
     GTK_SET_PROPERTY(eo, "name", LEBENSDATEN[li])
-    feldZeile(gLeben, li * 3 + 1, "", eo)
-    DIM unter AS GTKWIDGET = GTK_BOX(TRUE, 2)
+    feldZeile(gLeben, li * LEBEN_ZEILEN + 2, "", eo)
     DIM ld AS GTKWIDGET = GTK_LABEL("")
     GTK_ADD_CLASS(ld, "leise")
     GTK_SET_PROPERTY(ld, "xalign", 0.0)
     GTK_SET_PROPERTY(ld, "wrap", TRUE)
     GTK_SET_PROPERTY(ld, "no-show-all", TRUE)
-    GTK_ADD(unter, ld)
+    GTK_ATTACH(gLeben, ld, 1, li * LEBEN_ZEILEN + 1)
+    ' steht immer da: der Abstand zum naechsten Ereignis
+    DIM unter AS GTKWIDGET = GTK_BOX(TRUE, 2)
     DIM ov AS GTKWIDGET = GTK_BOX(TRUE, 2)
     GTK_ADD_CLASS(ov, "ortvorschlag")
     GTK_SET_PROPERTY(ov, "no-show-all", TRUE)
     GTK_ADD(unter, ov)
-    GTK_ATTACH(gLeben, unter, 1, li * 3 + 2)
+    GTK_ATTACH(gLeben, unter, 1, li * LEBEN_ZEILEN + 3)
+    ARRAY_PUSH(ortHalter, unter)
     ARRAY_PUSH(eDatum, ed)
     ARRAY_PUSH(eOrt, eo)
     ARRAY_PUSH(lDatum, ld)
@@ -143,7 +147,7 @@ FOR li = 0 TO LEN(LEBENSDATEN) - 1
 NEXT
 DIM eBeruf AS GTKWIDGET = GTK_ENTRY("")
 GTK_SET_PROPERTY(eBeruf, "placeholder-text", "z. B. Glasbläser, Lehrerin")
-feldZeile(gLeben, LEN(LEBENSDATEN) * 3, "Beruf", eBeruf)
+feldZeile(gLeben, LEN(LEBENSDATEN) * LEBEN_ZEILEN, "Beruf", eBeruf)
 ' was ein alter Beruf war (kern/lexikon.dh)
 DIM lBeruf AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(lBeruf, "leise")
@@ -151,11 +155,11 @@ GTK_SET_PROPERTY(lBeruf, "xalign", 0.0)
 GTK_SET_PROPERTY(lBeruf, "wrap", TRUE)
 GTK_SET_PROPERTY(lBeruf, "max-width-chars", 40)
 GTK_SET_PROPERTY(lBeruf, "no-show-all", TRUE)
-GTK_ATTACH(gLeben, lBeruf, 1, LEN(LEBENSDATEN) * 3 + 1)
+GTK_ATTACH(gLeben, lBeruf, 1, LEN(LEBENSDATEN) * LEBEN_ZEILEN + 1)
 DIM lAlter AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(lAlter, "leise")
 GTK_SET_PROPERTY(lAlter, "xalign", 0.0)
-GTK_ATTACH(gLeben, lAlter, 1, LEN(LEBENSDATEN) * 3 + 2)
+GTK_ATTACH(gLeben, lAlter, 1, LEN(LEBENSDATEN) * LEBEN_ZEILEN + 2)
 ' Lebt sie vermutlich? Dann geht beim Weitergeben nur ihr Name mit (kern/lebende.dh)
 DIM lebtBox AS GTKWIDGET = GTK_BOX(TRUE, 2)
 DIM lLebt AS GTKWIDGET = GTK_LABEL("")
@@ -173,7 +177,7 @@ GTK_SET_PROPERTY(cImmer, "tooltip-text", "Auch nach dem Tod beim Weitergeben nur
 GTK_ADD(schutzZeile, cTot)
 GTK_ADD(schutzZeile, cImmer)
 GTK_ADD(lebtBox, schutzZeile)
-GTK_ATTACH(gLeben, lebtBox, 1, LEN(LEBENSDATEN) * 3 + 3)
+GTK_ATTACH(gLeben, lebtBox, 1, LEN(LEBENSDATEN) * LEBEN_ZEILEN + 3)
 
 ' Weitere Ereignisse, Paten und Zeugen (ansicht/ereignisse.dh fuellt es)
 DIM aEreignisse AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Weitere Ereignisse"), "orte")
@@ -304,11 +308,27 @@ END FUNCTION
 ' im Hinweis
 CONST ZEILE_KURZ = 36
 FUNCTION zeilenKnopf(text AS STRING, auftrag AS STRING, hinweis AS STRING, klasse AS STRING) AS GTKWIDGET
-    DIM k AS GTKWIDGET = auftragKnopf("", "", auftrag, IIF(LEN(text) > ZEILE_KURZ, text + LF, "") + hinweis, klasse)
+    RETURN zeilenKnopfMit(text, "", auftrag, hinweis, klasse)
+END FUNCTION
+
+' "rechts" (die Lebensjahre) steht am Ende der Zeile und bleibt immer ganz:
+' gekuerzt wird der Name
+FUNCTION zeilenKnopfMit(text AS STRING, rechts AS STRING, auftrag AS STRING, hinweis AS STRING, klasse AS STRING) AS GTKWIDGET
+    DIM ganz AS STRING = text + IIF(rechts = "", "", "  " + rechts)
+    DIM k AS GTKWIDGET = auftragKnopf("", "", auftrag, IIF(LEN(ganz) > ZEILE_KURZ, ganz + LF, "") + hinweis, klasse)
     DIM l AS GTKWIDGET = GTK_LABEL(text)
     GTK_SET_PROPERTY(l, "xalign", 0.0)
     GTK_SET_PROPERTY(l, "ellipsize", "end")
-    GTK_ADD(k, l)
+    IF rechts = "" THEN
+        GTK_ADD(k, l)
+        RETURN k
+    END IF
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 8)
+    GTK_ADD(z, l, expand: TRUE)
+    DIM r AS GTKWIDGET = GTK_LABEL(rechts)
+    GTK_ADD_CLASS(r, "leise")
+    GTK_ADD(z, r)
+    GTK_ADD(k, z)
     RETURN k
 END FUNCTION
 
@@ -318,6 +338,30 @@ GTK_ADD(tatenBox, kStamm)
 GTK_ADD(tatenBox, auftragKnopf("", "document-print-symbolic", "personenblatt", "Ein Personenblatt drucken: alles über diese Person auf einem Blatt", ""))
 GTK_ADD(tatenBox, GTK_BOX(FALSE, 0), expand: TRUE)
 GTK_ADD(tatenBox, auftragKnopf("", "user-trash-symbolic", "loeschen", "Diese Person löschen …", "gefahr"))
+
+' --- Ein Feld aufklappen -----------------------------------------------------------
+
+' Ein eben aufgeklapptes Feld der Karte zeigen und hineinschreiben lassen. Erst
+' gleich danach: noch hat es keine Lage, und die Karte rollte zum Fokus nach
+' ganz oben -- das Feld waere auf und nicht zu sehen.
+DIM zeigeFeld AS GTKWIDGET = NIL
+DIM zeigeEingabe AS GTKWIDGET = NIL
+SUB feldZeigen(feld AS GTKWIDGET, eingabe AS GTKWIDGET)
+    zeigeFeld = feld
+    zeigeEingabe = eingabe
+    GTK_TIMEOUT(40, feldZeigenJetzt)
+END SUB
+
+FUNCTION feldZeigenJetzt() AS BOOLEAN
+    IF beendet OR zeigeFeld = NIL THEN RETURN FALSE
+    ' inzwischen wieder zu?
+    IF GTK_GET_PROPERTY_BOOL(zeigeFeld, "visible") THEN
+        GTK_SCROLL_TO(zeigeFeld)
+        GTK_SET_PROPERTY(zeigeEingabe, "has-focus", TRUE)
+    END IF
+    zeigeFeld = NIL
+    RETURN FALSE
+END FUNCTION
 
 ' --- Fuellen --------------------------------------------------------------------
 
@@ -437,6 +481,7 @@ FUNCTION immerGeklickt(w AS GTKWIDGET) AS BOOLEAN
 END FUNCTION
 GTK_CONNECT(cImmer, "toggled", immerGeklickt)
 
+DIM karteZeigt AS STRING = ""            ' wen die Karte zeigt
 SUB personZeigen()
     DIM p AS Person = gewaehlte()
     druckNachziehen()
@@ -475,6 +520,13 @@ SUB personZeigen()
     medienAufbauen(mbPerson, p.id)
     kopfBildNachziehen()
     familieAufbauen(p)
+    ' jemand anderes: die Karte beginnt wieder oben, beim Namen
+    IF p.id <> karteZeigt THEN
+        karteZeigt = p.id
+        GTK_SCROLL_TO(kopfZeile)
+        ' und noch ueber den Namen hinaus: der Rand gehoert dazu
+        GTK_EVENT_SEND(personRoll, "scroll-event", 10, 10, -1)
+    END IF
 END SUB
 
 ' --- Quellen -------------------------------------------------------------------------
@@ -523,7 +575,7 @@ SUB belegFeldOeffnen()
     GTK_SET_PROPERTY(belegZeilen, "visible", FALSE)
     GTK_SET_PROPERTY(belegFeld, "no-show-all", FALSE)
     GTK_SHOW(belegFeld)
-    GTK_SET_PROPERTY(eBelegSuche, "has-focus", TRUE)
+    feldZeigen(belegFeld, eBelegSuche)
 END SUB
 
 SUB belegFeldSchliessen()
@@ -651,7 +703,7 @@ SUB wahlOeffnen(rolle AS STRING, famId AS STRING)
     wahlFuellen()
     GTK_SET_PROPERTY(familienHalter, "visible", FALSE)
     GTK_SET_PROPERTY(wahlFeld, "visible", TRUE)
-    GTK_SET_PROPERTY(wahlSuche, "has-focus", TRUE)
+    feldZeigen(wahlFeld, wahlSuche)
 END SUB
 
 SUB wahlSchliessen()
@@ -753,7 +805,7 @@ GTK_CONNECT(wahlListe, "row-activated", wahlAktiviert)
 FUNCTION verwandterZeile(q AS Person, rolle AS STRING, loesen AS STRING) AS GTKWIDGET
     DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
     DIM j AS STRING = lebensjahre$(q)
-    DIM k AS GTKWIDGET = zeilenKnopf(IIF(rolle = "", "", rolle + ": ") + vollerName$(q) + IIF(j = "", "", "  " + j), "waehlen:" + q.id, "Zu " + vollerName$(q) + " (Doppelklick im Baum stellt ihn in die Mitte)", "verwandter")
+    DIM k AS GTKWIDGET = zeilenKnopfMit(IIF(rolle = "", "", rolle + ": ") + vollerName$(q), j, "waehlen:" + q.id, "Zu " + vollerName$(q) + " (ein Doppelklick im Baum stellt die Person in die Mitte)", "verwandter")
     GTK_ADD_CLASS(k, "g_" + IIF(q.geschlecht = "M" OR q.geschlecht = "F", q.geschlecht, "U"))
     GTK_ADD(z, k, expand: TRUE)
     IF loesen <> "" THEN GTK_ADD(z, auftragKnopf("", "list-remove-symbolic", loesen, "Die Verbindung lösen – " + vollerName$(q) + " bleibt im Stammbaum", "loesen"))
@@ -949,7 +1001,7 @@ SUB ortVorschlaegeZeigen(i AS INTEGER)
     GTK_ADD_CLASS(box, "ortvorschlag")
     GTK_SET_PROPERTY(box, "no-show-all", TRUE)
     ortVorschlag[i] = box
-    GTK_ATTACH(gLeben, box, 1, i * 3 + 2)
+    GTK_ADD(ortHalter[i], box)
     DIM orte AS ARRAY OF STRING = ortVorschlaege(b, GTK_GET_TEXT$(eOrt[i]), ORT_VORSCHLAEGE)
     IF LEN(orte) = 0 THEN RETURN
     DIM o AS STRING
@@ -1055,6 +1107,8 @@ SUB karteTun(auftrag AS STRING)
             DIM oi AS INTEGER = INT(VAL(t[1]))
             GTK_SET_TEXT(eOrt[oi], MID$(auftrag, LEN(t[0]) + LEN(t[1]) + 2))
             ortVorschlaegeZu()
+            ' der Knopf mit dem Vorschlag ist weg: weiter geht es im Ort
+            GTK_SET_PROPERTY(eOrt[oi], "has-focus", TRUE)
         CASE "quellkarte"
             quelleKarte()
         CASE "quelleweg"

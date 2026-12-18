@@ -240,7 +240,11 @@ GTK_ADD(baumLeiste, sAhnen)
 GTK_ADD(baumLeiste, lNach)
 GTK_ADD(baumLeiste, sNach)
 GTK_ADD(baumLeiste, GTK_SEPARATOR(TRUE))
-GTK_ADD(baumLeiste, kQuer)
+' ein Stapel mit "Geschichte": so breit wie der breitere von beiden, damit die
+' Leiste beim Wechsel nicht waechst -- und das Fenster mit ihr
+DIM querOderZeit AS GTKWIDGET = GTK_STACK()
+GTK_STACK_ADD(querOderZeit, kQuer, "quer")
+GTK_ADD(baumLeiste, querOderZeit)
 ' im Faecher statt "Liegend": wie weit er offen ist
 DIM dFWinkel AS GTKWIDGET = GTK_DROPDOWN(["Halbkreis", "Dreiviertelkreis", "Vollkreis"])
 GTK_SET_SELECTED(dFWinkel, MAX(0, ARRAY_INDEXOF(FAECHER_WINKEL, faecherWinkel)))
@@ -250,12 +254,10 @@ GTK_SET_PROPERTY(dFWinkel, "focus-on-click", FALSE)
 GTK_ADD(baumLeiste, dFWinkel)
 GTK_CONNECT(dFWinkel, "changed", fWinkelGeaendert)
 ' in der Zeitleiste: die Zeiten der Geschichte dahinter
-DIM kGeschichte AS GTKWIDGET = GTK_TOGGLE_BUTTON("Geschichte", "view-paged-symbolic", mitGeschichte)
-GTK_SET_PROPERTY(kGeschichte, "always-show-image", TRUE)
+DIM kGeschichte AS GTKWIDGET = GTK_TOGGLE_BUTTON("Geschichte", "", mitGeschichte)
 GTK_SET_PROPERTY(kGeschichte, "tooltip-text", "Kriege, Seuchen, Teilung: die Zeiten der Geschichte hinter den Lebenslinien")
-GTK_SET_PROPERTY(kGeschichte, "no-show-all", TRUE)
 GTK_SET_PROPERTY(kGeschichte, "focus-on-click", FALSE)
-GTK_ADD(baumLeiste, kGeschichte)
+GTK_STACK_ADD(querOderZeit, kGeschichte, "geschichte")
 GTK_CONNECT(kGeschichte, "toggled", geschichteGeklickt)
 GTK_ADD(baumLeiste, GTK_BOX(FALSE, 0), expand: TRUE)
 FUNCTION kKleinerGeklickt(w AS GTKWIDGET) AS BOOLEAN
@@ -388,7 +390,6 @@ SUB mitteZeigen(was AS STRING)
     IF was = "pruefen" THEN GTK_SHOW(pruefSeite) ELSE GTK_SET_PROPERTY(pruefSeite, "visible", FALSE)
     IF was = "orte" THEN orteFuellen()
     IF was = "karte" THEN GTK_SHOW(landkarteSeite) ELSE GTK_SET_PROPERTY(landkarteSeite, "visible", FALSE)
-    IF was = "karte" THEN landkarteFuellen()
     IF was = "pruefen" THEN pruefFuellen()
     IF was = "hilfen" THEN GTK_SHOW(hilfenSeite) ELSE GTK_SET_PROPERTY(hilfenSeite, "visible", FALSE)
     IF was = "hilfen" THEN hilfenFuellen()
@@ -404,6 +405,9 @@ SUB mitteZeigen(was AS STRING)
     IF was = "gesichter" THEN gesWahlZu()
     IF was = "gesichter" THEN gesFuellen()
     IF was = "baum" THEN baumNeu("")
+    ' zuletzt: sie fragt beim ersten Mal nach dem Netz, und hinter der Frage
+    ' soll nicht noch die vorige Seite stehen
+    IF was = "karte" THEN landkarteFuellen()
 END SUB
 
 SUB artSetzen(art AS STRING)
@@ -426,9 +430,15 @@ SUB artSetzen(art AS STRING)
     GTK_SET_PROPERTY(lAhnen, "sensitive", art <> "nachfahren")
     GTK_SET_PROPERTY(sNach, "sensitive", art <> "ahnen" AND art <> "faecher")
     GTK_SET_PROPERTY(lNach, "sensitive", art <> "ahnen" AND art <> "faecher")
-    GTK_SET_PROPERTY(kQuer, "visible", art <> "faecher" AND art <> "zeitleiste")
+    ' was hier nichts bewirkt, steht nicht da: sonst wird die Leiste breiter
+    ' als der Tisch und zieht das Fenster mit
+    GTK_SET_PROPERTY(sAhnen, "visible", art <> "nachfahren")
+    GTK_SET_PROPERTY(lAhnen, "visible", art <> "nachfahren")
+    GTK_SET_PROPERTY(sNach, "visible", art <> "ahnen" AND art <> "faecher")
+    GTK_SET_PROPERTY(lNach, "visible", art <> "ahnen" AND art <> "faecher")
+    GTK_SET_PROPERTY(querOderZeit, "visible", art <> "faecher")
+    GTK_SET_TEXT(querOderZeit, IIF(art = "zeitleiste", "geschichte", "quer"))
     GTK_SET_PROPERTY(dFWinkel, "visible", art = "faecher")
-    GTK_SET_PROPERTY(kGeschichte, "visible", art = "zeitleiste")
     zeitHinweisSetzen(0, -1000)
     baumNeu("fokus")
 END SUB
@@ -493,6 +503,7 @@ GTK_CONNECT(kHilfen, "toggled", artGeklickt)
 GTK_CONNECT(kDubletten, "toggled", artGeklickt)
 GTK_CONNECT(kForschung, "toggled", artGeklickt)
 GTK_CONNECT(kStatistik, "toggled", artGeklickt)
+GTK_CONNECT(kGedenk, "toggled", artGeklickt)
 
 SUB listeZeigen(an AS BOOLEAN)
     listeAn = an

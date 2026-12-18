@@ -15,6 +15,7 @@ DIM probeNeu AS STRING = ""
 DIM probeDruckNr AS INTEGER = 0
 DIM probeMerk AS STRING = ""
 DIM probeZahl AS INTEGER = 0
+DIM probeBreite AS INTEGER = 0
 DIM probeWalter AS STRING = ""
 DIM probeGeladen AS STRING = ""             ' der Stammbaum, wie er geladen wurde (fuers Rueckgaengig)
 
@@ -76,6 +77,7 @@ FUNCTION probeWeiter() AS BOOLEAN
     DIM ka AS Kaestchen
     SELECT CASE probeSchritt
         CASE 1
+            probeBreite = GTK_WINDOW_GET_WIDTH(fenster)
             probeGeladen = gedcomText$(b, "", "")
             pz("datei " + dateiName$())
             pz("ueber: " + SPLIT$(ueberText$(), LF)[1])
@@ -647,7 +649,7 @@ FUNCTION probeWeiter() AS BOOLEAN
             ahnenGen = 4
             GTK_SET_SELECTED(dFWinkel, 1)
             artSetzen("faecher")
-            pz("faecher: " + STR$(LEN(faecher.sektoren)) + " Stuecke, " + STR$(faecher.winkel) + " Grad | Liegend zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(kQuer, "visible")) + ", Winkel zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dFWinkel, "visible")) + ", Nachfahren " + STR$(GTK_GET_PROPERTY_BOOL(sNach, "sensitive")))
+            pz("faecher: " + STR$(LEN(faecher.sektoren)) + " Stuecke, " + STR$(faecher.winkel) + " Grad | Liegend zu sehen " + STR$(probeZuSehen("quer")) + ", Winkel zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(dFWinkel, "visible")) + ", Nachfahren " + STR$(GTK_GET_PROPERTY_BOOL(sNach, "sensitive")))
         CASE 44
             GTK_SNAPSHOT(flaeche, datenOrdner + "/faecher.png")
             ' ein Klick auf das Stueck der Mutter waehlt sie, ein Doppelklick
@@ -711,7 +713,7 @@ FUNCTION probeWeiter() AS BOOLEAN
             ahnenGen = 3
             nachGen = 2
             GTK_EVENT_SEND(fenster, "key-press-event", 0, 0, 1, 1, "F3")
-            pz("zeitleiste: " + STR$(LEN(zeitleiste.linien)) + " Linien, " + STR$(LEN(zeitleiste.ohneJahr)) + " ohne Jahr, Achse " + STR$(zeitleiste.vonJahr) + "-" + STR$(zeitleiste.bisJahr) + ", " + STR$(LEN(zeitleiste.geschichte)) + " Zeiten in " + STR$(zeitleiste.spuren) + " Spuren | Knopf " + STR$(GTK_GET_CHECKED(kZeit)) + ", Geschichte zu sehen " + STR$(GTK_GET_PROPERTY_BOOL(kGeschichte, "visible")) + ", Liegend " + STR$(GTK_GET_PROPERTY_BOOL(kQuer, "visible")) + ", Nachfahren " + STR$(GTK_GET_PROPERTY_BOOL(sNach, "sensitive")))
+            pz("zeitleiste: " + STR$(LEN(zeitleiste.linien)) + " Linien, " + STR$(LEN(zeitleiste.ohneJahr)) + " ohne Jahr, Achse " + STR$(zeitleiste.vonJahr) + "-" + STR$(zeitleiste.bisJahr) + ", " + STR$(LEN(zeitleiste.geschichte)) + " Zeiten in " + STR$(zeitleiste.spuren) + " Spuren | Knopf " + STR$(GTK_GET_CHECKED(kZeit)) + ", Geschichte zu sehen " + STR$(probeZuSehen("geschichte")) + ", Liegend " + STR$(probeZuSehen("quer")) + ", Nachfahren " + STR$(GTK_GET_PROPERTY_BOOL(sNach, "sensitive")))
             pz("zuerst " + vollerName$(personVon(b, zeitleiste.linien[0].person)) + ", zuletzt " + vollerName$(personVon(b, zeitleiste.linien[LEN(zeitleiste.linien) - 1].person)) + ", Kaesten " + STR$(LEN(bild.kaestchen)))
         CASE 49
             GTK_SNAPSHOT(flaeche, datenOrdner + "/zeitleiste.png")
@@ -1080,6 +1082,81 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("Chronik: " + bildUnterschrift$(b, mediumVon(b, "M3")))
             gesZuGeklickt(gesSeite)
             pz("zu: " + mitte + ", Seite sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(gesSeite, "visible")))
+        CASE 78
+            ' jeder Knopf der Schiene, mit der Maus: er zeigt seine Seite, und das
+            ' Fenster bleibt so breit, wie es ist
+            GTK_SNAPSHOT(fenster, datenOrdner + "/vor-der-schiene.png")
+            probeZahl = -1
+            probeMerk = ""
+        CASE 79
+            DIM schienen AS ARRAY OF GTKWIDGET = [kAhnen, kNach, kSand, kFaecher, kZeit, kQuellen, kOrte, kKarte, kPruefen, kDubletten, kForschung, kStatistik, kGedenk, kHilfen, kSand]
+            IF probeZahl >= 0 THEN
+                probeMerk = probeMerk + IIF(probeMerk = "", "", " ") + IIF(mitte = "baum", baumArt, mitte)
+                IF GTK_WINDOW_GET_WIDTH(fenster) <> probeBreite THEN probeMerk = probeMerk + " (Fenster " + STR$(GTK_WINDOW_GET_WIDTH(fenster)) + " statt " + STR$(probeBreite) + ")"
+                IF mitte = "statistik" AND GTK_GET_WIDTH(statInnen) > GTK_GET_WIDTH(statRoll) THEN probeMerk = probeMerk + " (rechts abgeschnitten)"
+            END IF
+            probeZahl = probeZahl + 1
+            IF probeZahl < LEN(schienen) THEN
+                GTK_BUTTON_CLICK(schienen[probeZahl])
+                probeSchritt = probeSchritt - 1
+            ELSE
+                pz("schiene: " + probeMerk)
+            END IF
+        CASE 80
+            ' Datum und Ort: wie das Datum verstanden wurde und die Vorschlaege
+            ' stehen untereinander, nicht aufeinander
+            personWaehlen(werHeisst$("Lena Brenner"), "karte")
+            GTK_SET_TEXT(eDatum[0], "02.03.1992")
+            GTK_SET_TEXT(eOrt[0], "Goth")
+        CASE 81
+            probeZahl = GTK_GET_HEIGHT(gLeben)
+            GTK_SET_TEXT(eDatum[0], "2.3.1992")
+        CASE 82
+            pz("datum und vorschlag: " + GTK_GET_TEXT$(lDatum[0]) + ", Vorschlag " + STR$(GTK_GET_PROPERTY_BOOL(ortVorschlag[0], "visible")) + ", eigene Zeile " + STR$(GTK_GET_HEIGHT(gLeben) >= probeZahl + 10))
+            karteTun("ort:0:Gotha")
+            pz("uebernommen: " + GTK_GET_TEXT$(eOrt[0]) + ", weiter im Ort " + STR$(GTK_GET_PROPERTY_BOOL(eOrt[0], "is-focus")))
+            karteTun("beleg")
+        CASE 83
+            ' ein aufgeklapptes Feld ist zu sehen: noch einmal hinrollen aendert nichts
+            ' (verglichen wird Bild gegen Bild: nichts darf blinken oder ausblenden)
+            GTK_SET_SETTING("gtk-cursor-blink", FALSE)
+            GTK_SET_PROPERTY(personRoll, "vscrollbar-policy", "external")
+            pz("quelle: Eingabe " + STR$(GTK_GET_PROPERTY_BOOL(eBelegSuche, "is-focus")))
+        CASE 84
+            GTK_SNAPSHOT(personFeld, datenOrdner + "/quelle-a.png")
+            GTK_SCROLL_TO(belegFeld)
+        CASE 85
+            GTK_SNAPSHOT(personFeld, datenOrdner + "/quelle-b.png")
+            pz("quelle: in Sicht " + STR$(SHA256_FILE$(datenOrdner + "/quelle-a.png") = SHA256_FILE$(datenOrdner + "/quelle-b.png")))
+            karteTun("belegzu")
+            karteTun("ereignisneu")
+        CASE 86
+            pz("ereignis: Eingabe " + STR$(GTK_GET_PROPERTY_BOOL(eEreignisDatum, "is-focus")))
+            GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-a.png")
+            GTK_SCROLL_TO(ereignisFeld)
+        CASE 87
+            GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-b.png")
+            pz("ereignis: in Sicht " + STR$(SHA256_FILE$(datenOrdner + "/feld-a.png") = SHA256_FILE$(datenOrdner + "/feld-b.png")))
+            karteTun("ereigniszu")
+            GTK_SCROLL_TO(tatenBox)
+        CASE 88
+            ' jemand anderes: die Karte beginnt oben
+            GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-a.png")
+            personWaehlen(werHeisst$("Thomas Brenner"), "karte")
+        CASE 89
+            GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-a.png")
+            GTK_SCROLL_TO(kopfZeile)
+        CASE 90
+            GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-b.png")
+            GTK_SET_PROPERTY(personRoll, "vscrollbar-policy", "automatic")
+            pz("andere Person: von oben " + STR$(SHA256_FILE$(datenOrdner + "/feld-a.png") = SHA256_FILE$(datenOrdner + "/feld-b.png")))
+            ' ohne Wahl ist auch "Niemand passt" nicht markiert
+            DIM wahlVorher AS STRING = wahlId
+            wahlId = ""
+            GTK_SET_TEXT(suchFeld, "zzzz")
+            pz("niemand gewählt: " + STR$(LEN(listenIds)) + " Zeile, markiert " + STR$(GTK_GET_SELECTED(liste)))
+            wahlId = wahlVorher
+            GTK_SET_TEXT(suchFeld, "")
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")
@@ -1283,3 +1360,8 @@ END FUNCTION
 SUB querKlicken(an AS BOOLEAN)
     GTK_SET_CHECKED(kQuer, an)
 END SUB
+
+' Was im Stapel der Leiste zu sehen ist: "quer" oder "geschichte"
+FUNCTION probeZuSehen(was AS STRING) AS BOOLEAN
+    RETURN GTK_GET_PROPERTY_BOOL(querOderZeit, "visible") AND GTK_GET_TEXT$(querOderZeit) = was
+END FUNCTION
