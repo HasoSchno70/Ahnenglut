@@ -236,7 +236,8 @@ der Standard es will, unter jedem `PLAC` (`3 MAP` / `4 LATI N50.9489` /
   gelöscht“). Bis zu 100 Schritte, solange das Programm offen ist; was nach
   dem Rückgängig gilt, wird wieder von selbst gesichert.
 - Ohne eigene Datei arbeitet man im **Entwurf**; *Speichern unter* macht eine
-  daraus.
+  daraus. Wer eine andere Datei öffnet oder einen neuen Stammbaum anfängt,
+  verliert ihn nicht: *Den Entwurf zurückholen* (im Menü) zeigt ihn wieder.
 - **Baum als Bild oder PDF** (`Strg+E`): PDF zum Drucken, PNG, oder SVG.
 - **Als Website sichern** (im Menü): der Stammbaum als kleine Website in
   einem Ordner, die in jedem Browser aufgeht – ohne Server, ohne Netz, zum

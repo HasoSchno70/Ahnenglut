@@ -132,6 +132,7 @@ DIM bilderImBaum AS BOOLEAN = einstJa("ansicht.bilder", TRUE)
 ' --- Zustand des Stammbaums ------------------------------------------------
 DIM b AS Stammbaum = neuerStammbaum()
 DIM pfad AS STRING = ""             ' "" = der Entwurf im Datenordner
+DIM entwurfMein AS BOOLEAN = FALSE  ' entwurf.ged ist der Stammbaum, der offen ist -- nicht ein anderer
 DIM geaendert AS BOOLEAN = FALSE    ' noch nicht gesichert
 DIM sichernGeplant AS BOOLEAN = FALSE
 DIM zuletztGeaendert AS INTEGER = 0
@@ -343,9 +344,12 @@ SUB jetztSichern()
     TRY
         IF pfad = "" THEN
             IF LEN(b.personen) = 0 THEN
-                IF FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
+                IF entwurfMein AND FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
             ELSE
+                ' liegt da noch ein anderer, macht er Platz und bleibt
+                IF NOT entwurfMein THEN entwurfAufheben(entwurfDatei)
                 gedcomSichern(b, entwurfDatei, "")
+                entwurfIstOffen()
             END IF
         ELSE
             ' die Fassung, wie sie vor dem Oeffnen war, bleibt als Sicherung
@@ -368,6 +372,7 @@ END SUB
 SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     b = neu
     pfad = datei
+    entwurfMein = FALSE
     geaendert = FALSE
     sicherungVergessen()
     dazuNeu = []
@@ -393,6 +398,59 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
         einstSetzen("datei.zuletzt", pfad)
         einstSpeichern()
     END IF
+    entwurfAnbieten()
+END SUB
+
+' --- Der Entwurf: ein Stammbaum ohne eigene Datei ---
+
+' Ein Entwurf, der gerade nicht offen ist, oder ""
+FUNCTION entwurfDa$() AS STRING
+    IF FILE_EXISTS(entwurfDatei) AND NOT entwurfMein THEN RETURN entwurfDatei
+    RETURN entwurfAufgehoben$(entwurfDatei)
+END FUNCTION
+
+SUB entwurfAnbieten()
+    GTK_SET_PROPERTY(mEntwurf, "sensitive", entwurfDa$() <> "")
+END SUB
+
+' Ab jetzt ist entwurf.ged der offene Stammbaum; mit ihm geht es beim naechsten
+' Mal weiter, nicht mit der Datei davor
+SUB entwurfIstOffen()
+    IF entwurfMein THEN RETURN
+    entwurfMein = TRUE
+    IF einstText$("datei.zuletzt", "") <> "" THEN
+        einstSetzen("datei.zuletzt", "")
+        einstSpeichern()
+    END IF
+    entwurfAnbieten()
+END SUB
+
+' Fuer die Statuszeile: es wartet noch einer
+FUNCTION entwurfHinweis$() AS STRING
+    IF NOT FILE_EXISTS(entwurfDatei) OR entwurfMein THEN RETURN ""
+    RETURN " · dein Entwurf ist aufgehoben (Menü: Den Entwurf zurückholen)"
+END FUNCTION
+
+' Den anderen Entwurf zeigen; ist gerade auch einer offen, tauschen sie
+SUB entwurfHolen()
+    jetztSichern()
+    DIM quelle AS STRING = entwurfDa$()
+    IF quelle = "" THEN
+        melden("Es ist kein Entwurf aufgehoben")
+        RETURN
+    END IF
+    TRY
+        DIM neu AS Stammbaum = gedcomLaden(quelle)
+        IF quelle <> entwurfDatei THEN
+            entwurfAufheben(entwurfDatei)
+            FILE_RENAME(quelle, entwurfDatei)
+        END IF
+        stammbaumZeigen(neu, "")
+        entwurfIstOffen()
+        melden("Der Entwurf: " + zahlText$())
+    CATCH e
+        melden("Der Entwurf ließ sich nicht lesen: " + e)
+    END TRY
 END SUB
 
 FUNCTION ladenAus(datei AS STRING) AS BOOLEAN
@@ -402,7 +460,7 @@ FUNCTION ladenAus(datei AS STRING) AS BOOLEAN
         stammbaumZeigen(neu, datei)
         DIM was AS STRING = STR$(LEN(neu.personen)) + " Personen geladen"
         IF LEN(gedcomHinweise) > 0 THEN was = was + " · " + gedcomHinweise[0] + IIF(LEN(gedcomHinweise) > 1, " (und " + STR$(LEN(gedcomHinweise) - 1) + " weitere Hinweise)", "")
-        melden(was)
+        melden(was + entwurfHinweis$())
         RETURN TRUE
     CATCH e
         melden("Nicht geöffnet: " + e)
@@ -422,8 +480,7 @@ END FUNCTION
 SUB neuAnfangen()
     jetztSichern()
     stammbaumZeigen(neuerStammbaum(), "")
-    IF FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
-    melden("Ein neuer, leerer Stammbaum")
+    melden("Ein neuer, leerer Stammbaum" + entwurfHinweis$())
 END SUB
 
 SUB oeffnenFragen()
@@ -459,9 +516,11 @@ SUB nachDateiSichern(ziel AS STRING)
     sicherungVergessen()
     geaendert = TRUE
     jetztSichern()
-    IF warEntwurf AND FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
+    IF warEntwurf AND entwurfMein AND FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
+    entwurfMein = FALSE
     einstSetzen("datei.zuletzt", pfad)
     einstSpeichern()
+    entwurfAnbieten()
 END SUB
 
 SUB speichern()
@@ -699,6 +758,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             wiederholen()
         CASE "neu"
             neuAnfangen()
+        CASE "entwurf"
+            entwurfHolen()
         CASE "oeffnen"
             oeffnenFragen()
         CASE "speichern"
@@ -723,7 +784,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                     pfad = ""
                     personZeigen()
                     aenderung()
-                    melden("Die Beispielfamilie Brenner – erfunden, zum Ausprobieren")
+                    melden("Die Beispielfamilie Brenner – erfunden, zum Ausprobieren" + entwurfHinweis$())
                 END IF
             END IF
         CASE "person_neu"
@@ -790,6 +851,7 @@ ELSEIF einstText$("datei.zuletzt", "") <> "" AND FILE_EXISTS(einstText$("datei.z
 ELSEIF FILE_EXISTS(entwurfDatei) THEN
     TRY
         stammbaumZeigen(gedcomLaden(entwurfDatei), "")
+        entwurfIstOffen()
         melden("Der Entwurf vom letzten Mal")
     CATCH e
         stammbaumZeigen(neuerStammbaum(), "")

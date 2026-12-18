@@ -22,6 +22,37 @@ FUNCTION sicherungName$(datei AS STRING) AS STRING
     RETURN name + " " + DATE$() + " " + REPLACE$(TIME$(), ":", "-") + ".ged"
 END FUNCTION
 
+' Ein Entwurf macht Platz fuer einen anderen: er bleibt daneben liegen, unter
+' seinem Datum ("entwurf 2026-12-18 21-30-05.ged"). Im selben Ordner, damit die
+' Wege zu seinen Bildern weiter stimmen. Geloescht wird er nie.
+SUB entwurfAufheben(entwurf AS STRING)
+    IF NOT FILE_EXISTS(entwurf) THEN RETURN
+    DIM name AS STRING = sicherungName$(entwurf)
+    DIM ziel AS STRING = PATH_DIR(entwurf) + "/" + name
+    DIM i AS INTEGER = 1
+    WHILE FILE_EXISTS(ziel)
+        i = i + 1
+        ziel = PATH_DIR(entwurf) + "/" + LEFT$(name, LEN(name) - 4) + "_" + STR$(i) + ".ged"
+    WEND
+    FILE_RENAME(entwurf, ziel)
+END SUB
+
+' Der zuletzt aufgehobene Entwurf oder ""
+FUNCTION entwurfAufgehoben$(entwurf AS STRING) AS STRING
+    DIM name AS STRING = BASENAME(entwurf)
+    name = LEFT$(name, LEN(name) - 4) + " "
+    DIM neuester AS STRING = ""
+    DIM f AS STRING
+    FOR EACH f IN DIR_LIST(PATH_DIR(entwurf), "*.ged")
+        DIM n AS STRING = BASENAME(f)
+        IF LEFT$(n, LEN(name)) = name THEN
+            n = LEFT$(n, LEN(n) - 4)
+            IF n > neuester THEN neuester = n
+        END IF
+    NEXT
+    RETURN IIF(neuester = "", "", PATH_DIR(entwurf) + "/" + neuester + ".ged")
+END FUNCTION
+
 ' Die Sicherungen einer Datei, aelteste zuerst
 FUNCTION sicherungenVon(datei AS STRING, ordner AS STRING) AS ARRAY OF STRING
     DIM aus AS ARRAY OF STRING

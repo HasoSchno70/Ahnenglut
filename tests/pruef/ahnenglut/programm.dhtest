@@ -298,6 +298,14 @@ probe: ereignis: Eingabe TRUE
 probe: ereignis: in Sicht TRUE
 probe: andere Person: von oben TRUE
 probe: niemand gewählt: 1 Zeile, markiert -1
+probe: entwurf: 1 Person, zuletzt [], Erna in 1 Entwurf
+probe: andere Datei: probe.ged | Erna in 1 | 40 Personen geladen · dein Entwurf ist aufgehoben (Menü: Den Entwurf zurückholen)
+probe: neu: 1 Person | Erna in 1, Hugo in 1
+probe: gleich noch einmal neu: Erna in 1, Hugo in 1 | Ein neuer, leerer Stammbaum · dein Entwurf ist aufgehoben (Menü: Den Entwurf zurückholen)
+probe: zurückgeholt: Entwurf Hugo | Der Entwurf: 1 Person · 0 Familien
+probe: noch einmal: Erna | Erna in 1, Hugo in 1
+probe: gespeichert: erna.ged | Erna in 0, Hugo in 1, Menü TRUE
+probe: zuletzt: Hugo [], Menü FALSE
 probe: karte: immer gleich breit
 probe: ende
 

@@ -1157,6 +1157,36 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("niemand gewählt: " + STR$(LEN(listenIds)) + " Zeile, markiert " + STR$(GTK_GET_SELECTED(liste)))
             wahlId = wahlVorher
             GTK_SET_TEXT(suchFeld, "")
+        CASE 91
+            ' ein Entwurf geht nie verloren: weder beim Oeffnen einer anderen
+            ' Datei noch mit "Neuer Stammbaum"
+            probeMerk = pfad
+            beiSignal("neu", "")
+            personNeu()
+            GTK_SET_TEXT(eVornamen, "Erna")
+            jetztSichern()
+            pz("entwurf: " + STR$(LEN(b.personen)) + " Person, zuletzt [" + BASENAME(einstText$("datei.zuletzt", "")) + "], Erna in " + STR$(probeEntwuerfe("Erna")) + " Entwurf")
+        CASE 92
+            ladenAus(probeMerk)
+            pz("andere Datei: " + dateiName$() + " | Erna in " + STR$(probeEntwuerfe("Erna")) + " | " + GTK_GET_TEXT$(statusLinks))
+            beiSignal("neu", "")
+            personNeu()
+            GTK_SET_TEXT(eVornamen, "Hugo")
+            jetztSichern()
+            pz("neu: " + STR$(LEN(b.personen)) + " Person | Erna in " + STR$(probeEntwuerfe("Erna")) + ", Hugo in " + STR$(probeEntwuerfe("Hugo")))
+        CASE 93
+            beiSignal("neu", "")
+            jetztSichern()
+            pz("gleich noch einmal neu: Erna in " + STR$(probeEntwuerfe("Erna")) + ", Hugo in " + STR$(probeEntwuerfe("Hugo")) + " | " + GTK_GET_TEXT$(statusLinks))
+            beiSignal("entwurf", "")
+            pz("zurückgeholt: " + dateiName$() + " " + b.personen[0].vornamen + " | " + GTK_GET_TEXT$(statusLinks))
+            beiSignal("entwurf", "")
+            pz("noch einmal: " + b.personen[0].vornamen + " | Erna in " + STR$(probeEntwuerfe("Erna")) + ", Hugo in " + STR$(probeEntwuerfe("Hugo")))
+            ' unter eigenem Namen gespeichert: der Entwurf ist weg, der andere nicht
+            nachDateiSichern(datenOrdner + "/erna.ged")
+            pz("gespeichert: " + dateiName$() + " | Erna in " + STR$(probeEntwuerfe("Erna")) + ", Hugo in " + STR$(probeEntwuerfe("Hugo")) + ", Menü " + STR$(GTK_GET_PROPERTY_BOOL(mEntwurf, "sensitive")))
+            beiSignal("entwurf", "")
+            pz("zuletzt: " + b.personen[0].vornamen + " [" + einstText$("datei.zuletzt", "") + "], Menü " + STR$(GTK_GET_PROPERTY_BOOL(mEntwurf, "sensitive")))
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")
@@ -1364,4 +1394,16 @@ END SUB
 ' Was im Stapel der Leiste zu sehen ist: "quer" oder "geschichte"
 FUNCTION probeZuSehen(was AS STRING) AS BOOLEAN
     RETURN GTK_GET_PROPERTY_BOOL(querOderZeit, "visible") AND GTK_GET_TEXT$(querOderZeit) = was
+END FUNCTION
+
+' In wie vielen Entwuerfen (dem jetzigen und den aufgehobenen) ein Name steht
+FUNCTION probeEntwuerfe(name AS STRING) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM d AS STRING
+    FOR EACH d IN DIR_LIST(datenOrdner)
+        IF LEFT$(d, 7) = "entwurf" AND RIGHT$(d, 4) = ".ged" THEN
+            IF INSTR(READALL$(datenOrdner + "/" + d), name) >= 0 THEN n = n + 1
+        END IF
+    NEXT
+    RETURN n
 END FUNCTION
