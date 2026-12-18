@@ -90,9 +90,9 @@ FUNCTION feldZeile(g AS GTKWIDGET, zeile AS INTEGER, text AS STRING, feld AS GTK
     RETURN l
 END FUNCTION
 
-GTK_ADD(karte, zwischentitel("Name"))
+DIM aName AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Name"), "person")
 DIM gName AS GTKWIDGET = GTK_GRID(6)
-GTK_ADD(karte, gName)
+GTK_ADD(aName, gName)
 DIM eVornamen AS GTKWIDGET = GTK_ENTRY("")
 GTK_SET_PROPERTY(eVornamen, "placeholder-text", "alle Vornamen, der Rufname zuerst")
 feldZeile(gName, 0, "Vornamen", eVornamen)
@@ -106,9 +106,9 @@ DIM lGeboren AS GTKWIDGET = feldZeile(gName, 2, geborenWort$(""), eGeboren)
 DIM dGeschlecht AS GTKWIDGET = GTK_DROPDOWN(["männlich", "weiblich", "unbekannt"])
 feldZeile(gName, 3, "Geschlecht", dGeschlecht)
 
-GTK_ADD(karte, zwischentitel("Lebensdaten"))
+DIM aLeben AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Lebensdaten"), "baum")
 DIM gLeben AS GTKWIDGET = GTK_GRID(6)
-GTK_ADD(karte, gLeben)
+GTK_ADD(aLeben, gLeben)
 DIM eDatum AS ARRAY OF GTKWIDGET
 DIM eOrt AS ARRAY OF GTKWIDGET
 DIM lDatum AS ARRAY OF GTKWIDGET         ' wie das Datum verstanden wurde
@@ -175,26 +175,26 @@ GTK_ADD(lebtBox, schutzZeile)
 GTK_ATTACH(gLeben, lebtBox, 1, LEN(LEBENSDATEN) * 3 + 3)
 
 ' Weitere Ereignisse, Paten und Zeugen (ansicht/ereignisse.dh fuellt es)
-GTK_ADD(karte, zwischentitel("Weitere Ereignisse"))
+DIM aEreignisse AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Weitere Ereignisse"), "orte")
 DIM ereignisPlatz AS GTKWIDGET = GTK_BOX(TRUE, 2)
-GTK_ADD(karte, ereignisPlatz)
+GTK_ADD(aEreignisse, ereignisPlatz)
 
-GTK_ADD(karte, zwischentitel("Notiz"))
+DIM aNotiz AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Notiz"), "hilfen")
 DIM tNotiz AS GTKWIDGET = GTK_TEXTAREA()
 GTK_SET_PROPERTY(tNotiz, "wrap-mode", "word-char")
 GTK_SET_PROPERTY(tNotiz, "height-request", 70)
 GTK_ADD_CLASS(tNotiz, "notiz")
-GTK_ADD(karte, tNotiz)
+GTK_ADD(aNotiz, tNotiz)
 
 ' --- Bilder und Dokumente -----------------------------------------------------------
-GTK_ADD(karte, zwischentitel("Bilder und Dokumente"))
+DIM aBilder AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Bilder und Dokumente"), "statistik")
 DIM mbPerson AS MedienBereich = medienBereichNeu("p")
-GTK_ADD(karte, mbPerson.halter)
+GTK_ADD(aBilder, mbPerson.halter)
 
 ' --- Quellen: woher man es weiss ----------------------------------------------------
-GTK_ADD(karte, zwischentitel("Quellen"))
+DIM aQuellen AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Quellen"), "quellen")
 DIM quellenBox AS GTKWIDGET = GTK_BOX(TRUE, 2)
-GTK_ADD(karte, quellenBox)
+GTK_ADD(aQuellen, quellenBox)
 DIM belegZeilen AS GTKWIDGET = GTK_BOX(TRUE, 0)
 GTK_ADD(quellenBox, belegZeilen)
 DIM belegInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
@@ -226,23 +226,23 @@ GTK_ADD(belegFuss, GTK_BOX(FALSE, 0), expand: TRUE)
 GTK_ADD(belegFeld, belegFuss)
 
 ' --- Forschung: was bei ihr noch zu suchen ist (ansicht/forschung.dh) ------------------
-GTK_ADD(karte, zwischentitel("Forschung"))
+DIM aForschung AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Forschung"), "forschung")
 DIM aufgabenHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
-GTK_ADD(karte, aufgabenHalter)
+GTK_ADD(aForschung, aufgabenHalter)
 DIM aufgabenInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
 GTK_ADD(aufgabenHalter, aufgabenInnen)
 DIM eKarteAufgabe AS GTKWIDGET = GTK_ENTRY("")
 GTK_SET_PROPERTY(eKarteAufgabe, "placeholder-text", "Noch zu suchen … (Eingabe notiert es)")
 GTK_SET_PROPERTY(eKarteAufgabe, "primary-icon-name", "list-add-symbolic")
 GTK_SET_PROPERTY(eKarteAufgabe, "tooltip-text", "Eine Aufgabe für die Forschungsliste (Strg+T zeigt alle)")
-GTK_ADD(karte, eKarteAufgabe)
+GTK_ADD(aForschung, eKarteAufgabe)
 FUNCTION karteAufgabeEingabe(w AS GTKWIDGET) AS BOOLEAN
     forschTun("kaufgabeneu")
     RETURN FALSE
 END FUNCTION
 GTK_CONNECT(eKarteAufgabe, "activate", karteAufgabeEingabe)
 
-GTK_ADD(karte, zwischentitel("Familie"))
+DIM aFamilie AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Familie"), "personen")
 
 ' Die Auswahl einer Person, die schon im Stammbaum steht (statt der Familie,
 ' solange sie offen ist)
@@ -252,7 +252,7 @@ DIM wahlIds AS ARRAY OF STRING           ' Zeile -> Person
 CONST WAHL_HOECHSTENS = 12
 DIM wahlFeld AS GTKWIDGET = GTK_BOX(TRUE, 6)
 GTK_ADD_CLASS(wahlFeld, "wahl")
-GTK_ADD(karte, wahlFeld)
+GTK_ADD(aFamilie, wahlFeld)
 DIM wahlTitel AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(wahlTitel, "wahltitel")
 GTK_SET_PROPERTY(wahlTitel, "xalign", 0.0)
@@ -278,7 +278,7 @@ GTK_ADD(belegFuss, kBelegNehmen)
 GTK_ADD(wahlFeld, wahlFuss)
 
 DIM familienHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
-GTK_ADD(karte, familienHalter)
+GTK_ADD(aFamilie, familienHalter)
 DIM familienBox AS GTKWIDGET = GTK_BOX(TRUE, 2)
 GTK_ADD(familienHalter, familienBox)
 

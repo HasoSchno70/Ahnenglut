@@ -55,6 +55,17 @@ FUNCTION zwischentitel(text AS STRING) AS GTKWIDGET
     RETURN l
 END FUNCTION
 
+' Ein Abschnitt zum Eintragen: ein Feld in seiner Farbe (ansicht/farben.dh,
+' ABSCHNITTE) mit dem Titel oben; zurueck kommt die Box, in die alles gehoert
+FUNCTION feldAbschnitt(halter AS GTKWIDGET, titel AS GTKWIDGET, farbe AS STRING) AS GTKWIDGET
+    DIM a AS GTKWIDGET = GTK_BOX(TRUE, 4)
+    GTK_ADD_CLASS(a, "abschnitt")
+    GTK_ADD_CLASS(a, "a_" + farbe)
+    GTK_ADD(a, titel)
+    GTK_ADD(halter, a)
+    RETURN a
+END FUNCTION
+
 DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, einstZahl("fenster.breite", 1320), einstZahl("fenster.hoehe", 840))
 GTK_SET_PROPERTY(fenster, "border-width", 0)
 GTK_ADD_CLASS(fenster, thema)

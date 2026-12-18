@@ -41,6 +41,13 @@ FOR EACH t IN SPLIT$(THEMEN, " ")
         pruefe(t + " leise " + n, farbe$(t, "leise"), feldGrund$(t, n), 4.5)
         pruefe(t + " zwischentitel " + n, farbe$(t, "b_" + n), feldGrund$(t, n), 4.5)
     NEXT
+    ' die Abschnitte beim Eintragen: Titel, Beschriftung, Hinweis, Warnung
+    FOR EACH n IN SPLIT$(ABSCHNITTE, " ")
+        pruefe(t + " titel im abschnitt " + n, farbe$(t, "b_" + n), abschnittGrund$(t, n), 4.5)
+        pruefe(t + " text im abschnitt " + n, farbe$(t, "navtext"), abschnittGrund$(t, n), 4.5)
+        pruefe(t + " leise im abschnitt " + n, farbe$(t, "leise"), abschnittGrund$(t, n), 4.5)
+        pruefe(t + " fehler im abschnitt " + n, farbe$(t, "fehler"), abschnittGrund$(t, n), 4.5)
+    NEXT
     pruefe(t + " fehler auf der seite", farbe$(t, "fehler"), farbe$(t, "seite"), 4.5)
     pruefe(t + " rahmentext", farbe$(t, "rahmentext"), farbe$(t, "rahmen"), 4.5)
     pruefe(t + " rahmenleise", farbe$(t, "rahmenleise"), farbe$(t, "rahmen"), 4.5)
@@ -66,3 +73,39 @@ PRINT INSTR(c, ".papier ") >= 0; " "; INSTR(c, ".nacht ") >= 0; " "; INSTR(c, "#
 IMPORT "{sammlung}/../../../ansicht/stil.dh"
 --- erwartet
 TRUE TRUE TRUE
+
+=== jeder abschnitt beim eintragen hat seine farbe
+' feldAbschnitt(..., "farbe") in den Ansichten: steht sie in ABSCHNITTE, gibt
+' es ihren Stil fuer beide Themen -- sonst bliebe der Abschnitt still farblos.
+IMPORT "ag.dh"
+DIM c AS STRING = stilCss$()
+DIM ohne AS INTEGER = 0
+DIM datei AS STRING
+DIM t AS STRING
+FOR EACH datei IN ["person", "quellen", "orte"]
+    DIM namen AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(READALL$(ARGPATH$(0) + "/" + datei + ".dh"), CHR$(10))
+        IF INSTR(z, "= feldAbschnitt(") < 0 THEN CONTINUE
+        DIM teile AS ARRAY OF STRING = SPLIT$(z, CHR$(34))
+        DIM f AS STRING = teile[LEN(teile) - 2]
+        namen = namen + " " + f
+        FOR EACH t IN SPLIT$(THEMEN, " ")
+            IF INSTR(c, "window." + t + " .abschnitt.a_" + f + " {") < 0 THEN
+                PRINT "ohne Stil: "; t; " "; f
+                ohne = ohne + 1
+            END IF
+        NEXT
+    NEXT
+    PRINT datei; ":"; namen
+NEXT
+PRINT "ohne Stil: "; ohne
+--- datei ag.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- argumente
+{sammlung}/../../../ansicht
+--- erwartet
+person: person baum orte hilfen statistik quellen forschung personen
+quellen: quellen hilfen statistik personen
+orte: orte karte dubletten personen
+ohne Stil: 0

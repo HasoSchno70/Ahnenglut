@@ -16,7 +16,7 @@ das Schreibprogramm [Rauchzeichen](https://github.com/HasoSchno70/Rauchzeichen).
 
 Ganz links stehen die **Bereiche**, jeder in seiner Farbe: die fünf Arten des
 Baums (*Ahnen*, *Nachfahren*, *Sanduhr*, *Fächer*, *Zeitleiste*), die Liste der *Personen* und die
-Karte der gewählten *Person*. Unten schaltet *Nacht* auf dunkel.
+Karte der gewählten *Person*, jeder Abschnitt zum Eintragen in seiner Farbe. Unten schaltet *Nacht* auf dunkel.
 
 - **Der Baum** auf dem Tisch in der Mitte: als Ahnentafel (die Vorfahren, nach
   Kekulé nummeriert), als Nachfahrentafel (Kinder, Enkel, mit allen Ehen) oder

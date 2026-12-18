@@ -9,6 +9,9 @@
 
 CONST BEREICHE = "baum personen person quellen orte karte pruefen dubletten forschung statistik gedenktage hilfen drucken"
 CONST THEMEN = "papier nacht"
+' die Farben der Abschnitte beim Eintragen: je Abschnitt die des Bereichs, zu
+' dem er gehoert (Quellen wie die Quellen, Forschung wie die Forschung ...)
+CONST ABSCHNITTE = "person baum orte hilfen statistik quellen forschung personen karte dubletten"
 
 ' Die Farben fuer Tag und Nacht: "tag nacht"
 FUNCTION farbPaar$(name AS STRING) AS STRING
@@ -144,6 +147,11 @@ END FUNCTION
 FUNCTION kopfSchrift$(thema AS STRING, bereich AS STRING) AS STRING
     IF thema = "nacht" THEN RETURN farbe$(thema, "b_" + bereich)
     RETURN "#ffffff"
+END FUNCTION
+
+' Der Grund eines Abschnitts beim Eintragen: die Seite mit einem Hauch seiner Farbe
+FUNCTION abschnittGrund$(thema AS STRING, farbe AS STRING) AS STRING
+    RETURN misch$(farbe$(thema, "seite"), farbe$(thema, "b_" + farbe), 0.11)
 END FUNCTION
 
 ' Eine Karte im Baum, je Geschlecht ein Hauch seiner Farbe

@@ -77,6 +77,13 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + feld + " label.leise { color: " + farbe$(t, "leise") + "; font-size: 11px; }" + nl
         c = c + feld + " label.warnung { color: " + farbe$(t, "fehler") + "; font-size: 11px; }" + nl
     NEXT
+    ' die Abschnitte beim Eintragen: je einer ein Feld in seiner Farbe
+    DIM a AS STRING
+    FOR EACH a IN SPLIT$(ABSCHNITTE, " ")
+        DIM ab AS STRING = k + " .abschnitt.a_" + a
+        c = c + ab + " { background-color: " + abschnittGrund$(t, a) + "; border-left: 4px solid " + farbe$(t, "b_" + a) + "; }" + nl
+        c = c + ab + " .zwischentitel { color: " + farbe$(t, "b_" + a) + "; margin-top: 0; font-size: 13px; }" + nl
+    NEXT
     ' die Karte rechts
     c = c + k + " .personfeld { border-left: 1px solid " + farbe$(t, "linie") + "; }" + nl
     DIM kf AS STRING
@@ -155,7 +162,8 @@ FUNCTION stilCss$() AS STRING
         c = c + themaCss$(t)
     NEXT
     ' Abstaende, fuer beide Themen
-    c = c + ".personfeld .innen { padding: 10px 14px 14px 14px; }" + CHR$(10)
+    c = c + ".personfeld .innen { padding: 10px 10px 14px 10px; }" + CHR$(10)
+    c = c + ".abschnitt { border-radius: 6px; padding: 8px 10px 10px 10px; margin-top: 8px; }" + CHR$(10)
     c = c + ".blatt { padding: 14px 24px 24px 24px; }" + CHR$(10)
     c = c + ".navigator .suche { margin: 8px; }" + CHR$(10)
     c = c + ".druckwahl { padding: 6px 14px 14px 14px; }" + CHR$(10)
