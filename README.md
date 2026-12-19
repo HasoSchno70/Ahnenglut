@@ -321,8 +321,8 @@ dhrt run main.dh
 dhrt run main.dh -- meine-familie.ged
 ```
 
-`dhrt paket hole` holt das Modul `gtk` nach `pakete/` (der Fächer braucht
-`GTK_DRAW_ROTATE`, ab `modul-gtk-10`). GTK 3 selbst bringt
+`dhrt paket hole` holt das Modul `gtk` nach `pakete/` (gebraucht wird
+`modul-gtk-14` oder neuer). GTK 3 selbst bringt
 unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
 
 ## Der Installer für Windows

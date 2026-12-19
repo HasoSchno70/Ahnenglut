@@ -198,7 +198,7 @@ SUB quelleKopf()
     IF q = NIL THEN RETURN
     GTK_SET_TEXT(qName, quelleName$(q))
     DIM k AS INTEGER = LEN(nennungen(b, q.id))
-    GTK_SET_TEXT(qZahl, "@" + q.id + "@ · " + IIF(k = 0, "noch nirgends genannt", IIF(k = 1, "1 Beleg", STR$(k) + " Belege")))
+    GTK_SET_TEXT(qZahl, IIF(k = 0, "Noch nirgends genannt", IIF(k = 1, "1 Beleg", STR$(k) + " Belege")))
     GTK_SET_TEXT(qGenanntTitel, "Genannt bei (" + STR$(k) + ")")
 END SUB
 

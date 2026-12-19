@@ -879,8 +879,6 @@ FUNCTION heiratZeile(f AS Familie, art AS STRING) AS GTKWIDGET
 END FUNCTION
 
 SUB familieAufbauen(p AS Person)
-    ' wartet noch ein Feld von hier auf den Fokus? Gleich gibt es das nicht mehr
-    IF zeigeFeld <> NIL AND zeigeFeld = familienHalter THEN zeigeFeld = NIL
     GTK_FREE(familienBox)
     familienBox = GTK_BOX(TRUE, 3)
     GTK_ADD(familienHalter, familienBox)
@@ -1257,6 +1255,7 @@ SUB karteTun(auftrag AS STRING)
                 aenderung()
                 familieAufbauen(p)
                 baumNeu("")
+                ' (der Halter, nicht familienBox: die wird beim naechsten Aufbau frei)
                 feldZeigen(familienHalter, scheidungDatum, FALSE)
                 melden("Geschieden – Datum und Ort eintragen, soweit bekannt")
             END IF

@@ -1214,13 +1214,14 @@ FUNCTION probeWeiter() AS BOOLEAN
             rueckgaengig()
             pz("zurückgeholt: " + probeScheidung$(familieVon(b, ehe.id)))
             GTK_SNAPSHOT(familienBox, datenOrdner + "/scheidung.png")
+        CASE 96
             ' ein Datum, das es nicht gibt: rot, mit dem Grund
-            karteTun("scheidung:" + ehe.id)
+            DIM ehe2 AS Familie = eigeneFamilien(b, probeWer("Lena Brenner"))[0]
+            karteTun("scheidung:" + ehe2.id)
             GTK_SET_TEXT(scheidungDatum, "31.2.2001")
-            pz("31.2.: " + GTK_GET_PROPERTY$(scheidungDatum, "tooltip-text") + " | " + ereignisDatum$(familieVon(b, ehe.id).ereignisse, "DIV"))
+            pz("31.2.: " + GTK_GET_PROPERTY$(scheidungDatum, "tooltip-text") + " | " + ereignisDatum$(familieVon(b, ehe2.id).ereignisse, "DIV"))
             GTK_SET_TEXT(scheidungDatum, "28.2.2001")
             pz("28.2.: [" + GTK_GET_PROPERTY$(scheidungDatum, "tooltip-text") + "]")
-        CASE 96
             ' Esc leert das Suchfeld
             GTK_SET_TEXT(suchFeld, "kuhn")
             pz("suche kuhn: " + GTK_GET_TEXT$(listenKopf))
