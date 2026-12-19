@@ -50,16 +50,23 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     NEXT
     ' die Liste der Personen
     c = c + k + " .navigator { border-right: 1px solid " + farbe$(t, "linie") + "; }" + nl
-    c = c + k + " .navigator row { color: " + farbe$(t, "navtext") + "; border-left: 3px solid transparent; padding: 3px 8px 3px 10px; }" + nl
-    c = c + k + " .navigator row:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
-    c = c + k + " .navigator row:selected { background-color: " + farbe$(t, "schweben") + "; color: " + farbe$(t, "tinte") + "; border-left-color: " + farbe$(t, "akzent") + "; }" + nl
-    c = c + k + " .navigator row label { color: " + farbe$(t, "navtext") + "; }" + nl
-    c = c + k + " .navigator row:selected label.name { color: " + farbe$(t, "tinte") + "; }" + nl
-    c = c + k + " .navigator label.jahre, " + k + " .navigator label.leer { color: " + farbe$(t, "leise") + "; font-size: 11px; }" + nl
-    c = c + k + " .navigator label.buchstabe { color: " + farbe$(t, "b_personen") + "; font-weight: bold; font-family: " + SERIF + "; }" + nl
-    c = c + k + " .navigator box.zeile { border-left: 3px solid transparent; padding-left: 7px; }" + nl
-    c = c + k + " .navigator .g_M { border-left-color: " + misch$(farbe$(t, "nav"), farbe$(t, "g_m"), 0.45) + "; }" + nl
-    c = c + k + " .navigator .g_F { border-left-color: " + misch$(farbe$(t, "nav"), farbe$(t, "g_f"), 0.45) + "; }" + nl
+    c = c + k + " .navigator row, " + k + " .navigator row:hover, " + k + " .navigator row:selected { background-color: transparent; padding: 0; }" + nl
+    c = c + k + " .navigator box.zeile { border-left: 4px solid transparent; padding: 4px 8px 4px 8px; }" + nl
+    c = c + k + " .navigator row:hover box.zeile { background-color: " + farbe$(t, "schweben") + "; }" + nl
+    c = c + k + " .navigator row:selected box.zeile { background-color: " + wahlGrund$(t) + "; border-left-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .navigator label.nachname { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-weight: bold; font-size: 14px; }" + nl
+    c = c + k + " .navigator label.vornamen { color: " + farbe$(t, "navtext") + "; font-size: 13px; }" + nl
+    c = c + k + " .navigator label.geburt { color: " + farbe$(t, "b_orte") + "; font-size: 11px; }" + nl
+    c = c + k + " .navigator label.tod { color: " + farbe$(t, "b_hilfen") + "; font-size: 11px; }" + nl
+    c = c + k + " .navigator label.geborene { color: " + farbe$(t, "leise") + "; font-size: 11px; font-style: italic; }" + nl
+    c = c + k + " .navigator label.stamm { color: " + farbe$(t, "akzent") + "; font-size: 11px; font-weight: bold; }" + nl
+    c = c + k + " .navigator label.leer { color: " + farbe$(t, "leise") + "; font-size: 11px; padding: 8px 12px; }" + nl
+    c = c + k + " .navigator label.buchstabe { color: " + farbe$(t, "b_personen") + "; border-bottom: 1px solid " + misch$(feldGrund$(t, "personen"), farbe$(t, "b_personen"), 0.35) + "; font-weight: bold; font-size: 15px; font-family: " + SERIF + "; margin: 8px 10px 3px 12px; }" + nl
+    c = c + k + " .navigator label.zeichen { color: " + zeichenSchrift$(t) + "; border-radius: 16px; font-size: 11px; font-weight: bold; }" + nl
+    DIM g AS STRING
+    FOR EACH g IN ["M", "F", "U"]
+        c = c + k + " .navigator label.zeichen.g_" + g + " { background-color: " + zeichenGrund$(t, g) + "; }" + nl
+    NEXT
     ' Eingaben in Liste und Karte
     DIM feld AS STRING
     FOR EACH feld IN [k + " .navigator", k + " .personfeld", k + " .seite"]

@@ -154,6 +154,22 @@ FUNCTION abschnittGrund$(thema AS STRING, farbe AS STRING) AS STRING
     RETURN misch$(farbe$(thema, "seite"), farbe$(thema, "b_" + farbe), 0.11)
 END FUNCTION
 
+' Der Kreis vor einem Namen in der Liste: am Tag voll, nachts gedaempft
+FUNCTION zeichenGrund$(thema AS STRING, geschlecht AS STRING) AS STRING
+    DIM g AS STRING = farbe$(thema, "g_" + LOWER$(IIF(geschlecht = "M" OR geschlecht = "F", geschlecht, "U")))
+    IF thema = "nacht" THEN RETURN misch$(farbe$(thema, "nav"), g, 0.38)
+    RETURN g
+END FUNCTION
+
+FUNCTION zeichenSchrift$(thema AS STRING) AS STRING
+    RETURN IIF(thema = "nacht", farbe$(thema, "tinte"), "#ffffff")
+END FUNCTION
+
+' Die gewaehlte Zeile der Liste: ein Hauch Glut
+FUNCTION wahlGrund$(thema AS STRING) AS STRING
+    RETURN misch$(farbe$(thema, "seite"), farbe$(thema, "akzent"), 0.13)
+END FUNCTION
+
 ' Eine Karte im Baum, je Geschlecht ein Hauch seiner Farbe
 FUNCTION karteGrund$(thema AS STRING, geschlecht AS STRING) AS STRING
     DIM g AS STRING = "g_" + LOWER$(IIF(geschlecht = "M" OR geschlecht = "F", geschlecht, "U"))

@@ -48,6 +48,15 @@ FOR EACH t IN SPLIT$(THEMEN, " ")
         pruefe(t + " leise im abschnitt " + n, farbe$(t, "leise"), abschnittGrund$(t, n), 4.5)
         pruefe(t + " fehler im abschnitt " + n, farbe$(t, "fehler"), abschnittGrund$(t, n), 4.5)
     NEXT
+    ' die Liste der Personen: Name, Jahre, Stammperson -- liegend, gewaehlt, unter der Maus
+    FOR EACH n IN ["tinte", "navtext", "leise", "akzent", "b_orte", "b_hilfen"]
+        pruefe(t + " liste " + n, farbe$(t, n), feldGrund$(t, "personen"), 4.5)
+        pruefe(t + " liste gewaehlt " + n, farbe$(t, n), wahlGrund$(t), 4.5)
+        pruefe(t + " liste unter der maus " + n, farbe$(t, n), farbe$(t, "schweben"), 4.5)
+    NEXT
+    FOR EACH g IN ["M", "F", "U"]
+        pruefe(t + " kreis " + g, zeichenSchrift$(t), zeichenGrund$(t, g), 4.5)
+    NEXT
     ' die gewaehlte Zeile in einer Auswahl der Karte, auch "+ Neue Quelle ..."
     FOR EACH n IN ["tinte", "leise", "b_quellen"]
         pruefe(t + " " + n + " gewaehlt", farbe$(t, n), farbe$(t, "schweben"), 4.5)

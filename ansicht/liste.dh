@@ -1,12 +1,83 @@
 ' Ahnenglut -- die Liste aller Personen
 '
 ' Nach Nachname, Vorname und Geburt sortiert; die Suche nimmt Teile des Namens,
-' ein Jahr oder einen Ort ("Brenner 18", "Erfurt"). Je Zeile der Name und die
-' Lebensjahre, am linken Rand die Farbe des Geschlechts.
+' ein Jahr oder einen Ort ("Brenner 18", "Erfurt"). Je Zeile ein Kreis in der
+' Farbe des Geschlechts (mit den Anfangsbuchstaben, oder dem Portrait), der
+' Nachname in der Schmuckschrift der Karten, darunter die Lebensjahre; vor
+' jedem neuen Buchstaben eine Zwischenzeile.
 
 CONST LISTE_HOECHSTENS = 600
+CONST LISTE_KREIS = 32
 
 DIM listenIds AS ARRAY OF STRING      ' Zeile -> Person
+
+SUB listeBildMalen(w AS GTKWIDGET, pf AS STRING, geschlecht AS STRING)
+    DIM d AS FLOAT = LISTE_KREIS
+    DIM y AS FLOAT = (GTK_GET_HEIGHT(w) - d) / 2
+    TRY
+        GTK_DRAW_IMAGE(pf, 0, y, d, d, d / 2)
+    CATCH e
+    END TRY
+    GTK_DRAW_CIRCLE(d / 2, y + d / 2, d / 2 - 1, zeichenGrund$(thema, geschlecht), 2)
+END SUB
+
+FUNCTION listeBildGemalt(w AS GTKWIDGET, pf AS STRING, geschlecht AS STRING) AS BOOLEAN
+    listeBildMalen(w, pf, geschlecht)
+    RETURN FALSE
+END FUNCTION
+
+' Ein Stueck Text in einer Zeile; was zu lang ist, endet mit "…"
+FUNCTION listeWort(kasten AS GTKWIDGET, text AS STRING, klasse AS STRING, kuerzen AS BOOLEAN = FALSE) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_ADD_CLASS(l, klasse)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "valign", "baseline")
+    IF kuerzen THEN GTK_SET_PROPERTY(l, "ellipsize", "end")
+    GTK_ADD(kasten, l)
+    RETURN l
+END FUNCTION
+
+FUNCTION listenZeile(p AS Person, ordner AS STRING) AS GTKWIDGET
+    DIM g AS STRING = IIF(p.geschlecht = "M" OR p.geschlecht = "F", p.geschlecht, "U")
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 9)
+    GTK_ADD_CLASS(z, "zeile")
+    ' der Kreis
+    DIM pf AS STRING = portraitPfad$(b, p, ordner)
+    IF pf <> "" THEN
+        DIM c AS GTKWIDGET = GTK_CANVAS()
+        GTK_SET_PROPERTY(c, "width-request", LISTE_KREIS)
+        GTK_SET_PROPERTY(c, "height-request", LISTE_KREIS)
+        GTK_CONNECT(c, "draw", FUNCTION(w) listeBildGemalt(w, pf, g))
+        GTK_ADD(z, c)
+    ELSE
+        DIM k AS GTKWIDGET = GTK_LABEL(initialen$(p))
+        GTK_ADD_CLASS(k, "zeichen")
+        GTK_ADD_CLASS(k, "g_" + g)
+        GTK_SET_PROPERTY(k, "width-request", LISTE_KREIS)
+        GTK_SET_PROPERTY(k, "height-request", LISTE_KREIS)
+        GTK_SET_PROPERTY(k, "valign", "center")
+        GTK_ADD(z, k)
+    END IF
+    DIM t AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_SET_PROPERTY(t, "valign", "center")
+    GTK_ADD(z, t, expand: TRUE)
+    ' der Name
+    DIM n AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    IF p.nachname <> "" THEN listeWort(n, p.nachname, "nachname", LEN(p.nachname) > 16)
+    IF p.vornamen <> "" THEN listeWort(n, p.vornamen, "vornamen", TRUE)
+    IF p.nachname = "" AND p.vornamen = "" THEN listeWort(n, listenName$(p), "vornamen")
+    GTK_ADD(t, n)
+    ' darunter die Jahre, der Geburtsname, die Stammperson
+    DIM u AS GTKWIDGET = GTK_BOX(FALSE, 7)
+    DIM gj AS STRING = geburtsJahr$(p)
+    DIM tj AS STRING = todesJahr$(p)
+    IF gj <> "" THEN listeWort(u, "* " + gj, "geburt")
+    IF tj <> "" THEN listeWort(u, "† " + tj, "tod")
+    IF p.id = b.stammperson THEN listeWort(u, "Stammperson", "stamm")
+    IF geborenZusatz$(p) <> "" THEN listeWort(u, geborenZusatz$(p), "geborene", TRUE)
+    GTK_ADD(t, u)
+    RETURN z
+END FUNCTION
 
 SUB listeFuellen()
     setzend = TRUE
@@ -15,28 +86,21 @@ SUB listeFuellen()
     DIM suche AS STRING = einfach$(GTK_GET_TEXT$(suchFeld))
     DIM alle AS ARRAY OF Person = personenSortiert(b)
     DIM treffer AS INTEGER = 0
+    DIM ordner AS STRING = medienOrdner$()
+    DIM buchstabe AS STRING = ""
     DIM p AS Person
     FOR EACH p IN alle
         IF suche <> "" AND NOT passtZu(p, suche) THEN CONTINUE
         treffer = treffer + 1
         IF LEN(listenIds) >= LISTE_HOECHSTENS THEN CONTINUE
+        ' die Zwischenzeile steckt mit in der Zeile der ersten Person: so bleibt
+        ' jede Zeile der Liste ein Mensch, auch fuer die Pfeiltasten
         DIM z AS GTKWIDGET = GTK_BOX(TRUE, 0)
-        GTK_ADD_CLASS(z, "zeile")
-        GTK_ADD_CLASS(z, "g_" + IIF(p.geschlecht = "M" OR p.geschlecht = "F", p.geschlecht, "U"))
-        DIM n AS GTKWIDGET = GTK_LABEL(listenName$(p))
-        GTK_ADD_CLASS(n, "name")
-        GTK_SET_PROPERTY(n, "xalign", 0.0)
-        GTK_SET_PROPERTY(n, "ellipsize", "end")
-        GTK_ADD(z, n)
-        DIM j AS STRING = lebensjahre$(p)
-        IF geborenZusatz$(p) <> "" THEN j = geborenZusatz$(p) + IIF(j = "", "", " · " + j)
-        IF p.id = b.stammperson THEN j = IIF(j = "", "", j + " · ") + "Stammperson"
-        IF j <> "" THEN
-            DIM l AS GTKWIDGET = GTK_LABEL(j)
-            GTK_ADD_CLASS(l, "jahre")
-            GTK_SET_PROPERTY(l, "xalign", 0.0)
-            GTK_ADD(z, l)
+        IF suche = "" AND listenBuchstabe$(p) <> buchstabe THEN
+            buchstabe = listenBuchstabe$(p)
+            listeWort(z, buchstabe, "buchstabe")
         END IF
+        GTK_ADD(z, listenZeile(p, ordner))
         GTK_ADD(liste, z)
         ARRAY_PUSH(listenIds, p.id)
     NEXT

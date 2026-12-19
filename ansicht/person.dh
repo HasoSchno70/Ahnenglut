@@ -68,8 +68,16 @@ FUNCTION kopfBildMalen(w AS GTKWIDGET) AS BOOLEAN
 END FUNCTION
 GTK_CONNECT(pBild, "draw", kopfBildMalen)
 
+DIM kopfBildVon AS STRING = ""       ' wessen Bild der Kopf zeigt, und welches
+DIM kopfBildPfad AS STRING = ""
+
 SUB kopfBildNachziehen()
-    DIM da AS BOOLEAN = portraitPfad$(b, gewaehlte(), medienOrdner$()) <> ""
+    DIM pf AS STRING = portraitPfad$(b, gewaehlte(), medienOrdner$())
+    DIM da AS BOOLEAN = pf <> ""
+    ' dieselbe Person mit einem anderen Bild: auch der Kreis in der Liste
+    IF kopfBildVon = wahlId AND kopfBildPfad <> pf THEN listePlanen()
+    kopfBildVon = wahlId
+    kopfBildPfad = pf
     GTK_SET_PROPERTY(pBild, "visible", da)
     IF da THEN GTK_REDRAW(pBild)
 END SUB
@@ -955,10 +963,13 @@ SUB feldGeaendert(neuAnordnen AS BOOLEAN)
     aenderungAls("person:" + wahlId)
     kopfNachziehen()
     IF neuAnordnen THEN baumNeu("") ELSE GTK_REDRAW(flaeche)
-    IF NOT listeGeplant THEN
-        listeGeplant = TRUE
-        GTK_TIMEOUT(500, listeNachziehen)
-    END IF
+    listePlanen()
+END SUB
+
+SUB listePlanen()
+    IF listeGeplant THEN RETURN
+    listeGeplant = TRUE
+    GTK_TIMEOUT(500, listeNachziehen)
 END SUB
 
 FUNCTION listeNachziehen() AS BOOLEAN

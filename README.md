@@ -70,7 +70,9 @@ Karte der gewählten *Person*, jeder Abschnitt zum Eintragen in seiner Farbe. Un
 - **Daten** tippt man, wie man sie sagt: `12.3.1850`, `März 1850`, `um 1850`,
   `vor 1945`, `zwischen 1850 und 1855`, `1850-1855`, `10.3.1700 (jul.)`. Was
   Ahnenglut nicht versteht, bleibt als Text stehen und wird rot markiert.
-- **Die Liste** links sucht in Namen und Jahren (`brenner 18`).
+- **Die Liste** links steht nach Buchstaben geordnet; im Kreis das Portrait
+  oder die Anfangsbuchstaben in der Farbe des Geschlechts, darunter Geburt,
+  Tod und Geburtsname. Sie sucht in Namen und Jahren (`brenner 18`).
 - **Weitere Ereignisse, Paten und Zeugen:** unter den Lebensdaten trägt man
   Konfirmation, Wohnorte, Auswanderung, Militärdienst, Religion, Titel und
   mehr ein, mit Datum, Ort und Beschreibung. *Paten* und *Trauzeugen* gehören

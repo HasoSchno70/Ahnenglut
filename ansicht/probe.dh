@@ -16,6 +16,9 @@ DIM probeDruckNr AS INTEGER = 0
 DIM probeMerk AS STRING = ""
 DIM probeZahl AS INTEGER = 0
 DIM probeBreite AS INTEGER = 0
+DIM probeKlein AS FLOAT = 0.0
+DIM probeMass AS STRING = ""               ' Zoom und Lage des Baums
+DIM probeMasse AS STRING = ""              ' wie weit er reicht
 DIM probeWalter AS STRING = ""
 DIM probeGeladen AS STRING = ""             ' der Stammbaum, wie er geladen wurde (fuers Rueckgaengig)
 
@@ -1269,6 +1272,62 @@ FUNCTION probeWeiter() AS BOOLEAN
             FOR EACH lb IN [400.0, 120.0]
                 pz("liegend, " + STR$(INT(lb)) + " breit: " + JOIN$(liegendZeilen(gewaehlte(), lb), " / ") + "†?")
             NEXT
+        CASE 102
+            ' die Liste: Kreise, Buchstaben, die genaue Spanne; dann Rueckgaengig
+            ' mit einem Baum, der eingepasst dasteht
+            ladenAus(probeMerk)
+            GTK_SET_TEXT(suchFeld, "")
+            DIM moeller AS Person = probeWer("Heinrich Möller")
+            pz("liste: " + listenBuchstabe$(moeller) + " " + initialen$(moeller) + " " + geburtsJahr$(moeller) + " | " + STR$(LEN(listenIds)) + " Zeilen für " + STR$(LEN(b.personen)) + " Personen")
+            stammpersonSetzen(moeller.id)
+            GTK_SNAPSHOT(listenFeld, datenOrdner + "/liste.png")
+            fokusSetzen(probeWer("Emil Wagner").id)
+            mitteZeigen("baum")
+            baumArt = "ahnen"
+            ahnenGen = 2
+            baumNeu("einpassen")
+        CASE 103
+            pz("zwei Generationen Ahnen: " + STR$(INT(sichtMass * 100)) + " %")
+            probeMass = STR$(sichtMass) + " " + STR$(sichtX) + " " + STR$(sichtY)
+            festhaltenJetzt()
+            ' ohne Vater faellt ein Ast weg, der Baum wird schmaler
+            personWaehlen(probeWer("Felix Wagner").id, "baum")
+            personLoeschen(b, gewaehlte())
+            aenderung()
+            festhaltenJetzt()
+            wahlId = fokusId
+            ahnenGen = 1
+            baumNeu("einpassen")
+            probeMasse = bildMasse$(bild)
+        CASE 104
+            probeKlein = sichtMass
+            pz("eine: " + STR$(INT(sichtMass * 100)) + " %")
+            ahnenGen = 2
+            rueckgaengig()
+            pz("rückgängig: anders breit " + STR$(bildMasse$(bild) <> probeMasse) + ", Ziel " + baumZiel)
+            GTK_REDRAW(flaeche)
+        CASE 105
+            pz("rückgängig: wieder eingepasst " + STR$(eingepasst) + ", kleiner als eben " + STR$(sichtMass < probeKlein) + ", wie vorher " + STR$(probeMass = STR$(sichtMass) + " " + STR$(sichtX) + " " + STR$(sichtY)))
+            ' wer selbst gezoomt hat, behaelt seinen Zoom, sieht aber den Baum
+            zoomUm(0.5)
+            sichtX = -5000
+            probeMass = STR$(sichtMass)
+            wiederholen()
+            pz("wiederholen: Ziel " + baumZiel)
+        CASE 106
+            pz("wiederholen: Zoom bleibt " + STR$(probeMass = STR$(sichtMass)) + ", Baum zu sehen " + STR$(bild.links * sichtMass + sichtX >= 0 AND bild.rechts * sichtMass + sichtX <= GTK_GET_WIDTH(flaeche)))
+            themaSetzen("nacht")
+        CASE 107
+            GTK_SNAPSHOT(listenFeld, datenOrdner + "/liste-nacht.png")
+            themaSetzen("papier")
+            ' ein anderes Bild im Kopf: der Kreis in der Liste zieht nach, beim
+            ' blossen Waehlen nicht
+            listeGeplant = FALSE
+            personWaehlen(probeWer("Walter Brenner").id, "baum")
+            DIM vorWahl AS BOOLEAN = listeGeplant
+            mediumWeg(b, wahlId, portraitId$(b, gewaehlte()))
+            kopfBildNachziehen()
+            pz("kreis: beim Wählen " + STR$(vorWahl) + ", nach dem Bild " + STR$(listeGeplant))
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")

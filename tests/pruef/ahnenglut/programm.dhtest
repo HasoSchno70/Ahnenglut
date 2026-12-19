@@ -323,6 +323,14 @@ probe: geschlecht: w -> F, gewählt 1
 probe: geschlecht: m -> M, gewählt 0
 probe: liegend, 400 breit: Rolf Hollerbach geb. Lüttich / * 25.03.1977 / †?
 probe: liegend, 120 breit: Rolf Hollerbach / geb. Lüttich · * 25.03.1977 / †?
+probe: liste: M HM 1868/70 | 40 Zeilen für 40 Personen
+probe: zwei Generationen Ahnen: 84 %
+probe: eine: 100 %
+probe: rückgängig: anders breit TRUE, Ziel halten
+probe: rückgängig: wieder eingepasst TRUE, kleiner als eben TRUE, wie vorher TRUE
+probe: wiederholen: Ziel halten
+probe: wiederholen: Zoom bleibt TRUE, Baum zu sehen TRUE
+probe: kreis: beim Wählen FALSE, nach dem Bild TRUE
 probe: karte: immer gleich breit
 probe: ende
 
