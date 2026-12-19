@@ -198,7 +198,7 @@ SUB dubTun(auftrag AS STRING)
             IF i < 0 OR i >= LEN(dubletten) THEN RETURN
             DIM d AS Dublette = dubletten[i]
             IF NOT probe THEN
-                DIM frage AS STRING = "„" + vollerName$(personVon(b, d.zweite)) + "“ mit „" + vollerName$(personVon(b, d.erste)) + "“ zusammenführen?" + LF + LF + "Es bleibt eine Person; alle Angaben, Familien, Quellen und Bilder beider kommen zusammen. Was sich widerspricht, steht danach in der Notiz. Die Datei vom Öffnen bleibt als Sicherung im Datenordner."
+                DIM frage AS STRING = "„" + vollerName$(personVon(b, d.zweite)) + "“ mit „" + vollerName$(personVon(b, d.erste)) + "“ zusammenführen?" + LF + LF + "Es bleibt eine Person; alle Angaben, Familien, Quellen und Bilder beider kommen zusammen. Was sich widerspricht, steht danach in der Notiz. „Rückgängig“ (Strg+Z) macht es ungeschehen, solange der Stammbaum offen ist."
                 IF GTK_MESSAGE$(fenster, frage, "question") <> "yes" THEN RETURN
             END IF
             dubZusammen(d)

@@ -176,7 +176,7 @@ FUNCTION angabenBauen(mb AS MedienBereich, m AS Medium, p AS Person, bildId AS S
     GTK_ADD(fuss, GTK_BOX(FALSE, 0), expand: TRUE)
     DIM wem AS STRING = IIF(p <> NIL, vollerName$(p), "der Quelle")
     GTK_ADD(fuss, auftragKnopf("", "list-remove-symbolic", vor + "weg:" + m.id, "Nicht mehr bei " + wem + " – die Datei bleibt liegen", "loesen"))
-    GTK_ADD(fuss, auftragKnopf("", "window-close-symbolic", vor + "zu", "Angaben schließen", ""))
+    GTK_ADD(fuss, auftragKnopf("Fertig", "", vor + "zu", "Angaben schließen", ""))
     GTK_ADD(a, fuss)
     RETURN a
 END FUNCTION

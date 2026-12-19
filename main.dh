@@ -687,7 +687,7 @@ END SUB
 SUB personLoeschenFragen()
     DIM p AS Person = personVon(b, wahlId)
     IF p = NIL THEN RETURN
-    DIM frage AS STRING = "„" + vollerName$(p) + "“ aus dem Stammbaum löschen?" + LF + LF + "Die Verbindungen zu Eltern, Partnern und Kindern gehen dabei verloren. Die Datei vom Öffnen bleibt als Sicherung im Datenordner."
+    DIM frage AS STRING = "„" + vollerName$(p) + "“ aus dem Stammbaum löschen?" + LF + LF + "Die Verbindungen zu Eltern, Partnern und Kindern gehen dabei verloren. „Rückgängig“ (Strg+Z) holt alles zurück, solange der Stammbaum offen ist."
     IF GTK_MESSAGE$(fenster, frage, "question") = "yes" THEN personEntfernen(p.id)
 END SUB
 

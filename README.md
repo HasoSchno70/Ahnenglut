@@ -48,8 +48,11 @@ Karte der gewählten *Person*, jeder Abschnitt zum Eintragen in seiner Farbe. Un
   darauf legt Vater oder Mutter an.
 - **Die Karte** rechts: Namen, Geschlecht, Geburt, Taufe, Tod, Begräbnis (je
   Datum und Ort), Beruf, Notiz, Quellen, darunter die Familie mit Eltern,
-  Geschwistern, jeder Ehe samt Heirat und Kindern. `+` legt eine neue Person
-  an, `–` löst eine Verbindung (die Person bleibt).
+  Geschwistern, jeder Ehe samt Heirat, Scheidung und Kindern (nach der Geburt
+  geordnet). `+` legt eine neue Person an, `–` löst eine Verbindung (die Person bleibt).
+- **Suchen:** „luttich“ und „luettich“ finden auch „Lüttich“, `Esc` leert
+  das Suchfeld. Ein Datum, das es nicht gibt, wird rot und sagt warum („den
+  31. Februar gibt es nicht“).
 - **Vorhandene …** neben jedem `+` verbindet eine Person, die schon im
   Stammbaum steht – etwa wenn zwei Zweige zusammenlaufen. Zur Wahl steht nur,
   wer passen kann: kein Nachfahre als Vater, kein Vorfahr als Kind, niemand,

@@ -103,8 +103,19 @@ DIM eGeboren AS GTKWIDGET = GTK_ENTRY("")
 GTK_SET_PROPERTY(eGeboren, "placeholder-text", "Geburtsname, wenn er anders war")
 GTK_SET_PROPERTY(eGeboren, "tooltip-text", "Bei einer verheirateten Frau der Name ihrer Eltern: Vater, Mutter und Geschwister tragen ihn")
 DIM lGeboren AS GTKWIDGET = feldZeile(gName, 2, geborenWort$(""), eGeboren)
-DIM dGeschlecht AS GTKWIDGET = GTK_DROPDOWN(["männlich", "weiblich", "unbekannt"])
-feldZeile(gName, 3, "Geschlecht", dGeschlecht)
+' drei Knoepfe statt einer Klappliste: man sieht, was gilt und wo man steht.
+' Auswahl und Setzen gehen ueber einen von ihnen fuer die ganze Gruppe
+DIM geschlechtZeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+DIM dGeschlecht AS GTKWIDGET = GTK_RADIO("männlich")
+DIM rWeiblich AS GTKWIDGET = GTK_RADIO("weiblich", dGeschlecht)
+DIM rUnbekannt AS GTKWIDGET = GTK_RADIO("offen", dGeschlecht)          ' "unbekannt" macht die Karte zu breit
+GTK_SET_PROPERTY(dGeschlecht, "tooltip-text", "Taste m")
+GTK_SET_PROPERTY(rWeiblich, "tooltip-text", "Taste w")
+GTK_SET_PROPERTY(rUnbekannt, "tooltip-text", "Unbekannt (Taste o oder u)")
+GTK_ADD(geschlechtZeile, dGeschlecht)
+GTK_ADD(geschlechtZeile, rWeiblich)
+GTK_ADD(geschlechtZeile, rUnbekannt)
+feldZeile(gName, 3, "Geschlecht", geschlechtZeile)
 
 DIM aLeben AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Lebensdaten"), "baum")
 DIM gLeben AS GTKWIDGET = GTK_GRID(6)
@@ -976,7 +987,8 @@ GTK_CONNECT(eNachname, "changed", nameGeaendert)
 GTK_CONNECT(eGeboren, "changed", nameGeaendert)
 
 FUNCTION geschlechtGeaendert(w AS GTKWIDGET) AS BOOLEAN
-    IF setzend THEN RETURN FALSE
+    ' ein Wechsel meldet zweimal: beim alten Knopf und beim neuen
+    IF setzend OR NOT GTK_GET_CHECKED(w) THEN RETURN FALSE
     DIM p AS Person = gewaehlte()
     DIM i AS INTEGER = GTK_GET_SELECTED(dGeschlecht)
     IF p = NIL OR i < 0 THEN RETURN FALSE
@@ -986,7 +998,21 @@ FUNCTION geschlechtGeaendert(w AS GTKWIDGET) AS BOOLEAN
     planen("neu")
     RETURN FALSE
 END FUNCTION
-GTK_CONNECT(dGeschlecht, "changed", geschlechtGeaendert)
+
+' m, w und o (oder u) waehlen, wenn einer der Knoepfe den Fokus hat
+FUNCTION geschlechtTaste(w AS GTKWIDGET) AS BOOLEAN
+    DIM i AS INTEGER = INSTR("mwou", LOWER$(GTK_EVENT_GET_KEY$()))
+    IF i = 3 THEN i = 2
+    IF i < 0 OR LEN(GTK_EVENT_GET_KEY$()) <> 1 THEN RETURN FALSE
+    GTK_SET_SELECTED(dGeschlecht, i)
+    GTK_SET_PROPERTY([dGeschlecht, rWeiblich, rUnbekannt][i], "has-focus", TRUE)
+    RETURN TRUE
+END FUNCTION
+DIM rGeschlecht AS GTKWIDGET
+FOR EACH rGeschlecht IN [dGeschlecht, rWeiblich, rUnbekannt]
+    GTK_CONNECT(rGeschlecht, "toggled", geschlechtGeaendert)
+    GTK_CONNECT(rGeschlecht, "key-press-event", geschlechtTaste)
+NEXT
 
 FUNCTION lebenGeaendert(w AS GTKWIDGET) AS BOOLEAN
     IF setzend THEN RETURN FALSE

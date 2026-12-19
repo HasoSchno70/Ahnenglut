@@ -319,6 +319,10 @@ probe: nach Esc: [] Personen (40)
 probe: nächster: 0 bald, Rolf 50 | Do 25. März · in 100 Tagen
 probe: Hinweis auf der Karte, 900 breit: passt TRUE, 3 Zeilen
 probe: Hinweis auf der Karte, 200 breit: passt TRUE, 6 Zeilen
+probe: geschlecht: w -> F, gewählt 1
+probe: geschlecht: m -> M, gewählt 0
+probe: liegend, 400 breit: Rolf Hollerbach geb. Lüttich / * 25.03.1977 / †?
+probe: liegend, 120 breit: Rolf Hollerbach / geb. Lüttich · * 25.03.1977 / †?
 probe: karte: immer gleich breit
 probe: ende
 

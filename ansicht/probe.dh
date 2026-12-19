@@ -1244,6 +1244,30 @@ FUNCTION probeWeiter() AS BOOLEAN
             NEXT
         CASE 98
             GTK_SNAPSHOT(gedSeite, datenOrdner + "/gedenk-naechster.png")
+            ' das Geschlecht: Knoepfe, auch mit den Tasten
+            DIM gp AS Person = gewaehlte()
+            GTK_SET_SELECTED(dGeschlecht, 0)
+            GTK_EVENT_SEND(dGeschlecht, "key-press-event", keys: "w")
+            pz("geschlecht: w -> " + gp.geschlecht + ", gewählt " + STR$(GTK_GET_SELECTED(dGeschlecht)))
+            GTK_EVENT_SEND(rWeiblich, "key-press-event", keys: "m")
+            pz("geschlecht: m -> " + gp.geschlecht + ", gewählt " + STR$(GTK_GET_SELECTED(dGeschlecht)))
+            GTK_SNAPSHOT(personInnen, datenOrdner + "/knoepfe.png")
+        CASE 99
+            karteTun("paten")
+        CASE 100
+            GTK_SNAPSHOT(ereignisFeld, datenOrdner + "/patenfeld.png")
+            karteTun("ereigniszu")
+            themaSetzen("nacht")
+        CASE 101
+            GTK_SNAPSHOT(personInnen, datenOrdner + "/knoepfe-nacht.png")
+            themaSetzen("papier")
+            ' liegende Karte: der Geburtsname geht nie verloren
+            gewaehlte().nachname = "Hollerbach"
+            gewaehlte().geboren = "Lüttich"
+            DIM lb AS FLOAT
+            FOR EACH lb IN [400.0, 120.0]
+                pz("liegend, " + STR$(INT(lb)) + " breit: " + JOIN$(liegendZeilen(gewaehlte(), lb), " / ") + "†?")
+            NEXT
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")
