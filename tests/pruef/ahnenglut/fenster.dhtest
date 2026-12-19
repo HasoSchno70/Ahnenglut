@@ -2,7 +2,7 @@
 
 === die gemerkte groesse, solange sie auf den schirm passt
 IMPORT "ag.dh"
-PRINT "nichts gemerkt: "; fensterGroesse(0, 1920, 1320)
+PRINT "nichts gemerkt: "; fensterGroesse(0, 1920, 1320); " "; fensterGroesse(0, 768, 840); " "; fensterGroesse(0, 0, 840)
 PRINT "gemerkt: "; fensterGroesse(1500, 1920, 1320); " "; fensterGroesse(900, 1080, 840)
 PRINT "ganzer schirm: "; fensterGroesse(1920, 1920, 1320); " "; fensterGroesse(1080, 1080, 840)
 PRINT "kleinerer schirm: "; fensterGroesse(1500, 1280, 1320)
@@ -10,7 +10,7 @@ PRINT "schirm unbekannt: "; fensterGroesse(1500, 0, 1320)
 --- datei ag.dh
 IMPORT "{sammlung}/../../../kern/einstellungen.dh"
 --- erwartet
-nichts gemerkt: 1320
+nichts gemerkt: 1320 691 840
 gemerkt: 1500 900
 ganzer schirm: 1320 840
 kleinerer schirm: 1152

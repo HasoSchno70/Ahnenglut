@@ -71,6 +71,7 @@ FUNCTION zwischentitel(text AS STRING) AS GTKWIDGET
     DIM l AS GTKWIDGET = GTK_LABEL(text)
     GTK_ADD_CLASS(l, "zwischentitel")
     GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
     RETURN l
 END FUNCTION
 
@@ -85,14 +86,19 @@ FUNCTION feldAbschnitt(halter AS GTKWIDGET, titel AS GTKWIDGET, farbe AS STRING)
     RETURN a
 END FUNCTION
 
+CONST PROBE_BREITE = 1405
+CONST PROBE_HOEHE = 904
+' Ohne gemerkte Groesse so breit, dass die Leiste ueber dem Baum ganz zu sehen
+' ist, und so hoch wie die Bereichsleiste -- wenn der Schirm es hergibt
 FUNCTION fensterMass(hoch AS BOOLEAN) AS INTEGER
     DIM schirm AS INTEGER = 0
     TRY
-        schirm = IIF(hoch, MONITOR_HEIGHT(0), MONITOR_WIDTH(0))
+        ' (die Probe rechnet mit festen Massen, egal auf welchem Schirm)
+        IF NOT probe THEN schirm = IIF(hoch, MONITOR_HEIGHT(0), MONITOR_WIDTH(0))
     CATCH e
         schirm = 0                       ' kein Bildschirm zu erfragen
     END TRY
-    RETURN fensterGroesse(einstZahl(IIF(hoch, "fenster.hoehe", "fenster.breite"), 0), schirm, IIF(hoch, 840, 1320))
+    RETURN fensterGroesse(einstZahl(IIF(hoch, "fenster.hoehe", "fenster.breite"), 0), schirm, IIF(probe, 0, IIF(hoch, 930, 1440)))
 END FUNCTION
 DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, fensterMass(FALSE), fensterMass(TRUE))
 IF einstJa("fenster.maximiert", FALSE) THEN GTK_WINDOW_SET_MAXIMIZED(fenster, TRUE)
@@ -174,6 +180,10 @@ DIM aussen AS GTKWIDGET = GTK_BOX(TRUE, 0)
 DIM haupt AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD(aussen, haupt, expand: TRUE)
 GTK_ADD(fenster, aussen)
+IF probe THEN
+    GTK_SET_PROPERTY(aussen, "width-request", PROBE_BREITE)
+    GTK_SET_PROPERTY(aussen, "height-request", PROBE_HOEHE)
+END IF
 
 ' --- Bereichsleiste ganz links ----------------------------------------------
 DIM schiene AS GTKWIDGET = GTK_BOX(TRUE, 0)
@@ -186,7 +196,7 @@ DIM kZeit AS GTKWIDGET = bereichKnopf("document-open-recent-symbolic", "Zeitleis
 DIM kQuellen AS GTKWIDGET = bereichKnopf("accessories-dictionary-symbolic", "Quellen", "Kirchenbücher, Register, Urkunden – und wo sie genannt sind (F10)", "quellen", FALSE)
 DIM kOrte AS GTKWIDGET = bereichKnopf("mark-location-symbolic", "Orte", "Alle Orte, was dort geschah, Schreibweisen zusammenführen (F11)", "orte", FALSE)
 DIM kKarte AS GTKWIDGET = bereichKnopf("location-services-active-symbolic", "Karte", "Die Orte auf der Landkarte: wer wo geboren wurde, heiratete, starb – und der Lebensweg einer Person (F2)", "karte", FALSE)
-DIM kPruefen AS GTKWIDGET = bereichKnopf("emblem-important-symbolic", "Prüfen", "Was nicht stimmen kann: Tod vor der Geburt, Mutter mit acht Jahren … (F12)", "pruefen", FALSE)
+DIM kPruefen AS GTKWIDGET = bereichKnopf("object-select-symbolic", "Prüfen", "Was nicht stimmen kann: Tod vor der Geburt, Mutter mit acht Jahren … (F12)", "pruefen", FALSE)
 DIM kDubletten AS GTKWIDGET = bereichKnopf("edit-copy-symbolic", "Doppelte", "Wer zweimal im Stammbaum steht – vergleichen und zusammenführen (Strg+D)", "dubletten", FALSE)
 DIM kForschung AS GTKWIDGET = bereichKnopf("task-due-symbolic", "Forschung", "Was noch zu suchen ist, und wo – mit Vorschlägen, was bei den Vorfahren fehlt (Strg+T)", "forschung", FALSE)
 DIM kStatistik AS GTKWIDGET = bereichKnopf("x-office-spreadsheet-symbolic", "Zahlen", "Statistik: häufigste Namen und Orte, Lebensalter, Heirat, wie vollständig die Ahnen sind (Strg+I)", "statistik", FALSE)
@@ -214,7 +224,13 @@ GTK_ADD(schiene, kListe)
 GTK_ADD(schiene, kPerson)
 GTK_ADD(schiene, GTK_BOX(TRUE, 0), expand: TRUE)
 GTK_ADD(schiene, kNacht)
-GTK_ADD(haupt, schiene)
+' rollt, wenn das Fenster niedriger ist als die siebzehn Knoepfe: sonst waere
+' es auf keinem Laptop unter 950 Punkte hoch zu bekommen
+DIM schieneRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(schieneRoll, "hscrollbar-policy", "never")
+GTK_ADD_CLASS(schieneRoll, "schiene")
+GTK_ADD(schieneRoll, schiene)
+GTK_ADD(haupt, schieneRoll)
 
 ' --- Personen ---------------------------------------------------------------
 FUNCTION listeZuGeklickt(w AS GTKWIDGET) AS BOOLEAN
@@ -256,10 +272,12 @@ GTK_ADD_CLASS(baumLeiste, "baumleiste")
 DIM lAhnen AS GTKWIDGET = GTK_LABEL("Ahnen")
 DIM sAhnen AS GTKWIDGET = GTK_SPINBUTTON(1, 12, 1)
 GTK_SET_VALUE(sAhnen, ahnenGen)
+GTK_SET_PROPERTY(sAhnen, "width-chars", 2)
 GTK_SET_PROPERTY(sAhnen, "tooltip-text", "So viele Generationen von Vorfahren")
 DIM lNach AS GTKWIDGET = GTK_LABEL("Nachfahren")
 DIM sNach AS GTKWIDGET = GTK_SPINBUTTON(0, 12, 1)
 GTK_SET_VALUE(sNach, nachGen)
+GTK_SET_PROPERTY(sNach, "width-chars", 2)
 GTK_SET_PROPERTY(sNach, "tooltip-text", "So viele Generationen von Nachfahren")
 DIM kQuer AS GTKWIDGET = GTK_TOGGLE_BUTTON("Liegend", "object-rotate-right-symbolic", NOT baumHoch)
 GTK_SET_PROPERTY(kQuer, "always-show-image", TRUE)
@@ -331,14 +349,23 @@ GTK_ADD(baumLeiste, kGanz)
 GTK_ADD(baumLeiste, GTK_SEPARATOR(TRUE))
 GTK_ADD(baumLeiste, kBild)
 GTK_ADD(baumLeiste, kDrucken)
-GTK_ADD(tisch, baumLeiste)
+' ebenso die Leiste ueber dem Baum, in der Breite
+DIM baumLeisteRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(baumLeisteRoll, "vscrollbar-policy", "never")
+GTK_ADD(baumLeisteRoll, baumLeiste)
+GTK_ADD(tisch, baumLeisteRoll)
 DIM flaeche AS GTKWIDGET = GTK_CANVAS()
 GTK_SET_PROPERTY(flaeche, "can-focus", TRUE)
 GTK_ADD(tisch, flaeche, expand: TRUE)
 ' die Mitte: der Baum, die Quellen oder die Orte (ansicht/quellen.dh, orte.dh)
 DIM mitteBox AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD(mitteBox, tisch, expand: TRUE)
-GTK_ADD(haupt, mitteBox, expand: TRUE)
+' Die Mitte rollt, wenn sie breiter ist als der Platz: sonst zieht eine Seite mit
+' langen Namen das ganze Fenster auf, bis ueber den Rand des Bildschirms
+DIM mitteRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(mitteRoll, "vscrollbar-policy", "never")
+GTK_ADD(mitteRoll, mitteBox)
+GTK_ADD(haupt, mitteRoll, expand: TRUE)
 
 ' --- Person -------------------------------------------------------------------
 FUNCTION personZuGeklickt(w AS GTKWIDGET) AS BOOLEAN

@@ -379,7 +379,7 @@ SUB landkarteRechtsFuellen()
         GTK_ADD(kRechtsInnen, zwischentitel("Ohne Lage (" + STR$(LEN(ohne)) + ")"))
         DIM i AS INTEGER
         FOR i = 0 TO MIN(LEN(ohne), 12) - 1
-            GTK_ADD(kRechtsInnen, auftragKnopf(ohne[i], "", "kartenorte:" + ohne[i], "Unter Orte die Lage eintragen", "verwandter"))
+            GTK_ADD(kRechtsInnen, zeilenKnopf(ohne[i], "kartenorte:" + ohne[i], "Unter Orte die Lage eintragen", "verwandter"))
         NEXT
         IF LEN(ohne) > 12 THEN GTK_ADD(kRechtsInnen, kLabel("und " + STR$(LEN(ohne) - 12) + " weitere", "leise"))
     END IF

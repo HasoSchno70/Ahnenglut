@@ -1413,6 +1413,32 @@ FUNCTION probeWeiter() AS BOOLEAN
                 karteTun(tot)
             NEXT
             pz("ins Leere geklickt: lebt noch")
+        CASE 112
+            ' ein kleiner Schirm und lange Namen: das Fenster bleibt so klein, wie
+            ' man es zieht, auf jeder Seite
+            stammbaumErsetzen(gedcomLesen(REPLACE$(REPLACE$(PROBE_PAAR, "Gotha", REPEAT$("Langenort, ", 12)), "/Fuchs/", "/" + REPEAT$("Hohenstein-", 8) + "/")))
+            personWaehlen("I1", "liste")
+            GTK_SET_PROPERTY(aussen, "width-request", -1)
+            GTK_SET_PROPERTY(aussen, "height-request", -1)
+            GTK_WINDOW_SET_SIZE(fenster, 1000, 600)
+            probeSeite = 0
+        CASE 113
+            IF probeSeite > 0 THEN
+                DIM breiter AS INTEGER = GTK_GET_WIDTH(aussen) - 1000
+                IF breiter > 0 OR GTK_GET_HEIGHT(aussen) > 600 THEN pz("zu groß auf " + PROBE_SEITEN[probeSeite - 1] + ": " + STR$(GTK_GET_WIDTH(aussen)) + " x " + STR$(GTK_GET_HEIGHT(aussen)))
+            END IF
+            IF probeSeite < LEN(PROBE_SEITEN) THEN
+                IF probeSeite < 5 THEN
+                    mitteZeigen("baum")
+                    artSetzen(PROBE_SEITEN[probeSeite])
+                ELSE
+                    mitteZeigen(PROBE_SEITEN[probeSeite])
+                END IF
+                probeSeite = probeSeite + 1
+                probeSchritt = probeSchritt - 1
+            ELSE
+                pz("kleines Fenster: " + STR$(probeSeite) + " Seiten, " + STR$(GTK_GET_WIDTH(aussen)) + " breit")
+            END IF
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")
@@ -1423,7 +1449,10 @@ FUNCTION probeWeiter() AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
-''' Die Vornamen der ersten Person einer Datei
+DIM probeSeite AS INTEGER
+DIM PROBE_SEITEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "sanduhr", "faecher", "zeitleiste", "quellen", "orte", "karte", "pruefen", "dubletten", "forschung", "statistik", "gedenktage", "hilfen", "drucken"]
+
+' Die Vornamen der ersten Person einer Datei
 FUNCTION probeErster$(datei AS STRING) AS STRING
     IF NOT FILE_EXISTS(datei) THEN RETURN "(fehlt)"
     DIM x AS Stammbaum = gedcomLaden(datei)

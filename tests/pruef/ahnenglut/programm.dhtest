@@ -185,14 +185,14 @@ probe: Doppelklick auf Walter Brenner -> Mitte Walter Brenner, 15 Stuecke
 probe: Klick auf Vater? (Nummer 10) -> angelegt für Christiane Sauer, 3 Stuecke
 probe: Halbkreis: 180.0 Grad, unten 78, oben -300
 probe: als Bild: TRUE Ahnenfächer
-probe: poster: Die Ahnen von Lena Brenner – als Fächer, wie auf dem Tisch | A2 liegend, auf 8 A4-Blättern (4 × 2) | Seiten 8, 210 x 297 mm
+probe: poster: Die Ahnen von Lena Brenner – als Fächer, wie auf dem Tisch | A2 liegend, auf 6 A4-Blättern (3 × 2), verkleinert auf 96 % | Seiten 6, 210 x 297 mm
 probe: zu sehen: Papier TRUE, Generationen FALSE, Quellen FALSE, Lebende TRUE | Datei Poster Ahnenfächer Lena Brenner.pdf
 probe: Stücke verschieden: TRUE TRUE
 probe: ungeteilt: A2 liegend · 1 Seite | 594 x 420 mm
 probe: als PDF: TRUE %PDF-, gross TRUE, gezeichnet statt Bild im Drucksatz TRUE
 probe: A4: A4 liegend · 1 Seite | teilen geht FALSE
-probe: sanduhr: Lena Brenner – Vorfahren und Nachfahren – als Sanduhr, wie auf dem Tisch | A1 liegend, auf 15 A4-Blättern (5 × 3)
-probe: gedruckt: 15 Seiten
+probe: sanduhr: Lena Brenner – Vorfahren und Nachfahren – als Sanduhr, wie auf dem Tisch | A1 liegend, auf 9 A4-Blättern (3 × 3, quer), verkleinert auf 96 %
+probe: gedruckt: 9 Seiten
 probe: zeitleiste: 18 Linien, 0 ohne Jahr, Achse 1860-2030, 12 Zeiten in 4 Spuren | Knopf TRUE, Geschichte zu sehen TRUE, Liegend FALSE, Nachfahren TRUE
 probe: zuerst Karl Kühn, zuletzt Mia Wagner, Kaesten 18
 probe: Klick: gewählt Walter Brenner, Mitte Lena Brenner
@@ -215,7 +215,7 @@ probe: Weg: Thomas Brenner: Gotha, Thüringen → Gotha, St. Margarethen → Erf
 probe: daneben: gewählt 0, Weg 3
 probe: Rad: Zoom 8.8 -> 9.8, Gotha versetzt um 0 px
 probe: gezogen: Gotha um 120 px, gewählt 0
-probe: Familie: 8 Orte, Zoom 9.3
+probe: Familie: 8 Orte, Zoom 9.4
 probe: alle: 9 Orte · 2 ohne Lage, Weg 3
 probe: Bremen: Noch keine – ohne Lage steht der Ort nicht auf der Karte. | Übernehmen FALSE
 probe: falsch: Daraus wird keine Lage – Breite und Länge, z. B. 50.9489, 10.7018. | Übernehmen FALSE
@@ -346,6 +346,7 @@ probe: noch einmal geöffnet: Kurt
 probe: nicht zu schreiben: gerettet Kasimir, noch ungesichert TRUE
 probe: Entwurf des anderen Fensters: 1
 probe: ins Leere geklickt: lebt noch
+probe: kleines Fenster: 15 Seiten, 1000 breit
 probe: karte: immer gleich breit
 probe: ende
 

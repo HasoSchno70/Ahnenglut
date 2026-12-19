@@ -54,7 +54,7 @@ GTK_SET_PROPERTY(eForschText, "placeholder-text", "Was ist zu suchen? z. B. Tauf
 GTK_ADD(forschNeuZeile, eForschText, expand: TRUE)
 DIM eForschWo AS GTKWIDGET = GTK_ENTRY("")
 GTK_SET_PROPERTY(eForschWo, "placeholder-text", "Wo: Archiv, Kirchenbuch, Ort")
-GTK_SET_PROPERTY(eForschWo, "width-chars", 24)
+GTK_SET_PROPERTY(eForschWo, "width-chars", 18)
 GTK_ADD(forschNeuZeile, eForschWo)
 DIM kForschNeu AS GTKWIDGET = auftragKnopf("Notieren", "list-add-symbolic", "aufgabeneu", "Die Aufgabe bei der gewählten Person notieren (Eingabe)", "")
 GTK_ADD(forschNeuZeile, kForschNeu)

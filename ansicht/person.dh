@@ -311,7 +311,10 @@ GTK_SET_PROPERTY(tatenBox, "margin-top", 14)
 GTK_ADD(karte, tatenBox)
 
 ' Ein Knopf, der einen Auftrag fuer die Karte traegt ("waehlen:I3", "kind:F2" ...)
+' Eine Zeile mit einem Menschen ("verwandter") kuerzt ihren Text, wenn der Platz
+' nicht reicht (zeilenKnopf) -- ein langer Name schoebe sonst die Seite auf
 FUNCTION auftragKnopf(text AS STRING, sinnbild AS STRING, auftrag AS STRING, hinweis AS STRING, klasse AS STRING) AS GTKWIDGET
+    IF klasse = "verwandter" AND text <> "" AND sinnbild = "" THEN RETURN zeilenKnopf(text, auftrag, hinweis, klasse)
     DIM k AS GTKWIDGET = GTK_BUTTON(text, sinnbild)
     IF sinnbild <> "" AND text <> "" THEN GTK_SET_PROPERTY(k, "always-show-image", TRUE)
     GTK_SET_PROPERTY(k, "name", auftrag)

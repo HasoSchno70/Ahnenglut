@@ -128,6 +128,11 @@ SUB zeitleisteMalen()
     NEXT
     ' die Jahrzehnte
     DIM j AS INTEGER
+    IF LEN(z.linien) = 0 THEN
+        ' niemand mit Jahr: keine Achse, nur der Satz in der Mitte
+        IF LEN(z.ohneJahr) > 0 THEN GTK_DRAW_TEXT(zeitOhneJahr$(z), -200, -20, farbe$(t, "leise"), ZEICHEN_SANS + "Italic 13px", 400, "center")
+        RETURN
+    END IF
     FOR j = z.vonJahr TO z.bisJahr STEP 10
         DIM jx AS FLOAT = z.x(j)
         DIM hundert AS BOOLEAN = j MOD 100 = 0
@@ -143,14 +148,18 @@ SUB zeitleisteMalen()
     NEXT
     ' wer im Baum steht, aber nicht in der Zeit
     IF LEN(z.ohneJahr) > 0 THEN
-        DIM namen AS ARRAY OF STRING
-        DIM id AS STRING
-        FOR EACH id IN z.ohneJahr
-            ARRAY_PUSH(namen, vollerName$(personVon(b, id)))
-        NEXT
-        GTK_DRAW_TEXT(IIF(ausgabe, "Ohne Jahreszahlen oder geschützt: ", "Ohne Jahreszahlen: ") + JOIN$(namen, ", "), z.x(z.vonJahr) + 4, unten + 10, farbe$(t, "leise"), ZEICHEN_SANS + "Italic 12px", z.rechts - 8)
+        GTK_DRAW_TEXT(zeitOhneJahr$(z), z.x(z.vonJahr) + 4, unten + 10, farbe$(t, "leise"), ZEICHEN_SANS + "Italic 12px", z.rechts - 8)
     END IF
 END SUB
+
+FUNCTION zeitOhneJahr$(z AS Zeitleiste) AS STRING
+    DIM namen AS ARRAY OF STRING
+    DIM id AS STRING
+    FOR EACH id IN z.ohneJahr
+        ARRAY_PUSH(namen, vollerName$(personVon(b, id)))
+    NEXT
+    RETURN IIF(ausgabe, "Ohne Jahreszahlen oder geschützt: ", "Ohne Jahreszahlen: ") + JOIN$(namen, ", ")
+END FUNCTION
 
 ' Der Hinweis unter der Maus; nur wenn er sich aendert, bekommt GTK einen neuen
 SUB zeitHinweisSetzen(x AS FLOAT, y AS FLOAT)

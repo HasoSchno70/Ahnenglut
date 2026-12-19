@@ -62,15 +62,21 @@ FUNCTION balken(wort AS STRING, anzahl AS FLOAT, hoechstens AS FLOAT, text AS ST
     DIM z AS GTKWIDGET = GTK_BOX(FALSE, 8)
     GTK_ADD_CLASS(z, "balkenzeile")
     DIM w AS GTKWIDGET
+    ' immer gleich breit, damit die Balken untereinander anfangen: ein langer
+    ' Ort endet mit "…" und steht ganz im Hinweis
+    DIM l AS GTKWIDGET = GTK_LABEL(wort)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
+    GTK_SET_PROPERTY(l, "max-width-chars", 1)
     IF auftrag = "" THEN
-        w = GTK_LABEL(wort)
-        GTK_SET_PROPERTY(w, "xalign", 0.0)
+        w = l
+        GTK_SET_PROPERTY(w, "tooltip-text", wort)
     ELSE
-        w = auftragKnopf(wort, "", auftrag, hinweis, "balkenwort")
+        w = auftragKnopf("", "", auftrag, IIF(LEN(wort) > 20, wort + LF, "") + hinweis, "balkenwort")
         GTK_SET_PROPERTY(w, "relief", "none")
-        GTK_SET_PROPERTY(w, "xalign", 0.0)
+        GTK_ADD(w, l)
     END IF
-    GTK_SET_PROPERTY(w, "width-request", 150)
+    GTK_SET_PROPERTY(w, "width-request", 180)
     GTK_ADD(z, w)
     DIM breite AS INTEGER = 0
     IF hoechstens > 0 THEN breite = INT(BALKEN_PX * anzahl / hoechstens + 0.5)
