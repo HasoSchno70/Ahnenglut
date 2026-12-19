@@ -1,7 +1,7 @@
 # Prueft einen fertigen Installer: still in einen eigenen Ordner installieren,
 # das Programm ohne fremdes GTK im Suchweg starten, alles wieder entfernen.
 #
-#     installer/probe.ps1 -Setup installer\output\Ahnenglut-Setup-1.4.exe
+#     installer/probe.ps1 -Setup installer\output\Ahnenglut-Setup-1.5.exe
 #
 # Die Selbstprobe ist die kurze (--probe-start, wie bei Rauchzeichen): sie
 # endet vor dem ersten Bericht, dessen Seiten OpenGL brauchen -- das hat der
