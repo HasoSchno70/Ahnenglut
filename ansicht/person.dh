@@ -346,8 +346,10 @@ GTK_ADD(tatenBox, auftragKnopf("", "user-trash-symbolic", "loeschen", "Diese Per
 ' ganz oben -- das Feld waere auf und nicht zu sehen.
 DIM zeigeFeld AS GTKWIDGET = NIL
 DIM zeigeEingabe AS GTKWIDGET = NIL
-SUB feldZeigen(feld AS GTKWIDGET, eingabe AS GTKWIDGET)
+DIM zeigeRollen AS BOOLEAN = TRUE        ' FALSE: das Feld ist die ganze Familie, nur hineinschreiben
+SUB feldZeigen(feld AS GTKWIDGET, eingabe AS GTKWIDGET, rollen AS BOOLEAN = TRUE)
     zeigeFeld = feld
+    zeigeRollen = rollen
     zeigeEingabe = eingabe
     GTK_TIMEOUT(40, feldZeigenJetzt)
 END SUB
@@ -356,7 +358,7 @@ FUNCTION feldZeigenJetzt() AS BOOLEAN
     IF beendet OR zeigeFeld = NIL THEN RETURN FALSE
     ' inzwischen wieder zu?
     IF GTK_GET_PROPERTY_BOOL(zeigeFeld, "visible") THEN
-        GTK_SCROLL_TO(zeigeFeld)
+        IF zeigeRollen THEN GTK_SCROLL_TO(zeigeFeld)
         GTK_SET_PROPERTY(zeigeEingabe, "has-focus", TRUE)
     END IF
     zeigeFeld = NIL
@@ -831,11 +833,11 @@ FUNCTION unterTitel(text AS STRING) AS GTKWIDGET
     RETURN l
 END FUNCTION
 
-' Eine Zeile fuer die Heirat einer Familie: Datum und Ort
-FUNCTION heiratFeld(f AS Familie, feld AS STRING) AS GTKWIDGET
-    DIM e AS GTKWIDGET = GTK_ENTRY(IIF(feld = "datum", datumAnzeige$(ereignisDatum$(f.ereignisse, "MARR")), ereignisOrt$(f.ereignisse, "MARR")))
-    GTK_SET_PROPERTY(e, "placeholder-text", IIF(feld = "datum", "⚭ Heirat: Datum", "Ort der Heirat"))
-    GTK_SET_PROPERTY(e, "name", feld + ":" + f.id)
+' Ein Feld fuer Heirat ("MARR") oder Scheidung ("DIV") einer Familie: Datum oder Ort
+FUNCTION heiratFeld(f AS Familie, art AS STRING, feld AS STRING) AS GTKWIDGET
+    DIM e AS GTKWIDGET = GTK_ENTRY(IIF(feld = "datum", datumAnzeige$(ereignisDatum$(f.ereignisse, art)), ereignisOrt$(f.ereignisse, art)))
+    GTK_SET_PROPERTY(e, "placeholder-text", IIF(feld = "datum", IIF(art = "DIV", "⚮ geschieden am", "⚭ Heirat: Datum"), "Ort der " + ereignisName$(art)))
+    GTK_SET_PROPERTY(e, "name", feld + ":" + f.id + ":" + art)
     GTK_SET_PROPERTY(e, "width-chars", 8)
     IF feld = "datum" THEN
         DIM d AS STRING = GTK_GET_TEXT$(e)
@@ -845,7 +847,21 @@ FUNCTION heiratFeld(f AS Familie, feld AS STRING) AS GTKWIDGET
     RETURN e
 END FUNCTION
 
+DIM scheidungDatum AS GTKWIDGET = NIL    ' das zuletzt gebaute Feld fuer das Datum einer Scheidung
+
+' Datum und Ort nebeneinander
+FUNCTION heiratZeile(f AS Familie, art AS STRING) AS GTKWIDGET
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 4)
+    DIM d AS GTKWIDGET = heiratFeld(f, art, "datum")
+    IF art = "DIV" THEN scheidungDatum = d
+    GTK_ADD(z, d, expand: TRUE)
+    GTK_ADD(z, heiratFeld(f, art, "ort"), expand: TRUE)
+    RETURN z
+END FUNCTION
+
 SUB familieAufbauen(p AS Person)
+    ' wartet noch ein Feld von hier auf den Fokus? Gleich gibt es das nicht mehr
+    IF zeigeFeld <> NIL AND zeigeFeld = familienHalter THEN zeigeFeld = NIL
     GTK_FREE(familienBox)
     familienBox = GTK_BOX(TRUE, 3)
     GTK_ADD(familienHalter, familienBox)
@@ -892,10 +908,15 @@ SUB familieAufbauen(p AS Person)
         ELSE
             GTK_ADD(familienBox, neuZeile(IIF(p.geschlecht = "F", "Ehemann eintragen", IIF(p.geschlecht = "M", "Ehefrau eintragen", "Partner eintragen")), "partner:" + f.id, "Die andere Person dieser Ehe", "verbinden:partner:" + f.id))
         END IF
-        DIM hz AS GTKWIDGET = GTK_BOX(FALSE, 4)
-        GTK_ADD(hz, heiratFeld(f, "datum"), expand: TRUE)
-        GTK_ADD(hz, heiratFeld(f, "ort"), expand: TRUE)
-        GTK_ADD(familienBox, hz)
+        GTK_ADD(familienBox, heiratZeile(f, "MARR"))
+        ' die Scheidung: Felder erst, wenn es eine gab
+        IF ereignisVon(f.ereignisse, "DIV") <> NIL THEN
+            DIM sz AS GTKWIDGET = heiratZeile(f, "DIV")
+            GTK_ADD(sz, auftragKnopf("", "list-remove-symbolic", "scheidungweg:" + f.id, "Doch nicht geschieden – die Angaben zur Scheidung löschen", "loesen"))
+            GTK_ADD(familienBox, sz)
+        ELSEIF q <> NIL THEN
+            GTK_ADD(familienBox, neuKnopf("Scheidung eintragen", "scheidung:" + f.id, "Die Ehe wurde geschieden – Datum und Ort, soweit bekannt"))
+        END IF
         DIM k AS Person
         FOR EACH k IN kinderVon(b, f)
             GTK_ADD(familienBox, verwandterZeile(k, nachGeschlecht$(k, "Sohn", "Tochter", "Kind"), "kindloesen:" + f.id + ":" + k.id))
@@ -1039,17 +1060,20 @@ GTK_CONNECT(tNotiz, "changed", notizGeaendert)
 FUNCTION heiratGeaendert(w AS GTKWIDGET) AS BOOLEAN
     IF setzend THEN RETURN FALSE
     DIM teile AS ARRAY OF STRING = SPLIT$(GTK_GET_PROPERTY$(w, "name"), ":")
-    IF LEN(teile) < 2 THEN RETURN FALSE
+    IF LEN(teile) < 3 THEN RETURN FALSE
     DIM f AS Familie = familieVon(b, teile[1])
     IF f = NIL THEN RETURN FALSE
+    DIM art AS STRING = teile[2]
     DIM t AS STRING = GTK_GET_TEXT$(w)
     IF teile[0] = "datum" THEN
-        ereignisSetzen(f.ereignisse, "MARR", "datum", datumAusEingabe$(t))
+        ereignisSetzen(f.ereignisse, art, "datum", datumAusEingabe$(t))
         IF TRIM$(t) <> "" AND NOT datumVerstanden(t) THEN GTK_ADD_CLASS(w, "unklar") ELSE GTK_REMOVE_CLASS(w, "unklar")
     ELSE
-        ereignisSetzen(f.ereignisse, "MARR", "ort", t)
+        ereignisSetzen(f.ereignisse, art, "ort", t)
     END IF
-    aenderungAls("heirat:" + f.id)
+    ' geschieden bleiben sie, auch wenn die Felder leer sind (dafuer ist "–" da)
+    IF art = "DIV" AND ereignisVon(f.ereignisse, "DIV") = NIL THEN ereignisSetzen(f.ereignisse, "DIV", "wert", "Y")
+    aenderungAls(IIF(art = "DIV", "scheidung:", "heirat:") + f.id)
     RETURN FALSE
 END FUNCTION
 
@@ -1191,6 +1215,25 @@ SUB karteTun(auftrag AS STRING)
                 DIM e AS Person = partnerAnlegen(b, p)
                 neuAngelegt(e)
                 melden("Ehe von " + vollerName$(p) + " angelegt – trag den Namen ein")
+            END IF
+        CASE "scheidung"
+            ' "Y" heisst in GEDCOM: es geschah, wann weiss man nicht
+            IF p <> NIL AND f <> NIL THEN
+                ereignisSetzen(f.ereignisse, "DIV", "wert", "Y")
+                aenderung()
+                familieAufbauen(p)
+                baumNeu("")
+                feldZeigen(familienHalter, scheidungDatum, FALSE)
+                melden("Geschieden – Datum und Ort eintragen, soweit bekannt")
+            END IF
+        CASE "scheidungweg"
+            IF p <> NIL AND f <> NIL THEN
+                DIM sch AS Ereignis = ereignisVon(f.ereignisse, "DIV")
+                IF sch <> NIL THEN ARRAY_REMOVE_AT(f.ereignisse, ARRAY_INDEXOF(f.ereignisse, sch))
+                aenderung()
+                personZeigen()
+                baumNeu("")
+                melden("Scheidung gelöscht")
             END IF
         CASE "elternloesen", "partnerloesen", "kindloesen"
             IF f <> NIL AND LEN(t) > 2 THEN verbindungLoesen(was, f, personVon(b, t[2]))

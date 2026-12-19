@@ -307,6 +307,11 @@ probe: noch einmal: Erna | Erna in 1, Hugo in 1
 probe: gespeichert: erna.ged | Erna in 0, Hugo in 1, Menü TRUE
 probe: zuletzt: Hugo [], Menü FALSE
 probe: gemerktes Fenster: gewachsen um 0 x 0
+probe: geschieden: DIV [Y] [] [] | Geschieden – Datum und Ort eintragen, soweit bekannt
+probe: mit Datum: DIV [] [3 MAY 2001] [] | Felix und Lena heirateten am 22. August 2015 in Erfurt. Am 3. Mai 2001 wurde die Ehe geschieden. Sie haben zwei Kinder: Emil (* 2017) und Mia (* 2020).
+probe: Datum wieder leer: DIV [Y] [] []
+probe: doch nicht: keine | Heirat bleibt 22 AUG 2015
+probe: zurückgeholt: DIV [Y] [] []
 probe: karte: immer gleich breit
 probe: ende
 

@@ -1194,6 +1194,26 @@ FUNCTION probeWeiter() AS BOOLEAN
             GTK_WINDOW_SET_SIZE(fenster, einstZahl("fenster.breite", 0), einstZahl("fenster.hoehe", 0))
         CASE 94
             pz("gemerktes Fenster: gewachsen um " + STR$(GTK_GET_WIDTH(fenster) - probeBreite) + " x " + STR$(GTK_GET_HEIGHT(fenster) - probeZahl))
+        CASE 95
+            ' eine Scheidung: eintragen, Datum und Ort, wieder leeren, doch nicht
+            ladenAus(probeMerk)
+            DIM lena AS Person = probeWer("Lena Brenner")
+            DIM ohneNr AS MAP OF STRING
+            personWaehlen(lena.id, "karte")
+            DIM ehe AS Familie = eigeneFamilien(b, lena)[0]
+            karteTun("scheidung:" + ehe.id)
+            pz("geschieden: " + probeScheidung$(ehe) + " | " + GTK_GET_TEXT$(statusLinks))
+            GTK_SET_TEXT(scheidungDatum, "3.5.2001")
+            pz("mit Datum: " + probeScheidung$(ehe) + " | " + familieErzaehlt$(b, ehe, ohneNr))
+            GTK_SET_TEXT(scheidungDatum, "")
+            pz("Datum wieder leer: " + probeScheidung$(ehe))
+            festhaltenJetzt()
+            karteTun("scheidungweg:" + ehe.id)
+            festhaltenJetzt()
+            pz("doch nicht: " + probeScheidung$(ehe) + " | Heirat bleibt " + ereignisDatum$(ehe.ereignisse, "MARR"))
+            rueckgaengig()
+            pz("zurückgeholt: " + probeScheidung$(familieVon(b, ehe.id)))
+            GTK_SNAPSHOT(familienBox, datenOrdner + "/scheidung.png")
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")
@@ -1202,6 +1222,22 @@ FUNCTION probeWeiter() AS BOOLEAN
     END SELECT
     GTK_TIMEOUT(250, probeWeiter)
     RETURN FALSE
+END FUNCTION
+
+''' Die Person mit diesem Namen (samt Geburtsnamen oder ohne)
+FUNCTION probeWer(name AS STRING) AS Person
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        IF vollerName$(p) = name THEN RETURN p
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+''' Die Scheidung, wie sie in der Datei steht
+FUNCTION probeScheidung$(f AS Familie) AS STRING
+    DIM e AS Ereignis = ereignisVon(f.ereignisse, "DIV")
+    IF e = NIL THEN RETURN "keine"
+    RETURN "DIV [" + e.wert + "] [" + e.datum + "] [" + e.ort + "]"
 END FUNCTION
 
 ''' Namen einer Liste, mit Komma
