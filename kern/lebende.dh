@@ -168,7 +168,8 @@ FUNCTION lebensstand(b AS Stammbaum, p AS Person, heuteJahr AS INTEGER) AS Leben
         ELSE
             s.lebend = heuteJahr - s.jahr < LEBENS_GRENZE
             IF woher[0] = "" THEN
-                s.grund = "geboren " + STR$(s.jahr)
+                DIM genau AS STRING = geburtsJahr$(p)
+                s.grund = "geboren " + IIF(genau = "", STR$(s.jahr), REPLACE$(genau, "~", "um "))
             ELSE
                 s.grund = "geschätzt um " + STR$(s.jahr) + " (über " + woher[0] + ")"
             END IF

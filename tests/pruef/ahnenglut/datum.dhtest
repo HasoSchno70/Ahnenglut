@@ -75,7 +75,7 @@ Sommer 1790: nicht verstanden – bleibt als Text stehen
 === kurze jahre, alter, reihenfolge
 IMPORT "ag.dh"
 DIM g AS STRING
-FOR EACH g IN ["12 MAR 1850", "ABT 1900", "BEF 1945", "AFT 1880", "BET 1850 AND 1855", "(Sommer 1850)", ""]
+FOR EACH g IN ["12 MAR 1850", "ABT 1900", "BEF 1945", "AFT 1880", "BET 1850 AND 1855", "BET 1899 AND 1901", "BET MAR 1850 AND MAY 1850", "FROM 1916 TO 1918", "FROM 1916", "(Sommer 1850)", ""]
     PRINT "["; g; "] ["; kurzJahr$(g); "] | "; datumJahr(g); " | "; datumGenau(g)
 NEXT
 PRINT "["; alter$("12 MAR 1850", "11 MAR 1919"); "] ["; alter$("12 MAR 1850", "12 MAR 1919"); "] ["; alter$("ABT 1850", "1920"); "] ["; alter$("", "1920"); "] ["; alter$("1920", "1850"); "]"
@@ -88,8 +88,33 @@ IMPORT "{sammlung}/_kern.dh"
 [ABT 1900] [~1900] | 1900 | FALSE
 [BEF 1945] [vor 1945] | 1945 | FALSE
 [AFT 1880] [nach 1880] | 1880 | FALSE
-[BET 1850 AND 1855] [~1850] | 1850 | FALSE
+[BET 1850 AND 1855] [1850/55] | 1850 | FALSE
+[BET 1899 AND 1901] [1899/1901] | 1899 | FALSE
+[BET MAR 1850 AND MAY 1850] [1850] | 1850 | FALSE
+[FROM 1916 TO 1918] [1916–1918] | 1916 | FALSE
+[FROM 1916] [nach 1916] | 1916 | FALSE
 [(Sommer 1850)] [] | 0 | FALSE
 [] [] | 0 | FALSE
 [68 Jahre] [69 Jahre] [ca. 70 Jahre] [] []
 TRUE TRUE TRUE 0
+
+=== der kreis und der buchstabe in der liste
+IMPORT "ag.dh"
+DIM b AS Stammbaum = NEW Stammbaum()
+DIM n AS STRING
+FOR EACH n IN ["Lena|Brenner", "änne|öhler", "Rolf|", "|Kühn", "|", "Jan|van der Meer"]
+    DIM p AS Person = NEW Person("I1")
+    p.vornamen = SPLIT$(n, "|")[0]
+    p.nachname = SPLIT$(n, "|")[1]
+    PRINT n; ": "; initialen$(p); " unter "; listenBuchstabe$(p)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Lena|Brenner: LB unter B
+änne|öhler: ÄÖ unter O
+Rolf|: R unter –
+|Kühn: K unter K
+|: ? unter –
+Jan|van der Meer: JV unter V

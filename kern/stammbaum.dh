@@ -482,12 +482,34 @@ FUNCTION listenName$(p AS Person) AS STRING
     RETURN p.nachname + ", " + p.vornamen
 END FUNCTION
 
+' Das Jahr der Geburt (sonst der Taufe) und des Todes (sonst des Begraebnisses), kurz
+FUNCTION geburtsJahr$(p AS Person) AS STRING
+    DIM g AS STRING = kurzJahr$(ereignisDatum$(p.ereignisse, "BIRT"))
+    RETURN IIF(g = "", kurzJahr$(ereignisDatum$(p.ereignisse, "CHR")), g)
+END FUNCTION
+
+FUNCTION todesJahr$(p AS Person) AS STRING
+    DIM t AS STRING = kurzJahr$(ereignisDatum$(p.ereignisse, "DEAT"))
+    RETURN IIF(t = "", kurzJahr$(ereignisDatum$(p.ereignisse, "BURI")), t)
+END FUNCTION
+
+' Die Anfangsbuchstaben: "LB" fuer Lena Brenner, "?" ohne Namen
+FUNCTION initialen$(p AS Person) AS STRING
+    DIM s AS STRING = UPPER$(LEFT$(TRIM$(p.vornamen), 1) + LEFT$(TRIM$(p.nachname), 1))
+    RETURN IIF(s = "", "?", s)
+END FUNCTION
+
+' Unter welchem Buchstaben jemand in der Liste steht ("Ö" unter O); ohne
+' Nachnamen "–"
+FUNCTION listenBuchstabe$(p AS Person) AS STRING
+    DIM s AS STRING = UPPER$(LEFT$(sortierText$(p.nachname), 1))
+    RETURN IIF(s = "", "–", s)
+END FUNCTION
+
 ' "1850–1920", "* 1850", "† 1920", "" -- nur Jahre, fuer Listen und enge Kaesten
 FUNCTION lebensjahre$(p AS Person) AS STRING
-    DIM g AS STRING = kurzJahr$(ereignisDatum$(p.ereignisse, "BIRT"))
-    IF g = "" THEN g = kurzJahr$(ereignisDatum$(p.ereignisse, "CHR"))
-    DIM t AS STRING = kurzJahr$(ereignisDatum$(p.ereignisse, "DEAT"))
-    IF t = "" THEN t = kurzJahr$(ereignisDatum$(p.ereignisse, "BURI"))
+    DIM g AS STRING = geburtsJahr$(p)
+    DIM t AS STRING = todesJahr$(p)
     IF g <> "" AND t <> "" THEN RETURN g + " – " + t
     IF g <> "" THEN RETURN "* " + g
     IF t <> "" THEN RETURN "† " + t

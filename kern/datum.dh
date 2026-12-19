@@ -375,11 +375,21 @@ FUNCTION datumJahr(ged AS STRING) AS INTEGER
 END FUNCTION
 
 ' Nur das Jahr, mit dem, was daran unsicher ist: "1898", "~1900", "vor 1945",
-' "nach 1880"; "" = keins
+' "nach 1880", "1868/70" (zwischen 1868 und 1870), "1916–1918" (von bis); "" = keins
 FUNCTION kurzJahr$(ged AS STRING) AS STRING
     DIM j AS INTEGER = datumJahr(ged)
     IF j = 0 THEN RETURN ""
-    DIM w AS STRING = SPLIT$(einfach$(REPLACE$(ged, JULIANISCH, "")) + " ", " ")[0]
+    DIM s AS STRING = einfach$(REPLACE$(ged, JULIANISCH, ""))
+    DIM w AS STRING = SPLIT$(s + " ", " ")[0]
+    ' eine Spanne hat ein zweites Jahr
+    IF w = "BET" OR w = "FROM" THEN
+        DIM fuge AS STRING = IIF(w = "BET", " AND ", " TO ")
+        DIM pos AS INTEGER = INSTR(s, fuge)
+        DIM bis AS INTEGER = IIF(pos < 0, 0, datumJahr(MID$(s, pos + LEN(fuge))))
+        IF bis = j THEN RETURN STR$(j)
+        IF bis > 0 AND w = "FROM" THEN RETURN STR$(j) + "–" + STR$(bis)
+        IF bis > 0 THEN RETURN STR$(j) + "/" + IIF(bis \ 100 = j \ 100, RIGHT$(STR$(bis), 2), STR$(bis))
+    END IF
     SELECT CASE w
         CASE "ABT", "CAL", "EST", "BET"
             RETURN "~" + STR$(j)
