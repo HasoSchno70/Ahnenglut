@@ -157,8 +157,8 @@ IMPORT "{sammlung}/_kern.dh"
 --- erwartet
 A4 stehend | A4 liegend | A4 liegend
 A3 stehend, auf 4 A4-Blättern (2 × 2) | A3 liegend, auf 4 A4-Blättern (2 × 2, quer) | A3 liegend
-A2 stehend, auf 8 A4-Blättern (2 × 4, quer) | A2 liegend, auf 8 A4-Blättern (4 × 2) | A2 liegend
-A1 stehend, auf 15 A4-Blättern (3 × 5, quer) | A1 liegend, auf 15 A4-Blättern (5 × 3) | A1 liegend
-A0 stehend, auf 25 A4-Blättern (5 × 5) | A0 liegend, auf 25 A4-Blättern (5 × 5, quer) | A0 liegend
-594.0 x 841.0 mm, Stück 277.0 x 190.0, 15 Blätter
+A2 stehend, auf 6 A4-Blättern (2 × 3, quer), verkleinert auf 96 % | A2 liegend, auf 6 A4-Blättern (3 × 2), verkleinert auf 96 % | A2 liegend
+A1 stehend, auf 9 A4-Blättern (3 × 3), verkleinert auf 96 % | A1 liegend, auf 9 A4-Blättern (3 × 3, quer), verkleinert auf 96 % | A1 liegend
+A0 stehend, auf 18 A4-Blättern (3 × 6, quer), verkleinert auf 96 % | A0 liegend, auf 18 A4-Blättern (6 × 3), verkleinert auf 96 % | A0 liegend
+570.0 x 807.020202020202 mm, Stück 190.0 x 277.0, 9 Blätter
 A4 stehend | 1 2 1

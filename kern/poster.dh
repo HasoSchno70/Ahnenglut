@@ -9,6 +9,7 @@
 
 DIM POSTER_FORMATE AS ARRAY OF STRING = ["a4", "a3", "a2", "a1", "a0"]
 CONST BLATT_RAND = 10.0             ' mm um das Stueck auf einem A4-Blatt
+CONST POSTER_MINDESTENS = 0.95      ' so weit darf es schrumpfen, wenn das Blaetter spart
 CONST MM_PT = 2.834645669           ' Punkte je mm (72 / 25,4)
 
 ' Breite und Hoehe eines Formats, stehend, in mm
@@ -33,6 +34,7 @@ CLASS Posterplan
     DIM h AS FLOAT
     DIM geteilt AS BOOLEAN          ' auf A4-Blaetter verteilt
     DIM blattQuer AS BOOLEAN        ' die A4-Blaetter liegen
+    DIM mass AS FLOAT               ' verkleinert auf (siehe POSTER_MINDESTENS)
     DIM spalten AS INTEGER
     DIM reihen AS INTEGER
     DIM stueckB AS FLOAT            ' so viel vom Poster traegt ein Blatt (mm)
@@ -53,6 +55,7 @@ END FUNCTION
 FUNCTION posterPlanen(format AS STRING, quer AS BOOLEAN, teilen AS BOOLEAN) AS Posterplan
     DIM pl AS Posterplan = NEW Posterplan()
     pl.format = LOWER$(format)
+    pl.mass = 1.0
     IF ARRAY_INDEXOF(POSTER_FORMATE, pl.format) < 0 THEN pl.format = "a4"
     DIM m AS ARRAY OF FLOAT = formatMass(pl.format)
     pl.quer = quer
@@ -66,16 +69,23 @@ FUNCTION posterPlanen(format AS STRING, quer AS BOOLEAN, teilen AS BOOLEAN) AS P
         pl.stueckH = pl.h
         RETURN pl
     END IF
-    ' A4-Blaetter stehend oder liegend: was weniger Blaetter braucht
+    ' A4-Blaetter stehend oder liegend: was weniger Blaetter braucht. A2 ist 594 mm
+    ' breit, drei Blaetter tragen 570: lieber ein wenig kleiner als eine vierte
+    ' Spalte, auf der nur Rand steht (A1: 9 Blaetter statt 15)
     DIM sb AS FLOAT = 210 - 2 * BLATT_RAND
     DIM sh AS FLOAT = 297 - 2 * BLATT_RAND
-    DIM stehend AS INTEGER = stueckZahl(pl.b, sb) * stueckZahl(pl.h, sh)
-    DIM liegend AS INTEGER = stueckZahl(pl.b, sh) * stueckZahl(pl.h, sb)
+    DIM kb AS FLOAT = pl.b * POSTER_MINDESTENS
+    DIM kh AS FLOAT = pl.h * POSTER_MINDESTENS
+    DIM stehend AS INTEGER = stueckZahl(kb, sb) * stueckZahl(kh, sh)
+    DIM liegend AS INTEGER = stueckZahl(kb, sh) * stueckZahl(kh, sb)
     pl.blattQuer = liegend < stehend
     pl.stueckB = IIF(pl.blattQuer, sh, sb)
     pl.stueckH = IIF(pl.blattQuer, sb, sh)
-    pl.spalten = stueckZahl(pl.b, pl.stueckB)
-    pl.reihen = stueckZahl(pl.h, pl.stueckH)
+    pl.spalten = stueckZahl(kb, pl.stueckB)
+    pl.reihen = stueckZahl(kh, pl.stueckH)
+    pl.mass = MIN(1.0, MIN(pl.spalten * pl.stueckB / pl.b, pl.reihen * pl.stueckH / pl.h))
+    pl.b = pl.b * pl.mass
+    pl.h = pl.h * pl.mass
     RETURN pl
 END FUNCTION
 
@@ -83,5 +93,6 @@ END FUNCTION
 FUNCTION posterWort$(pl AS Posterplan) AS STRING
     DIM w AS STRING = UPPER$(pl.format) + IIF(pl.quer, " liegend", " stehend")
     IF pl.geteilt THEN w = w + ", auf " + STR$(pl.blaetter()) + " A4-Blättern (" + STR$(pl.spalten) + " × " + STR$(pl.reihen) + IIF(pl.blattQuer, ", quer", "") + ")"
+    IF pl.mass < 0.995 THEN w = w + ", verkleinert auf " + STR$(INT(pl.mass * 100 + 0.5)) + " %"
     RETURN w
 END FUNCTION

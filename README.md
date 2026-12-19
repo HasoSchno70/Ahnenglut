@@ -297,8 +297,9 @@ der Standard es will, unter jedem `PLAC` (`3 MAP` / `4 LATI N50.9489` /
   allen Berichten.
 - **Poster** (unter *Drucken*): Baum, Fächer oder Zeitleiste, wie sie auf
   dem Tisch stehen, auf A4 bis A0 – stehend oder liegend, je nachdem, wie
-  sie größer werden; Titel und Ränder wachsen mit. Für den Drucker zu Hause verteilt auf
-  A4-Blätter mit Schnittmarken und dem Hinweis, wohin jedes gehört; ein
+  sie größer werden; Titel und Ränder wachsen mit. Für den Drucker zu Hause
+  verteilt auf A4-Blätter mit Schnittmarken und dem Hinweis, wohin jedes
+  gehört – um bis zu 5 % verkleinert, wenn das Blätter spart (A2 auf 6); ein
   ganzes Blatt sichert *Als PDF …* verlustfrei für die Druckerei.
 - **Familienchronik** (im Menü oder unter *Drucken*): der Stammbaum erzählt
   in ganzen Sätzen – „Friedrich Wilhelm Brenner wurde am 12. März 1898 in
