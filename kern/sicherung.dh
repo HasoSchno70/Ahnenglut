@@ -5,16 +5,47 @@
 ' der Sicherungen ("familie-brenner 2026-12-15 14-03-22.ged"). Je Datei
 ' bleiben die letzten SICHERUNGEN_JE_DATEI.
 '
+' Schreibt inzwischen jemand anders in dieselbe Datei (Ahnenglut zweimal offen,
+' ein anderes Programm), merkt es standFremd: dann wird erst gefragt und keine
+' der beiden Fassungen geht verloren.
+'
 ' Ohne Oberflaeche; braucht text.
 
 CONST SICHERUNGEN_JE_DATEI = 20
 
 DIM gesichertVorher AS ARRAY OF STRING   ' Dateien, die diesmal schon eine Sicherung haben
+DIM standVon AS MAP OF STRING            ' Datei -> Pruefsumme, wie sie zuletzt gelesen oder geschrieben wurde
 
 ' Ein neuer Stammbaum ist offen: seine Datei bekommt wieder eine Sicherung
 SUB sicherungVergessen()
     gesichertVorher = []
+    standVon = {}
 END SUB
+
+' So, wie die Datei jetzt ist, kennen wir sie
+SUB standMerken(datei AS STRING)
+    IF FILE_EXISTS(datei) THEN standVon[datei] = SHA256_FILE$(datei)
+END SUB
+
+' Hat sie seither jemand anders geaendert? (der Inhalt zaehlt, nicht die Zeit:
+' Abgleich mit einer Wolke setzt die gern neu)
+FUNCTION standFremd(datei AS STRING) AS BOOLEAN
+    IF NOT MAPHAS(standVon, datei) OR NOT FILE_EXISTS(datei) THEN RETURN FALSE
+    RETURN SHA256_FILE$(datei) <> standVon[datei]
+END FUNCTION
+
+' Ein freier Name im Ordner der Sicherungen fuer eine Fassung dieser Datei
+FUNCTION sicherungPlatz$(datei AS STRING, ordner AS STRING) AS STRING
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    DIM name AS STRING = sicherungName$(datei)
+    DIM ziel AS STRING = ordner + "/" + name
+    DIM i AS INTEGER = 1
+    WHILE FILE_EXISTS(ziel)
+        i = i + 1
+        ziel = ordner + "/" + LEFT$(name, LEN(name) - 4) + "_" + STR$(i) + ".ged"
+    WEND
+    RETURN ziel
+END FUNCTION
 
 FUNCTION sicherungName$(datei AS STRING) AS STRING
     DIM name AS STRING = BASENAME(datei)

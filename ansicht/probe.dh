@@ -1363,6 +1363,43 @@ FUNCTION probeWeiter() AS BOOLEAN
             festhaltenJetzt()
             pz("angefangene Taufe im Stand: " + STR$(INSTR(gedcomText$(b, "", ""), "1 CHR") >= 0))
         CASE 110
+            ' dieselbe Datei in zwei Fenstern: das andere hat sie inzwischen geschrieben
+            nachDateiSichern(datenOrdner + "/zwei.ged")
+            DIM vomAndern AS STRING = REPLACE$(gedcomText$(b, "", ""), "Karl", "Konrad")
+            DIM sich AS STRING = datenOrdner + "/sicherungen"
+            GTK_SET_TEXT(eVornamen, "Kaspar")
+            WRITEALL(pfad, vomAndern)
+            jetztSichern()
+            pz("zwei Fenster, meins gilt: Datei " + probeErster$(pfad) + ", aufgehoben " + probeErster$(sich + "/" + probeLetzte$(sich)))
+            GTK_SET_TEXT(eVornamen, "Kuno")
+            jetztSichern()
+            pz("danach ohne Frage: Datei " + probeErster$(pfad) + ", Sicherungen " + STR$(LEN(DIR_LIST(sich, "zwei*"))))
+            probeAntwort = "no"
+            GTK_SET_TEXT(eVornamen, "Kilian")
+            WRITEALL(pfad, vomAndern)
+            jetztSichern()
+            pz("das andere gilt: Datei " + probeErster$(pfad) + ", hier " + b.personen[0].vornamen + ", geändert " + STR$(geaendert) + ", aufgehoben " + STR$(INSTR(probeAlleNamen$(sich), "Kilian") >= 0))
+            probeAntwort = "yes"
+            ' dieselbe Datei noch einmal geoeffnet: was eben getippt ist, bleibt
+            GTK_SET_TEXT(eVornamen, "Kurt")
+            ladenAus(pfad)
+            pz("noch einmal geöffnet: " + b.personen[0].vornamen)
+            ' der Ordner ist weg: der Stand geht zu den Sicherungen
+            GTK_SET_TEXT(eVornamen, "Kasimir")
+            pfad = datenOrdner + "/stick/zwei.ged"
+            jetztSichern()
+            pz("nicht zu schreiben: gerettet " + probeErster$(rettung) + ", noch ungesichert " + STR$(geaendert))
+            geaendert = FALSE
+            pfad = datenOrdner + "/zwei.ged"
+            ' und der Entwurf, den ein zweites Fenster weitergeschrieben hat, bleibt
+            beiSignal("neu", "")
+            personNeu()
+            GTK_SET_TEXT(eVornamen, "Emma")
+            jetztSichern()
+            WRITEALL(entwurfDatei, REPLACE$(gedcomText$(b, "", ""), "Emma", "Edgar"))
+            nachDateiSichern(datenOrdner + "/emma.ged")
+            pz("Entwurf des anderen Fensters: " + STR$(probeEntwuerfe("Edgar")))
+        CASE 111
             ' Knoepfe, deren Person es nicht mehr gibt (die Listen ziehen etwas spaeter nach)
             stammbaumErsetzen(gedcomLesen(PROBE_PAAR))
             personWaehlen("I1", "liste")
@@ -1386,7 +1423,33 @@ FUNCTION probeWeiter() AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
-''' n Menschen, die vor ihrer Geburt starben, alle in Gotha und aus demselben Buch;
+''' Die Vornamen der ersten Person einer Datei
+FUNCTION probeErster$(datei AS STRING) AS STRING
+    IF NOT FILE_EXISTS(datei) THEN RETURN "(fehlt)"
+    DIM x AS Stammbaum = gedcomLaden(datei)
+    RETURN IIF(LEN(x.personen) = 0, "(leer)", x.personen[0].vornamen)
+END FUNCTION
+
+' Die Sicherung von zwei.ged, in der Konrad steht
+FUNCTION probeLetzte$(ordner AS STRING) AS STRING
+    DIM neu AS STRING = ""
+    DIM f AS STRING
+    FOR EACH f IN DIR_LIST(ordner, "zwei*")
+        IF INSTR(READALL$(ordner + "/" + BASENAME(f)), "Konrad") >= 0 THEN neu = BASENAME(f)
+    NEXT
+    RETURN neu
+END FUNCTION
+
+FUNCTION probeAlleNamen$(ordner AS STRING) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM f AS STRING
+    FOR EACH f IN DIR_LIST(ordner, "zwei*")
+        ARRAY_PUSH(aus, probeErster$(ordner + "/" + BASENAME(f)))
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+
+' n Menschen, die vor ihrer Geburt starben, alle in Gotha und aus demselben Buch;
 ' die letzten zwanzig koennten ein und derselbe sein
 FUNCTION probeViele(n AS INTEGER) AS Stammbaum
     DIM z AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8"]

@@ -233,6 +233,10 @@ der Standard es will, unter jedem `PLAC` (`3 MAP` / `4 LATI N50.9489` /
 - Gesichert wird **von selbst**, kurz nachdem man aufgehört hat zu tippen.
   Vor dem ersten Schreiben in eine Datei bleibt ihre alte Fassung als
   Sicherung im Datenordner (die letzten 20 je Datei).
+- Hat inzwischen **jemand anders** in dieselbe Datei geschrieben (Ahnenglut
+  zweimal offen, ein anderes Programm), wird gefragt, welche Fassung gilt; die
+  andere kommt zu den Sicherungen. Dorthin geht der Stand auch, wenn sich die
+  Datei nicht schreiben lässt (Stick abgezogen).
 - **Rückgängig** (`Strg+Z`, der Pfeil oben links) und **Wiederholen**
   (`Strg+Y`) gehen über alles, was den Stammbaum ändert – auch über eine
   gelöschte Person samt ihren Familien, zusammengeführte Dubletten oder

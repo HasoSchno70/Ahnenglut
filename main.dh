@@ -341,9 +341,16 @@ FUNCTION sichernWennRuhig() AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
+DIM sichernFragt AS BOOLEAN = FALSE  ' gerade steht eine Frage oder Meldung dazu offen
+DIM rettung AS STRING = ""           ' wohin der Stand ging, als die Datei nicht zu schreiben war
+DIM probeAntwort AS STRING = "yes"   ' was die Probe auf Fragen antwortet
+
 SUB jetztSichern()
-    IF NOT geaendert THEN RETURN
+    IF NOT geaendert OR sichernFragt THEN RETURN
     TRY
+        IF standFremd(IIF(pfad = "", entwurfDatei, pfad)) THEN
+            IF NOT fremdKlaeren() THEN RETURN
+        END IF
         IF pfad = "" THEN
             IF LEN(b.personen) = 0 THEN
                 IF entwurfMein AND FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
@@ -352,21 +359,63 @@ SUB jetztSichern()
                 IF NOT entwurfMein THEN entwurfAufheben(entwurfDatei)
                 gedcomSichern(b, entwurfDatei, "")
                 entwurfIstOffen()
+                standMerken(entwurfDatei)
             END IF
         ELSE
             ' die Fassung, wie sie vor dem Oeffnen war, bleibt als Sicherung
             sicherungVorErstemSchreiben(pfad, datenOrdner + "/sicherungen")
             gedcomSichern(b, pfad, "")
+            standMerken(pfad)
         END IF
         geaendert = FALSE
+        rettung = ""
         gesichertUm = LEFT$(TIME$(), 5)
         melden(IIF(pfad = "", "Entwurf gesichert ", "Gesichert ") + gesichertUm)
     CATCH e
+        standRetten()
+        DIM wo AS STRING = IIF(rettung = "", "", LF + LF + "Was du eingetragen hast, liegt solange hier:" + LF + rettung)
+        sichernFragt = TRUE
+        IF NOT probe THEN GTK_MESSAGE$(fenster, "Ahnenglut konnte nicht sichern:" + LF + e + wo, "error")
+        sichernFragt = FALSE
         melden("Nicht gesichert: " + e)
-        GTK_MESSAGE$(fenster, "Ahnenglut konnte nicht sichern:" + LF + e, "error")
     END TRY
     titelAktualisieren()
 END SUB
+
+' Die Datei laesst sich nicht schreiben (Stick abgezogen, schreibgeschuetzt):
+' der Stand geht zu den Sicherungen, damit er nicht nur im Speicher steht
+SUB standRetten()
+    TRY
+        IF rettung = "" THEN rettung = sicherungPlatz$(IIF(pfad = "", entwurfDatei, pfad), datenOrdner + "/sicherungen")
+        gedcomSichern(b, rettung, "")
+    CATCH e
+        rettung = ""
+    END TRY
+END SUB
+
+' Jemand anders hat die Datei geaendert, seit wir sie kennen: wessen Fassung
+' gilt? Die andere kommt zu den Sicherungen. TRUE = unsere, sie wird geschrieben
+FUNCTION fremdKlaeren() AS BOOLEAN
+    DIM datei AS STRING = IIF(pfad = "", entwurfDatei, pfad)
+    DIM weg AS STRING = sicherungPlatz$(datei, datenOrdner + "/sicherungen")
+    DIM frage AS STRING = IIF(pfad = "", "Der Entwurf", "„" + BASENAME(pfad) + "“") + " wurde inzwischen woanders geändert – vielleicht ist Ahnenglut zweimal offen." + LF + LF
+    frage = frage + "Mit dem weitermachen, was in diesem Fenster steht? Bei „Nein“ wird die andere Fassung geladen. Die jeweils andere bleibt aufgehoben:" + LF + weg
+    sichernFragt = TRUE
+    DIM antwort AS STRING = IIF(probe, probeAntwort, "")
+    IF NOT probe THEN antwort = GTK_MESSAGE$(fenster, frage, "question")
+    sichernFragt = FALSE
+    IF antwort = "yes" THEN
+        FILE_COPY(datei, weg)
+        RETURN TRUE
+    END IF
+    DIM neu AS Stammbaum = gedcomLaden(datei)
+    gedcomSichern(b, weg, "")
+    DIM entwurf AS BOOLEAN = pfad = ""
+    stammbaumZeigen(neu, pfad)
+    IF entwurf THEN entwurfIstOffen()
+    melden("Die andere Fassung ist geladen, deine liegt bei den Sicherungen")
+    RETURN FALSE
+END FUNCTION
 
 ' --- Laden -------------------------------------------------------------------
 
@@ -377,6 +426,8 @@ SUB stammbaumZeigen(neu AS Stammbaum, datei AS STRING)
     entwurfMein = FALSE
     geaendert = FALSE
     sicherungVergessen()
+    rettung = ""
+    IF pfad <> "" THEN standMerken(pfad)
     dazuNeu = []
     schritteAnfangen(schritte, gedcomText$(b, "", ""))
     schritteZeigen()
@@ -420,6 +471,7 @@ END SUB
 SUB entwurfIstOffen()
     IF entwurfMein THEN RETURN
     entwurfMein = TRUE
+    standMerken(entwurfDatei)
     IF einstText$("datei.zuletzt", "") <> "" THEN
         einstSetzen("datei.zuletzt", "")
         einstSpeichern()
@@ -457,8 +509,9 @@ END SUB
 
 FUNCTION ladenAus(datei AS STRING) AS BOOLEAN
     TRY
-        DIM neu AS Stammbaum = gedcomLaden(datei)
+        ' (erst sichern, dann lesen: es kann dieselbe Datei sein)
         jetztSichern()
+        DIM neu AS Stammbaum = gedcomLaden(datei)
         stammbaumZeigen(neu, datei)
         DIM was AS STRING = STR$(LEN(neu.personen)) + " Personen geladen"
         IF LEN(gedcomHinweise) > 0 THEN was = was + " · " + gedcomHinweise[0] + IIF(LEN(gedcomHinweise) > 1, " (und " + STR$(LEN(gedcomHinweise) - 1) + " weitere Hinweise)", "")
@@ -511,6 +564,7 @@ END FUNCTION
 
 SUB nachDateiSichern(ziel AS STRING)
     DIM warEntwurf AS BOOLEAN = pfad = ""
+    DIM entwurfFremd AS BOOLEAN = standFremd(entwurfDatei)
     ' Bilder neben der alten Datei: die Pfade zeigen weiter dorthin (auch die fuers Rueckgaengig)
     schritteUmziehen(schritte, medienOrdner$(), PATH_DIR(ziel))
     medienUmziehen(b, medienOrdner$(), PATH_DIR(ziel))
@@ -518,7 +572,14 @@ SUB nachDateiSichern(ziel AS STRING)
     sicherungVergessen()
     geaendert = TRUE
     jetztSichern()
-    IF warEntwurf AND entwurfMein AND FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
+    IF warEntwurf AND entwurfMein AND FILE_EXISTS(entwurfDatei) AND NOT geaendert THEN
+        ' (hat ein zweites Fenster darin weitergeschrieben, bleibt er aufgehoben)
+        IF entwurfFremd THEN
+            entwurfAufheben(entwurfDatei)
+        ELSE
+            FILE_DELETE(entwurfDatei)
+        END IF
+    END IF
     entwurfMein = FALSE
     einstSetzen("datei.zuletzt", pfad)
     einstSpeichern()
@@ -737,8 +798,14 @@ SUB einstellungenSichern()
 END SUB
 
 SUB beenden()
-    IF beendet THEN RETURN
+    IF beendet OR sichernFragt THEN RETURN
     jetztSichern()
+    IF geaendert AND rettung = "" AND LEN(b.personen) > 0 THEN
+        ' weder die Datei noch die Sicherungen liessen sich schreiben
+        IF NOT probe THEN
+            IF GTK_MESSAGE$(fenster, "Der Stammbaum ist nicht gesichert. Trotzdem beenden? Was du seit dem letzten Sichern eingetragen hast, wäre verloren." + LF + LF + "Mit „Nein“ bleibt Ahnenglut offen – sichere dann unter einem anderen Namen.", "question") <> "yes" THEN RETURN
+        END IF
+    END IF
     einstellungenSichern()
     druckAufraeumen()
     beendet = TRUE
@@ -829,7 +896,7 @@ END FUNCTION
 
 FUNCTION fensterZu(w AS GTKWIDGET) AS BOOLEAN
     beenden()
-    RETURN FALSE
+    RETURN NOT beendet
 END FUNCTION
 GTK_CONNECT(fenster, "delete-event", fensterZu)
 
