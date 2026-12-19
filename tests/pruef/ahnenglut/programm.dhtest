@@ -312,6 +312,8 @@ probe: mit Datum: DIV [] [3 MAY 2001] [] | Felix und Lena heirateten am 22. Augu
 probe: Datum wieder leer: DIV [Y] [] []
 probe: doch nicht: keine | Heirat bleibt 22 AUG 2015
 probe: zurückgeholt: DIV [Y] [] []
+probe: 31.2.: den 31. Februar gibt es nicht – bleibt als Text stehen | (31.2.2001)
+probe: 28.2.: []
 probe: suche kuhn: Personen (8 von 40)
 probe: nach Esc: [] Personen (40)
 probe: karte: immer gleich breit

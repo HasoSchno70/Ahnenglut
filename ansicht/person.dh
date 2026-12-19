@@ -414,7 +414,7 @@ SUB datumHinweis(i AS INTEGER, eingabe AS STRING)
     IF NOT datumVerstanden(e) THEN
         GTK_ADD_CLASS(eDatum[i], "unklar")
         GTK_ADD_CLASS(l, "warnung")
-        GTK_SET_TEXT(l, "nicht verstanden – bleibt als Text stehen")
+        GTK_SET_TEXT(l, datumUnklar$(e))
         GTK_SET_PROPERTY(l, "visible", TRUE)
         RETURN
     END IF
@@ -833,6 +833,14 @@ FUNCTION unterTitel(text AS STRING) AS GTKWIDGET
     RETURN l
 END FUNCTION
 
+' Ein Datum, das keines ist: rot, der Grund steht im Hinweis (fuer eine Zeile
+' darunter ist hier kein Platz)
+SUB heiratUnklar(e AS GTKWIDGET, t AS STRING)
+    DIM unklar AS BOOLEAN = TRIM$(t) <> "" AND NOT datumVerstanden(t)
+    IF unklar THEN GTK_ADD_CLASS(e, "unklar") ELSE GTK_REMOVE_CLASS(e, "unklar")
+    GTK_SET_PROPERTY(e, "tooltip-text", IIF(unklar, datumUnklar$(t), ""))
+END SUB
+
 ' Ein Feld fuer Heirat ("MARR") oder Scheidung ("DIV") einer Familie: Datum oder Ort
 FUNCTION heiratFeld(f AS Familie, art AS STRING, feld AS STRING) AS GTKWIDGET
     DIM e AS GTKWIDGET = GTK_ENTRY(IIF(feld = "datum", datumAnzeige$(ereignisDatum$(f.ereignisse, art)), ereignisOrt$(f.ereignisse, art)))
@@ -841,7 +849,7 @@ FUNCTION heiratFeld(f AS Familie, art AS STRING, feld AS STRING) AS GTKWIDGET
     GTK_SET_PROPERTY(e, "width-chars", 8)
     IF feld = "datum" THEN
         DIM d AS STRING = GTK_GET_TEXT$(e)
-        IF d <> "" AND NOT datumVerstanden(d) THEN GTK_ADD_CLASS(e, "unklar")
+        heiratUnklar(e, d)
     END IF
     GTK_CONNECT(e, "changed", heiratGeaendert)
     RETURN e
@@ -1067,7 +1075,7 @@ FUNCTION heiratGeaendert(w AS GTKWIDGET) AS BOOLEAN
     DIM t AS STRING = GTK_GET_TEXT$(w)
     IF teile[0] = "datum" THEN
         ereignisSetzen(f.ereignisse, art, "datum", datumAusEingabe$(t))
-        IF TRIM$(t) <> "" AND NOT datumVerstanden(t) THEN GTK_ADD_CLASS(w, "unklar") ELSE GTK_REMOVE_CLASS(w, "unklar")
+        heiratUnklar(w, t)
     ELSE
         ereignisSetzen(f.ereignisse, art, "ort", t)
     END IF

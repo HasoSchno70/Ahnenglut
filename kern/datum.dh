@@ -184,6 +184,31 @@ FUNCTION datumVerstanden(eingabe AS STRING) AS BOOLEAN
     RETURN datumVerstehen$(einfach$(eingabe)) <> ""
 END FUNCTION
 
+' Was unter einem Feld steht, dessen Datum nicht verstanden wurde: der Grund,
+' wenn man ihn sagen kann ("den 31. Februar gibt es nicht")
+FUNCTION datumUnklar$(eingabe AS STRING) AS STRING
+    DIM grund AS STRING = datumGrund$(einfach$(eingabe))
+    RETURN IIF(grund = "", "nicht verstanden", grund) + " – bleibt als Text stehen"
+END FUNCTION
+
+FUNCTION datumGrund$(eingabe AS STRING) AS STRING
+    DIM w AS ARRAY OF STRING = SPLIT$(einfach$(REPLACE$(eingabe, ".", " ")), " ")
+    IF LEN(w) = 4 AND zusatzVon$(w[0]) <> "" THEN ARRAY_REMOVE_AT(w, 0)
+    IF LEN(w) <> 3 THEN RETURN ""
+    IF NOT nurZiffern(w[0]) OR NOT nurZiffern(w[2]) OR LEN(w[2]) > 4 THEN RETURN ""
+    DIM tag AS INTEGER = INT(VAL(w[0]))
+    DIM monat AS INTEGER = monatNr(w[1])
+    DIM jahr AS INTEGER = INT(VAL(w[2]))
+    IF monat = 0 AND nurZiffern(w[1]) THEN
+        monat = INT(VAL(w[1]))
+        IF monat > 12 THEN RETURN "einen " + STR$(monat) + ". Monat gibt es nicht"
+    END IF
+    IF monat < 1 OR jahr < 1 THEN RETURN ""
+    IF tag = 29 AND monat = 2 AND tageImMonat(2, jahr) = 28 THEN RETURN STR$(jahr) + " hatte der Februar nur 28 Tage"
+    IF tag > tageImMonat(monat, jahr) THEN RETURN "den " + STR$(tag) + ". " + DE_MONATE[monat - 1] + " gibt es nicht"
+    RETURN ""
+END FUNCTION
+
 ' "" = nicht verstanden
 FUNCTION datumVerstehen$(t AS STRING) AS STRING
     DIM kalender AS STRING = ""

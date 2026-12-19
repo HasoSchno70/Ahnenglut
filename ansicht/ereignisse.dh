@@ -262,7 +262,7 @@ SUB ereignisDatumHinweis()
     IF NOT datumVerstanden(e) THEN
         GTK_ADD_CLASS(eEreignisDatum, "unklar")
         GTK_ADD_CLASS(lEreignisDatum, "warnung")
-        GTK_SET_TEXT(lEreignisDatum, "nicht verstanden – bleibt als Text stehen")
+        GTK_SET_TEXT(lEreignisDatum, datumUnklar$(e))
         GTK_SET_PROPERTY(lEreignisDatum, "visible", TRUE)
         RETURN
     END IF

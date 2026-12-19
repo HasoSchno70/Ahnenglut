@@ -54,6 +54,24 @@ IMPORT "{sammlung}/_kern.dh"
 [] -> [] TRUE []
 [  ] -> [] TRUE []
 
+=== warum ein datum keines ist
+IMPORT "ag.dh"
+DIM t AS STRING
+FOR EACH t IN ["31.2.1963", "31. April 1900", "um 30.2.1850", "29.2.1900", "29.2.1904", "12.13.1850", "Sommer 1790"]
+    PRINT t; ": "; IIF(datumVerstanden(t), "geht", datumUnklar$(t))
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+31.2.1963: den 31. Februar gibt es nicht – bleibt als Text stehen
+31. April 1900: den 31. April gibt es nicht – bleibt als Text stehen
+um 30.2.1850: den 30. Februar gibt es nicht – bleibt als Text stehen
+29.2.1900: 1900 hatte der Februar nur 28 Tage – bleibt als Text stehen
+29.2.1904: geht
+12.13.1850: einen 13. Monat gibt es nicht – bleibt als Text stehen
+Sommer 1790: nicht verstanden – bleibt als Text stehen
+
 === kurze jahre, alter, reihenfolge
 IMPORT "ag.dh"
 DIM g AS STRING
