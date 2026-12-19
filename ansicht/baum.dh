@@ -17,6 +17,7 @@
 
 CONST ZOOM_MIN = 0.15
 CONST ZOOM_MAX = 2.5
+CONST LESBAR_AB = 0.65               ' kleiner passt der Baum nur ein, wenn es jemand will
 CONST BILD_RAND = 48.0
 CONST BILD_TITEL = 78.0
 CONST BILD_FUSS = 40.0
@@ -25,7 +26,8 @@ DIM bild AS Baumbild = NEW Baumbild()
 DIM sichtMass AS FLOAT = 1.0         ' Bildschirm = Welt * sichtMass + sicht
 DIM sichtX AS FLOAT = 0.0
 DIM sichtY AS FLOAT = 0.0
-DIM baumZiel AS STRING = ""          ' was beim naechsten Zeichnen in Sicht soll: "fokus", "wahl", "einpassen"
+DIM eingepasst AS BOOLEAN = FALSE   ' der ganze Baum steht passend da, niemand hat ihn verschoben oder gezoomt
+DIM baumZiel AS STRING = ""          ' was beim naechsten Zeichnen in Sicht soll: "fokus", "wahl", "einpassen", "halten"
 DIM zieht AS BOOLEAN = FALSE
 DIM zugX AS FLOAT = 0.0
 DIM zugY AS FLOAT = 0.0
@@ -72,6 +74,7 @@ SUB zoomBei(faktor AS FLOAT, px AS FLOAT, py AS FLOAT)
     sichtX = px - (px - sichtX) * neu / sichtMass
     sichtY = py - (py - sichtY) * neu / sichtMass
     sichtMass = neu
+    eingepasst = FALSE
     zoomAnzeigen()
     GTK_REDRAW(flaeche)
 END SUB
@@ -84,6 +87,7 @@ END SUB
 SUB mitteAuf(ka AS Kaestchen, breit AS FLOAT, hoch AS FLOAT)
     sichtX = breit / 2 - (ka.x + ka.b / 2) * sichtMass
     sichtY = hoch / 2 - (ka.y + ka.h / 2) * sichtMass
+    eingepasst = FALSE
 END SUB
 
 ' Ein Kasten soll ganz zu sehen sein; liegt er schon drin, bleibt alles
@@ -110,19 +114,32 @@ SUB einpassen(breit AS FLOAT, hoch AS FLOAT)
     sichtMass = CLAMP(MIN((breit - 60) / bb, (hoch - 60) / bh), ZOOM_MIN, 1.0)
     sichtX = (breit - bb * sichtMass) / 2 - bild.links * sichtMass
     sichtY = (hoch - bh * sichtMass) / 2 - bild.oben * sichtMass
+    eingepasst = TRUE
 END SUB
 
 SUB zielAnwenden(breit AS FLOAT, hoch AS FLOAT)
     IF baumZiel = "" OR breit < 50 OR hoch < 50 THEN RETURN
     DIM ziel AS STRING = baumZiel
     baumZiel = ""
+    IF ziel = "halten" THEN
+        ' der Baum ist anders gross als eben: stand er eingepasst da, dann wieder;
+        ' sonst bleibt der Zoom, nur leeren Tisch daneben gibt es nicht
+        IF eingepasst THEN
+            ' wer ihn klein eingepasst hatte, will ihn ganz sehen
+            ziel = IIF(sichtMass < LESBAR_AB, "einpassen", "fokus")
+        ELSE
+            sichtX = sichtAchse(sichtX, bild.links, bild.rechts, breit)
+            sichtY = sichtAchse(sichtY, bild.oben, bild.unten, hoch)
+            ziel = "wahl"
+        END IF
+    END IF
     IF ziel = "einpassen" THEN
         einpassen(breit, hoch)
     ELSEIF ziel = "fokus" THEN
         ' passt alles gut lesbar hinein, dann ganz; sonst die Person in die Mitte
         DIM bb AS FLOAT = bild.rechts - bild.links
         DIM bh AS FLOAT = bild.unten - bild.oben
-        IF bb > 0 AND MIN((breit - 60) / bb, (hoch - 60) / bh) >= 0.65 THEN
+        IF bb > 0 AND MIN((breit - 60) / bb, (hoch - 60) / bh) >= LESBAR_AB THEN
             einpassen(breit, hoch)
         ELSEIF baumArt = "faecher" THEN
             ' zu gross: die Person in der Mitte, die Ringe um sie herum
@@ -423,6 +440,7 @@ FUNCTION baumBewegt(w AS GTKWIDGET) AS BOOLEAN
     IF zieht THEN
         sichtX = sichtX + x - zugX
         sichtY = sichtY + y - zugY
+        eingepasst = FALSE
         zugX = x
         zugY = y
         GTK_REDRAW(flaeche)

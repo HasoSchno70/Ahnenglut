@@ -304,7 +304,9 @@ SUB stammbaumErsetzen(neu AS Stammbaum)
     IF personVon(b, wahlId) = NIL THEN wahlId = fokusId
     listeFuellen()
     personZeigen()
+    DIM vorher AS STRING = bildMasse$(bild)
     baumNeu(IIF(kastenVon(bild, wahlId) = NIL, "fokus", ""))
+    IF baumZiel = "" AND bildMasse$(bild) <> vorher THEN baumZiel = "halten"
     quellenNachziehen()
     orteNachziehen()
     hilfenNachziehen()
@@ -622,6 +624,7 @@ SUB stammpersonSetzen(id AS STRING)
     IF personVon(b, id) = NIL THEN RETURN
     b.stammperson = id
     aenderung()
+    listeFuellen()
     personZeigen()
     GTK_REDRAW(flaeche)
     melden(vollerName$(personVon(b, id)) + " ist jetzt die Stammperson")

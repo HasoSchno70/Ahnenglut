@@ -472,6 +472,11 @@ FUNCTION kastenVon(bild AS Baumbild, id AS STRING) AS Kaestchen
     RETURN NIL
 END FUNCTION
 
+' Wie weit der Baum reicht, zum Vergleichen
+FUNCTION bildMasse$(bild AS Baumbild) AS STRING
+    RETURN STR$(bild.links) + " " + STR$(bild.oben) + " " + STR$(bild.rechts) + " " + STR$(bild.unten)
+END FUNCTION
+
 ' Ueberlappen sich zwei Kaesten? (fuer die Pruefungen)
 FUNCTION ueberlappungen(bild AS Baumbild) AS INTEGER
     DIM n AS INTEGER = 0
