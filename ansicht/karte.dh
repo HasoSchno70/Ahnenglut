@@ -348,6 +348,7 @@ SUB landkarteRechtsFuellen()
     END IF
     ' die gewaehlten Orte
     DIM name AS STRING
+    DIM stellenAlle AS INTEGER = 0
     FOR EACH name IN kartenWahl
         DIM k AS Kartenort = kartenOrtVon(name)
         IF k = NIL THEN CONTINUE
@@ -357,11 +358,14 @@ SUB landkarteRechtsFuellen()
         GTK_ADD(kRechtsInnen, kLabel(lageText$(k.lage) + " · " + IIF(LEN(k.stellen) = 1, "1 Ereignis", STR$(LEN(k.stellen)) + " Ereignisse"), "leise"))
         DIM s AS OrtStelle
         FOR EACH s IN ortStellenSortiert(k.stellen)
+            IF LEN(kartenStellen) >= ZEILEN_HOECHSTENS THEN EXIT FOR
             GTK_ADD(kRechtsInnen, auftragKnopf(stelleText$(b, s), "", "kartenstelle:" + STR$(LEN(kartenStellen)), "Den Lebensweg zeigen", "verwandter"))
             ARRAY_PUSH(kartenStellen, s)
         NEXT
+        stellenAlle = stellenAlle + LEN(k.stellen)
         GTK_ADD(kRechtsInnen, auftragKnopf("Unter Orte bearbeiten", "document-edit-symbolic", "kartenorte:" + k.ort, "Umbenennen, Lage ändern (F11)", ""))
     NEXT
+    weitereZeile(kRechtsInnen, stellenAlle, ZEILEN_HOECHSTENS, " – unter Orte")
     IF kartenWegVon = "" AND LEN(kartenWahl) = 0 THEN
         GTK_ADD(kRechtsInnen, kLabel("Ein Klick auf eine Nadel zeigt, was dort geschah; ein Klick auf ein Ereignis den Lebensweg der Person." + LF + LF + "Ziehen schiebt die Karte, das Mausrad zoomt.", "leise"))
         ' Zeichenerklaerung
@@ -628,12 +632,7 @@ SUB landkarteAuftrag(auftrag AS STRING)
             DIM i AS INTEGER = INT(VAL(rest))
             IF i < 0 OR i >= LEN(kartenStellen) THEN RETURN
             DIM s AS OrtStelle = kartenStellen[i]
-            DIM id AS STRING = s.person
-            IF id = "" THEN
-                DIM f AS Familie = familieVon(b, s.familie)
-                id = IIF(f.mann <> "", f.mann, f.frau)
-            END IF
-            landkarteWegZeigen(id)
+            landkarteWegZeigen(zustaendig$(b, s.person, s.familie))
         CASE "kartenort"
             landkarteOrtWaehlen(rest)
         CASE "kartenorte"

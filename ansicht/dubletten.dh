@@ -109,7 +109,7 @@ SUB dubFuellen()
         GTK_ADD(dubInnen, zk)
     END IF
     DIM i AS INTEGER
-    FOR i = 0 TO LEN(dubletten) - 1
+    FOR i = 0 TO MIN(LEN(dubletten), KAESTEN_HOECHSTENS) - 1
         DIM d AS Dublette = dubletten[i]
         DIM p AS Person = personVon(b, d.erste)
         DIM q AS Person = personVon(b, d.zweite)
@@ -135,6 +135,7 @@ SUB dubFuellen()
         GTK_ADD(kasten, knoepfe)
         GTK_ADD(dubInnen, kasten)
     NEXT
+    weitereZeile(dubInnen, LEN(dubletten), KAESTEN_HOECHSTENS, " Paare – sie rücken nach, sobald oben etwas erledigt ist")
     DIM n AS INTEGER = verschiedenZahl(b)
     IF n > 0 THEN
         DIM zo AS GTKWIDGET = GTK_BOX(FALSE, 6)

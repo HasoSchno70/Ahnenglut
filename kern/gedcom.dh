@@ -528,6 +528,13 @@ SUB ehenameLesen(p AS Person, k AS Knoten)
             ARRAY_PUSH(p.eheNameFremd, c)
         END IF
     NEXT
+    IF p.geboren = "" AND einfach$(knotenText$(k)) = einfach$(p.vornamen + " //") THEN
+        ' "1 NAME Anna //": bekannt ist nur, wie sie geboren ist (auch wenn die
+        ' Vornamen selbst einen Schraegstrich haben)
+        p.geboren = p.nachname
+        p.nachname = ""
+        RETURN
+    END IF
     ehenameSetzen(p, name)
 END SUB
 
@@ -1051,6 +1058,8 @@ SUB mediumSchreiben(aus AS ARRAY OF STRING, m AS Medium)
 END SUB
 
 SUB ereignisSchreiben(aus AS ARRAY OF STRING, e AS Ereignis, ebene AS INTEGER)
+    ' Wer "Paten" oeffnet und nichts eintraegt, hat noch keine Taufe behauptet
+    IF e.angefangen AND ereignisLeer(e) THEN RETURN
     DIM wert AS STRING = gedText$(e.wert)
     ' ein Ereignis ohne Angaben sagt mit Y, dass es geschah
     IF wert = "" AND e.datum = "" AND e.ort = "" AND ARRAY_INDEXOF(["BIRT", "CHR", "DEAT", "BURI", "CREM", "MARR", "DIV"], e.art) >= 0 AND LEN(e.fremd) = 0 AND LEN(e.belege) = 0 AND LEN(e.beteiligte) = 0 AND e.notiz = "" THEN wert = "Y"
@@ -1112,7 +1121,7 @@ SUB personSchreiben(aus AS ARRAY OF STRING, p AS Person)
         zeileSchreiben(aus, 1, "", "NAME", einfach$(gedText$(p.vornamen) + " /" + gedText$(p.nachname) + "/"))
         zeileSchreiben(aus, 2, "", "TYPE", "married")
         IF p.vornamen <> "" THEN zeileSchreiben(aus, 2, "", "GIVN", gedText$(p.vornamen))
-        zeileSchreiben(aus, 2, "", "SURN", gedText$(p.nachname))
+        IF p.nachname <> "" THEN zeileSchreiben(aus, 2, "", "SURN", gedText$(p.nachname))
         FOR EACH c IN p.eheNameFremd
             knotenSchreiben(aus, c, 2)
         NEXT

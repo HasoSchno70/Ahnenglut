@@ -109,6 +109,7 @@ CLASS Ereignis
     DIM fremd AS ARRAY OF Knoten    ' alles andere darunter (Bilder ...)
     DIM lage AS STRING              ' nur beim Lesen und Schreiben: MAP unter PLAC ("50.94890|10.70180")
     DIM ortFremd AS ARRAY OF Knoten ' was sonst unter PLAC stand (FORM, ROMN ...)
+    DIM angefangen AS BOOLEAN       ' eben angelegt, das Feld ist noch offen: leer kommt es nicht in die Datei
     SUB Init(a AS STRING)
         art = a
     END SUB
@@ -782,6 +783,18 @@ FUNCTION paarVerbinden(b AS Stammbaum, p AS Person, q AS Person) AS Familie
         nichtDoppelt(q.eigeneFam, f.id)
     END IF
     RETURN f
+END FUNCTION
+
+' Wer gemeint ist, wenn etwas bei einer Person oder einer Familie steht: die
+' Person selbst, sonst Mann, Frau oder erstes Kind; "" = es gibt niemanden (mehr)
+FUNCTION zustaendig$(b AS Stammbaum, person AS STRING, familie AS STRING) AS STRING
+    IF personVon(b, person) <> NIL THEN RETURN person
+    DIM f AS Familie = familieVon(b, familie)
+    IF f = NIL THEN RETURN ""
+    IF personVon(b, f.mann) <> NIL THEN RETURN f.mann
+    IF personVon(b, f.frau) <> NIL THEN RETURN f.frau
+    IF LEN(f.kinder) > 0 THEN RETURN f.kinder[0]
+    RETURN ""
 END FUNCTION
 
 ' Eine Familie ohne Partner und ohne Kinder hat keinen Sinn mehr

@@ -371,5 +371,5 @@ FUNCTION teilnahmeText$(b AS Stammbaum, n AS Teilnahme) AS STRING
         wessen = JOIN$(namen, " und ")
     END IF
     DIM j AS STRING = kurzJahr$(n.ereignis.datum)
-    RETURN IIF(n.rolle = "", "Beteiligt", n.rolle) + " " + beiWas$(n.ereignis) + " von " + wessen + IIF(j = "", "", " (" + j + ")")
+    RETURN IIF(n.rolle = "", "Beteiligt", n.rolle) + " " + beiWas$(n.ereignis) + IIF(wessen = "", "", " von " + wessen) + IIF(j = "", "", " (" + j + ")")
 END FUNCTION

@@ -72,6 +72,8 @@ FUNCTION gedenkQuellen(b AS Stammbaum) AS ARRAY OF Gedenktag
     NEXT
     DIM f AS Familie
     FOR EACH f IN b.familien
+        ' (Geschwister, deren Eltern niemand kennt: die Hochzeit gehoert niemandem)
+        IF f.mann = "" AND f.frau = "" THEN CONTINUE
         IF ereignisVon(f.ereignisse, "DIV") <> NIL THEN CONTINUE
         g = gedenkNeu("MARR", ereignisDatum$(f.ereignisse, "MARR"), IIF(f.mann <> "", f.mann, f.frau))
         IF g = NIL THEN CONTINUE

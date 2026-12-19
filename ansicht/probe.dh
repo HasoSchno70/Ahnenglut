@@ -1328,6 +1328,54 @@ FUNCTION probeWeiter() AS BOOLEAN
             mediumWeg(b, wahlId, portraitId$(b, gewaehlte()))
             kopfBildNachziehen()
             pz("kreis: beim Wählen " + STR$(vorWahl) + ", nach dem Bild " + STR$(listeGeplant))
+        CASE 108
+            ' ein Stammbaum mit sehr vielen Befunden, Belegen und Ereignissen: die
+            ' Listen hoeren irgendwann auf (GTK hielte tausende Zeilen nicht aus)
+            stammbaumErsetzen(probeViele(1000))
+            DIM seite AS STRING
+            FOR EACH seite IN ["pruefen", "dubletten", "orte", "quellen", "gedenktage", "forschung"]
+                weitereText = ""
+                mitteZeigen(seite)
+                IF seite = "gedenktage" THEN GTK_SET_SELECTED(dGedMonat, 2)
+                IF seite = "orte" THEN ortWaehlen("Gotha")
+                pz("viele: " + seite + " " + weitereText)
+            NEXT
+            mitteZeigen("baum")
+        CASE 109
+            ' "Zeugen" auf, dann die Ehe geloest: von der Familie bleibt nichts;
+            ' ebenso, wenn die Scheidung das Letzte war, was sie hielt
+            stammbaumErsetzen(gedcomLesen(PROBE_PAAR))
+            personWaehlen("I1", "liste")
+            karteTun("zeugen:F1")
+            karteTun("partnerloesen:F1:I2")
+            karteTun("ereigniszu")
+            DIM nachZeugen AS INTEGER = LEN(b.familien)
+            stammbaumErsetzen(gedcomLesen(PROBE_PAAR))
+            personWaehlen("I1", "liste")
+            karteTun("scheidung:F1")
+            karteTun("partnerloesen:F1:I2")
+            DIM mitScheidung AS INTEGER = LEN(b.familien)
+            karteTun("scheidungweg:F1")
+            pz("familien: nach den Zeugen " + STR$(nachZeugen) + ", mit Scheidung " + STR$(mitScheidung) + ", ohne " + STR$(LEN(b.familien)))
+            ' ein neues Ereignis, noch leer, und nebenbei etwas anderes
+            karteTun("paten")
+            GTK_SET_TEXT(eBeruf, "Bäcker")
+            festhaltenJetzt()
+            pz("angefangene Taufe im Stand: " + STR$(INSTR(gedcomText$(b, "", ""), "1 CHR") >= 0))
+        CASE 110
+            ' Knoepfe, deren Person es nicht mehr gibt (die Listen ziehen etwas spaeter nach)
+            stammbaumErsetzen(gedcomLesen(PROBE_PAAR))
+            personWaehlen("I1", "liste")
+            mitteZeigen("orte")
+            ortWaehlen("Gotha")
+            mitteZeigen("quellen")
+            mitteZeigen("forschung")
+            b = neuerStammbaum()
+            DIM tot AS STRING
+            FOR EACH tot IN ["ortstelle:0", "nennung:0", "teilnahme:0", "luecke:0", "m:p:dazu", "m:p:zu"]
+                karteTun(tot)
+            NEXT
+            pz("ins Leere geklickt: lebt noch")
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")
@@ -1338,7 +1386,23 @@ FUNCTION probeWeiter() AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
-''' Die Person mit diesem Namen (samt Geburtsnamen oder ohne)
+''' n Menschen, die vor ihrer Geburt starben, alle in Gotha und aus demselben Buch;
+' die letzten zwanzig koennten ein und derselbe sein
+FUNCTION probeViele(n AS INTEGER) AS Stammbaum
+    DIM z AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8"]
+    DIM i AS INTEGER
+    FOR i = 1 TO n
+        DIM gleich AS BOOLEAN = i > n - 20
+        ARRAY_PUSH(z, "0 @I" + STR$(i) + "@ INDI" + LF + "1 NAME " + IIF(gleich, "Adam /Fuchs/", "Karl /Vogt/") + LF + "1 SEX M" + LF + "1 BIRT" + LF + "2 DATE 4 MAR 1850" + LF + "2 PLAC Gotha" + LF + "2 SOUR @S1@" + LF + IIF(gleich, "", "1 DEAT" + LF + "2 DATE 1849" + LF) + "1 _TODO nachsehen")
+    NEXT
+    ARRAY_PUSH(z, "0 @S1@ SOUR" + LF + "1 TITL Kirchenbuch Gotha" + LF + "0 TRLR")
+    RETURN gedcomLesen(JOIN$(z, LF))
+END FUNCTION
+
+' Ein Paar, sie Zeugin bei einer Taufe, die er hatte
+CONST PROBE_PAAR = !"0 HEAD\n0 @I1@ INDI\n1 NAME Karl /Vogt/\n1 SEX M\n1 BIRT\n2 DATE 1850\n2 PLAC Gotha\n2 SOUR @S1@\n2 _ASSO @I1@\n2 ASSO @I1@\n3 RELA Pate\n1 FAMS @F1@\n0 @I2@ INDI\n1 NAME Anna /Lenz/\n1 SEX F\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I1@\n1 WIFE @I2@\n0 @S1@ SOUR\n1 TITL Kirchenbuch\n0 TRLR"
+
+' Die Person mit diesem Namen (samt Geburtsnamen oder ohne)
 FUNCTION probeWer(name AS STRING) AS Person
     DIM p AS Person
     FOR EACH p IN b.personen

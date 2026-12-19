@@ -305,6 +305,8 @@ SUB medienTun(auftrag AS STRING)
     IF LEN(t) < 3 THEN RETURN
     DIM mb AS MedienBereich = medienBereichVon(t[1])
     IF mb = NIL OR mb.besitzer = "" THEN RETURN
+    ' (die Person oder Quelle kann inzwischen weg sein: geloescht, ein anderer Stammbaum)
+    IF personVon(b, mb.besitzer) = NIL AND quelleVon(b, mb.besitzer) = NIL THEN RETURN
     DIM id AS STRING = IIF(LEN(t) > 3, t[3], "")
     DIM m AS Medium = mediumVon(b, id)
     SELECT CASE t[2]

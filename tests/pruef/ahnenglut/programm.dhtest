@@ -331,6 +331,15 @@ probe: rückgängig: wieder eingepasst TRUE, kleiner als eben TRUE, wie vorher T
 probe: wiederholen: Ziel halten
 probe: wiederholen: Zoom bleibt TRUE, Baum zu sehen TRUE
 probe: kreis: beim Wählen FALSE, nach dem Bild TRUE
+probe: viele: pruefen … und 1680 weitere – sie rücken nach, sobald oben etwas erledigt ist
+probe: viele: dubletten … und 90 weitere Paare – sie rücken nach, sobald oben etwas erledigt ist
+probe: viele: orte … und 700 weitere
+probe: viele: quellen … und 700 weitere
+probe: viele: gedenktage … und 700 weitere – im Kalender zum Drucken stehen alle
+probe: viele: forschung … und 800 weitere – sie rücken nach, sobald oben etwas erledigt ist
+probe: familien: nach den Zeugen 0, mit Scheidung 1, ohne 0
+probe: angefangene Taufe im Stand: FALSE
+probe: ins Leere geklickt: lebt noch
 probe: karte: immer gleich breit
 probe: ende
 

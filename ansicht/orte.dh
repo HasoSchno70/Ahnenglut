@@ -135,9 +135,12 @@ SUB orteListeFuellen()
     DIM alle AS ARRAY OF Ort = orteListe(b)
     DIM o AS Ort
     DIM gibt AS BOOLEAN = FALSE
+    DIM treffer AS INTEGER = 0
     FOR EACH o IN alle
         IF o.name = ortName THEN gibt = TRUE
         IF suche <> "" AND NOT enthaeltSuche(o.name, suche) THEN CONTINUE
+        treffer = treffer + 1
+        IF LEN(orteNamen) >= LISTE_HOECHSTENS THEN CONTINUE
         DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
         GTK_ADD_CLASS(z, "zeile")
         DIM l AS GTKWIDGET = GTK_LABEL(o.name)
@@ -151,8 +154,9 @@ SUB orteListeFuellen()
         GTK_ADD(oListe, z)
         ARRAY_PUSH(orteNamen, o.name)
     NEXT
+    weitereZeile(oListe, treffer, LISTE_HOECHSTENS, " – die Suche grenzt ein")
     GTK_SHOW(oListe)
-    GTK_SET_TEXT(orteKopf, IIF(suche = "", "Orte (" + STR$(LEN(alle)) + ")", "Orte (" + STR$(LEN(orteNamen)) + " von " + STR$(LEN(alle)) + ")"))
+    GTK_SET_TEXT(orteKopf, IIF(suche = "", "Orte (" + STR$(LEN(alle)) + ")", "Orte (" + STR$(treffer) + " von " + STR$(LEN(alle)) + ")"))
     IF NOT gibt THEN ortName = IIF(LEN(orteNamen) > 0, orteNamen[0], "")
     GTK_SET_SELECTED(oListe, ARRAY_INDEXOF(orteNamen, ortName))
     setzend = vorher
@@ -180,10 +184,11 @@ SUB ortKarte()
     oDa = GTK_BOX(TRUE, 2)
     GTK_ADD(oDaHalter, oDa)
     DIM i AS INTEGER
-    FOR i = 0 TO LEN(ortDa) - 1
+    FOR i = 0 TO MIN(LEN(ortDa), ZEILEN_HOECHSTENS) - 1
         DIM k AS GTKWIDGET = zeilenKnopf(stelleText$(b, ortDa[i]), "ortstelle:" + STR$(i), "Die Person zeigen", "verwandter")
         GTK_ADD(oDa, k)
     NEXT
+    weitereZeile(oDa, LEN(ortDa), ZEILEN_HOECHSTENS, "")
     GTK_SHOW(oDa)
     ' aehnliche Schreibweisen: Orte, in denen dieser steht, und umgekehrt
     GTK_FREE(oAehnlich)
@@ -248,11 +253,7 @@ END SUB
 SUB ortStelleZeigen(i AS INTEGER)
     IF i < 0 OR i >= LEN(ortDa) THEN RETURN
     DIM s AS OrtStelle = ortDa[i]
-    DIM id AS STRING = s.person
-    IF id = "" THEN
-        DIM f AS Familie = familieVon(b, s.familie)
-        id = IIF(f.mann <> "", f.mann, f.frau)
-    END IF
+    DIM id AS STRING = zustaendig$(b, s.person, s.familie)
     IF NOT personAn THEN personFeldZeigen(TRUE)
     personWaehlen(id, "orte")
 END SUB

@@ -154,9 +154,11 @@ SUB gedFuellen()
         GTK_ADD(gedInnen, gedLabel("Nichts in den nächsten " + STR$(GEDENK_VORAUS) + " Tagen." + IIF(naechster = NIL, "", " Als Nächstes:")))
         IF naechster <> NIL THEN GTK_ADD(gedInnen, gedZeile(naechster, gedWann$(naechster, heute, TRUE)))
     END IF
-    FOR EACH g IN gedBald
-        GTK_ADD(gedInnen, gedZeile(g, gedWann$(g, heute, TRUE)))
+    DIM i AS INTEGER
+    FOR i = 0 TO MIN(LEN(gedBald), ZEILEN_HOECHSTENS) - 1
+        GTK_ADD(gedInnen, gedZeile(gedBald[i], gedWann$(gedBald[i], heute, TRUE)))
     NEXT
+    weitereZeile(gedInnen, LEN(gedBald), ZEILEN_HOECHSTENS, "")
     GTK_SHOW(gedInnen)
     gedMonatFuellen()
 END SUB
@@ -168,10 +170,11 @@ SUB gedMonatFuellen()
     gedMonatInnen = GTK_BOX(TRUE, 2)
     GTK_ADD(gedMonatHalter, gedMonatInnen)
     IF LEN(gedImMonat) = 0 THEN GTK_ADD(gedMonatInnen, gedLabel("Im " + DE_MONATE[gedenkMonat - 1] + " jährt sich nichts."))
-    DIM g AS Gedenktag
-    FOR EACH g IN gedImMonat
-        GTK_ADD(gedMonatInnen, gedZeile(g, gedWann$(g, heute, FALSE)))
+    DIM i AS INTEGER
+    FOR i = 0 TO MIN(LEN(gedImMonat), ZEILEN_HOECHSTENS) - 1
+        GTK_ADD(gedMonatInnen, gedZeile(gedImMonat[i], gedWann$(gedImMonat[i], heute, FALSE)))
     NEXT
+    weitereZeile(gedMonatInnen, LEN(gedImMonat), ZEILEN_HOECHSTENS, " – im Kalender zum Drucken stehen alle")
     GTK_SHOW(gedMonatInnen)
 END SUB
 

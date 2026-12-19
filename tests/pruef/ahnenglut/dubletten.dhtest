@@ -224,3 +224,32 @@ IMPORT "{sammlung}/_kern.dh"
 --- erwartet
 2 Paare
 1 Paar
+
+=== grossvater und enkel gleichen namens
+IMPORT "ag.dh"
+' Zusammengefuehrt waere er sein eigener Vorfahr
+DIM b AS Stammbaum = neuerStammbaum()
+DIM alle AS ARRAY OF Person
+DIM i AS INTEGER
+FOR i = 0 TO 2
+    ARRAY_PUSH(alle, personAnlegen(b, IIF(i = 1, "Georg", "Karl"), "Vogt", "M"))
+    ereignisSetzen(alle[i].ereignisse, "BIRT", "ort", "Gotha")
+NEXT
+PRINT LEN(dublettenSuchen(b)); " Paar"
+FOR i = 0 TO 1
+    DIM f AS Familie = familieAnlegen(b)
+    partnerSetzen(b, f, alle[i])
+    kindDazu(b, f, alle[i + 1])
+NEXT
+PRINT LEN(dublettenSuchen(b)); " Paare"
+PRINT zusammenGeht$(b, alle[0], alle[2]); " / "; zusammenGeht$(b, alle[2], alle[0])
+personenZusammen(b, alle[0], alle[2])
+PRINT LEN(b.personen); " Personen, eigene Vorfahren "; LEN(eigeneVorfahren(b))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+1 Paar
+0 Paare
+der eine stammt vom anderen ab / der eine stammt vom anderen ab
+3 Personen, eigene Vorfahren 0

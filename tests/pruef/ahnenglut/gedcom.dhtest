@@ -306,3 +306,38 @@ be+bom: Jürgen Jäger | Großmutter 😀 | 0
 le: Jürgen Jäger | Großmutter 😀 | 0
 be: Jürgen Jäger | Großmutter 😀 | 0
 „x.ged“ lässt sich nicht lesen: keine Textdatei. Bitte im anderen Programm als GEDCOM mit UTF-8 oder ANSI ausgeben.
+
+=== nur der geburtsname bekannt, und ein angefangenes ereignis
+IMPORT "ag.dh"
+' Eine verheiratete Frau, von der nur der Geburtsname bekannt ist, behaelt ihn
+' als Geburtsnamen; "1 NAME //" aus einem anderen Programm sagt nichts
+DIM b AS Stammbaum = neuerStammbaum()
+DIM p AS Person = personAnlegen(b, "Anna", "", "F")
+p.geboren = "Kühn"
+DIM q AS Person = personAnlegen(b, "Eva/Maria", "", "F")
+q.geboren = "Vogel"
+FOR EACH p IN gedcomLesen(gedcomText$(b, "", "")).personen
+    PRINT "'"; p.vornamen; "' '"; p.nachname; "' geb. '"; p.geboren; "'"
+NEXT
+p = gedcomLesen(!"0 HEAD\n0 @I1@ INDI\n1 NAME Anna /Kühn/\n1 NAME //\n2 TYPE married\n0 TRLR").personen[0]
+PRINT "'"; p.vornamen; "' '"; p.nachname; "' geb. '"; p.geboren; "'"
+' Wer "Paten" oeffnet und noch nichts eingetragen hat, behauptet keine Taufe
+DIM e AS Ereignis = NEW Ereignis("CHR")
+e.angefangen = TRUE
+ARRAY_PUSH(b.personen[0].ereignisse, e)
+PRINT "leer: "; INSTR(gedcomText$(b, "", ""), "CHR") >= 0
+e.ort = "Gotha"
+PRINT "mit Ort: "; INSTR(gedcomText$(b, "", ""), "CHR") >= 0
+e.ort = ""
+e.angefangen = FALSE
+PRINT "bestätigt: "; INSTR(gedcomText$(b, "", ""), "1 CHR Y") >= 0
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+'Anna' '' geb. 'Kühn'
+'Eva/Maria' '' geb. 'Vogel'
+'Anna' 'Kühn' geb. ''
+leer: FALSE
+mit Ort: TRUE
+bestätigt: TRUE

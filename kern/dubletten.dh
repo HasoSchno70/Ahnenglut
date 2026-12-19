@@ -184,6 +184,8 @@ FUNCTION zusammenGeht$(b AS Stammbaum, p AS Person, q AS Person) AS STRING
     IF p = NIL OR q = NIL OR p = q THEN RETURN "dieselbe Person"
     IF verheiratet(b, p, q) THEN RETURN "die beiden sind ein Paar"
     IF ARRAY_INDEXOF(alleKinder(b, p), q) >= 0 OR ARRAY_INDEXOF(alleKinder(b, q), p) >= 0 THEN RETURN "Eltern und Kind"
+    ' Grossvater und Enkel gleichen Namens: zusammengefuehrt waere er sein eigener Vorfahr
+    IF stammtAb(b, p, q) OR stammtAb(b, q, p) THEN RETURN "der eine stammt vom anderen ab"
     IF p.geschlecht <> "U" AND q.geschlecht <> "U" AND p.geschlecht <> q.geschlecht THEN RETURN "verschiedenes Geschlecht"
     RETURN ""
 END FUNCTION
@@ -290,7 +292,6 @@ FUNCTION dubletteVon(b AS Stammbaum, ma AS DubMerkmal, mc AS DubMerkmal) AS Dubl
     END IF
 
     ' (erst hier: die Verwandten durchzugehen kostet mehr als die Namen und Daten)
-    IF zusammenGeht$(b, p, q) <> "" THEN RETURN NIL
     IF alsVerschieden(p, q) THEN RETURN NIL
 
     IF LEN(ma.ort) >= 3 AND ma.ort = mc.ort THEN
@@ -324,6 +325,8 @@ FUNCTION dubletteVon(b AS Stammbaum, ma AS DubMerkmal, mc AS DubMerkmal) AS Dubl
     END IF
 
     IF punkte < DUBLETTE_SCHWELLE THEN RETURN NIL
+    ' (zuletzt: wer von wem abstammt, dauert am laengsten)
+    IF zusammenGeht$(b, p, q) <> "" THEN RETURN NIL
     d.punkte = punkte
     ' vorn steht, wer mehr Angaben hat: sie bleibt beim Zusammenfuehren
     IF angabenZahl(q) > angabenZahl(p) THEN

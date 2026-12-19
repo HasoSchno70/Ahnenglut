@@ -178,6 +178,7 @@ SUB ereignisOeffnen(e AS Ereignis, bei AS STRING, neu AS BOOLEAN)
     bearbeitet = e
     bearbeitetBei = bei
     bearbeitetNeu = neu
+    e.angefangen = neu
     DIM wessen AS STRING = ""
     IF LEFT$(bei, 2) = "f:" THEN
         DIM f AS Familie = familieVon(b, MID$(bei, 2))
@@ -275,10 +276,14 @@ END SUB
 
 ' Das Feld zu; ein neues Ereignis, in dem nichts steht, faellt wieder weg
 SUB ereignisFeldSchliessen()
+    IF bearbeitet <> NIL THEN bearbeitet.angefangen = FALSE
     IF bearbeitet <> NIL AND bearbeitetNeu AND ereignisLeer(bearbeitet) THEN
         DIM liste AS ARRAY OF Ereignis = bearbeitetListe()
         DIM i AS INTEGER = ARRAY_INDEXOF(liste, bearbeitet)
         IF i >= 0 THEN ARRAY_REMOVE_AT(liste, i)
+        ' Wurde inzwischen die Verbindung geloest, hielt nur das leere Ereignis die Familie
+        DIM f AS Familie = IIF(LEFT$(bearbeitetBei, 2) = "f:", familieVon(b, MID$(bearbeitetBei, 2)), NIL)
+        IF f <> NIL THEN familieAufraeumen(b, f)
     END IF
     bearbeitet = NIL
     bearbeitetBei = ""
@@ -411,6 +416,7 @@ SUB ereignisTun(auftrag AS STRING)
             DIM was AS STRING = ereignisTitel$(bearbeitet)
             DIM k AS INTEGER = ARRAY_INDEXOF(liste, bearbeitet)
             IF k >= 0 THEN ARRAY_REMOVE_AT(liste, k)
+            IF LEFT$(bearbeitetBei, 2) = "f:" AND familieVon(b, MID$(bearbeitetBei, 2)) <> NIL THEN familieAufraeumen(b, familieVon(b, MID$(bearbeitetBei, 2)))
             bearbeitet = NIL
             ereignisFeldSchliessen()
             aenderung()
@@ -432,12 +438,7 @@ SUB ereignisTun(auftrag AS STRING)
         CASE "teilnahme"
             DIM n AS INTEGER = INT(VAL(t[1]))
             IF n < 0 OR n >= LEN(gezeigtTeil) THEN RETURN
-            DIM wer AS STRING = gezeigtTeil[n].person
-            IF wer = "" THEN
-                DIM ff AS Familie = familieVon(b, gezeigtTeil[n].familie)
-                wer = IIF(ff.mann <> "", ff.mann, ff.frau)
-            END IF
-            personWaehlen(wer, "karte")
+            personWaehlen(zustaendig$(b, gezeigtTeil[n].person, gezeigtTeil[n].familie), "karte")
     END SELECT
 END SUB
 

@@ -12,6 +12,25 @@
 '
 ' Wird von main.dh nach GTK_INIT eingebunden; die Namen sind global.
 
+' So viele Zeilen bekommt eine Liste hoechstens: bei einer grossen Datei mit
+' tausenden Befunden oder Belegen reichen GTK sonst die Fensterflaechen nicht
+CONST ZEILEN_HOECHSTENS = 300
+CONST KAESTEN_HOECHSTENS = 100       ' dasselbe fuer Listen aus mehrzeiligen Kaesten
+
+' Unter einer gekuerzten Liste: "… und 1250 weitere"
+DIM weitereText AS STRING = ""      ' was zuletzt dort stand (die Probe liest es)
+SUB weitereZeile(wohin AS GTKWIDGET, alle AS INTEGER, hoechstens AS INTEGER, dazu AS STRING)
+    IF alle <= hoechstens THEN RETURN
+    DIM n AS INTEGER = alle - hoechstens
+    DIM l AS GTKWIDGET = GTK_LABEL("… und " + IIF(n = 1, "eine weitere", STR$(n) + " weitere") + dazu)
+    weitereText = GTK_GET_TEXT$(l)
+    GTK_ADD_CLASS(l, "leise")
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    GTK_SET_PROPERTY(l, "margin-top", 6)
+    GTK_ADD(wohin, l)
+END SUB
+
 ' Ein flacher Knopf mit Sinnbild und Hinweis
 FUNCTION knopf(sinnbild AS STRING, hinweis AS STRING, tat AS FUNCREF) AS GTKWIDGET
     DIM k AS GTKWIDGET = GTK_BUTTON("", sinnbild)

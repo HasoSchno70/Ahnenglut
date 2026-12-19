@@ -126,8 +126,11 @@ SUB quellenListe()
         zahl[n.beleg.quelle] = MAPGETOR(zahl, n.beleg.quelle, 0) + 1
     NEXT
     DIM q AS Quelle
+    DIM treffer AS INTEGER = 0
     FOR EACH q IN quellenSortiert(b)
         IF NOT passtZuQuelle(q, suche) THEN CONTINUE
+        treffer = treffer + 1
+        IF LEN(quellenIds) >= LISTE_HOECHSTENS THEN CONTINUE
         DIM z AS GTKWIDGET = GTK_BOX(TRUE, 0)
         GTK_ADD_CLASS(z, "zeile")
         DIM l AS GTKWIDGET = GTK_LABEL(quelleName$(q))
@@ -146,8 +149,9 @@ SUB quellenListe()
         GTK_ADD(qListe, z)
         ARRAY_PUSH(quellenIds, q.id)
     NEXT
+    weitereZeile(qListe, treffer, LISTE_HOECHSTENS, " – die Suche grenzt ein")
     GTK_SHOW(qListe)
-    GTK_SET_TEXT(quellenKopf, IIF(suche = "", "Quellen (" + STR$(LEN(b.quellen)) + ")", "Quellen (" + STR$(LEN(quellenIds)) + " von " + STR$(LEN(b.quellen)) + ")"))
+    GTK_SET_TEXT(quellenKopf, IIF(suche = "", "Quellen (" + STR$(LEN(b.quellen)) + ")", "Quellen (" + STR$(treffer) + " von " + STR$(LEN(b.quellen)) + ")"))
     IF quelleVon(b, quelleId) = NIL THEN quelleId = IIF(LEN(quellenIds) > 0, quellenIds[0], "")
     GTK_SET_SELECTED(qListe, ARRAY_INDEXOF(quellenIds, quelleId))
     setzend = vorher
@@ -177,13 +181,14 @@ SUB quelleKarte()
     GTK_ADD(qGenanntHalter, qGenannt)
     quellNennungen = nennungen(b, q.id)
     DIM i AS INTEGER
-    FOR i = 0 TO LEN(quellNennungen) - 1
+    FOR i = 0 TO MIN(LEN(quellNennungen), ZEILEN_HOECHSTENS) - 1
         DIM n AS Nennung = quellNennungen[i]
         DIM t AS STRING = nennungWofuer$(b, n, NIL)
         IF n.beleg.seite <> "" THEN t = t + " · " + n.beleg.seite
         DIM k AS GTKWIDGET = zeilenKnopf(t, "nennung:" + STR$(i), "Die Person zeigen", "verwandter")
         GTK_ADD(qGenannt, k)
     NEXT
+    weitereZeile(qGenannt, LEN(quellNennungen), ZEILEN_HOECHSTENS, "")
     IF LEN(quellNennungen) = 0 THEN
         DIM l AS GTKWIDGET = GTK_LABEL("Noch nirgends genannt – angeben in der Karte einer Person.")
         GTK_ADD_CLASS(l, "leise")
@@ -300,11 +305,7 @@ END SUB
 SUB nennungZeigen(i AS INTEGER)
     IF i < 0 OR i >= LEN(quellNennungen) THEN RETURN
     DIM n AS Nennung = quellNennungen[i]
-    DIM id AS STRING = n.person
-    IF id = "" THEN
-        DIM f AS Familie = familieVon(b, n.familie)
-        id = IIF(f.mann <> "", f.mann, f.frau)
-    END IF
+    DIM id AS STRING = zustaendig$(b, n.person, n.familie)
     IF NOT personAn THEN personFeldZeigen(TRUE)
     personWaehlen(id, "quellen")
 END SUB

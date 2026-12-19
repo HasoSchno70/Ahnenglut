@@ -641,9 +641,11 @@ SUB belegNehmen()
     IF p = NIL OR i < 0 OR i >= LEN(belegQuellenIds) OR zi < 0 THEN RETURN
     DIM id AS STRING = belegQuellenIds[i]
     DIM neu AS BOOLEAN = id = ""
-    IF neu THEN id = quelleAnlegen(b, GTK_GET_TEXT$(eBelegSuche)).id
     DIM ziel AS STRING = belegZielListe[zi]
     TRY
+        ' erst sehen, ob es das Ziel noch gibt: sonst bliebe eine Quelle ohne Beleg zurueck
+        belegListe(b, p, ziel)
+        IF neu THEN id = quelleAnlegen(b, GTK_GET_TEXT$(eBelegSuche)).id
         belegDazu(b, p, ziel, id, GTK_GET_TEXT$(eBelegSeite))
     CATCH e
         melden("Keine Quelle angegeben: " + e)
@@ -1274,6 +1276,8 @@ SUB karteTun(auftrag AS STRING)
             IF p <> NIL AND f <> NIL THEN
                 DIM sch AS Ereignis = ereignisVon(f.ereignisse, "DIV")
                 IF sch <> NIL THEN ARRAY_REMOVE_AT(f.ereignisse, ARRAY_INDEXOF(f.ereignisse, sch))
+                ' (hielt nur die Scheidung die Familie noch?)
+                familieAufraeumen(b, f)
                 aenderung()
                 personZeigen()
                 baumNeu("")

@@ -128,7 +128,7 @@ SUB forschFuellen()
     DIM i AS INTEGER
     DIM ort AS STRING = CHR$(1)
     IF offen > 0 THEN GTK_ADD(forschInnen, zwischentitel("Offen"))
-    FOR i = 0 TO offen - 1
+    FOR i = 0 TO MIN(offen, KAESTEN_HOECHSTENS * 2) - 1
         a = forschAufgaben[i]
         IF sortierText$(a.wo) <> sortierText$(ort) THEN
             ort = a.wo
@@ -147,9 +147,10 @@ SUB forschFuellen()
         GTK_ADD(z, auftragKnopf("", "user-trash-symbolic", "aufgabeweg:" + STR$(i), "Die Aufgabe löschen", "loesen"))
         GTK_ADD(forschInnen, z)
     NEXT
+    weitereZeile(forschInnen, offen, KAESTEN_HOECHSTENS * 2, " – sie rücken nach, sobald oben etwas erledigt ist")
     ' erledigt
     IF fertig > 0 THEN GTK_ADD(forschInnen, zwischentitel("Erledigt"))
-    FOR i = offen TO LEN(forschAufgaben) - 1
+    FOR i = offen TO offen + MIN(fertig, KAESTEN_HOECHSTENS * 2) - 1
         a = forschAufgaben[i]
         DIM ze AS GTKWIDGET = GTK_BOX(FALSE, 6)
         GTK_ADD_CLASS(ze, "aufgabe")
@@ -159,6 +160,7 @@ SUB forschFuellen()
         GTK_ADD(ze, auftragKnopf("", "user-trash-symbolic", "aufgabeweg:" + STR$(i), "Die Aufgabe löschen", "loesen"))
         GTK_ADD(forschInnen, ze)
     NEXT
+    weitereZeile(forschInnen, fertig, KAESTEN_HOECHSTENS * 2, "")
     ' was fehlt
     DIM aus AS Person = forschAusgang()
     IF aus <> NIL THEN
@@ -274,6 +276,11 @@ SUB forschTun(auftrag AS STRING)
         CASE "luecke"
             DIM j AS INTEGER = INT(VAL(t[1]))
             IF j < 0 OR j >= LEN(forschLuecken) THEN RETURN
+            IF personVon(b, forschLuecken[j].person) = NIL THEN
+                ' eben geloescht, die Liste zeigt sie noch
+                forschFuellen()
+                RETURN
+            END IF
             DIM neu AS Aufgabe = lueckeNotieren(b, forschLuecken[j], heuteGed$())
             aenderung()
             forschFuellen()
