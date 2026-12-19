@@ -163,8 +163,9 @@ Karte der gewählten *Person*, jeder Abschnitt zum Eintragen in seiner Farbe. Un
   stehen darunter. Dazu Vorschläge, was bei den Vorfahren der Stammperson
   fehlt – Eltern, Geburt, Heirat, Tod, eine Quelle –, die nahen
   Generationen zuerst und mit einem Hinweis, wo es stehen könnte („im
-  Taufeintrag 1901 in Ohrdruf stehen die Eltern“, „getraut wurde meist im
-  Ort der Braut“); *Notieren* macht eine Aufgabe daraus. Gedruckt
+  Taufeintrag 1832 in Friedrichroda stehen die Eltern“, seit 1876 „im
+  Geburtsregister des Standesamts …“, „getraut wurde meist im Ort der
+  Braut“); *Notieren* macht eine Aufgabe daraus. Gedruckt
   (`Strg+P`, *Forschungsliste*) nimmt man sie mit ins Archiv. In der Datei
   steht jede Aufgabe als `1 _TODO` bei der Person (`2 PLAC` der Ort,
   `2 STAT DONE` erledigt), wie bei anderen Programmen auch.

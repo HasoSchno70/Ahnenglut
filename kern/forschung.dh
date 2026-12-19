@@ -203,6 +203,10 @@ FUNCTION ortAus$(liste AS ARRAY OF Ereignis, arten AS STRING) AS STRING
     RETURN ""
 END FUNCTION
 
+' Seit 1876 beurkunden im ganzen Reich die Standesaemter die Geburten; davor
+' steht sie im Kirchenbuch
+CONST STANDESAMT_AB = 1876
+
 ' "1865" oder "um 1865": das Jahr der Geburt, sonst geschaetzt
 FUNCTION geburtWann$(b AS Stammbaum, p AS Person) AS STRING
     DIM eigen AS STRING = ereignisDatum$(p.ereignisse, "BIRT")
@@ -302,7 +306,9 @@ FUNCTION lueckenFinden(b AS Stammbaum, p AS Person, bis AS INTEGER, heuteJahr AS
             DIM fehlt AS STRING = IIF(v = NIL AND m = NIL, "Eltern", IIF(v = NIL, "Vater", IIF(m = NIL, "Mutter", "")))
             IF fehlt <> "" THEN
                 DIM warum AS STRING
-                IF ortAus$(x.ereignisse, "BIRT CHR") <> "" THEN
+                IF datumJahr(ereignisDatum$(x.ereignisse, "BIRT")) >= STANDESAMT_AB AND ortAus$(x.ereignisse, "BIRT") <> "" THEN
+                    warum = "im Geburtsregister des Standesamts " + ortAus$(x.ereignisse, "BIRT") + " (" + wann + ") stehen die Eltern"
+                ELSEIF ortAus$(x.ereignisse, "BIRT CHR") <> "" THEN
                     warum = "im Taufeintrag" + IIF(wann = "", "", " " + wann) + " in " + ortAus$(x.ereignisse, "BIRT CHR") + " stehen die Eltern"
                 ELSEIF her <> "" THEN
                     warum = "im Heiratseintrag in " + her + " stehen oft die Eltern"

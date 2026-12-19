@@ -1226,6 +1226,24 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("suche kuhn: " + GTK_GET_TEXT$(listenKopf))
             GTK_EVENT_SEND(suchFeld, "key-press-event", keys: "Escape")
             pz("nach Esc: [" + GTK_GET_TEXT$(suchFeld) + "] " + GTK_GET_TEXT$(listenKopf))
+        CASE 97
+            ' eine einzige Person, kein Tag in den naechsten vier Wochen: der
+            ' naechste Gedenktag steht trotzdem da; die Karte ohne Orte
+            beiSignal("neu", "")
+            personNeu()
+            GTK_SET_TEXT(eVornamen, "Rolf")
+            DIM bt AS ARRAY OF INTEGER = ausTagGregor(zeitHeute() + 100)
+            GTK_SET_TEXT(eDatum[0], STR$(bt[0]) + "." + STR$(bt[1]) + "." + STR$(bt[2] - 50))
+            beiSignal("gedenktage", "activate")
+            DIM gn AS Gedenktag = gedenkNaechster(b, zeitHeute())
+            pz("nächster: " + STR$(LEN(gedBald)) + " bald, " + gedenkWer$(b, gn) + " " + STR$(gn.jahre) + " | " + gedWann$(gn, zeitHeute(), TRUE))
+            DIM hb AS FLOAT
+            FOR EACH hb IN [900.0, 200.0]
+                DIM hm AS ARRAY OF FLOAT = landkarteHinweisMasse("Noch hat kein Ort eine Lage." + LF + "„Orte suchen“ findet sie im Netz – oder trag sie unter Orte (F11) selbst ein.", hb)
+                pz("Hinweis auf der Karte, " + STR$(INT(hb)) + " breit: passt " + STR$(hm[0] >= 0 AND hm[0] + hm[1] <= hb) + ", " + STR$(INT(hm[3])) + " Zeilen")
+            NEXT
+        CASE 98
+            GTK_SNAPSHOT(gedSeite, datenOrdner + "/gedenk-naechster.png")
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")

@@ -132,6 +132,23 @@ Gnadenhochzeit | rund
 geboren 1700 · 351 Jahre (julianisch)
 Kronjuwelenhochzeit | rund
 
+=== der naechste gedenktag
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM t AS ARRAY OF INTEGER
+FOR EACH t IN [[3, 5, 2026], [31, 12, 2026]]
+    DIM g AS Gedenktag = gedenkNaechster(b, tagGregor(t[0], t[1], t[2]))
+    PRINT t[0]; "."; t[1]; "."; t[2]; ": "; gedenkTagWort$(g.tag); " "; g.art; " "; gedenkWer$(b, g); " "; g.jahre
+NEXT
+PRINT "leer: "; gedenkNaechster(neuerStammbaum(), tagGregor(1, 1, 2026)) = NIL
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+3.5.2026: Dienstag, 5. Mai BIRT Johann Georg Brenner 161
+31.12.2026: Montag, 11. Januar BIRT Felix Wagner 41
+leer: TRUE
+
 === die kalenderdatei
 IMPORT "ag.dh"
 DIM z AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8"]

@@ -78,8 +78,8 @@ NEXT
 CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
 IMPORT "{sammlung}/_kern.dh"
 --- erwartet
-3 7 Gertrud Vogel | Vater von Gertrud Vogel suchen | im Taufeintrag 02.12.1934 in Ilmenau stehen die Eltern | Ilmenau
-4 10 Otto Schulz | Eltern von Otto Schulz suchen | im Taufeintrag 1901 in Ohrdruf stehen die Eltern | Ohrdruf
+3 7 Gertrud Vogel | Vater von Gertrud Vogel suchen | im Geburtsregister des Standesamts Ilmenau (02.12.1934) stehen die Eltern | Ilmenau
+4 10 Otto Schulz | Eltern von Otto Schulz suchen | im Geburtsregister des Standesamts Ohrdruf (1901) stehen die Eltern | Ohrdruf
 4 10 Otto Schulz | Heirat von Otto Schulz und Martha Lange suchen | das erste Kind kam 1932 zur Welt | Ohrdruf
 4 11 Martha Schulz | Eltern von Martha Schulz geb. Lange suchen | im Heiratseintrag in Ohrdruf stehen oft die Eltern | Ohrdruf
 4 12 Karl Kühn | Eltern von Karl Kühn suchen | im Heiratseintrag in Arnstadt stehen oft die Eltern | Arnstadt
@@ -87,7 +87,7 @@ IMPORT "{sammlung}/_kern.dh"
 4 12 Karl Kühn | Tod oder Begräbnis von Karl Kühn suchen | im Sterbebuch von Arnstadt | Arnstadt
 4 13 Frieda Ritter | Eltern von Frieda Ritter suchen | im Heiratseintrag in Arnstadt stehen oft die Eltern | Arnstadt
 4 13 Frieda Ritter | Tod oder Begräbnis von Frieda Ritter suchen | im Sterbebuch von Arnstadt | Arnstadt
-4 15 Elisabeth Vogel | Eltern von Elisabeth Vogel suchen | im Taufeintrag 1912 in Ilmenau stehen die Eltern | Ilmenau
+4 15 Elisabeth Vogel | Eltern von Elisabeth Vogel suchen | im Geburtsregister des Standesamts Ilmenau (1912) stehen die Eltern | Ilmenau
 4 15 Elisabeth Vogel | Tod oder Begräbnis von Elisabeth Vogel suchen | im Sterbebuch von Ilmenau | Ilmenau
 5 17 Christiane Sauer | Eltern von Christiane Sauer suchen | im Heiratseintrag in Gotha stehen oft die Eltern | Gotha
 5 18 Heinrich Möller | Eltern von Heinrich Möller suchen | im Heiratseintrag in Waltershausen stehen oft die Eltern | Waltershausen
@@ -165,7 +165,7 @@ Otto mit Heirat: eltern quelle
 Otto mit Heirat ohne Datum: eltern heirat quelle
 Lena: []
 bis 2: 1 / bis 3: 8
-notiert: Vater von Gertrud Vogel suchen – im Taufeintrag 02.12.1934 in Ilmenau stehen die Eltern | Ilmenau | noch 36 von 37
+notiert: Vater von Gertrud Vogel suchen – im Geburtsregister des Standesamts Ilmenau (02.12.1934) stehen die Eltern | Ilmenau | noch 36 von 37
 
 === ahnenschwund: vetter und base heiraten
 IMPORT "ag.dh"

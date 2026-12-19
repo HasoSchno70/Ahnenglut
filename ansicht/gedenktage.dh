@@ -148,7 +148,12 @@ SUB gedFuellen()
         GTK_ADD(gedInnen, gedZeile(g, ""))
     NEXT
     GTK_ADD(gedInnen, zwischentitel("Die nächsten vier Wochen"))
-    IF LEN(gedBald) = 0 THEN GTK_ADD(gedInnen, gedLabel("Nichts in den nächsten " + STR$(GEDENK_VORAUS) + " Tagen."))
+    IF LEN(gedBald) = 0 THEN
+        ' dann wenigstens, was als Naechstes kommt
+        DIM naechster AS Gedenktag = gedenkNaechster(b, heute)
+        GTK_ADD(gedInnen, gedLabel("Nichts in den nächsten " + STR$(GEDENK_VORAUS) + " Tagen." + IIF(naechster = NIL, "", " Als Nächstes:")))
+        IF naechster <> NIL THEN GTK_ADD(gedInnen, gedZeile(naechster, gedWann$(naechster, heute, TRUE)))
+    END IF
     FOR EACH g IN gedBald
         GTK_ADD(gedInnen, gedZeile(g, gedWann$(g, heute, TRUE)))
     NEXT

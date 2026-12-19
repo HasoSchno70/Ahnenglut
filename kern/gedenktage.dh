@@ -124,6 +124,13 @@ FUNCTION gedenktageZwischen(b AS Stammbaum, von AS INTEGER, bis AS INTEGER) AS A
     RETURN sortiert
 END FUNCTION
 
+' Der naechste Gedenktag nach heute, in den naechsten zwoelf Monaten; NIL = keiner
+FUNCTION gedenkNaechster(b AS Stammbaum, heute AS INTEGER) AS Gedenktag
+    DIM alle AS ARRAY OF Gedenktag = gedenktageZwischen(b, heute + 1, heute + 366)
+    IF LEN(alle) = 0 THEN RETURN NIL
+    RETURN alle[0]
+END FUNCTION
+
 FUNCTION gedenktageImJahr(b AS Stammbaum, jahr AS INTEGER) AS ARRAY OF Gedenktag
     RETURN gedenktageZwischen(b, tagGregor(1, 1, jahr), tagGregor(31, 12, jahr))
 END FUNCTION

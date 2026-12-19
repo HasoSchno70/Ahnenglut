@@ -201,6 +201,19 @@ FUNCTION nadelFarbe$(t AS STRING, n AS Nadel) AS STRING
     RETURN farbe$(t, "ast")
 END FUNCTION
 
+' Der Kasten mit dem Hinweis auf der leeren Karte: [x, Breite, Hoehe, Zeilen].
+' Ist die Karte schmal, wird er es auch und der Text bekommt mehr Zeilen
+FUNCTION landkarteHinweisMasse(text AS STRING, breite AS FLOAT) AS ARRAY OF FLOAT
+    DIM w AS FLOAT = MAX(120, MIN(440, breite - 16))
+    DIM zeilen AS INTEGER = 0
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(text, LF)
+        ' umgebrochen wird an Woertern: eine Zeile wird nie ganz voll
+        zeilen = zeilen + MAX(1, CEIL(GTK_DRAW_TEXT_WIDTH(z, ZEICHEN_SANS + "13px") / ((w - 20) * 0.88)))
+    NEXT
+    RETURN [(breite - w) / 2, w, zeilen * 18 + 20.0, zeilen * 1.0]
+END FUNCTION
+
 FUNCTION landkarteMalen(w AS GTKWIDGET) AS BOOLEAN
     IF kartenSicht = NIL THEN RETURN FALSE
     DIM t AS STRING = malThema$()
@@ -284,8 +297,9 @@ FUNCTION landkarteMalen(w AS GTKWIDGET) AS BOOLEAN
     ' leer: sagen, warum
     IF LEN(kartenOrtListe) = 0 THEN
         DIM leer AS STRING = IIF(LEN(orteListe(b)) = 0, "Noch keine Orte im Stammbaum.", IIF(kartenWer = "familie", "Bei der Familie im Baum steht kein Ort mit Lage.", "Noch hat kein Ort eine Lage.") + LF + "„Orte suchen“ findet sie im Netz – oder trag sie unter Orte (F11) selbst ein.")
-        GTK_DRAW_RECT(s.w / 2 - 220, s.h / 2 - 36, 440, 72, IIF(t = "nacht", "#14222a", "#fffdf8"), 8)
-        GTK_DRAW_TEXT(leer, s.w / 2 - 210, s.h / 2 - 26, farbe$(t, "tinte"), ZEICHEN_SANS + "13px", 420, "center", 3)
+        DIM m AS ARRAY OF FLOAT = landkarteHinweisMasse(leer, s.w)
+        GTK_DRAW_RECT(m[0], (s.h - m[2]) / 2, m[1], m[2], IIF(t = "nacht", "#14222a", "#fffdf8"), 8)
+        GTK_DRAW_TEXT(leer, m[0] + 10, (s.h - m[2]) / 2 + 10, farbe$(t, "tinte"), ZEICHEN_SANS + "13px", m[1] - 20, "center", INT(m[3]))
     END IF
     RETURN FALSE
 END FUNCTION
