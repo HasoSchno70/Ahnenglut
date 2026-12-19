@@ -249,13 +249,14 @@ FUNCTION landkarteMalen(w AS GTKWIDGET) AS BOOLEAN
     DIM schrift AS STRING = ZEICHEN_SANS + "Bold 11px"
     ' die Namen, wo Platz ist: bei wenigen Nadeln oder nah genug, und der gewaehlte immer
     DIM namen AS BOOLEAN = LEN(kartenNadeln) <= 12 OR s.zoom >= 10
+    DIM belegt AS ARRAY OF FLOAT
     FOR EACH n IN kartenNadeln
         DIM gw AS BOOLEAN = ARRAY_INDEXOF(kartenWahl, n.orte[0].ort) >= 0
         IF NOT namen AND NOT gw THEN CONTINUE
         DIM wort AS STRING = IIF(LEN(n.orte) = 1, n.orte[0].ort, n.orte[0].ort + " +" + STR$(LEN(n.orte) - 1))
         DIM fs AS STRING = ZEICHEN_SANS + IIF(gw, "Bold ", "") + "12px"
         DIM bw AS FLOAT = GTK_DRAW_TEXT_WIDTH(wort, fs) + 10
-        DIM nx AS FLOAT = n.x + 15
+        DIM nx AS FLOAT = nadelNameX(kartenNadeln, n, bw, belegt)
         DIM ny AS FLOAT = n.y - 23
         GTK_DRAW_RECT(nx, ny, bw, 18, IIF(t = "nacht", "#14222a", "#fffdf8"), 4)
         GTK_DRAW_TEXT(wort, nx + 5, ny + 1, farbe$(t, "tinte"), fs)

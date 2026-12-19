@@ -464,6 +464,31 @@ FUNCTION nadelnIn(s AS Kartensicht, orte AS ARRAY OF Kartenort) AS ARRAY OF Nade
     RETURN aus
 END FUNCTION
 
+' Wo der Name einer Nadel anfaengt: rechts von ihr, und wo dort eine andere
+' Nadel oder ein schon gesetzter Name steht, links (solange er dort ganz auf die Karte passt). `belegt` haelt die
+' gesetzten Namen (je x, y, Breite) und waechst mit
+FUNCTION nadelNameX(nadeln AS ARRAY OF Nadel, n AS Nadel, breite AS FLOAT, BYREF belegt AS ARRAY OF FLOAT) AS FLOAT
+    DIM x AS FLOAT = n.x + 15
+    IF NOT namePasst(nadeln, n, x, breite, belegt) AND n.x - 15 - breite >= 0 AND namePasst(nadeln, n, n.x - 15 - breite, breite, belegt) THEN x = n.x - 15 - breite
+    ARRAY_PUSH(belegt, x)
+    ARRAY_PUSH(belegt, n.y - 23)
+    ARRAY_PUSH(belegt, breite)
+    RETURN x
+END FUNCTION
+
+FUNCTION namePasst(nadeln AS ARRAY OF Nadel, n AS Nadel, x AS FLOAT, breite AS FLOAT, belegt AS ARRAY OF FLOAT) AS BOOLEAN
+    DIM o AS Nadel
+    FOR EACH o IN nadeln
+        ' der Kopf einer Nadel ist 24 breit und steht ueber ihrem Punkt
+        IF o <> n AND o.x + 12 > x AND o.x - 12 < x + breite AND o.y > n.y - 23 AND o.y - 26 < n.y - 5 THEN RETURN FALSE
+    NEXT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(belegt) - 3 STEP 3
+        IF belegt[i] < x + breite AND belegt[i] + belegt[i + 2] > x AND ABS(belegt[i + 1] - (n.y - 23)) < 18 THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
 ' Die Nadel unter einem Punkt (die naechste), NIL = keine
 FUNCTION nadelBei(nadeln AS ARRAY OF Nadel, x AS FLOAT, y AS FLOAT) AS Nadel
     DIM beste AS Nadel = NIL

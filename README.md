@@ -216,9 +216,9 @@ Karte der gewählten *Person*, jeder Abschnitt zum Eintragen in seiner Farbe. Un
 ## Dateien
 
 Gespeichert wird in **GEDCOM 5.5.1** (UTF-8), dem Format, das jedes Programm
-der Ahnenforschung liest und schreibt. Ahnenglut liest auch ANSEL und
-Windows-1252, und was es selbst nicht bearbeitet (Archive, Bilder an
-Ereignissen, eigene Felder anderer Programme), schreibt es unverändert
+der Ahnenforschung liest und schreibt. Ahnenglut liest auch ANSEL,
+Windows-1252, UTF-16 und den alten Zeichensatz von DOS, und was es selbst
+nicht bearbeitet (Archive, Bilder an Ereignissen, eigene Felder anderer Programme), schreibt es unverändert
 zurück. Bilder und Dokumente sind eigene Datensätze (`0 @M1@ OBJE` mit
 `1 FILE`), Personen und Quellen nennen sie (`1 OBJE @M1@`, das Bild für den
 Baum mit `2 _PRIM Y`). Die Datei steht relativ zum Ordner des Stammbaums,

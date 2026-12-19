@@ -317,3 +317,42 @@ Gotha
 https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&q=Gotha%2C%20St.%20Margarethen
 Antwort: 53,0758° N, 8,8072° O
 leer: TRUE, kaputt: TRUE, nichts: TRUE
+
+=== namen weichen den nadeln aus
+IMPORT "ag.dh"
+DIM nadeln AS ARRAY OF Nadel
+DIM z AS ARRAY OF FLOAT
+FOR EACH z IN [[100.0, 100.0], [150.0, 100.0], [400.0, 100.0], [450.0, 130.0], [600.0, 100.0], [700.0, 110.0], [40.0, 300.0], [70.0, 300.0]]
+    DIM n AS Nadel = NEW Nadel()
+    n.x = z[0]
+    n.y = z[1]
+    ARRAY_PUSH(nadeln, n)
+NEXT
+DIM belegt AS ARRAY OF FLOAT
+DIM i AS INTEGER
+FOR i = 0 TO LEN(nadeln) - 1
+    DIM x AS FLOAT = nadelNameX(nadeln, nadeln[i], 60, belegt)
+    PRINT nadeln[i].x; ": "; IIF(x > nadeln[i].x, "rechts", "links")
+NEXT
+' zwei Namen duerfen sich auch untereinander nicht verdecken
+DIM eng AS ARRAY OF Nadel = [nadeln[0], nadeln[2]]
+belegt = []
+nadelNameX(eng, nadeln[0], 200, belegt)
+PRINT IIF(nadelNameX(eng, nadeln[2], 60, belegt) > 400, "rechts", "links")
+eng[1].x = 340
+belegt = [355.0, 77.0, 60.0]
+PRINT IIF(nadelNameX(eng, eng[1], 60, belegt) > 340, "rechts", "links"), LEN(belegt)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+100.0: links
+150.0: rechts
+400.0: rechts
+450.0: rechts
+600.0: rechts
+700.0: rechts
+40.0: rechts
+70.0: rechts
+rechts
+links 6

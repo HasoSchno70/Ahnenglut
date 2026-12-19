@@ -55,7 +55,7 @@ SUB pruefFuellen()
     IF LEN(befunde) = 0 THEN
         GTK_SET_TEXT(pruefSumme, IIF(LEN(b.personen) = 0, "Noch niemand im Stammbaum.", "Nichts gefunden – die Angaben passen zusammen."))
     ELSE
-        GTK_SET_TEXT(pruefSumme, anzahl$(fehler, "Fehler", "Fehler") + " und " + anzahl$(hinweise, "Hinweis", "Hinweise"))
+        GTK_SET_TEXT(pruefSumme, ersterGross$(anzahl$(fehler, "Fehler", "Fehler")) + " und " + anzahl$(hinweise, "Hinweis", "Hinweise"))
     END IF
     GTK_FREE(pruefInnen)
     pruefInnen = GTK_BOX(TRUE, 2)
