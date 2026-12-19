@@ -131,13 +131,13 @@ SUB orteListeFuellen()
     setzend = TRUE
     GTK_LISTBOX_CLEAR(oListe)
     orteNamen = []
-    DIM suche AS STRING = sortierText$(einfach$(GTK_GET_TEXT$(oSuche)))
+    DIM suche AS STRING = einfach$(GTK_GET_TEXT$(oSuche))
     DIM alle AS ARRAY OF Ort = orteListe(b)
     DIM o AS Ort
     DIM gibt AS BOOLEAN = FALSE
     FOR EACH o IN alle
         IF o.name = ortName THEN gibt = TRUE
-        IF suche <> "" AND INSTR(sortierText$(o.name), suche) < 0 THEN CONTINUE
+        IF suche <> "" AND NOT enthaeltSuche(o.name, suche) THEN CONTINUE
         DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
         GTK_ADD_CLASS(z, "zeile")
         DIM l AS GTKWIDGET = GTK_LABEL(o.name)
@@ -280,6 +280,7 @@ FUNCTION oSucheGeaendert(w AS GTKWIDGET) AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 GTK_CONNECT(oSuche, "changed", oSucheGeaendert)
+GTK_CONNECT(oSuche, "key-press-event", sucheTaste)
 
 FUNCTION oNeuGeaendert(w AS GTKWIDGET) AS BOOLEAN
     IF NOT setzend THEN ortUmHinweisSetzen()

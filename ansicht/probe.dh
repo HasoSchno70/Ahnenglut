@@ -1214,6 +1214,12 @@ FUNCTION probeWeiter() AS BOOLEAN
             rueckgaengig()
             pz("zurückgeholt: " + probeScheidung$(familieVon(b, ehe.id)))
             GTK_SNAPSHOT(familienBox, datenOrdner + "/scheidung.png")
+        CASE 96
+            ' Esc leert das Suchfeld
+            GTK_SET_TEXT(suchFeld, "kuhn")
+            pz("suche kuhn: " + GTK_GET_TEXT$(listenKopf))
+            GTK_EVENT_SEND(suchFeld, "key-press-event", keys: "Escape")
+            pz("nach Esc: [" + GTK_GET_TEXT$(suchFeld) + "] " + GTK_GET_TEXT$(listenKopf))
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")

@@ -533,10 +533,10 @@ END FUNCTION
 FUNCTION passtZu(p AS Person, suche AS STRING) AS BOOLEAN
     DIM s AS STRING = sortierText$(einfach$(suche))
     IF s = "" THEN RETURN TRUE
-    DIM name AS STRING = sortierText$(p.vornamen + " " + p.nachname + " " + p.geboren + " " + lebensjahre$(p))
+    DIM name AS STRING = p.vornamen + " " + p.nachname + " " + p.geboren + " " + lebensjahre$(p)
     DIM w AS STRING
-    FOR EACH w IN SPLIT$(s, " ")
-        IF INSTR(name, w) < 0 THEN RETURN FALSE
+    FOR EACH w IN SPLIT$(LOWER$(einfach$(suche)), " ")
+        IF NOT enthaeltSuche(name, w) THEN RETURN FALSE
     NEXT
     RETURN TRUE
 END FUNCTION

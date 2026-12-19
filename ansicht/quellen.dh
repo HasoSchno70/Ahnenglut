@@ -261,6 +261,7 @@ FUNCTION qSucheGeaendert(w AS GTKWIDGET) AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 GTK_CONNECT(qSuche, "changed", qSucheGeaendert)
+GTK_CONNECT(qSuche, "key-press-event", sucheTaste)
 
 FUNCTION kQuelleNeuGeklickt(w AS GTKWIDGET) AS BOOLEAN
     quelleNeu()

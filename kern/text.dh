@@ -19,6 +19,21 @@ FUNCTION sortierText$(t AS STRING) AS STRING
     RETURN s
 END FUNCTION
 
+' Ohne Punkte: "Lüttich" -> "luttich", wie es tippt, wer keine Umlaute hat
+FUNCTION ohnePunkte$(t AS STRING) AS STRING
+    DIM s AS STRING = LOWER$(TRIM$(t))
+    RETURN sortierText$(REPLACE$(REPLACE$(REPLACE$(s, "ä", "a"), "ö", "o"), "ü", "u"))
+END FUNCTION
+
+' Steht das Gesuchte im Text? Gross und klein gleich; "Lüttich" findet auch,
+' wer "luettich" oder "luttich" tippt. Wer "ü" tippt, meint "ü"
+FUNCTION enthaeltSuche(text AS STRING, gesucht AS STRING) AS BOOLEAN
+    DIM s AS STRING = sortierText$(gesucht)
+    IF INSTR(sortierText$(text), s) >= 0 THEN RETURN TRUE
+    IF ohnePunkte$(gesucht) <> s THEN RETURN FALSE
+    RETURN INSTR(ohnePunkte$(text), s) >= 0
+END FUNCTION
+
 ' Leerraum innen auf ein Leerzeichen, aussen weg
 FUNCTION einfach$(t AS STRING) AS STRING
     DIM teile AS ARRAY OF STRING = SPLIT$(REPLACE$(REPLACE$(REPLACE$(t, CR, " "), LF, " "), CHR$(9), " "), " ")

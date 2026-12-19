@@ -33,10 +33,10 @@ END FUNCTION
 FUNCTION passtZuQuelle(q AS Quelle, suche AS STRING) AS BOOLEAN
     DIM s AS STRING = sortierText$(einfach$(suche))
     IF s = "" THEN RETURN TRUE
-    DIM text AS STRING = sortierText$(q.titel + " " + q.autor + " " + q.angaben)
+    DIM text AS STRING = q.titel + " " + q.autor + " " + q.angaben
     DIM w AS STRING
-    FOR EACH w IN SPLIT$(s, " ")
-        IF INSTR(text, w) < 0 THEN RETURN FALSE
+    FOR EACH w IN SPLIT$(LOWER$(einfach$(suche)), " ")
+        IF NOT enthaeltSuche(text, w) THEN RETURN FALSE
     NEXT
     RETURN TRUE
 END FUNCTION

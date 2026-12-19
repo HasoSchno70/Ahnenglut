@@ -90,6 +90,14 @@ FUNCTION sucheGeaendert(w AS GTKWIDGET) AS BOOLEAN
 END FUNCTION
 GTK_CONNECT(suchFeld, "changed", sucheGeaendert)
 
+' Esc leert ein Suchfeld (Personen, Quellen, Orte)
+FUNCTION sucheTaste(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_EVENT_GET_KEY$() <> "Escape" OR GTK_GET_TEXT$(w) = "" THEN RETURN FALSE
+    GTK_SET_TEXT(w, "")
+    RETURN TRUE
+END FUNCTION
+GTK_CONNECT(suchFeld, "key-press-event", sucheTaste)
+
 ' Eingabe im Suchfeld: der erste Treffer
 FUNCTION sucheBestaetigt(w AS GTKWIDGET) AS BOOLEAN
     IF LEN(listenIds) > 0 AND listenIds[0] <> "" THEN fokusSetzen(listenIds[0])

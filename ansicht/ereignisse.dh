@@ -316,13 +316,13 @@ END SUB
 SUB vorschlaegeFuellen()
     GTK_LISTBOX_CLEAR(beteiligtVorschlag)
     vorschlagIds = []
-    DIM suche AS STRING = sortierText$(einfach$(GTK_GET_TEXT$(eBeteiligt)))
+    DIM suche AS STRING = einfach$(GTK_GET_TEXT$(eBeteiligt))
     IF LEN(suche) >= 2 AND bearbeitet <> NIL THEN
         DIM q AS Person
         FOR EACH q IN b.personen
             IF LEN(vorschlagIds) >= VORSCHLAEGE THEN EXIT FOR
             IF LEFT$(bearbeitetBei, 2) = "p:" AND q.id = MID$(bearbeitetBei, 2) THEN CONTINUE
-            IF INSTR(sortierText$(vollerName$(q) + " " + lebensjahre$(q)), suche) < 0 THEN CONTINUE
+            IF NOT enthaeltSuche(vollerName$(q) + " " + lebensjahre$(q), suche) THEN CONTINUE
             DIM schon AS BOOLEAN = FALSE
             DIM t AS Beteiligter
             FOR EACH t IN bearbeitet.beteiligte

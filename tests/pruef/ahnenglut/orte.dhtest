@@ -42,6 +42,36 @@ leer: 0
 aehnlich wie Gotha: Gotha, Hauptfriedhof / Gotha, St. Margarethen
 Kern: ilmenauthuer, Wort: gotha
 
+=== suchen ohne umlaute
+IMPORT "ag.dh"
+DIM t AS STRING
+FOR EACH t IN ["Lüttich", "luettich", "LUTTICH", "tti", "Luttisch"]
+    PRINT t; ": "; enthaeltSuche("Anna Lüttich", t)
+NEXT
+' wer "ü" tippt, meint "ü": Muller ist nicht Müller
+PRINT "ü: "; enthaeltSuche("Muller", "Müller"); " "; enthaeltSuche("Müller", "muller"); " "; enthaeltSuche("Groß", "gross")
+DIM b AS Stammbaum = neuerStammbaum()
+DIM p AS Person = personAnlegen(b, "Elfriede", "Hollerbach", "F")
+p.geboren = "Lüttich"
+ereignisSetzen(p.ereignisse, "BIRT", "ort", "Münster")
+PRINT "Person: "; passtZu(p, "luttich elfriede"); " "; passtZu(p, "luttich karl")
+DIM q AS Quelle = quelleAnlegen(b, "Kirchenbuch Köln")
+PRINT "Quelle: "; passtZuQuelle(q, "koln"); " "; passtZuQuelle(q, "koeln kirchen"); " "; passtZuQuelle(q, "bonn")
+PRINT "Ort: "; JOIN$(ortVorschlaege(b, "munst", 3), ", "); " / "; JOIN$(ortVorschlaege(b, "muenst", 3), ", ")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Lüttich: TRUE
+luettich: TRUE
+LUTTICH: TRUE
+tti: TRUE
+Luttisch: FALSE
+ü: FALSE TRUE TRUE
+Person: TRUE FALSE
+Quelle: TRUE TRUE FALSE
+Ort: Münster / Münster
+
 === umbenennen und zusammenfuehren
 IMPORT "ag.dh"
 DIM b AS Stammbaum = beispiel()

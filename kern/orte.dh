@@ -151,6 +151,11 @@ FUNCTION ortVorschlaege(b AS Stammbaum, text AS STRING, hoechstens AS INTEGER) A
         DIM n AS STRING = sortierText$(o.name)
         IF n = s THEN CONTINUE
         DIM lage AS INTEGER = INSTR(n, s)
+        ' "Munster" fuer "Münster"
+        IF lage < 0 AND enthaeltSuche(o.name, einfach$(text)) THEN
+            n = ohnePunkte$(o.name)
+            lage = INSTR(n, s)
+        END IF
         IF lage < 0 THEN CONTINUE
         DIM vorn AS INTEGER = IIF(lage = 0, 0, IIF(MID$(n, lage - 1, 1) = " " OR MID$(n, lage - 1, 1) = "-", 1, 2))
         ARRAY_PUSH(schluessel, STR$(vorn) + "|" + PADL$(STR$(99999 - o.anzahl), 5, "0") + "|" + PADL$(STR$(i), 6, "0"))
