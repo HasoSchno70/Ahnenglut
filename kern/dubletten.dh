@@ -626,6 +626,8 @@ FUNCTION familienZusammen(b AS Stammbaum, f AS Familie, g AS Familie) AS ARRAY O
     NEXT
     DIM p AS Person
     FOR EACH p IN b.personen
+        ' was darunter stand (FAMC mit PEDI adopted), gilt fuer die andere weiter
+        xrefErsetzen(p.fremd, "@" + g.id + "@", "@" + f.id + "@")
         ohne(p.eigeneFam, g.id)
         IF ARRAY_INDEXOF(p.elternFam, g.id) >= 0 THEN
             ohne(p.elternFam, g.id)

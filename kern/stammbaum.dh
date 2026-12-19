@@ -787,7 +787,13 @@ END FUNCTION
 ' Eine Familie ohne Partner und ohne Kinder hat keinen Sinn mehr
 SUB familieAufraeumen(b AS Stammbaum, f AS Familie)
     DIM leute AS INTEGER = LEN(f.kinder) + IIF(f.mann <> "", 1, 0) + IIF(f.frau <> "", 1, 0)
-    IF leute >= 2 OR (leute = 1 AND (LEN(f.ereignisse) > 0 OR f.notiz <> "" OR LEN(f.fremd) > 0)) THEN RETURN
+    ' (was nur unter einer Verbindung stand, haelt die Familie nicht)
+    DIM sonst AS INTEGER = 0
+    DIM fk AS Knoten
+    FOR EACH fk IN f.fremd
+        IF ARRAY_INDEXOF(["HUSB", "WIFE", "CHIL"], fk.tag) < 0 THEN sonst = sonst + 1
+    NEXT
+    IF leute >= 2 OR (leute = 1 AND (LEN(f.ereignisse) > 0 OR f.notiz <> "" OR sonst > 0)) THEN RETURN
     DIM id AS STRING
     FOR EACH id IN f.kinder
         DIM k AS Person = personVon(b, id)
@@ -801,10 +807,26 @@ SUB familieAufraeumen(b AS Stammbaum, f AS Familie)
     nummernNeu(b)
 END SUB
 
+' Zeigt der Knoten auf id ("1 CHIL @I3@" auf I3)?
+FUNCTION verbindetMit(k AS Knoten, id AS STRING) AS BOOLEAN
+    IF id = "" OR ARRAY_INDEXOF(["HUSB", "WIFE", "CHIL", "FAMC", "FAMS"], k.tag) < 0 THEN RETURN FALSE
+    RETURN TRIM$(k.wert) = "@" + id + "@"
+END FUNCTION
+
+' Was in der Datei unter einer Verbindung stand (PEDI adopted), geht mit ihr
+SUB verbindungVergessen(liste AS ARRAY OF Knoten, id AS STRING, tags AS ARRAY OF STRING)
+    DIM i AS INTEGER
+    FOR i = LEN(liste) - 1 TO 0 STEP -1
+        IF verbindetMit(liste[i], id) AND ARRAY_INDEXOF(tags, liste[i].tag) >= 0 THEN ARRAY_REMOVE_AT(liste, i)
+    NEXT
+END SUB
+
 ' p aus der Familie nehmen, in der es Kind ist
 SUB alsKindLoesen(b AS Stammbaum, p AS Person, f AS Familie)
     ohne(f.kinder, p.id)
     ohne(p.elternFam, f.id)
+    verbindungVergessen(f.fremd, p.id, ["CHIL"])
+    verbindungVergessen(p.fremd, f.id, ["FAMC"])
     familieAufraeumen(b, f)
 END SUB
 
@@ -813,6 +835,8 @@ SUB partnerLoesen(b AS Stammbaum, p AS Person, f AS Familie)
     IF f.mann = p.id THEN f.mann = ""
     IF f.frau = p.id THEN f.frau = ""
     ohne(p.eigeneFam, f.id)
+    verbindungVergessen(f.fremd, p.id, ["HUSB", "WIFE"])
+    verbindungVergessen(p.fremd, f.id, ["FAMS"])
     familieAufraeumen(b, f)
 END SUB
 
@@ -843,6 +867,7 @@ SUB personLoeschen(b AS Stammbaum, p AS Person)
     NEXT
     DIM ff AS Familie
     FOR EACH ff IN b.familien
+        verbindungVergessen(ff.fremd, p.id, ["HUSB", "WIFE", "CHIL"])
         FOR EACH e IN ff.ereignisse
             FOR EACH t IN e.beteiligte
                 IF t.person = p.id THEN

@@ -42,6 +42,12 @@ FUNCTION ohneKlammeraffen$(x AS STRING) AS STRING
     RETURN s
 END FUNCTION
 
+' Ist der Wert ein Verweis ("@N1@")? "@max schrieb das" ist keiner, und
+' "@@max" (ein verdoppeltes @ im Text) auch nicht
+FUNCTION istVerweis(w AS STRING) AS BOOLEAN
+    RETURN REGEX_MATCH(TRIM$(w), "@[^@#][^@]*@")
+END FUNCTION
+
 ' Text in GEDCOM: ein einzelnes @ wird verdoppelt
 FUNCTION gedText$(t AS STRING) AS STRING
     RETURN REPLACE$(t, "@", "@@")
@@ -71,7 +77,9 @@ FUNCTION gedcomKnoten(zeilen AS ARRAY OF STRING) AS ARRAY OF Knoten
         DIM rest AS STRING = MID$(s, sp + 1)
         DIM xref AS STRING = ""
         IF LEFT$(rest, 1) = "@" THEN
-            DIM sx AS INTEGER = INSTR(rest, " ")
+            ' bis zum zweiten @: eine Nummer darf ein Leerzeichen haben
+            DIM sx AS INTEGER = INSTR(rest, "@ ", 1) + 1
+            IF sx = 0 THEN sx = INSTR(rest, " ")
             IF sx > 0 THEN
                 xref = LEFT$(rest, sx)
                 rest = MID$(rest, sx + 1)
@@ -185,6 +193,84 @@ FUNCTION anselLesen$(t AS STRING) AS STRING
     RETURN aus
 END FUNCTION
 
+' Steht im Kopf ANSEL, ist es aber doch Windows-1252? Viele Programme haben
+' das falsch hineingeschrieben. In ANSEL folgt auf ein Akzentzeichen sein
+' Buchstabe, und ü, ö, ß gibt es an ihrer Windows-Stelle nicht
+FUNCTION doch1252(zeilen AS ARRAY OF STRING) AS BOOLEAN
+    DIM dafuer AS INTEGER = 0
+    DIM dagegen AS INTEGER = 0
+    DIM z AS STRING
+    FOR EACH z IN zeilen
+        IF NOT REGEX_TEST(z, "[À-ÿ]") THEN CONTINUE
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(z) - 1
+            DIM c AS STRING = MID$(z, i, 1)
+            IF INSTR("üößÜÖÄ", c) >= 0 THEN
+                dafuer = dafuer + 1
+            ELSEIF INSTR("èâáãäêéð", c) >= 0 THEN
+                DIM n AS STRING = MID$(z, i + 1, 1)
+                IF n <> "" AND anselZusammen$(c, n) <> n THEN dagegen = dagegen + 1 ELSE dafuer = dafuer + 1
+            END IF
+        NEXT
+    NEXT
+    RETURN dafuer > dagegen
+END FUNCTION
+
+' --- IBMPC und UTF-16 ------------------------------------------------------------
+' Programme aus der DOS-Zeit schreiben CHAR IBMPC: die Bytes ab 0x80 meinen
+' die Tafel 850 (die Buchstaben darin stehen in 437 ebenso). Was keine
+' Buchstaben sind (Rahmenlinien), bleibt ein Fragezeichen.
+CONST DOS_TAFEL = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»?????ÁÂÀ©????¢¥???????ãÃ???????¤ðÐÊËÈıÍÎÏ????¦Ì?ÓßÔÒõÕµþÞÚÛÙýÝ¯´?±‗¾¶§÷¸°¨·¹³²??"
+
+FUNCTION dosZeilen(pfad AS STRING) AS ARRAY OF STRING
+    DIM roh AS STRING = READALL(pfad, "latin1")
+    DIM i AS INTEGER
+    FOR i = 0 TO 127
+        ' erst in einen Bereich, den keine Datei hat: sonst traefe ein ersetztes Zeichen gleich noch einmal
+        roh = REPLACE$(roh, CHR$(128 + i), CHR$(57344 + i))
+    NEXT
+    FOR i = 0 TO 127
+        roh = REPLACE$(roh, CHR$(57344 + i), MID$(DOS_TAFEL, i, 1))
+    NEXT
+    RETURN SPLIT$(nurLF$(roh), LF)
+END FUNCTION
+
+' UTF-16 ("CHAR UNICODE") am Anfang der Datei: "le", "be", "" = nein. Ohne
+' BOM verraet es die Null neben der ersten Ziffer
+FUNCTION utf16Art$(d AS BUFFER) AS STRING
+    IF BUFFER_LEN(d) < 4 THEN RETURN ""
+    DIM a AS INTEGER = BUFFER_GET(d, 0)
+    DIM c AS INTEGER = BUFFER_GET(d, 1)
+    IF (a = 255 AND c = 254) OR (a = 48 AND c = 0) THEN RETURN "le"
+    IF (a = 254 AND c = 255) OR (a = 0 AND c = 48) THEN RETURN "be"
+    RETURN ""
+END FUNCTION
+
+FUNCTION utf16Zeilen(d AS BUFFER, art AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM z AS STRING = ""
+    DIM tief AS INTEGER = IIF(art = "le", 0, 1)
+    DIM hoch AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO BUFFER_LEN(d) - 2 STEP 2
+        DIM n AS INTEGER = BUFFER_GET(d, i + tief) + 256 * BUFFER_GET(d, i + 1 - tief)
+        IF n = 65279 OR n = 13 THEN CONTINUE
+        IF n = 10 THEN
+            ARRAY_PUSH(aus, z)
+            z = ""
+        ELSEIF n >= 55296 AND n < 56320 THEN
+            hoch = n
+        ELSEIF n >= 56320 AND n < 57344 THEN
+            IF hoch > 0 THEN z = z + CHR$(65536 + (hoch - 55296) * 1024 + n - 56320)
+            hoch = 0
+        ELSE
+            z = z + CHR$(n)
+        END IF
+    NEXT
+    IF z <> "" THEN ARRAY_PUSH(aus, z)
+    RETURN aus
+END FUNCTION
+
 ' --- Knoten -> Stammbaum -------------------------------------------------------------
 
 ' Ein Text aus einer Zeile, deren Wert Text ist (Notiz, Ort, Name)
@@ -194,7 +280,7 @@ END FUNCTION
 
 ' "2 SOUR @S1@" mit PAGE darunter; ein SOUR mit Text statt Verweis bleibt fremd
 FUNCTION istBeleg(c AS Knoten) AS BOOLEAN
-    RETURN c.tag = "SOUR" AND LEFT$(TRIM$(c.wert), 1) = "@"
+    RETURN c.tag = "SOUR" AND istVerweis(c.wert)
 END FUNCTION
 
 FUNCTION belegAus(k AS Knoten) AS Beleg
@@ -216,7 +302,7 @@ END FUNCTION
 ' gleich darin; ein OBJE ohne beides bleibt fremd
 FUNCTION istMedienVerweis(c AS Knoten) AS BOOLEAN
     IF c.tag <> "OBJE" THEN RETURN FALSE
-    IF LEFT$(TRIM$(c.wert), 1) = "@" THEN RETURN TRUE
+    IF istVerweis(c.wert) THEN RETURN TRUE
     DIM k AS Knoten
     FOR EACH k IN c.kinder
         IF k.tag = "FILE" THEN RETURN TRUE
@@ -264,7 +350,7 @@ END FUNCTION
 ' Ein Verweis; steht die Datei gleich darin, wird er nach dem Lesen ein
 ' eigener Datensatz (medienEinsammeln)
 FUNCTION verweisAus(c AS Knoten) AS Verweis
-    IF LEFT$(TRIM$(c.wert), 1) <> "@" THEN
+    IF NOT istVerweis(c.wert) THEN
         DIM roh AS Verweis = NEW Verweis("")
         roh.roh = c
         DIM rk AS Knoten
@@ -314,7 +400,7 @@ FUNCTION mediumAus(r AS Knoten, id AS STRING, drin AS BOOLEAN) AS Medium
             hatForm = TRUE
         ELSEIF c.tag = "TITL" AND m.titel = "" AND LEN(c.kinder) = 0 THEN
             m.titel = knotenText$(c)
-        ELSEIF c.tag = "NOTE" AND m.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
+        ELSEIF c.tag = "NOTE" AND m.notiz = "" AND NOT istVerweis(c.wert) AND LEN(c.kinder) = 0 THEN
             m.notiz = knotenText$(c)
         ELSEIF c.tag = "CHAN" OR (drin AND (istPrim(c) OR istAusschnitt(c))) THEN
             ' wann geaendert: schreibt das naechste Programm neu; _PRIM und _CROP gelten dem Verweis
@@ -384,11 +470,11 @@ FUNCTION ereignisAus(k AS Knoten) AS Ereignis
             NEXT
         ELSEIF c.tag = "TYPE" AND e.typ = "" THEN
             e.typ = knotenText$(c)
-        ELSEIF c.tag = "NOTE" AND e.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
+        ELSEIF c.tag = "NOTE" AND e.notiz = "" AND NOT istVerweis(c.wert) AND LEN(c.kinder) = 0 THEN
             e.notiz = knotenText$(c)
         ELSEIF istBeleg(c) THEN
             ARRAY_PUSH(e.belege, belegAus(c))
-        ELSEIF (c.tag = "ASSO" AND LEFT$(TRIM$(c.wert), 1) = "@" AND RIGHT$(TRIM$(c.wert), 1) = "@") OR (c.tag = "_ASSO" AND TRIM$(c.wert) <> "") THEN
+        ELSEIF (c.tag = "ASSO" AND istVerweis(c.wert)) OR (c.tag = "_ASSO" AND TRIM$(c.wert) <> "") THEN
             ARRAY_PUSH(e.beteiligte, beteiligterAus(c))
         ELSE
             ARRAY_PUSH(e.fremd, c)
@@ -452,10 +538,30 @@ SUB ehenameSetzen(p AS Person, name AS STRING)
     p.nachname = name
 END SUB
 
+' "Anna /Müller/" aus GIVN und SURN unter dem Namen, "" = es gibt sie nicht
+FUNCTION nameAusTeilen$(k AS Knoten) AS STRING
+    DIM vor AS STRING = ""
+    DIM nach AS STRING = ""
+    DIM c AS Knoten
+    FOR EACH c IN k.kinder
+        IF c.tag = "GIVN" THEN vor = einfach$(knotenText$(c))
+        IF c.tag = "SURN" THEN nach = einfach$(knotenText$(c))
+    NEXT
+    IF vor = "" AND nach = "" THEN RETURN ""
+    RETURN einfach$(vor + " /" + nach + "/")
+END FUNCTION
+
 SUB nameLesen(p AS Person, k AS Knoten)
-    DIM w AS STRING = knotenText$(k)
+    DIM w AS STRING = einfach$(knotenText$(k))
     DIM a AS INTEGER = INSTR(w, "/")
-    IF a >= 0 THEN
+    ' Steht die Zeile so da, wie GIVN und SURN darunter sie ergeben, sagen sie,
+    ' wo der Nachname anfaengt -- ein Name darf selbst einen Schraegstrich
+    ' haben ("Müller/Meier")
+    DIM teile AS STRING = nameAusTeilen$(k)
+    IF teile <> "" AND LEFT$(w, LEN(teile)) = teile THEN
+        DIM zusatz AS STRING = einfach$(MID$(w, LEN(teile)))
+        IF zusatz <> "" THEN ARRAY_PUSH(p.nameFremd, NEW Knoten(2, "NSFX", gedText$(zusatz)))
+    ELSEIF a >= 0 THEN
         p.vornamen = einfach$(LEFT$(w, a))
         DIM rest AS STRING = MID$(w, a + 1)
         DIM b AS INTEGER = INSTR(rest, "/")
@@ -513,7 +619,7 @@ FUNCTION personAus(r AS Knoten) AS Person
             nichtDoppelt(p.elternFam, ohneKlammeraffen$(c.wert))
         ELSEIF c.tag = "FAMS" AND LEN(c.kinder) = 0 THEN
             nichtDoppelt(p.eigeneFam, ohneKlammeraffen$(c.wert))
-        ELSEIF c.tag = "NOTE" AND p.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
+        ELSEIF c.tag = "NOTE" AND p.notiz = "" AND NOT istVerweis(c.wert) AND LEN(c.kinder) = 0 THEN
             p.notiz = knotenText$(c)
         ELSEIF c.tag = "CHAN" THEN
             ' wann zuletzt geaendert: schreibt das naechste Programm neu
@@ -539,7 +645,7 @@ FUNCTION quelleAus(r AS Knoten) AS Quelle
             q.autor = knotenText$(c)
         ELSEIF c.tag = "PUBL" AND q.angaben = "" AND LEN(c.kinder) = 0 THEN
             q.angaben = knotenText$(c)
-        ELSEIF c.tag = "NOTE" AND q.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
+        ELSEIF c.tag = "NOTE" AND q.notiz = "" AND NOT istVerweis(c.wert) AND LEN(c.kinder) = 0 THEN
             q.notiz = knotenText$(c)
         ELSEIF istMedienVerweis(c) THEN
             ARRAY_PUSH(q.medien, verweisAus(c))
@@ -553,15 +659,24 @@ END FUNCTION
 
 FUNCTION familieAus(r AS Knoten) AS Familie
     DIM f AS Familie = NEW Familie(ohneKlammeraffen$(r.xref))
+    DIM uebrig AS ARRAY OF Knoten
     DIM c AS Knoten
     FOR EACH c IN r.kinder
-        IF c.tag = "HUSB" AND f.mann = "" AND LEN(c.kinder) = 0 THEN
-            f.mann = ohneKlammeraffen$(c.wert)
-        ELSEIF c.tag = "WIFE" AND f.frau = "" AND LEN(c.kinder) = 0 THEN
-            f.frau = ohneKlammeraffen$(c.wert)
-        ELSEIF c.tag = "CHIL" AND LEN(c.kinder) = 0 THEN
-            nichtDoppelt(f.kinder, ohneKlammeraffen$(c.wert))
-        ELSEIF c.tag = "NOTE" AND f.notiz = "" AND LEFT$(c.wert, 1) <> "@" AND LEN(c.kinder) = 0 THEN
+        IF c.tag = "HUSB" OR c.tag = "WIFE" OR c.tag = "CHIL" THEN
+            DIM wer AS STRING = ohneKlammeraffen$(c.wert)
+            IF c.tag = "CHIL" THEN
+                nichtDoppelt(f.kinder, wer)
+            ELSEIF c.tag = "HUSB" AND (f.mann = "" OR f.mann = wer) THEN
+                f.mann = wer
+            ELSEIF c.tag = "WIFE" AND (f.frau = "" OR f.frau = wer) THEN
+                f.frau = wer
+            ELSE
+                ARRAY_PUSH(uebrig, c)
+                CONTINUE
+            END IF
+            ' Angaben darunter (_FREL Natural, AGE): die Zeile bleibt, wie sie war
+            IF LEN(c.kinder) > 0 THEN ARRAY_PUSH(f.fremd, c)
+        ELSEIF c.tag = "NOTE" AND f.notiz = "" AND NOT istVerweis(c.wert) AND LEN(c.kinder) = 0 THEN
             f.notiz = knotenText$(c)
         ELSEIF c.tag = "CHAN" THEN
         ELSEIF ARRAY_INDEXOF(FAMILIEN_TAGS, c.tag) >= 0 THEN
@@ -570,8 +685,59 @@ FUNCTION familieAus(r AS Knoten) AS Familie
             ARRAY_PUSH(f.fremd, c)
         END IF
     NEXT
+    ' zwei HUSB (oder zwei WIFE): ein Paar gleichen Geschlechts, der zweite
+    ' nimmt den freien Platz
+    FOR EACH c IN uebrig
+        IF f.mann = "" THEN
+            f.mann = ohneKlammeraffen$(c.wert)
+        ELSEIF f.frau = "" THEN
+            f.frau = ohneKlammeraffen$(c.wert)
+        ELSE
+            ARRAY_PUSH(f.fremd, c)
+            CONTINUE
+        END IF
+        IF LEN(c.kinder) > 0 THEN ARRAY_PUSH(f.fremd, c)
+    NEXT
     RETURN f
 END FUNCTION
+
+' Nummern wie "@I:1@" oder "@I 1@" sind erlaubt, aber ":" "|" und "," trennen
+' in Ahnenglut: sie bekommen eine Nummer ohne solche Zeichen, ueberall
+SUB nummernSaeubern(wurzeln AS ARRAY OF Knoten)
+    DIM belegt AS MAP OF BOOLEAN
+    DIM neu AS MAP OF STRING
+    DIM r AS Knoten
+    FOR EACH r IN wurzeln
+        belegt[UPPER$(ohneKlammeraffen$(r.xref))] = TRUE
+    NEXT
+    FOR EACH r IN wurzeln
+        DIM alt AS STRING = ohneKlammeraffen$(r.xref)
+        IF alt = "" OR REGEX_MATCH(alt, "[A-Za-z0-9_.-]+") OR MAPHAS(neu, alt) THEN CONTINUE
+        DIM rumpf AS STRING = REGEX_REPLACE(alt, "[^A-Za-z0-9_.-]+", "_")
+        DIM n AS STRING = rumpf
+        DIM i AS INTEGER = 1
+        WHILE MAPHAS(belegt, UPPER$(n))
+            i = i + 1
+            n = rumpf + "_" + STR$(i)
+        WEND
+        belegt[UPPER$(n)] = TRUE
+        neu[alt] = n
+    NEXT
+    IF LEN(neu) > 0 THEN nummernTauschen(wurzeln, neu)
+END SUB
+
+SUB nummernTauschen(liste AS ARRAY OF Knoten, neu AS MAP OF STRING)
+    DIM k AS Knoten
+    FOR EACH k IN liste
+        IF k.xref <> "" THEN
+            IF MAPHAS(neu, ohneKlammeraffen$(k.xref)) THEN k.xref = "@" + neu[ohneKlammeraffen$(k.xref)] + "@"
+        END IF
+        IF istVerweis(k.wert) THEN
+            IF MAPHAS(neu, ohneKlammeraffen$(k.wert)) THEN k.wert = "@" + neu[ohneKlammeraffen$(k.wert)] + "@"
+        END IF
+        nummernTauschen(k.kinder, neu)
+    NEXT
+END SUB
 
 ' Aus dem Text einer GEDCOM-Datei; Hinweise in gedcomHinweise
 FUNCTION gedcomLesen(text AS STRING) AS Stammbaum
@@ -582,6 +748,7 @@ END FUNCTION
 FUNCTION gedcomAusZeilen(zeilen AS ARRAY OF STRING) AS Stammbaum
     DIM b AS Stammbaum = neuerStammbaum()
     DIM wurzeln AS ARRAY OF Knoten = gedcomKnoten(zeilen)
+    nummernSaeubern(wurzeln)
     DIM r AS Knoten
     DIM hatKopf AS BOOLEAN = FALSE
     FOR EACH r IN wurzeln
@@ -631,6 +798,7 @@ FUNCTION gedcomAusZeilen(zeilen AS ARRAY OF STRING) AS Stammbaum
     IF NOT hatKopf THEN ARRAY_PUSH(gedcomHinweise, "Der Datei fehlt der Kopf (0 HEAD) -- vielleicht ist sie keine GEDCOM-Datei.")
     medienEinsammeln(b)
     verweiseMelden(b)
+    verweiseErgaenzen(b)
     verweiseAbgleichen(b)
     DIM ohneQuelle AS ARRAY OF STRING = belegeOhneQuelle(b)
     IF LEN(ohneQuelle) > 0 THEN ARRAY_PUSH(gedcomHinweise, "Belege auf Quellen, die es nicht gibt, wurden übergangen: " + JOIN$(ohneQuelle, ", "))
@@ -698,6 +866,37 @@ SUB lagenVerteilen(b AS Stammbaum)
     NEXT
 END SUB
 
+' Manche Dateien nennen eine Verbindung nur auf einer Seite: "FAMC @F1@" bei
+' der Person, aber kein CHIL in der Familie. Auch das ist eine Verbindung
+SUB verweiseErgaenzen(b AS Stammbaum)
+    nummernNeu(b)
+    DIM n AS INTEGER = 0
+    DIM p AS Person
+    DIM id AS STRING
+    FOR EACH p IN b.personen
+        FOR EACH id IN p.elternFam
+            DIM f AS Familie = familieVon(b, id)
+            IF f = NIL THEN CONTINUE
+            IF ARRAY_INDEXOF(f.kinder, p.id) >= 0 OR f.mann = p.id OR f.frau = p.id THEN CONTINUE
+            ARRAY_PUSH(f.kinder, p.id)
+            n = n + 1
+        NEXT
+        FOR EACH id IN p.eigeneFam
+            DIM g AS Familie = familieVon(b, id)
+            IF g = NIL THEN CONTINUE
+            IF g.mann = p.id OR g.frau = p.id OR ARRAY_INDEXOF(g.kinder, p.id) >= 0 THEN CONTINUE
+            IF g.mann = "" AND (p.geschlecht <> "F" OR g.frau <> "") THEN
+                g.mann = p.id
+                n = n + 1
+            ELSEIF g.frau = "" THEN
+                g.frau = p.id
+                n = n + 1
+            END IF
+        NEXT
+    NEXT
+    IF n > 0 THEN ARRAY_PUSH(gedcomHinweise, IIF(n = 1, "Eine Verbindung stand", STR$(n) + " Verbindungen standen") + " nur bei der Person, nicht in der Familie; Ahnenglut hat sie ergänzt.")
+END SUB
+
 ' Was auf eine Person oder Familie zeigt, die es nicht gibt, faellt beim
 ' Abgleichen weg -- hier wird es vorher gesagt
 SUB verweiseMelden(b AS Stammbaum)
@@ -733,15 +932,25 @@ END SUB
 FUNCTION gedcomLaden(pfad AS STRING) AS Stammbaum
     gedcomHinweise = []
     DIM kod AS STRING = FILE_ENCODING$(pfad)
-    IF kod = "binaer" THEN THROW "„" + BASENAME(pfad) + "“ lässt sich nicht lesen: UTF-16 oder keine Textdatei. Bitte im anderen Programm als GEDCOM mit UTF-8 oder ANSI ausgeben."
+    IF kod = "binaer" THEN
+        DIM d AS BUFFER = FILE_READ_BYTES(pfad)
+        DIM art AS STRING = utf16Art$(d)
+        IF art = "" THEN THROW "„" + BASENAME(pfad) + "“ lässt sich nicht lesen: keine Textdatei. Bitte im anderen Programm als GEDCOM mit UTF-8 oder ANSI ausgeben."
+        RETURN gedcomAusZeilen(utf16Zeilen(d, art))
+    END IF
     DIM zeilen AS ARRAY OF STRING = READLINES(pfad, "auto")
     ' ANSEL steht im Kopf; dann sind die Akzente noch zu setzen
     DIM i AS INTEGER
     DIM ansel AS BOOLEAN = FALSE
+    DIM dos AS BOOLEAN = FALSE
     FOR i = 0 TO MIN(LEN(zeilen), 60) - 1
         IF REGEX_TEST(UPPER$(zeilen[i]), "^\s*1\s+CHAR\s+ANSEL") THEN ansel = TRUE
+        IF REGEX_TEST(UPPER$(zeilen[i]), "^\s*1\s+CHAR\s+(IBMPC|IBM DOS|IBM-PC|OEM|CP ?850|CP ?437)") THEN dos = TRUE
     NEXT
-    IF ansel AND kod = "cp1252" THEN
+    IF dos AND kod = "cp1252" THEN
+        zeilen = dosZeilen(pfad)
+        ARRAY_PUSH(gedcomHinweise, "Die Datei war mit dem Zeichensatz von DOS geschrieben; Ahnenglut speichert sie in UTF-8.")
+    ELSEIF ansel AND kod = "cp1252" AND NOT doch1252(zeilen) THEN
         FOR i = 0 TO LEN(zeilen) - 1
             zeilen[i] = anselLesen$(zeilen[i])
         NEXT
@@ -917,37 +1126,51 @@ SUB personSchreiben(aus AS ARRAY OF STRING, p AS Person)
     belegeSchreiben(aus, p.belege, 1)
     verweiseSchreiben(aus, p.medien, p.portrait, 1)
     FOR EACH c IN p.fremd
-        knotenSchreiben(aus, c, 1)
-    NEXT
-    ' FAMC/FAMS mit Angaben darunter stehen schon bei den fremden Knoten
-    DIM schon AS ARRAY OF STRING
-    FOR EACH c IN p.fremd
-        IF c.tag = "FAMC" OR c.tag = "FAMS" THEN ARRAY_PUSH(schon, c.tag + ohneKlammeraffen$(c.wert))
+        IF c.tag <> "FAMC" AND c.tag <> "FAMS" THEN knotenSchreiben(aus, c, 1)
     NEXT
     DIM id AS STRING
     FOR EACH id IN p.elternFam
-        IF ARRAY_INDEXOF(schon, "FAMC" + id) < 0 THEN zeileSchreiben(aus, 1, "", "FAMC", "@" + id + "@")
+        verbindungSchreiben(aus, p.fremd, "FAMC", id)
     NEXT
     FOR EACH id IN p.eigeneFam
-        IF ARRAY_INDEXOF(schon, "FAMS" + id) < 0 THEN zeileSchreiben(aus, 1, "", "FAMS", "@" + id + "@")
+        verbindungSchreiben(aus, p.fremd, "FAMS", id)
+    NEXT
+END SUB
+
+' Eine Zeile wie "1 CHIL @I3@"; stand in der Datei etwas darunter (PEDI
+' adopted, _FREL Natural), steht es wieder darunter. Was in `fremd` auf
+' jemanden zeigt, der nicht mehr dazugehoert, schreibt niemand
+SUB verbindungSchreiben(aus AS ARRAY OF STRING, fremd AS ARRAY OF Knoten, tag AS STRING, id AS STRING)
+    zeileSchreiben(aus, 1, "", tag, "@" + id + "@")
+    DIM k AS Knoten
+    FOR EACH k IN fremd
+        IF verbindetMit(k, id) AND (k.tag = tag OR (tag = "HUSB" AND k.tag = "WIFE") OR (tag = "WIFE" AND k.tag = "HUSB")) THEN
+            DIM c AS Knoten
+            FOR EACH c IN k.kinder
+                knotenSchreiben(aus, c, 2)
+            NEXT
+            RETURN
+        END IF
     NEXT
 END SUB
 
 SUB familieSchreiben(aus AS ARRAY OF STRING, f AS Familie)
     zeileSchreiben(aus, 0, "@" + f.id + "@", "FAM", "")
-    IF f.mann <> "" THEN zeileSchreiben(aus, 1, "", "HUSB", "@" + f.mann + "@")
-    IF f.frau <> "" THEN zeileSchreiben(aus, 1, "", "WIFE", "@" + f.frau + "@")
+    IF f.mann <> "" THEN verbindungSchreiben(aus, f.fremd, "HUSB", f.mann)
+    IF f.frau <> "" THEN verbindungSchreiben(aus, f.fremd, "WIFE", f.frau)
     DIM e AS Ereignis
     FOR EACH e IN f.ereignisse
         ereignisSchreiben(aus, e, 1)
     NEXT
     DIM id AS STRING
     FOR EACH id IN f.kinder
-        zeileSchreiben(aus, 1, "", "CHIL", "@" + id + "@")
+        verbindungSchreiben(aus, f.fremd, "CHIL", id)
     NEXT
     IF f.notiz <> "" THEN zeileSchreiben(aus, 1, "", "NOTE", gedText$(f.notiz))
     DIM c AS Knoten
     FOR EACH c IN f.fremd
+        ' (ein dritter HUSB steht nur hier)
+        IF c.tag = "CHIL" OR verbindetMit(c, f.mann) OR verbindetMit(c, f.frau) THEN CONTINUE
         knotenSchreiben(aus, c, 1)
     NEXT
 END SUB
