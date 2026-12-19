@@ -179,3 +179,48 @@ IMPORT "{sammlung}/_doppelte.dh"
 1 Paar übrig, 1 vermerkt
 nach dem Lesen: 1 Paar übrig, 1 vermerkt
 1 zurück, 2 Paare
+
+=== viele mit demselben namen
+IMPORT "ag.dh"
+' Ein Dorf voller gleicher Namen: 7140 Paare, frueher dauerte das Ordnen Minuten
+DIM t AS STRING = !"0 HEAD\n0 @I1@ INDI\n1 NAME Anna /Vogt/\n1 SEX F\n1 BIRT\n2 DATE 1 MAY 1850\n0 @I2@ INDI\n1 NAME Anna /Vogt/\n1 SEX F\n1 BIRT\n2 DATE 1 MAY 1850\n"
+DIM i AS INTEGER
+FOR i = 3 TO 122
+    t = t + "0 @I" + STR$(i) + !"@ INDI\n1 NAME Karl /Vogt/\n1 SEX M\n1 BIRT\n2 DATE 1850\n"
+NEXT
+DIM b AS Stammbaum = gedcomLesen(t + !"0 TRLR\n")
+DIM d AS ARRAY OF Dublette = dublettenSuchen(b)
+PRINT LEN(d); " Paare, zuerst "; vollerName$(personVon(b, d[0].erste)); " mit "; d[0].punkte; ", zuletzt "; d[LEN(d) - 1].punkte
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- zeitgrenze 30
+--- erwartet
+7141 Paare, zuerst Anna Vogt mit 85, zuletzt 75
+
+=== zwei namen, vater und sohn
+IMPORT "ag.dh"
+' Beide Frauen stehen unter Ehe- und Geburtsnamen: ein Paar, nicht zwei. Vater
+' und Sohn heissen gleich und sind doch keins
+DIM b AS Stammbaum = neuerStammbaum()
+DIM i AS INTEGER
+FOR i = 1 TO 2
+    DIM p AS Person = personAnlegen(b, "Christiane", "Sauer", "F")
+    p.geboren = "Brenner"
+    ereignisSetzen(p.ereignisse, "BIRT", "datum", "3 MAY 1870")
+NEXT
+DIM alt AS Person = personAnlegen(b, "Karl", "Vogt", "M")
+DIM jung AS Person = personAnlegen(b, "Karl", "Vogt", "M")
+ereignisSetzen(alt.ereignisse, "BIRT", "ort", "Gotha")
+ereignisSetzen(jung.ereignisse, "BIRT", "ort", "Gotha")
+PRINT LEN(dublettenSuchen(b)); " Paare"
+DIM f AS Familie = familieAnlegen(b)
+partnerSetzen(b, f, alt)
+kindDazu(b, f, jung)
+PRINT LEN(dublettenSuchen(b)); " Paar"
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+2 Paare
+1 Paar

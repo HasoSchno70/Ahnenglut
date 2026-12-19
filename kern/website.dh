@@ -36,6 +36,7 @@ CLASS Webauftrag
     DIM namen AS ARRAY OF STRING    ' die Seiten in ihrer Reihenfolge
     DIM kopieren AS MAP OF STRING   ' Ziel im Ordner -> Quelle
     DIM bildVon AS MAP OF STRING    ' Medium -> Ziel im Ordner ("bilder/M1-anna.png")
+    DIM beteiligt AS MAP OF BOOLEAN ' wer irgendwo Pate oder Zeuge war
     DIM gesichtVon AS MAP OF STRING ' Person -> ihr Gesicht, wenn ihr Bild ein Ausschnitt ist
 END CLASS
 
@@ -232,7 +233,8 @@ FUNCTION personSeite$(b AS Stammbaum, p AS Person, w AS Webwahl, a AS Webauftrag
     END IF
 
     ' Pate und Zeuge
-    DIM bei AS ARRAY OF Teilnahme = beteiligtBei(b, p.id)
+    DIM bei AS ARRAY OF Teilnahme
+    IF MAPHAS(a.beteiligt, p.id) THEN bei = beteiligtBei(b, p.id)
     IF LEN(bei) > 0 THEN
         DIM tl AS STRING = "<ul class=" + q + "liste" + q + ">"
         DIM n AS Teilnahme
@@ -423,6 +425,7 @@ END FUNCTION
 ' unter "bilder/" mit eindeutigem Namen
 FUNCTION webAuftrag(b AS Stammbaum, w AS Webwahl) AS Webauftrag
     DIM a AS Webauftrag = NEW Webauftrag()
+    a.beteiligt = alleBeteiligten(b)
     DIM m AS Medium
     FOR EACH m IN b.medien
         IF NOT dateiDa(m, w.ordner) THEN CONTINUE

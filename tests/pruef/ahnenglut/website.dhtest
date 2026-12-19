@@ -285,3 +285,19 @@ nochmal: ''
 fremd: Der Ordner ist nicht leer.
 andere: Im Ordner liegt schon eine andere Website.
 datei: Dort liegt schon eine Datei dieses Namens.
+
+=== nur als pate verbunden
+IMPORT "ag.dh"
+DIM b AS Stammbaum = gedcomLesen(!"0 HEAD\n0 @I1@ INDI\n1 NAME Hans /Vogt/\n1 CHR\n2 ASSO @I2@\n3 RELA Pate\n0 @I2@ INDI\n1 NAME Otto /Lang/\n0 @I3@ INDI\n1 NAME Ida /Einsam/\n0 TRLR\n")
+DIM f AS Befund
+FOR EACH f IN angabenPruefen(b, tagGregor(2026, 12, 19))
+    PRINT f.text
+NEXT
+DIM a AS Webauftrag = webAuftrag(b, NEW Webwahl("Vogt"))
+PRINT "Pate auf seiner Seite: "; INSTR(a.seiten[seiteVon$(personVon(b, "I2"))], "Pate bei der Taufe von Hans Vogt") >= 0
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Ida Einsam: mit niemandem verbunden
+Pate auf seiner Seite: TRUE

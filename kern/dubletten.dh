@@ -193,8 +193,7 @@ FUNCTION dubletteVon(b AS Stammbaum, ma AS DubMerkmal, mc AS DubMerkmal) AS Dubl
     DIM p AS Person = ma.p
     DIM q AS Person = mc.p
     IF LEN(ma.vor) = 0 OR LEN(mc.vor) = 0 OR LEN(ma.namen) = 0 OR LEN(mc.namen) = 0 THEN RETURN NIL
-    IF zusammenGeht$(b, p, q) <> "" THEN RETURN NIL
-    IF alsVerschieden(p, q) THEN RETURN NIL
+    IF p.geschlecht <> "U" AND q.geschlecht <> "U" AND p.geschlecht <> q.geschlecht THEN RETURN NIL
     DIM d AS Dublette = NEW Dublette()
     DIM punkte AS INTEGER = 0
 
@@ -289,6 +288,10 @@ FUNCTION dubletteVon(b AS Stammbaum, ma AS DubMerkmal, mc AS DubMerkmal) AS Dubl
     IF LEN(mc.geburt) > 0 AND LEN(ma.tod) > 0 THEN
         IF sicherVor(ma.tod, mc.geburt) THEN RETURN NIL
     END IF
+
+    ' (erst hier: die Verwandten durchzugehen kostet mehr als die Namen und Daten)
+    IF zusammenGeht$(b, p, q) <> "" THEN RETURN NIL
+    IF alsVerschieden(p, q) THEN RETURN NIL
 
     IF LEN(ma.ort) >= 3 AND ma.ort = mc.ort THEN
         punkte = punkte + 12
@@ -385,30 +388,28 @@ FUNCTION dublettenSuchen(b AS Stammbaum) AS ARRAY OF Dublette
             FOR y = x + 1 TO LEN(nrn) - 1
                 DIM a AS INTEGER = INT(VAL(nrn[x]))
                 DIM c AS INTEGER = INT(VAL(nrn[y]))
-                DIM paar AS STRING = STR$(MIN(a, c)) + "|" + STR$(MAX(a, c))
-                IF MAPHAS(gesehen, paar) THEN CONTINUE
-                gesehen[paar] = TRUE
+                ' nur wer unter zwei Namen steht, trifft jemanden zweimal
+                IF LEN(merkmale[a].namen) > 1 AND LEN(merkmale[c].namen) > 1 THEN
+                    DIM paar AS STRING = STR$(MIN(a, c)) + "|" + STR$(MAX(a, c))
+                    IF MAPHAS(gesehen, paar) THEN CONTINUE
+                    gesehen[paar] = TRUE
+                END IF
                 DIM d AS Dublette = dubletteVon(b, merkmale[MIN(a, c)], merkmale[MAX(a, c)])
                 IF d <> NIL THEN ARRAY_PUSH(aus, d)
             NEXT
         NEXT
     NEXT
     ' die wahrscheinlichsten zuerst, sonst nach dem Namen
+    DIM reihe AS ARRAY OF STRING
+    FOR i = 0 TO LEN(aus) - 1
+        ARRAY_PUSH(reihe, PADL$(STR$(9999 - aus[i].punkte), 4, "0") + sortSchluessel$(personVon(b, aus[i].erste)) + CHR$(1) + PADL$(STR$(i), 8, "0"))
+    NEXT
+    SORT(reihe)
     DIM sortiert AS ARRAY OF Dublette
-    DIM nimm AS Dublette
-    WHILE LEN(aus) > 0
-        DIM beste AS INTEGER = 0
-        FOR i = 1 TO LEN(aus) - 1
-            IF aus[i].punkte > aus[beste].punkte THEN
-                beste = i
-            ELSEIF aus[i].punkte = aus[beste].punkte AND sortSchluessel$(personVon(b, aus[i].erste)) < sortSchluessel$(personVon(b, aus[beste].erste)) THEN
-                beste = i
-            END IF
-        NEXT
-        nimm = aus[beste]
-        ARRAY_REMOVE_AT(aus, beste)
-        ARRAY_PUSH(sortiert, nimm)
-    WEND
+    DIM s AS STRING
+    FOR EACH s IN reihe
+        ARRAY_PUSH(sortiert, aus[INT(VAL(RIGHT$(s, 8)))])
+    NEXT
     RETURN sortiert
 END FUNCTION
 

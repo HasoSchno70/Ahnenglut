@@ -256,6 +256,31 @@ FUNCTION beteiligtenDazu(e AS Ereignis, personId AS STRING, name AS STRING, roll
     RETURN t
 END FUNCTION
 
+' Die Ids aller, die irgendwo Pate, Zeuge ... waren: wer fuer viele Personen
+' fragt, spart sich beteiligtBei bei allen anderen
+FUNCTION alleBeteiligten(b AS Stammbaum) AS MAP OF BOOLEAN
+    DIM aus AS MAP OF BOOLEAN
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        beteiligteMerken(aus, p.ereignisse)
+    NEXT
+    DIM f AS Familie
+    FOR EACH f IN b.familien
+        beteiligteMerken(aus, f.ereignisse)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB beteiligteMerken(aus AS MAP OF BOOLEAN, liste AS ARRAY OF Ereignis)
+    DIM e AS Ereignis
+    DIM t AS Beteiligter
+    FOR EACH e IN liste
+        FOR EACH t IN e.beteiligte
+            IF t.person <> "" THEN aus[t.person] = TRUE
+        NEXT
+    NEXT
+END SUB
+
 ' Wo eine Person Pate, Zeuge ... war, nach dem Datum
 FUNCTION beteiligtBei(b AS Stammbaum, id AS STRING) AS ARRAY OF Teilnahme
     DIM aus AS ARRAY OF Teilnahme

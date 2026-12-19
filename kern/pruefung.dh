@@ -117,8 +117,12 @@ END SUB
 FUNCTION angabenPruefen(b AS Stammbaum, heute AS INTEGER) AS ARRAY OF Befund
     DIM alle AS ARRAY OF Befund
     DIM p AS Person
+    FOR EACH p IN eigeneVorfahren(b)
+        befundDazu(alle, TRUE, p, "stammt von sich selbst ab – unter den Eltern oder weiter oben steht eine falsche Person", "kreis:" + p.id)
+    NEXT
+    DIM beteiligt AS MAP OF BOOLEAN = alleBeteiligten(b)
     FOR EACH p IN b.personen
-        personPruefen(b, p, heute, alle)
+        personPruefen(b, p, heute, alle, beteiligt)
     NEXT
     DIM f AS Familie
     FOR EACH f IN b.familien
@@ -141,7 +145,67 @@ FUNCTION bestaetigtZahl(b AS Stammbaum) AS INTEGER
     RETURN LEN(geprueft(b))
 END FUNCTION
 
-SUB personPruefen(b AS Stammbaum, p AS Person, heute AS INTEGER, aus AS ARRAY OF Befund)
+' Steht bei ihr ein Pate oder Zeuge aus dem Stammbaum?
+FUNCTION hatBeteiligte(p AS Person) AS BOOLEAN
+    DIM e AS Ereignis
+    DIM t AS Beteiligter
+    FOR EACH e IN p.ereignisse
+        FOR EACH t IN e.beteiligte
+            IF t.person <> "" THEN RETURN TRUE
+        NEXT
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Wer unter seinen eigenen Vorfahren steht (nach einem Fehler in einer
+' anderen Datei oder beim Zusammenfuehren). Erst fallen alle weg, ueber denen
+' kein Kreis liegt; nur bei den uebrigen lohnt der Blick nach oben
+FUNCTION eigeneVorfahren(b AS Stammbaum) AS ARRAY OF Person
+    DIM offen AS MAP OF INTEGER         ' wie viele Eltern noch nicht weg sind
+    DIM frei AS ARRAY OF Person
+    DIM p AS Person
+    DIM k AS Person
+    DIM fid AS STRING
+    DIM f AS Familie
+    FOR EACH p IN b.personen
+        DIM n AS INTEGER = 0
+        FOR EACH fid IN p.elternFam
+            f = familieVon(b, fid)
+            IF f <> NIL THEN n = n + IIF(f.mann <> "", 1, 0) + IIF(f.frau <> "", 1, 0)
+        NEXT
+        offen[p.id] = n
+        IF n = 0 THEN ARRAY_PUSH(frei, p)
+    NEXT
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(frei)
+        p = frei[i]
+        i = i + 1
+        FOR EACH fid IN p.eigeneFam
+            f = familieVon(b, fid)
+            IF f = NIL THEN CONTINUE
+            DIM kid AS STRING
+            FOR EACH kid IN f.kinder
+                offen[kid] = offen[kid] - IIF(f.mann = p.id, 1, 0) - IIF(f.frau = p.id, 1, 0)
+                IF offen[kid] = 0 THEN ARRAY_PUSH(frei, personVon(b, kid))
+            NEXT
+        NEXT
+    WEND
+    DIM aus AS ARRAY OF Person
+    FOR EACH p IN b.personen
+        IF offen[p.id] <= 0 THEN CONTINUE
+        FOR EACH fid IN p.elternFam
+            f = familieVon(b, fid)
+            IF f = NIL THEN CONTINUE
+            IF stammtAb(b, personVon(b, f.mann), p) OR stammtAb(b, personVon(b, f.frau), p) THEN
+                ARRAY_PUSH(aus, p)
+                EXIT FOR
+            END IF
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB personPruefen(b AS Stammbaum, p AS Person, heute AS INTEGER, aus AS ARRAY OF Befund, beteiligt AS MAP OF BOOLEAN)
     DIM geb AS ARRAY OF INTEGER = spanneVon(p.ereignisse, "BIRT")
     DIM taufe AS ARRAY OF INTEGER = spanneVon(p.ereignisse, "CHR")
     DIM tod AS ARRAY OF INTEGER = spanneVon(p.ereignisse, "DEAT")
@@ -193,7 +257,7 @@ SUB personPruefen(b AS Stammbaum, p AS Person, heute AS INTEGER, aus AS ARRAY OF
     NEXT
 
     ' allein im Stammbaum
-    IF LEN(b.personen) > 1 AND LEN(p.elternFam) = 0 AND LEN(p.eigeneFam) = 0 AND LEN(beteiligtBei(b, p.id)) = 0 THEN befundDazu(aus, FALSE, p, "mit niemandem verbunden", "allein:" + p.id)
+    IF LEN(b.personen) > 1 AND LEN(p.elternFam) = 0 AND LEN(p.eigeneFam) = 0 AND NOT MAPHAS(beteiligt, p.id) AND NOT hatBeteiligte(p) THEN befundDazu(aus, FALSE, p, "mit niemandem verbunden", "allein:" + p.id)
 END SUB
 
 SUB familiePruefen(b AS Stammbaum, f AS Familie, aus AS ARRAY OF Befund)
@@ -201,6 +265,8 @@ SUB familiePruefen(b AS Stammbaum, f AS Familie, aus AS ARRAY OF Befund)
     DIM frau AS Person = personVon(b, f.frau)
     IF mann <> NIL AND mann.geschlecht = "F" THEN befundDazu(aus, FALSE, mann, "steht in einer Ehe als Mann, ist aber weiblich eingetragen", "geschlecht:" + mann.id + ":" + f.id)
     IF frau <> NIL AND frau.geschlecht = "M" THEN befundDazu(aus, FALSE, frau, "steht in einer Ehe als Frau, ist aber männlich eingetragen", "geschlecht:" + frau.id + ":" + f.id)
+
+    IF f.mann <> "" AND f.mann = f.frau THEN befundDazu(aus, TRUE, mann, "steht in einer Ehe zweimal: als Mann und als Frau", "selbstehe:" + f.id)
 
     ' die Heirat
     DIM heirat AS ARRAY OF INTEGER = spanneVon(f.ereignisse, "MARR")

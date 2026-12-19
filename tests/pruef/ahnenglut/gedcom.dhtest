@@ -146,6 +146,13 @@ b = gedcomLesen(gedcomText$(b, "", ""))
 PRINT "-- Emil ohne Eltern, Hans ohne Anna; Hinweise "; LEN(gedcomHinweise)
 zeigen(b)
 familie(gedcomText$(b, "", ""))
+' wieder dazugeholt, ist Emil ein Kind wie jedes andere
+b = gedcomLesen(t)
+alsKindLoesen(b, personVon(b, "I3"), familieVon(b, "F1"))
+kindDazu(b, familieVon(b, "F1"), personVon(b, "I3"))
+PRINT "-- wieder da: "; vollerName$(vaterVon(b, personVon(b, "I3"))); ", PEDI "; INSTR(gedcomText$(b, "", ""), "PEDI") >= 0; ", Ida: "; INSTR(gedcomText$(b, "", ""), "_FREL Natural") >= 0
+partnerLoesen(b, personVon(b, "I1"), familieVon(b, "F1"))
+alsKindLoesen(b, personVon(b, "I3"), familieVon(b, "F1"))
 personLoeschen(b, personVon(b, "I4"))
 PRINT "-- Ida geloescht: "; LEN(b.familien); " Familien"
 --- datei ag.dh
@@ -180,6 +187,7 @@ Ida Vogt: Vater , Mutter Anna Lang, Partner 0, Kinder 0
 2 AGE 25y
 1 CHIL @I4@
 2 _FREL Natural
+-- wieder da: Hans Vogt, PEDI FALSE, Ida: TRUE
 -- Ida geloescht: 0 Familien
 
 === eine verbindung nur auf einer seite, ein paar gleichen geschlechts
