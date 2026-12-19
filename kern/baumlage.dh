@@ -136,14 +136,6 @@ FUNCTION ahnenKnoten(b AS Stammbaum, p AS Person, bis AS INTEGER) AS ARRAY OF Bk
     RETURN k
 END FUNCTION
 
-' Die Kinder einer Familie nach der Geburt, ohne die Familie zu aendern
-FUNCTION kinderNachGeburt(b AS Stammbaum, f AS Familie) AS ARRAY OF STRING
-    DIM kopie AS Familie = NEW Familie(f.id)
-    kopie.kinder = ARRAY_COPY(f.kinder)
-    kinderOrdnen(b, kopie)
-    RETURN kopie.kinder
-END FUNCTION
-
 ' Die Nachfahren als Baum: Knoten 0 ist die Person mit ihren Partnern, ihre
 ' Kinder im Baum sind ihre Kinder aus allen Familien. `bis` = so viele
 ' Generationen unter der Person

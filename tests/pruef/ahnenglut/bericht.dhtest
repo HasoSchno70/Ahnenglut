@@ -495,6 +495,43 @@ kaputt: kaputt.png, Seiten 1
 Nachfahrenliste: 2 Seiten, Fehler 0
 Nummern vor den Namen, in ihrer Einrueckung: TRUE, die laengste 1.1.1.1.2.1.1
 
+=== kinder nach der geburt, nicht wie eingetragen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM v AS Person = personAnlegen(b, "Viktor", "Hollerbach", "M")
+DIM m AS Person = personAnlegen(b, "Maria", "Hollerbach", "F")
+DIM f AS Familie = paarVerbinden(b, v, m)
+DIM n AS STRING
+' eingetragen: 1961, 1959, ohne Datum, getauft 1957
+FOR EACH n IN ["Jürgen 1961", "Rolf 1959", "Hanna", "Doris 1957"]
+    DIM t AS ARRAY OF STRING = SPLIT$(n, " ")
+    DIM k AS Person = personAnlegen(b, t[0], "Hollerbach", "U")
+    IF LEN(t) > 1 THEN ereignisSetzen(k.ereignisse, IIF(t[0] = "Doris", "CHR", "BIRT"), "datum", t[1])
+    kindDazu(b, f, k)
+NEXT
+DIM z AS STRING
+FOR EACH z IN SPLIT$(berichtText$(berichtBauen(b, NEW BerichtWahl("nachfahren", v.id))), LF)
+    IF INSTR(z, "1.") >= 0 THEN PRINT z
+NEXT
+DIM ohneNr AS MAP OF STRING
+PRINT familieErzaehlt$(b, f, ohneNr)
+' die Datei behaelt ihre Reihenfolge
+PRINT JOIN$(f.kinder, " ")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+  1.1  Doris Hollerbach
+  1.2  Rolf Hollerbach
+  1.3  Hanna Hollerbach
+  1.4  Jürgen Hollerbach
+Hollerbach, Doris (* 1957) … 1.1
+Hollerbach, Hanna … 1.3
+Hollerbach, Jürgen (* 1961) … 1.4
+Hollerbach, Rolf (* 1959) … 1.2
+Viktor und Maria hatten vier Kinder: Doris (* 1957), Rolf (* 1959), Hanna und Jürgen (* 1961).
+I3 I4 I5 I6
+
 === viele kinder brechen um
 IMPORT "ag.dh"
 DIM b AS Stammbaum = neuerStammbaum()

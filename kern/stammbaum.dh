@@ -583,7 +583,7 @@ END FUNCTION
 FUNCTION kinderVon(b AS Stammbaum, f AS Familie) AS ARRAY OF Person
     DIM aus AS ARRAY OF Person
     DIM id AS STRING
-    FOR EACH id IN f.kinder
+    FOR EACH id IN kinderNachGeburt(b, f)
         DIM k AS Person = personVon(b, id)
         IF k <> NIL THEN ARRAY_PUSH(aus, k)
     NEXT
@@ -617,9 +617,10 @@ FUNCTION geschwisterVon(b AS Stammbaum, p AS Person) AS ARRAY OF Person
     RETURN aus
 END FUNCTION
 
-' Sortiert die Kinder einer Familie nach der Geburt; ohne Datum bleiben sie,
-' wo sie stehen, hinter dem Kind davor
-SUB kinderOrdnen(b AS Stammbaum, f AS Familie)
+' Die Kinder einer Familie (Ids) nach der Geburt, ohne die Familie zu aendern;
+' ohne Datum bleiben sie, wo sie stehen, hinter dem Kind davor
+FUNCTION kinderNachGeburt(b AS Stammbaum, f AS Familie) AS ARRAY OF STRING
+    IF LEN(f.kinder) < 2 THEN RETURN f.kinder
     DIM schluessel AS ARRAY OF STRING
     DIM i AS INTEGER
     DIM letzter AS INTEGER = 0
@@ -637,7 +638,12 @@ SUB kinderOrdnen(b AS Stammbaum, f AS Familie)
     FOR EACH s IN schluessel
         ARRAY_PUSH(neu, SPLIT$(s, "|")[2])
     NEXT
-    f.kinder = neu
+    RETURN neu
+END FUNCTION
+
+' Sortiert die Kinder einer Familie nach der Geburt, auch in der Datei
+SUB kinderOrdnen(b AS Stammbaum, f AS Familie)
+    f.kinder = kinderNachGeburt(b, f)
 END SUB
 
 ' --- Verbinden ---------------------------------------------------------------------
