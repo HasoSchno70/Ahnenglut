@@ -47,6 +47,10 @@ FOR EACH t IN SPLIT$(THEMEN, " ")
         pruefe(t + " text im abschnitt " + n, farbe$(t, "navtext"), abschnittGrund$(t, n), 4.5)
         pruefe(t + " leise im abschnitt " + n, farbe$(t, "leise"), abschnittGrund$(t, n), 4.5)
         pruefe(t + " fehler im abschnitt " + n, farbe$(t, "fehler"), abschnittGrund$(t, n), 4.5)
+        ' die Knoepfe darin: getoent (eintragen), umrandet, voll (Fertig)
+        pruefe(t + " knopf im abschnitt " + n, knopfSchrift$(t, n), knopfGrund$(t, n), 4.5)
+        pruefe(t + " umrandet im abschnitt " + n, knopfSchrift$(t, n), abschnittGrund$(t, n), 4.5)
+        pruefe(t + " voller knopf im abschnitt " + n, vollSchrift$(t), farbe$(t, "b_" + n), 4.5)
     NEXT
     ' die Liste der Personen: Name, Jahre, Stammperson -- liegend, gewaehlt, unter der Maus
     FOR EACH n IN ["tinte", "navtext", "leise", "akzent", "b_orte", "b_hilfen"]
@@ -61,6 +65,7 @@ FOR EACH t IN SPLIT$(THEMEN, " ")
     FOR EACH n IN ["tinte", "leise", "b_quellen"]
         pruefe(t + " " + n + " gewaehlt", farbe$(t, n), farbe$(t, "schweben"), 4.5)
     NEXT
+    pruefe(t + " in die mitte", vollSchrift$(t), farbe$(t, "akzent"), 4.5)
     pruefe(t + " fehler auf der seite", farbe$(t, "fehler"), farbe$(t, "seite"), 4.5)
     pruefe(t + " rahmentext", farbe$(t, "rahmentext"), farbe$(t, "rahmen"), 4.5)
     pruefe(t + " rahmenleise", farbe$(t, "rahmenleise"), farbe$(t, "rahmen"), 4.5)
@@ -94,6 +99,87 @@ IMPORT "{sammlung}/../../../ansicht/stil.dh"
 TRUE TRUE TRUE
 papier: TRUE TRUE
 nacht: TRUE TRUE
+
+=== knoepfe verschiedener aufgabe sehen verschieden aus
+IMPORT "ag.dh"
+DIM c AS STRING = stilCss$()
+DIM t AS STRING
+DIM a AS STRING
+DIM gleich AS INTEGER = 0
+FOR EACH t IN SPLIT$(THEMEN, " ")
+    FOR EACH a IN SPLIT$(ABSCHNITTE, " ")
+        DIM w AS STRING = "window." + t + " .abschnitt.a_" + a
+        DIM voll AS STRING = grundVon$(w + " button.suggested-action {")
+        DIM neu AS STRING = grundVon$(w + " button.neu, " + w + " button.haken {")
+        DIM zweit AS STRING = grundVon$(w + " button.zweit, " + w + " button.vorhanden {")
+        IF voll = "" OR neu = "" OR zweit = "" OR voll = neu OR neu = zweit OR neu = farbe$(t, "seite") THEN
+            PRINT t; " "; a; ": "; voll; " "; neu; " "; zweit
+            gleich = gleich + 1
+        END IF
+    NEXT
+NEXT
+PRINT "gleich: "; gleich
+
+FUNCTION grundVon$(regel AS STRING) AS STRING
+    DIM i AS INTEGER = INSTR(c, regel)
+    IF i < 0 THEN RETURN ""
+    DIM rest AS STRING = MID$(c, i + LEN(regel))
+    DIM j AS INTEGER = INSTR(rest, "background-color: ")
+    IF j < 0 OR j > INSTR(rest, "}") THEN RETURN ""
+    rest = MID$(rest, j + 18)
+    RETURN LEFT$(rest, INSTR(rest, ";"))
+END FUNCTION
+--- datei ag.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+gleich: 0
+
+=== jedes eigene sinnbild gibt es, und jedes wird gebraucht
+' neuKnopf("Text", "ehe", ...) meint sinnbilder/.../ahnen-ehe-symbolic.svg.
+' Fehlt die Datei, zeigt GTK still ein "kein Bild". Nur Flaechen: Striche
+' faerbt GTK 3 in symbolischen Bildern nicht um.
+DIM wo AS STRING = ARGPATH$(0)
+DIM gebraucht AS STRING = " "
+DIM datei AS STRING
+DIM z AS STRING
+FOR EACH datei IN ["person", "medien", "ereignisse"]
+    FOR EACH z IN SPLIT$(READALL$(wo + "/ansicht/" + datei + ".dh"), CHR$(10))
+        DIM i AS INTEGER = INSTR(z, "neuKnopf(")
+        IF i < 0 THEN i = INSTR(z, "neuZeile(")
+        IF i < 0 OR INSTR(z, "FUNCTION") = 0 OR INSTR(z, "sinnbild") >= 0 THEN CONTINUE
+        DIM teile AS ARRAY OF STRING = SPLIT$(MID$(z, i), CHR$(34))
+        DIM k AS INTEGER
+        DIM name AS STRING = ""
+        ' das erste Wort in Kleinbuchstaben gleich hinter einem Komma
+        FOR k = 1 TO LEN(teile) - 1 STEP 2
+            IF k > 1 AND RIGHT$(teile[k - 1], 2) = ", " AND FILE_EXISTS(bildPfad$(wo, teile[k])) THEN
+                name = teile[k]
+                EXIT FOR
+            END IF
+        NEXT
+        IF name = "" THEN
+            PRINT "ohne Sinnbild: "; TRIM$(z)
+        ELSEIF INSTR(gebraucht, " " + name + " ") < 0 THEN
+            gebraucht = gebraucht + name + " "
+        END IF
+    NEXT
+NEXT
+DIM n AS INTEGER = 0
+FOR EACH datei IN DIR_LIST(wo + "/sinnbilder/hicolor/scalable/actions")
+    n = n + 1
+    DIM kurz AS STRING = REPLACE$(REPLACE$(datei, "ahnen-", ""), "-symbolic.svg", "")
+    IF INSTR(gebraucht, " " + kurz + " ") < 0 THEN PRINT "ungebraucht: "; datei
+    IF INSTR(READALL$(bildPfad$(wo, kurz)), "stroke") >= 0 THEN PRINT "mit Strich: "; datei
+NEXT
+PRINT n; " Sinnbilder"
+
+FUNCTION bildPfad$(wo AS STRING, name AS STRING) AS STRING
+    RETURN wo + "/sinnbilder/hicolor/scalable/actions/ahnen-" + name + "-symbolic.svg"
+END FUNCTION
+--- argumente
+{sammlung}/../../..
+--- erwartet
+11 Sinnbilder
 
 === jeder abschnitt beim eintragen hat seine farbe
 ' feldAbschnitt(..., "farbe") in den Ansichten: steht sie in ABSCHNITTE, gibt

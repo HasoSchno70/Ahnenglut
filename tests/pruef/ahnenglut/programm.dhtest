@@ -78,6 +78,7 @@ probe: Vorschlag sichtbar TRUE: Gotha, Thüringen / Gotha, St. Margarethen / Got
 probe: Geburtsort jetzt Gotha, Thüringen, Vorschlag sichtbar FALSE
 probe: zurueck: Baum sichtbar TRUE, Orte sichtbar FALSE
 probe: Anna: 2 Bilder, im Baum Anna Brenner, um 1925, Kopfbild sichtbar TRUE, Kacheln 2
+probe: Kreis in der Karte: waehlen:I10
 probe: gewaehlt M3: Hochzeit Friedrich Wilhelm und Anna, Gotha 1925 | <beispiel>/medien/hochzeit-1925.png | auch bei Friedrich Wilhelm Brenner
 probe: Titel: Hochzeit in Gotha, 1925 | Kachel Hochzeit in Gotha, 1925
 probe: im Baum jetzt M3 | „Hochzeit in Gotha, 1925“ steht jetzt im Baum
@@ -86,6 +87,7 @@ probe: neu: M9 brief.txt 'brief' | Medien 9, Kacheln 4
 probe: Öffnen: brief.txt
 probe: entfernt: Medien 8, Walter hat noch 1, Anna 2
 probe: Bilder im Baum FALSE
+probe: Klick auf das Portrait: Walter Brenner
 probe: Quelle S2: Kacheln 1, Taufen 1900, Seite 112
 probe: fehlt: Die Datei fehlt: verschollen.png
 probe: wiedergefunden: da TRUE | <beispiel>/medien/kirchenbuch-waltershausen-1900.png
@@ -426,6 +428,7 @@ probe: Vorschlag sichtbar TRUE: Gotha, Thüringen / Gotha, St. Margarethen / Got
 probe: Geburtsort jetzt Gotha, Thüringen, Vorschlag sichtbar FALSE
 probe: zurueck: Baum sichtbar TRUE, Orte sichtbar FALSE
 probe: Anna: 2 Bilder, im Baum Anna Brenner, um 1925, Kopfbild sichtbar TRUE, Kacheln 2
+probe: Kreis in der Karte: waehlen:I10
 probe: gewaehlt M3: Hochzeit Friedrich Wilhelm und Anna, Gotha 1925 | <beispiel>/medien/hochzeit-1925.png | auch bei Friedrich Wilhelm Brenner
 probe: Titel: Hochzeit in Gotha, 1925 | Kachel Hochzeit in Gotha, 1925
 probe: im Baum jetzt M3 | „Hochzeit in Gotha, 1925“ steht jetzt im Baum
@@ -434,6 +437,7 @@ probe: neu: M9 brief.txt 'brief' | Medien 9, Kacheln 4
 probe: Öffnen: brief.txt
 probe: entfernt: Medien 8, Walter hat noch 1, Anna 2
 probe: Bilder im Baum FALSE
+probe: Klick auf das Portrait: Walter Brenner
 probe: Quelle S2: Kacheln 1, Taufen 1900, Seite 112
 probe: fehlt: Die Datei fehlt: verschollen.png
 probe: wiedergefunden: da TRUE | <beispiel>/medien/kirchenbuch-waltershausen-1900.png

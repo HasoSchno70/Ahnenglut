@@ -173,6 +173,15 @@ END FUNCTION
 
 IF NOT gtkStarten() THEN END
 GTK_CSS(stilCss$())
+' die eigenen Sinnbilder (ahnen-...-symbolic): neben der Quelle, neben dem Programm
+CONST SINNBILDER = "sinnbilder"
+DIM sinnOrt AS STRING
+FOR EACH sinnOrt IN [DIR_CURRENT$(), PATH_DIR(EXEPATH$()), PATH_DIR(EXEPATH$()) + "/.."]
+    IF DIR_EXISTS(sinnOrt + "/" + SINNBILDER) THEN
+        GTK_ICON_PATH_ADD(sinnOrt + "/" + SINNBILDER)
+        EXIT FOR
+    END IF
+NEXT
 
 IMPORT "ansicht/fenster.dh"
 IMPORT "ansicht/baum.dh"

@@ -154,6 +154,20 @@ FUNCTION abschnittGrund$(thema AS STRING, farbe AS STRING) AS STRING
     RETURN misch$(farbe$(thema, "seite"), farbe$(thema, "b_" + farbe), 0.11)
 END FUNCTION
 
+' Die Knoepfe in einem Abschnitt. Leise (etwas eintragen): eine getoente Flaeche
+' in seiner Farbe; voll (fertig, angeben): die Farbe selbst
+FUNCTION knopfGrund$(thema AS STRING, farbe AS STRING) AS STRING
+    RETURN misch$(abschnittGrund$(thema, farbe), farbe$(thema, "b_" + farbe), 0.13)
+END FUNCTION
+
+FUNCTION knopfSchrift$(thema AS STRING, farbe AS STRING) AS STRING
+    RETURN misch$(farbe$(thema, "b_" + farbe), farbe$(thema, "tinte"), 0.25)
+END FUNCTION
+
+FUNCTION vollSchrift$(thema AS STRING) AS STRING
+    RETURN IIF(thema = "nacht", farbe$(thema, "leistenrand"), "#ffffff")
+END FUNCTION
+
 ' Der Kreis vor einem Namen in der Liste: am Tag voll, nachts gedaempft
 FUNCTION zeichenGrund$(thema AS STRING, geschlecht AS STRING) AS STRING
     DIM g AS STRING = farbe$(thema, "g_" + LOWER$(IIF(geschlecht = "M" OR geschlecht = "F", geschlecht, "U")))

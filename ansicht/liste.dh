@@ -8,6 +8,7 @@
 
 CONST LISTE_HOECHSTENS = 600
 CONST LISTE_KREIS = 32
+DIM letzterKreis AS GTKWIDGET         ' das zuletzt gelegte Portrait der Karte (fuer die Probe)
 
 DIM listenIds AS ARRAY OF STRING      ' Zeile -> Person
 
@@ -37,27 +38,38 @@ FUNCTION listeWort(kasten AS GTKWIDGET, text AS STRING, klasse AS STRING, kuerze
     RETURN l
 END FUNCTION
 
-FUNCTION listenZeile(p AS Person, ordner AS STRING) AS GTKWIDGET
+' Der Kreis vor einem Namen: das Portrait oder die Anfangsbuchstaben. Mit
+' "auftrag" liegt er in einem Knopf der Karte und reicht den Klick weiter (eine
+' Flaeche meldet die Maus selbst, wie bei den Kacheln in medien.dh)
+FUNCTION personKreis(p AS Person, ordner AS STRING, auftrag AS STRING = "") AS GTKWIDGET
     DIM g AS STRING = IIF(p.geschlecht = "M" OR p.geschlecht = "F", p.geschlecht, "U")
-    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 9)
-    GTK_ADD_CLASS(z, "zeile")
-    ' der Kreis
     DIM pf AS STRING = portraitPfad$(b, p, ordner)
     IF pf <> "" THEN
         DIM c AS GTKWIDGET = GTK_CANVAS()
         GTK_SET_PROPERTY(c, "width-request", LISTE_KREIS)
         GTK_SET_PROPERTY(c, "height-request", LISTE_KREIS)
         GTK_CONNECT(c, "draw", FUNCTION(w) listeBildGemalt(w, pf, g))
-        GTK_ADD(z, c)
-    ELSE
-        DIM k AS GTKWIDGET = GTK_LABEL(initialen$(p))
-        GTK_ADD_CLASS(k, "zeichen")
-        GTK_ADD_CLASS(k, "g_" + g)
-        GTK_SET_PROPERTY(k, "width-request", LISTE_KREIS)
-        GTK_SET_PROPERTY(k, "height-request", LISTE_KREIS)
-        GTK_SET_PROPERTY(k, "valign", "center")
-        GTK_ADD(z, k)
+        IF auftrag <> "" THEN
+            GTK_SET_PROPERTY(c, "name", auftrag)
+            GTK_CONNECT(c, "button-press-event", kachelGedrueckt)
+            GTK_CONNECT(c, "button-release-event", kachelLosgelassen)
+            letzterKreis = c
+        END IF
+        RETURN c
     END IF
+    DIM k AS GTKWIDGET = GTK_LABEL(initialen$(p))
+    GTK_ADD_CLASS(k, "zeichen")
+    GTK_ADD_CLASS(k, "g_" + g)
+    GTK_SET_PROPERTY(k, "width-request", LISTE_KREIS)
+    GTK_SET_PROPERTY(k, "height-request", LISTE_KREIS)
+    GTK_SET_PROPERTY(k, "valign", "center")
+    RETURN k
+END FUNCTION
+
+FUNCTION listenZeile(p AS Person, ordner AS STRING) AS GTKWIDGET
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 9)
+    GTK_ADD_CLASS(z, "zeile")
+    GTK_ADD(z, personKreis(p, ordner))
     DIM t AS GTKWIDGET = GTK_BOX(TRUE, 0)
     GTK_SET_PROPERTY(t, "valign", "center")
     GTK_ADD(z, t, expand: TRUE)

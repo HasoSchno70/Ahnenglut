@@ -51,11 +51,17 @@ Karte der gewählten *Person*, jeder Abschnitt zum Eintragen in seiner Farbe. Un
 - **Die Karte** rechts: Namen, Geschlecht, Geburt, Taufe, Tod, Begräbnis (je
   Datum und Ort), Beruf, Notiz, Quellen, darunter die Familie mit Eltern,
   Geschwistern, jeder Ehe samt Heirat, Scheidung und Kindern (nach der Geburt
-  geordnet). `+` legt eine neue Person an, `–` löst eine Verbindung (die Person bleibt).
+  geordnet). `–` löst eine Verbindung (die Person bleibt).
+- **Die Knöpfe der Karte** zeigen, was sie tun: gefüllt die Hauptsache
+  (*Fertig*, *Angeben*, *In die Mitte*), getönt in der Farbe des Abschnitts
+  und mit eigenem Sinnbild, was etwas Neues einträgt (*Kind* – Kinderwagen,
+  *Ehe* – Ringe, *Paten* – Taufbecken, *Trauzeugen* – Schreibfeder …),
+  umrandet, was daneben noch geht, rot das Löschen.
 - **Suchen:** „luttich“ und „luettich“ finden auch „Lüttich“, `Esc` leert
   das Suchfeld. Ein Datum, das es nicht gibt, wird rot und sagt warum („den
   31. Februar gibt es nicht“).
-- **Vorhandene …** neben jedem `+` verbindet eine Person, die schon im
+- **Vorhandene …** neben *Kind eintragen*, *Vater eintragen* und den anderen
+  Knöpfen der Familie verbindet eine Person, die schon im
   Stammbaum steht – etwa wenn zwei Zweige zusammenlaufen. Zur Wahl steht nur,
   wer passen kann: kein Nachfahre als Vater, kein Vorfahr als Kind, niemand,
   der nach dem eigenen Kind geboren ist; wem die Jahre passen, steht oben.

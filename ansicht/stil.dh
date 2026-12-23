@@ -62,10 +62,10 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .navigator label.stamm { color: " + farbe$(t, "akzent") + "; font-size: 11px; font-weight: bold; }" + nl
     c = c + k + " .navigator label.leer { color: " + farbe$(t, "leise") + "; font-size: 11px; padding: 8px 12px; }" + nl
     c = c + k + " .navigator label.buchstabe { color: " + farbe$(t, "b_personen") + "; border-bottom: 1px solid " + misch$(feldGrund$(t, "personen"), farbe$(t, "b_personen"), 0.35) + "; font-weight: bold; font-size: 15px; font-family: " + SERIF + "; margin: 8px 10px 3px 12px; }" + nl
-    c = c + k + " .navigator label.zeichen { color: " + zeichenSchrift$(t) + "; border-radius: 16px; font-size: 11px; font-weight: bold; }" + nl
+    c = c + k + " .navigator label.zeichen, " + k + " .personfeld label.zeichen { color: " + zeichenSchrift$(t) + "; border-radius: 16px; font-size: 11px; font-weight: bold; }" + nl
     DIM g AS STRING
     FOR EACH g IN ["M", "F", "U"]
-        c = c + k + " .navigator label.zeichen.g_" + g + " { background-color: " + zeichenGrund$(t, g) + "; }" + nl
+        c = c + k + " label.zeichen.g_" + g + " { background-color: " + zeichenGrund$(t, g) + "; }" + nl
     NEXT
     ' Eingaben in Liste und Karte
     DIM feld AS STRING
@@ -96,14 +96,18 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     FOR EACH a IN SPLIT$(ABSCHNITTE, " ")
         DIM ab AS STRING = k + " .abschnitt.a_" + a
         c = c + ab + " { background-color: " + abschnittGrund$(t, a) + "; border-left: 4px solid " + farbe$(t, "b_" + a) + "; }" + nl
-        c = c + ab + " .zwischentitel { color: " + farbe$(t, "b_" + a) + "; margin-top: 0; font-size: 13px; }" + nl
+        c = c + ab + " .zwischentitel { color: " + farbe$(t, "b_" + a) + "; margin-top: 0; font-family: " + SERIF + "; font-size: 16px; }" + nl
+        c = c + abschnittKnoepfe$(t, a, ab)
     NEXT
     ' die Karte rechts
     c = c + k + " .personfeld { border-left: 1px solid " + farbe$(t, "linie") + "; }" + nl
     DIM kf AS STRING
     FOR EACH kf IN [".personfeld", ".blatt"]
-        c = c + k + " " + kf + " .personname { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-size: 20px; }" + nl
-        c = c + k + " " + kf + " .verwandt { color: " + farbe$(t, "akzent") + "; font-style: italic; }" + nl
+        c = c + k + " " + kf + " .personname { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-size: 22px; font-weight: bold; }" + nl
+        c = c + k + " " + kf + " .jahre { color: " + farbe$(t, "navtext") + "; font-size: 14px; font-weight: bold; }" + nl
+        c = c + k + " " + kf + " .feldname { color: " + farbe$(t, "navtext") + "; font-size: 12px; }" + nl
+        c = c + k + " " + kf + " .verwandt { color: " + farbe$(t, "akzent") + "; font-style: italic; font-size: 14px; }" + nl
+        c = c + kartenKnoepfe$(t, k + " " + kf)
         c = c + k + " " + kf + " button.verwandter { padding: 2px 8px; border-left-width: 3px; }" + nl
         c = c + k + " " + kf + " button.verwandter.g_M { border-left-color: " + farbe$(t, "g_m") + "; }" + nl
         c = c + k + " " + kf + " button.verwandter.g_F { border-left-color: " + farbe$(t, "g_f") + "; }" + nl
@@ -127,7 +131,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + k + " " + kf + " .wahl .g_F { border-left-color: " + farbe$(t, "g_f") + "; }" + nl
         c = c + k + " " + kf + " button.neu { color: " + farbe$(t, "b_person") + "; border-style: dashed; }" + nl
         c = c + k + " " + kf + " button.gefahr:hover { border-color: " + farbe$(t, "fehler") + "; color: " + farbe$(t, "fehler") + "; }" + nl
-        c = c + k + " " + kf + " .familie { border-top: 1px solid " + farbe$(t, "linie") + "; padding-top: 6px; margin-top: 4px; }" + nl
+        c = c + k + " " + kf + " label.familie { color: " + farbe$(t, "tinte") + "; border-top: 1px solid " + farbe$(t, "linie") + "; font-size: 14px; font-weight: bold; padding-top: 7px; margin-top: 5px; }" + nl
         c = c + k + " " + kf + " button.beleg { padding: 2px 8px; border-left-width: 3px; border-left-color: " + farbe$(t, "b_quellen") + "; }" + nl
         c = c + k + " " + kf + " .wahl box.neu label { color: " + farbe$(t, "b_quellen") + "; font-weight: bold; }" + nl
         ' Bilder und Dokumente
@@ -170,6 +174,56 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     RETURN c
 END FUNCTION
 
+' Knoepfe je nach ihrer Aufgabe verschieden, damit man sie auf einen Blick
+' trennt: voll = die Hauptsache (Fertig, Angeben, In die Mitte), getoent = etwas
+' eintragen, umrandet = daneben, flach = loesen, rot = loeschen. In einem
+' Abschnitt gilt dessen Farbe, sonst die Glut
+FUNCTION knopfArten$(w AS STRING, voll AS STRING, vollSchrift AS STRING, grund AS STRING, schrift AS STRING, rand AS STRING) AS STRING
+    DIM nl AS STRING = CHR$(10)
+    DIM c AS STRING = ""
+    c = c + w + " button.suggested-action { background-color: " + voll + "; border-color: " + voll + "; }" + nl
+    c = c + w + " button.suggested-action, " + w + " button.suggested-action label { color: " + vollSchrift + "; font-weight: bold; }" + nl
+    c = c + w + " button.suggested-action:hover { background-color: " + misch$(voll, "#000000", 0.14) + "; }" + nl
+    c = c + w + " button.neu, " + w + " button.haken { background-color: " + grund + "; border: 1px solid " + grund + "; }" + nl
+    c = c + w + " button.neu, " + w + " button.neu label, " + w + " button.haken { color: " + schrift + "; font-weight: bold; }" + nl
+    c = c + w + " button.zweit, " + w + " button.vorhanden { background-color: transparent; border: 1px solid " + rand + "; padding-left: 7px; padding-right: 7px; }" + nl
+    c = c + w + " button.zweit, " + w + " button.zweit label, " + w + " button.vorhanden, " + w + " button.vorhanden label { color: " + schrift + "; }" + nl
+    c = c + w + " button.neu:hover, " + w + " button.haken:hover, " + w + " button.zweit:hover, " + w + " button.vorhanden:hover { background-color: " + grund + "; border-color: " + voll + "; }" + nl
+    RETURN c
+END FUNCTION
+
+FUNCTION abschnittKnoepfe$(t AS STRING, a AS STRING, w AS STRING) AS STRING
+    DIM f AS STRING = farbe$(t, "b_" + a)
+    DIM c AS STRING = knopfArten$(w, f, vollSchrift$(t), knopfGrund$(t, a), knopfSchrift$(t, a), misch$(abschnittGrund$(t, a), f, 0.4))
+    c = c + w + " .wahl { background-color: " + misch$(abschnittGrund$(t, a), farbe$(t, "seite"), 0.5) + "; border-color: " + f + "; border-radius: 6px; }" + CHR$(10)
+    c = c + w + " button.beleg { border-left-color: " + f + "; }" + CHR$(10)
+    RETURN c
+END FUNCTION
+
+FUNCTION kartenKnoepfe$(t AS STRING, w AS STRING) AS STRING
+    DIM nl AS STRING = CHR$(10)
+    DIM glut AS STRING = farbe$(t, "akzent")
+    DIM rot AS STRING = farbe$(t, "fehler")
+    DIM grund AS STRING = farbe$(t, "seite")
+    DIM c AS STRING = knopfArten$(w, glut, vollSchrift$(t), misch$(grund, glut, 0.13), glut, misch$(grund, glut, 0.4))
+    ' unten: die Stammperson golden, das Blatt in der Farbe des Druckens
+    c = c + w + " button.stern { background-color: " + misch$(grund, farbe$(t, "b_quellen"), 0.16) + "; border-color: " + misch$(grund, farbe$(t, "b_quellen"), 0.45) + "; }" + nl
+    c = c + w + " button.stern, " + w + " button.stern label { color: " + misch$(farbe$(t, "b_quellen"), farbe$(t, "tinte"), 0.25) + "; font-weight: bold; }" + nl
+    c = c + w + " button.druck { background-color: " + misch$(grund, farbe$(t, "b_drucken"), 0.16) + "; border-color: " + misch$(grund, farbe$(t, "b_drucken"), 0.45) + "; color: " + farbe$(t, "b_drucken") + "; }" + nl
+    c = c + w + " button.gefahr { background-color: transparent; border-color: " + misch$(grund, rot, 0.45) + "; }" + nl
+    c = c + w + " button.gefahr, " + w + " button.gefahr label { color: " + rot + "; }" + nl
+    c = c + w + " button.gefahr:hover { background-color: " + misch$(grund, rot, 0.13) + "; }" + nl
+    ' eine Verbindung loesen: nur das Zeichen, erst unter der Maus ein Knopf
+    c = c + w + " .abschnitt button.loesen { background-color: transparent; border-color: transparent; padding: 2px 4px; min-width: 18px; }" + nl
+    c = c + w + " .abschnitt button.loesen:hover { background-color: " + misch$(grund, rot, 0.13) + "; color: " + rot + "; }" + nl
+    ' Zeilen mit zwei Zeilen Text
+    c = c + w + " button.zwei { padding: 4px 8px; border-left-width: 4px; border-radius: 6px; }" + nl
+    c = c + w + " button.zwei label.zeilentitel { color: " + farbe$(t, "tinte") + "; font-weight: bold; }" + nl
+    c = c + w + " button.verwandter.zwei label.zeilentitel { font-family: " + SERIF + "; font-size: 14px; }" + nl
+    c = c + w + " button.zwei label.leise { font-size: 12px; }" + nl
+    RETURN c
+END FUNCTION
+
 FUNCTION stilCss$() AS STRING
     DIM c AS STRING = ""
     DIM t AS STRING
@@ -182,6 +236,7 @@ FUNCTION stilCss$() AS STRING
     ' Abstaende, fuer beide Themen
     c = c + ".personfeld .innen { padding: 10px 10px 14px 10px; }" + CHR$(10)
     c = c + ".abschnitt { border-radius: 6px; padding: 8px 10px 10px 10px; margin-top: 8px; }" + CHR$(10)
+    c = c + ".personfeld button image + label, .blatt button image + label { margin-left: 5px; }" + CHR$(10)
     c = c + ".blatt { padding: 14px 24px 24px 24px; }" + CHR$(10)
     c = c + ".navigator .suche { margin: 8px; }" + CHR$(10)
     c = c + ".druckwahl { padding: 6px 14px 14px 14px; }" + CHR$(10)

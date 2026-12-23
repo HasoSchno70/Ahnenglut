@@ -78,7 +78,7 @@ SUB medienAufbauen(mb AS MedienBereich, besitzer AS STRING)
         GTK_ADD(mb.innen, l)
     END IF
     IF mb.gewaehlt <> "" THEN GTK_ADD(mb.innen, angabenBauen(mb, mediumVon(b, mb.gewaehlt), p, bildId))
-    GTK_ADD(mb.innen, neuKnopf("Bild oder Dokument", "m:" + mb.art + ":dazu", IIF(p = NIL, "Einen Scan, ein Foto, eine Abschrift hinzufügen", "Ein Foto, eine Urkunde, einen Brief hinzufügen")))
+    GTK_ADD(mb.innen, neuKnopf("Bild oder Dokument", "bild", "m:" + mb.art + ":dazu", IIF(p = NIL, "Einen Scan, ein Foto, eine Abschrift hinzufügen", "Ein Foto, eine Urkunde, einen Brief hinzufügen")))
     GTK_SHOW(mb.innen)
 END SUB
 
@@ -162,21 +162,21 @@ FUNCTION angabenBauen(mb AS MedienBereich, m AS Medium, p AS Person, bildId AS S
     DIM fuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
     DIM vor AS STRING = "m:" + mb.art + ":"
     IF da THEN
-        GTK_ADD(fuss, auftragKnopf("Öffnen", "document-open-symbolic", vor + "oeffnen:" + m.id, "Mit dem Programm öffnen, das das System dafür nimmt", ""))
+        GTK_ADD(fuss, auftragKnopf("Öffnen", "document-open-symbolic", vor + "oeffnen:" + m.id, "Mit dem Programm öffnen, das das System dafür nimmt", "zweit"))
     ELSE
         GTK_ADD(fuss, auftragKnopf("Datei suchen …", "edit-find-symbolic", vor + "suchen:" + m.id, "Wo liegt die Datei jetzt?", "suggested-action"))
     END IF
-    IF da AND istBild(m) THEN GTK_ADD(fuss, auftragKnopf("Gesichter", "avatar-default-symbolic", vor + "gesichter:" + m.id, "Wer ist auf dem Bild? Rahmen um die Gesichter ziehen und sagen, wer es ist – im Baum zeigt sich dann nur das Gesicht", ""))
+    IF da AND istBild(m) THEN GTK_ADD(fuss, auftragKnopf("Gesichter", "avatar-default-symbolic", vor + "gesichter:" + m.id, "Wer ist auf dem Bild? Rahmen um die Gesichter ziehen und sagen, wer es ist – im Baum zeigt sich dann nur das Gesicht", "zweit"))
     IF p <> NIL AND istBild(m) AND m.id <> bildId THEN
         ' eine Zeile fuer sich: alle Knoepfe nebeneinander passen nicht in die Karte
         DIM imBaumZeile AS GTKWIDGET = GTK_BOX(FALSE, 4)
-        GTK_ADD(imBaumZeile, auftragKnopf("Im Baum zeigen", "starred-symbolic", vor + "portrait:" + m.id, "Dieses Bild im Baum zeigen", ""))
+        GTK_ADD(imBaumZeile, auftragKnopf("Im Baum zeigen", "starred-symbolic", vor + "portrait:" + m.id, "Dieses Bild im Baum zeigen", "zweit"))
         GTK_ADD(a, imBaumZeile)
     END IF
     GTK_ADD(fuss, GTK_BOX(FALSE, 0), expand: TRUE)
     DIM wem AS STRING = IIF(p <> NIL, vollerName$(p), "der Quelle")
     GTK_ADD(fuss, auftragKnopf("", "list-remove-symbolic", vor + "weg:" + m.id, "Nicht mehr bei " + wem + " – die Datei bleibt liegen", "loesen"))
-    GTK_ADD(fuss, auftragKnopf("Fertig", "", vor + "zu", "Angaben schließen", ""))
+    GTK_ADD(fuss, auftragKnopf("Fertig", "", vor + "zu", "Angaben schließen", "suggested-action"))
     GTK_ADD(a, fuss)
     RETURN a
 END FUNCTION

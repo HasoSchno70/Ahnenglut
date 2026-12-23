@@ -296,6 +296,7 @@ FUNCTION probeWeiter() AS BOOLEAN
             personWaehlen("I16", "karte")
             pz("Anna: " + STR$(LEN(medienVon(b, "I16"))) + " Bilder, im Baum " + mediumName$(mediumVon(b, portraitId$(b, personVon(b, "I16")))) + ", Kopfbild sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(pBild, "visible")) + ", Kacheln " + STR$(LEN(mbPerson.bilder)))
             GTK_SNAPSHOT(fenster, datenOrdner + "/baumbilder.png")
+            pz("Kreis in der Karte: " + GTK_GET_PROPERTY$(letzterKreis, "name"))
             ' ein Klick auf das Bild der zweiten Kachel oeffnet ihre Angaben
             GTK_EVENT_SEND(mbPerson.bilder[1], "button-press-event", 20, 20)
             GTK_EVENT_SEND(mbPerson.bilder[1], "button-release-event", 20, 20)
@@ -322,8 +323,12 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("entfernt: Medien " + STR$(LEN(b.medien)) + ", Walter hat noch " + STR$(LEN(medienVon(b, werHeisst$("Walter Brenner")))) + ", Anna " + STR$(LEN(medienVon(b, "I16"))))
             ' ohne Bilder im Baum
             GTK_SET_CHECKED(kBilder, FALSE)
+            ' ein Klick auf ein Portrait in der Familie: wie einer auf seine Zeile
+            GTK_EVENT_SEND(letzterKreis, "button-press-event", 10, 10)
+            GTK_EVENT_SEND(letzterKreis, "button-release-event", 10, 10)
         CASE 20
             pz("Bilder im Baum " + STR$(bilderImBaum))
+            pz("Klick auf das Portrait: " + vollerName$(gewaehlte()))
             GTK_SET_CHECKED(kBilder, TRUE)
             ' die Quelle mit ihrem Scan; eine Datei, die fehlt, und wiedergefunden
             quelleZeigen("S2")

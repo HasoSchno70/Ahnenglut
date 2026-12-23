@@ -217,7 +217,7 @@ SUB aufgabenKarte(p AS Person)
     FOR EACH a IN aufgabenDer(p)
         IF a.erledigt THEN CONTINUE
         DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
-        GTK_ADD(z, auftragKnopf("", "object-select-symbolic", "kaufgabeok:" + STR$(LEN(karteAufgaben)), "Erledigt", "loesen"))
+        GTK_ADD(z, auftragKnopf("", "object-select-symbolic", "kaufgabeok:" + STR$(LEN(karteAufgaben)), "Erledigt", "haken"))
         ARRAY_PUSH(karteAufgaben, a)
         GTK_ADD(z, forschLabel(a.text + IIF(a.wo = "", "", " – " + a.wo), ""), expand: TRUE)
         GTK_ADD(aufgabenInnen, z)

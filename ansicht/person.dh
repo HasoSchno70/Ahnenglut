@@ -46,7 +46,8 @@ GTK_SET_PROPERTY(pName, "wrap", TRUE)
 GTK_SET_PROPERTY(pName, "selectable", TRUE)
 GTK_ADD(kopfText, pName)
 DIM pJahre AS GTKWIDGET = GTK_LABEL("")
-GTK_ADD_CLASS(pJahre, "leise")
+GTK_ADD_CLASS(pJahre, "jahre")
+GTK_SET_PROPERTY(pJahre, "wrap", TRUE)
 GTK_SET_PROPERTY(pJahre, "xalign", 0.0)
 GTK_ADD(kopfText, pJahre)
 DIM pVerwandt AS GTKWIDGET = GTK_LABEL("")
@@ -91,7 +92,7 @@ END FUNCTION
 FUNCTION feldZeile(g AS GTKWIDGET, zeile AS INTEGER, text AS STRING, feld AS GTKWIDGET) AS GTKWIDGET
     DIM l AS GTKWIDGET = GTK_LABEL(text)
     GTK_SET_PROPERTY(l, "xalign", 1.0)
-    GTK_ADD_CLASS(l, "leise")
+    GTK_ADD_CLASS(l, "feldname")
     GTK_ATTACH(g, l, 0, zeile)
     GTK_SET_PROPERTY(feld, "hexpand", TRUE)
     GTK_ATTACH(g, feld, 1, zeile)
@@ -295,8 +296,8 @@ GTK_SET_PROPERTY(wahlHinweis, "wrap", TRUE)
 GTK_ADD(wahlFeld, wahlHinweis)
 DIM wahlFuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
 GTK_ADD(wahlFuss, GTK_BOX(FALSE, 0), expand: TRUE)
-GTK_ADD(wahlFuss, auftragKnopf("Abbrechen", "", "wahlzu", "Zurück zur Familie (Esc)", ""))
-GTK_ADD(belegFuss, auftragKnopf("Abbrechen", "", "belegzu", "Keine Quelle angeben", ""))
+GTK_ADD(wahlFuss, auftragKnopf("Abbrechen", "", "wahlzu", "Zurück zur Familie (Esc)", "zweit"))
+GTK_ADD(belegFuss, auftragKnopf("Abbrechen", "", "belegzu", "Keine Quelle angeben", "zweit"))
 DIM kBelegNehmen AS GTKWIDGET = auftragKnopf("Angeben", "", "belegnehmen", "Die Quelle für das Gewählte angeben (Eingabe)", "suggested-action")
 GTK_ADD(belegFuss, kBelegNehmen)
 GTK_ADD(wahlFeld, wahlFuss)
@@ -354,10 +355,44 @@ FUNCTION zeilenKnopfMit(text AS STRING, rechts AS STRING, auftrag AS STRING, hin
     RETURN k
 END FUNCTION
 
-GTK_ADD(tatenBox, auftragKnopf("In die Mitte", "find-location-symbolic", "mitte", "Den Baum um diese Person stellen", ""))
-DIM kStamm AS GTKWIDGET = auftragKnopf("Stammperson", "starred-symbolic", "stamm", "Von dieser Person aus wird die Verwandtschaft gerechnet", "")
+' Zwei Zeilen: oben fett, worum es geht, darunter klein die Einzelheiten
+' ("Taufe" / "14.05.1865, Gotha"). Davor kann ein Kreis stehen (kreis)
+FUNCTION zeilenKnopfZwei(titel AS STRING, unten AS STRING, auftrag AS STRING, hinweis AS STRING, klasse AS STRING, kreis AS GTKWIDGET = NIL) AS GTKWIDGET
+    DIM ganz AS STRING = titel + IIF(unten = "", "", " · " + unten)
+    DIM k AS GTKWIDGET = auftragKnopf("", "", auftrag, IIF(LEN(ganz) > ZEILE_KURZ, ganz + LF, "") + hinweis, klasse)
+    GTK_ADD_CLASS(k, "zwei")
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 9)
+    IF kreis <> NIL THEN GTK_ADD(z, kreis)
+    DIM t AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_SET_PROPERTY(t, "valign", "center")
+    DIM o AS GTKWIDGET = GTK_LABEL(titel)
+    GTK_ADD_CLASS(o, "zeilentitel")
+    GTK_SET_PROPERTY(o, "xalign", 0.0)
+    GTK_SET_PROPERTY(o, "ellipsize", "end")
+    GTK_ADD(t, o)
+    IF unten <> "" THEN
+        DIM u AS GTKWIDGET = GTK_LABEL(unten)
+        GTK_ADD_CLASS(u, "leise")
+        GTK_SET_PROPERTY(u, "xalign", 0.0)
+        GTK_SET_PROPERTY(u, "ellipsize", "end")
+        GTK_ADD(t, u)
+    END IF
+    GTK_ADD(z, t, expand: TRUE)
+    GTK_ADD(k, z)
+    RETURN k
+END FUNCTION
+
+' "Taufe · 14.05.1865, Gotha · Paten: ..." am ersten Punkt geteilt
+FUNCTION zeilenKnopfGeteilt(text AS STRING, auftrag AS STRING, hinweis AS STRING, klasse AS STRING) AS GTKWIDGET
+    DIM i AS INTEGER = INSTR(text, " · ")
+    IF i < 0 THEN RETURN zeilenKnopfZwei(text, "", auftrag, hinweis, klasse)
+    RETURN zeilenKnopfZwei(LEFT$(text, i), MID$(text, i + 3), auftrag, hinweis, klasse)
+END FUNCTION
+
+GTK_ADD(tatenBox, auftragKnopf("In die Mitte", "find-location-symbolic", "mitte", "Den Baum um diese Person stellen", "suggested-action"))
+DIM kStamm AS GTKWIDGET = auftragKnopf("Stammperson", "starred-symbolic", "stamm", "Von dieser Person aus wird die Verwandtschaft gerechnet", "stern")
 GTK_ADD(tatenBox, kStamm)
-GTK_ADD(tatenBox, auftragKnopf("", "document-print-symbolic", "personenblatt", "Ein Personenblatt drucken: alles über diese Person auf einem Blatt", ""))
+GTK_ADD(tatenBox, auftragKnopf("", "document-print-symbolic", "personenblatt", "Ein Personenblatt drucken: alles über diese Person auf einem Blatt", "druck"))
 GTK_ADD(tatenBox, GTK_BOX(FALSE, 0), expand: TRUE)
 GTK_ADD(tatenBox, auftragKnopf("", "user-trash-symbolic", "loeschen", "Diese Person löschen …", "gefahr"))
 
@@ -556,14 +591,14 @@ END SUB
 ' Je Beleg eine Zeile: "Taufe · Kirchenbuch Ilmenau, S. 34", daneben "–"
 SUB belegeAufbauen(p AS Person)
     GTK_FREE(belegInnen)
-    belegInnen = GTK_BOX(TRUE, 2)
+    belegInnen = GTK_BOX(TRUE, 5)
     GTK_ADD(belegZeilen, belegInnen)
     belegNennungen = belegeVon(b, p)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(belegNennungen) - 1
         DIM n AS Nennung = belegNennungen[i]
         DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
-        DIM k AS GTKWIDGET = zeilenKnopf(nennungWofuer$(b, n, p) + " · " + belegText$(b, n.beleg), "quelle:" + n.beleg.quelle, "Die Quelle ansehen", "beleg")
+        DIM k AS GTKWIDGET = zeilenKnopfZwei(nennungWofuer$(b, n, p), belegText$(b, n.beleg), "quelle:" + n.beleg.quelle, "Die Quelle ansehen", "beleg")
         GTK_ADD(z, k, expand: TRUE)
         GTK_ADD(z, auftragKnopf("", "list-remove-symbolic", "belegweg:" + STR$(i), "Diesen Beleg entfernen – die Quelle bleibt", "loesen"))
         GTK_ADD(belegInnen, z)
@@ -574,7 +609,7 @@ SUB belegeAufbauen(p AS Person)
         GTK_SET_PROPERTY(l, "xalign", 0.0)
         GTK_ADD(belegInnen, l)
     END IF
-    GTK_ADD(belegInnen, neuKnopf("Quelle angeben", "beleg", "Kirchenbuch, Standesamt, Urkunde, Brief …"))
+    GTK_ADD(belegInnen, neuKnopf("Quelle angeben", "quelle", "beleg", "Kirchenbuch, Standesamt, Urkunde, Brief …"))
     GTK_SHOW(belegInnen)
 END SUB
 
@@ -826,26 +861,32 @@ GTK_CONNECT(wahlListe, "row-activated", wahlAktiviert)
 ' --- Die Familie ----------------------------------------------------------------
 
 ' Eine Zeile mit einem Verwandten: sein Knopf, daneben "–" zum Loesen
+FUNCTION verwandterKnopf(q AS Person, rolle AS STRING, hinweis AS STRING) AS GTKWIDGET
+    DIM j AS STRING = lebensjahre$(q)
+    DIM unten AS STRING = rolle + IIF(rolle = "" OR j = "", "", " · ") + j
+    DIM k AS GTKWIDGET = zeilenKnopfZwei(vollerName$(q), unten, "waehlen:" + q.id, hinweis, "verwandter", personKreis(q, medienOrdner$(), "waehlen:" + q.id))
+    GTK_ADD_CLASS(k, "g_" + IIF(q.geschlecht = "M" OR q.geschlecht = "F", q.geschlecht, "U"))
+    RETURN k
+END FUNCTION
+
 FUNCTION verwandterZeile(q AS Person, rolle AS STRING, loesen AS STRING) AS GTKWIDGET
     DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
-    DIM j AS STRING = lebensjahre$(q)
-    DIM k AS GTKWIDGET = zeilenKnopfMit(IIF(rolle = "", "", rolle + ": ") + vollerName$(q), j, "waehlen:" + q.id, "Zu " + vollerName$(q) + " (ein Doppelklick im Baum stellt die Person in die Mitte)", "verwandter")
-    GTK_ADD_CLASS(k, "g_" + IIF(q.geschlecht = "M" OR q.geschlecht = "F", q.geschlecht, "U"))
-    GTK_ADD(z, k, expand: TRUE)
+    GTK_ADD(z, verwandterKnopf(q, rolle, "Zu " + vollerName$(q) + " (ein Doppelklick im Baum stellt die Person in die Mitte)"), expand: TRUE)
     IF loesen <> "" THEN GTK_ADD(z, auftragKnopf("", "list-remove-symbolic", loesen, "Die Verbindung lösen – " + vollerName$(q) + " bleibt im Stammbaum", "loesen"))
     RETURN z
 END FUNCTION
 
-FUNCTION neuKnopf(text AS STRING, auftrag AS STRING, hinweis AS STRING) AS GTKWIDGET
-    RETURN auftragKnopf(text, "list-add-symbolic", auftrag, hinweis, "neu")
+' "sinnbild" ist eins der eigenen aus sinnbilder/ (ehe, kind, paten ...)
+FUNCTION neuKnopf(text AS STRING, sinnbild AS STRING, auftrag AS STRING, hinweis AS STRING) AS GTKWIDGET
+    RETURN auftragKnopf(text, "ahnen-" + sinnbild + "-symbolic", auftrag, hinweis, "neu")
 END FUNCTION
 
-' "+ Vater eintragen" (eine neue Person) und daneben "Vorhandene …" (eine,
+' "Vater eintragen" (eine neue Person) und daneben "Vorhandene …" (eine,
 ' die schon im Stammbaum steht)
-FUNCTION neuZeile(text AS STRING, auftrag AS STRING, hinweis AS STRING, verbinden AS STRING) AS GTKWIDGET
+FUNCTION neuZeile(text AS STRING, sinnbild AS STRING, auftrag AS STRING, hinweis AS STRING, verbinden AS STRING) AS GTKWIDGET
     DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
-    GTK_ADD(z, neuKnopf(text, auftrag, hinweis), expand: TRUE)
-    GTK_ADD(z, auftragKnopf("Vorhandene …", "", verbinden, "Eine Person verbinden, die schon im Stammbaum steht", "vorhanden"))
+    GTK_ADD(z, neuKnopf(text, sinnbild, auftrag, hinweis), expand: TRUE)
+    GTK_ADD(z, auftragKnopf("Vorhandene …", "edit-find-symbolic", verbinden, "Eine Person verbinden, die schon im Stammbaum steht", "vorhanden"))
     RETURN z
 END FUNCTION
 
@@ -893,7 +934,7 @@ END FUNCTION
 
 SUB familieAufbauen(p AS Person)
     GTK_FREE(familienBox)
-    familienBox = GTK_BOX(TRUE, 3)
+    familienBox = GTK_BOX(TRUE, 5)
     GTK_ADD(familienHalter, familienBox)
 
     ' Eltern
@@ -905,12 +946,12 @@ SUB familieAufbauen(p AS Person)
     IF v <> NIL THEN
         GTK_ADD(familienBox, verwandterZeile(v, "Vater", "elternloesen:" + h.id + ":" + v.id))
     ELSE
-        GTK_ADD(familienBox, neuZeile("Vater eintragen", "vater", "Eine neue Person als Vater", "verbinden:vater"))
+        GTK_ADD(familienBox, neuZeile("Vater eintragen", "vater", "vater", "Eine neue Person als Vater", "verbinden:vater"))
     END IF
     IF m <> NIL THEN
         GTK_ADD(familienBox, verwandterZeile(m, "Mutter", "elternloesen:" + h.id + ":" + m.id))
     ELSE
-        GTK_ADD(familienBox, neuZeile("Mutter eintragen", "mutter", "Eine neue Person als Mutter", "verbinden:mutter"))
+        GTK_ADD(familienBox, neuZeile("Mutter eintragen", "mutter", "mutter", "Eine neue Person als Mutter", "verbinden:mutter"))
     END IF
 
     ' Geschwister
@@ -922,7 +963,7 @@ SUB familieAufbauen(p AS Person)
             GTK_ADD(familienBox, verwandterZeile(g, "", ""))
         NEXT
     END IF
-    IF h <> NIL THEN GTK_ADD(familienBox, neuZeile("Geschwister eintragen", "geschwister:" + h.id, "Ein weiteres Kind dieser Eltern", "verbinden:geschwister:" + h.id))
+    IF h <> NIL THEN GTK_ADD(familienBox, neuZeile("Geschwister eintragen", "geschwister", "geschwister:" + h.id, "Ein weiteres Kind dieser Eltern", "verbinden:geschwister:" + h.id))
 
     ' je Ehe: Partner, Heirat, Kinder
     DIM fs AS ARRAY OF Familie = eigeneFamilien(b, p)
@@ -936,7 +977,7 @@ SUB familieAufbauen(p AS Person)
         IF q <> NIL THEN
             GTK_ADD(familienBox, verwandterZeile(q, nachGeschlecht$(q, "Ehemann", "Ehefrau", "Partner"), "partnerloesen:" + f.id + ":" + q.id))
         ELSE
-            GTK_ADD(familienBox, neuZeile(IIF(p.geschlecht = "F", "Ehemann eintragen", IIF(p.geschlecht = "M", "Ehefrau eintragen", "Partner eintragen")), "partner:" + f.id, "Die andere Person dieser Ehe", "verbinden:partner:" + f.id))
+            GTK_ADD(familienBox, neuZeile(IIF(p.geschlecht = "F", "Ehemann eintragen", IIF(p.geschlecht = "M", "Ehefrau eintragen", "Partner eintragen")), "ehe", "partner:" + f.id, "Die andere Person dieser Ehe", "verbinden:partner:" + f.id))
         END IF
         GTK_ADD(familienBox, heiratZeile(f, "MARR"))
         ' die Scheidung: Felder erst, wenn es eine gab
@@ -945,19 +986,19 @@ SUB familieAufbauen(p AS Person)
             GTK_ADD(sz, auftragKnopf("", "list-remove-symbolic", "scheidungweg:" + f.id, "Doch nicht geschieden – die Angaben zur Scheidung löschen", "loesen"))
             GTK_ADD(familienBox, sz)
         ELSEIF q <> NIL THEN
-            GTK_ADD(familienBox, neuKnopf("Scheidung eintragen", "scheidung:" + f.id, "Die Ehe wurde geschieden – Datum und Ort, soweit bekannt"))
+            GTK_ADD(familienBox, neuKnopf("Scheidung eintragen", "scheidung", "scheidung:" + f.id, "Die Ehe wurde geschieden – Datum und Ort, soweit bekannt"))
         END IF
         DIM k AS Person
         FOR EACH k IN kinderVon(b, f)
             GTK_ADD(familienBox, verwandterZeile(k, nachGeschlecht$(k, "Sohn", "Tochter", "Kind"), "kindloesen:" + f.id + ":" + k.id))
         NEXT
-        GTK_ADD(familienBox, neuZeile("Kind eintragen", "kind:" + f.id, "Ein Kind dieser Ehe", "verbinden:kind:" + f.id))
+        GTK_ADD(familienBox, neuZeile("Kind eintragen", "kind", "kind:" + f.id, "Ein Kind dieser Ehe", "verbinden:kind:" + f.id))
     NEXT
     IF LEN(fs) = 0 THEN
         GTK_ADD(familienBox, unterTitel("Ehe und Kinder"))
-        GTK_ADD(familienBox, neuZeile("Kind eintragen", "kind:", "Ein Kind, der andere Elternteil noch unbekannt", "verbinden:kind:"))
+        GTK_ADD(familienBox, neuZeile("Kind eintragen", "kind", "kind:", "Ein Kind, der andere Elternteil noch unbekannt", "verbinden:kind:"))
     END IF
-    GTK_ADD(familienBox, neuZeile(IIF(LEN(fs) = 0, "Ehe eintragen", "Weitere Ehe"), "ehe", "Eine neue Person als Partner", "verbinden:ehe"))
+    GTK_ADD(familienBox, neuZeile(IIF(LEN(fs) = 0, "Ehe eintragen", "Weitere Ehe"), "ehe", "ehe", "Eine neue Person als Partner", "verbinden:ehe"))
     GTK_SHOW(familienBox)
 END SUB
 

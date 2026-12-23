@@ -127,6 +127,10 @@ DIM bn AS STRING
 FOR EACH bn IN DIR_LIST(wurzel + "/beispiel", "", TRUE, "files")
     gtkKopie(wurzel + "/beispiel/" + bn, stufe + "/beispiel/" + REPLACE$(bn, CHR$(92), "/"))
 NEXT
+' Die eigenen Sinnbilder
+FOR EACH bn IN DIR_LIST(wurzel + "/sinnbilder", "", TRUE, "files")
+    gtkKopie(wurzel + "/sinnbilder/" + bn, stufe + "/sinnbilder/" + REPLACE$(bn, CHR$(92), "/"))
+NEXT
 PRINT "Beispiel: "; LEN(DIR_LIST(stufe + "/beispiel", "", TRUE, "files")); " Dateien"
 
 ' --- Lizenzen ---------------------------------------------------------------
