@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- der Baum in wenigen Strichen, fuer 16 bis 32 Punkte -->
+  <defs>
+    <linearGradient id="rand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0963c"/>
+      <stop offset="1" stop-color="#964e16"/>
+    </linearGradient>
+    <linearGradient id="holz" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#241a14"/>
+      <stop offset="0.5" stop-color="#7a4313"/>
+      <stop offset="1" stop-color="#241a14"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="31.500" fill="url(#rand)"/>
+  <circle cx="32" cy="32" r="28.700" fill="#fdf3de"/>
+  <g fill="none" stroke="#2a1c13" stroke-linecap="round">
+    <path d="M30 41C27 35 21 34 13 38M34 41C37 35 43 34 51 38" stroke-width="3.200"/>
+    <path d="M30.500 40C29 32 23 31 16 27M33.500 40C35 32 41 31 48 27" stroke-width="3.400"/>
+    <path d="M31 38C31 31 27 26 24 19M33 38C33 31 37 26 40 19" stroke-width="3.200"/>
+    <path d="M30 51C26 55 20 54 15 51M34 51C38 55 44 54 49 51" stroke-width="2.800"/>
+    <path d="M31 52C30 56 27 58 24 58M33 52C34 56 37 58 40 58" stroke-width="2.600"/>
+  </g>
+  <path d="M27.500 54C29 48 29 43 28 36H36C35 43 35 48 36.500 54Z" fill="url(#holz)"/>
+  <g fill="#cf8a14">
+    <ellipse cx="11" cy="39" rx="5" ry="3.600" transform="rotate(-35 11 39)"/>
+    <ellipse cx="53" cy="39" rx="5" ry="3.600" transform="rotate(35 53 39)"/>
+    <ellipse cx="12.500" cy="26" rx="5.600" ry="4" transform="rotate(25 12.500 26)"/>
+    <ellipse cx="51.500" cy="26" rx="5.600" ry="4" transform="rotate(-25 51.500 26)"/>
+    <ellipse cx="22" cy="14.500" rx="5.600" ry="4" transform="rotate(60 22 14.500)"/>
+    <ellipse cx="42" cy="14.500" rx="5.600" ry="4" transform="rotate(-60 42 14.500)"/>
+  </g>
+  <g fill="#ef7d1a">
+    <ellipse cx="19.500" cy="33.500" rx="3.600" ry="2.600" transform="rotate(-20 19.500 33.500)"/>
+    <ellipse cx="44.500" cy="33.500" rx="3.600" ry="2.600" transform="rotate(20 44.500 33.500)"/>
+    <ellipse cx="21" cy="22.500" rx="3.600" ry="2.600" transform="rotate(35 21 22.500)"/>
+    <ellipse cx="43" cy="22.500" rx="3.600" ry="2.600" transform="rotate(-35 43 22.500)"/>
+  </g>
+  <path d="M32 8C33 14 38.500 18 38.500 25A6.500 6.500 0 0 1 25.500 25C25.500 20.500 28 19.500 29 16C29.800 13.500 31 12 32 8Z" fill="#ee6410"/>
+  <path d="M32 18.500C33 21.500 35 22.500 35 26A3 3 0 0 1 29 26C29 23.500 31 21.500 32 18.500Z" fill="#ffd050"/>
+</svg>

@@ -86,8 +86,9 @@ Ergebnis. Dann lässt es die kurze Selbstprobe (`--probe-start`) an der
 mitgelieferten Beispielfamilie laufen, startet das Programm ohne fremdes GTK
 im Suchweg und entfernt es wieder. Die kurze Probe endet vor dem ersten
 Bericht: dessen Seiten brauchen OpenGL, und das hat der Rechner von GitHub
-nicht. Das Symbol, eine glühende Ahnentafel, zeichnet `installer/symbol.dh`
-aus `sinnbilder/ahnenglut.svg`.
+nicht. Das Symbol, ein Baum mit Glut im Geäst, baut `installer/symbol.dh` aus
+`installer/symbol/`: aus dem Bild `baum.png` für die großen Größen und aus der
+einfacheren Zeichnung `klein.svg` für die kleinen.
 
 ## Prüfungen
 

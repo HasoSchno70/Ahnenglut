@@ -42,8 +42,8 @@ SUB ueberMalen(breit AS FLOAT)
             GTK_DRAW_CIRCLE(mx + COS(w) * r, my + SIN(w) * r, kern, misch$(grund, glut, 1.05 - g * 0.13))
         NEXT
     NEXT
-    DIM symbol AS STRING = sinnOrt + "/" + SINNBILDER + "/ahnenglut.svg"
-    IF FILE_EXISTS(symbol) THEN GTK_DRAW_IMAGE(symbol, mx - 56, my - 56, 112, 112)
+    DIM symbol AS STRING = sinnOrt + "/" + SINNBILDER + "/ahnenglut.png"
+    IF FILE_EXISTS(symbol) THEN GTK_DRAW_IMAGE(symbol, mx - 60, my - 60, 120, 120)
     GTK_DRAW_TEXT("Ahnenglut", 0, 158, farbe$(thema, "rahmentext"), ZEICHEN_SERIF + "Bold 32px", breit, "center")
     GTK_DRAW_TEXT("Fassung " + AHNENGLUT_FASSUNG, 0, 199, glut, ZEICHEN_SANS + "Bold 14px", breit, "center")
     GTK_DRAW_TEXT("Den Stammbaum aufschreiben, zeichnen und weitergeben", 0, 225, farbe$(thema, "rahmenleise"), ZEICHEN_SANS + "13px", breit, "center")

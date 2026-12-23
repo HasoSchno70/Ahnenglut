@@ -281,3 +281,25 @@ person: person baum orte hilfen statistik quellen forschung personen
 quellen: quellen hilfen statistik personen
 orte: orte karte dubletten personen
 ohne Stil: 0
+
+=== das programmsymbol ist da
+' fehlt das Bild, bleibt die Stelle im Fenster "Über Ahnenglut" ohne ein Wort leer
+DIM wo AS STRING = ARG$(0)
+DIM t AS STRING = READALL$(wo + "/ansicht/ueber.dh")
+DIM i AS INTEGER = INSTR(t, "SINNBILDER + " + CHR$(34))
+DIM rest AS STRING = MID$(t, i + 14, 40)
+DIM datei AS STRING = LEFT$(rest, INSTR(rest, CHR$(34)))
+PRINT datei; ": "; FILE_EXISTS(wo + "/sinnbilder" + datei)
+DIM ico AS BUFFER = FILE_READ_BYTES(wo + "/installer/ahnenglut.ico")
+DIM n AS INTEGER
+FOR n = 0 TO BUFFER_GET_U16(ico, 4) - 1
+    DIM e AS INTEGER = 6 + 16 * n
+    ' jedes Bild liegt ganz in der Datei
+    PRINT BUFFER_GET(ico, e); IIF(BUFFER_GET_U32(ico, e + 8) + BUFFER_GET_U32(ico, e + 12) <= BUFFER_LEN(ico), "", " abgeschnitten"); " ";
+NEXT
+PRINT ""
+--- argumente
+{sammlung}/../../..
+--- erwartet
+/ahnenglut.png: TRUE
+16 20 24 32 40 48 64 128 0 

@@ -1,3 +1,5 @@
+<img src="sinnbilder/ahnenglut.png" width="150" align="right" alt="Das Symbol: ein Baum mit Glut im Geäst">
+
 # Ahnenglut
 
 *A genealogy program; its interface and documentation are in German only.*
