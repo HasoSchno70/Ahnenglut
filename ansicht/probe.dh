@@ -606,6 +606,7 @@ FUNCTION probeWeiter() AS BOOLEAN
         CASE 38
             pz("Liste: " + GTK_GET_TEXT$(forschSumme) + " | " + probeAufgaben$())
             GTK_SNAPSHOT(forschSeite, datenOrdner + "/forschung.png")
+            pz("Karten: " + JOIN$(forschKarten, ", ") + " | Band " + GTK_GET_PROPERTY$(forschBand, "tooltip-text"))
             GTK_SNAPSHOT(karte, datenOrdner + "/forschung-karte.png")
             personWaehlen(werHeisst$("Jonas Brenner"), "liste")
             pz("Karte von Jonas: " + probeKarteAufgaben$())
@@ -632,10 +633,18 @@ FUNCTION probeWeiter() AS BOOLEAN
             ' Statistik: die Zahlen des Stammbaums, wie er jetzt ist
             GTK_SET_CHECKED(kStatistik, TRUE)
             pz("statistik: " + mitte + " | " + GTK_GET_TEXT$(statSumme) + " | " + GTK_GET_TEXT$(statUnter))
+            pz("kacheln: " + JOIN$(statKachelText, " · "))
             pz("Nachnamen: " + probeZaehlung$(statistik.nachnamen) + " | Orte: " + probeZaehlung$(statistik.orteTop))
             pz("Ahnen: " + probeZaehlung$(statistik.ahnen) + " | am ältesten: " + vollerName$(personVon(b, statistik.aeltester)))
         CASE 41
             GTK_SNAPSHOT(statSeite, datenOrdner + "/statistik.png")
+            pz("Statistik passt in die Breite: " + STR$(GTK_GET_WIDTH(statInnen) <= GTK_GET_WIDTH(statRoll)) + ", Vornamen " + STR$(namenStufe(1, 9)) + STR$(namenStufe(2, 9)) + STR$(namenStufe(9, 9)))
+            ' ein Feld der Ahnen: der Hinweis nennt, wer dort steht, ein Klick zeigt ihn
+            DIM feldX AS FLOAT = ahnenPlatzX(ahnenBreite(ahnenBild), 3, 2) + 8
+            GTK_EVENT_SEND(ahnenBild, "motion-notify-event", feldX, AHNEN_OBEN + AHNEN_REIHE + 5)
+            pz("Ahnenfeld: " + REPLACE$(GTK_GET_PROPERTY$(ahnenBild, "tooltip-text"), LF, " / "))
+            GTK_EVENT_SEND(ahnenBild, "button-press-event", feldX, AHNEN_OBEN + AHNEN_REIHE + 5)
+            pz("angeklickt: " + vollerName$(gewaehlte()))
             ' ein Name sucht in der Liste, ein Ort zeigt die Seite Orte
             karteTun("statname:Kühn")
             pz("Name: Suche „" + GTK_GET_TEXT$(suchFeld) + "“, Liste zu sehen " + STR$(listeAn) + " | " + GTK_GET_TEXT$(statusLinks))
@@ -654,7 +663,7 @@ FUNCTION probeWeiter() AS BOOLEAN
             GTK_SET_TEXT(eDatum[0], "3.3.1850")
             GTK_SET_TEXT(eDatum[2], "4.4.1949")
         CASE 42
-            pz("nachgezogen: " + GTK_GET_TEXT$(statSumme) + " | Nachnamen: " + probeZaehlung$(statistik.nachnamen) + " | am ältesten: " + vollerName$(personVon(b, statistik.aeltester)) + " mit " + STR$(statistik.aeltesterJahre))
+            pz("nachgezogen: " + statKachelText[0] + " | Nachnamen: " + probeZaehlung$(statistik.nachnamen) + " | am ältesten: " + vollerName$(personVon(b, statistik.aeltester)) + " mit " + STR$(statistik.aeltesterJahre))
             personEntfernen(wahlId)
             artSetzen("sanduhr")
         CASE 43
@@ -1578,6 +1587,15 @@ FUNCTION probeNadel(ort AS STRING) AS Nadel
         NEXT
     NEXT
     RETURN NIL
+END FUNCTION
+
+' Welche Aufgabe der Forschungsliste so anfaengt (-1 = keine)
+FUNCTION probeForschAufgabe(anfang AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(forschAufgaben) - 1
+        IF LEFT$(forschAufgaben[i].text, LEN(anfang)) = anfang THEN RETURN i
+    NEXT
+    RETURN -1
 END FUNCTION
 
 ' Welcher Vorschlag der Forschung so anfaengt (-1 = keiner)

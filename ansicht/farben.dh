@@ -11,7 +11,7 @@ CONST BEREICHE = "baum personen person quellen orte karte pruefen dubletten fors
 CONST THEMEN = "papier nacht"
 ' die Farben der Abschnitte beim Eintragen: je Abschnitt die des Bereichs, zu
 ' dem er gehoert (Quellen wie die Quellen, Forschung wie die Forschung ...)
-CONST ABSCHNITTE = "person baum orte hilfen statistik quellen forschung personen karte dubletten"
+CONST ABSCHNITTE = "person baum orte hilfen statistik quellen forschung personen karte dubletten mann frau ohne"
 
 ' Die Farben fuer Tag und Nacht: "tag nacht"
 FUNCTION farbPaar$(name AS STRING) AS STRING
@@ -64,13 +64,13 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#a8410f #ff9a4d"
         ' die vier Linien der Grosseltern im Faecher
         CASE "linie1"
-            RETURN "#3f6fa0 #74a8e0"
+            RETURN "#2465b8 #5fa4f5"
         CASE "linie2"
-            RETURN "#3f7a5a #7fc99f"
+            RETURN "#2c5e1c #7ad458"
         CASE "linie3"
-            RETURN "#a5622e #f0a86b"
+            RETURN "#b85a12 #f08a3c"
         CASE "linie4"
-            RETURN "#8a4a8a #d39ad3"
+            RETURN "#8a3a94 #c987f0"
         CASE "leerkarte"
             RETURN "#e4ecec #16232a"
         ' die Geschlechter: ein Streifen oben auf der Karte
@@ -78,6 +78,15 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#2c6aa3 #74b8f0"
         CASE "g_f"
             RETURN "#a5325c #f58bb0"
+        CASE "b_mann"
+            RETURN farbPaar$("g_m")
+        CASE "b_frau"
+            RETURN farbPaar$("g_f")
+        ' die vier Linien der Grosseltern in der Statistik, wie im Faecher
+        CASE "b_linie1", "b_linie2", "b_linie3", "b_linie4"
+            RETURN farbPaar$(MID$(name, 2))
+        CASE "b_ohne"
+            RETURN farbPaar$("g_u")
         CASE "g_u"
             RETURN "#5f6d73 #9aabb2"
         ' die Bereiche
@@ -166,6 +175,17 @@ END FUNCTION
 
 FUNCTION vollSchrift$(thema AS STRING) AS STRING
     RETURN IIF(thema = "nacht", farbe$(thema, "leistenrand"), "#ffffff")
+END FUNCTION
+
+' Eine Flaeche in einem Diagramm: nachts etwas gedaempft, sonst leuchten grosse
+' Balken heller als die Schrift. Und die Bahn, auf der ein Balken laeuft
+FUNCTION bildFarbe$(thema AS STRING, farbe AS STRING) AS STRING
+    IF thema = "nacht" THEN RETURN misch$(farbe$(thema, "seite"), farbe$(thema, "b_" + farbe), 0.80)
+    RETURN farbe$(thema, "b_" + farbe)
+END FUNCTION
+
+FUNCTION bahnFarbe$(thema AS STRING, farbe AS STRING) AS STRING
+    RETURN misch$(abschnittGrund$(thema, farbe), farbe$(thema, "b_" + farbe), IIF(thema = "nacht", 0.10, 0.16))
 END FUNCTION
 
 ' Der Kreis vor einem Namen in der Liste: am Tag voll, nachts gedaempft

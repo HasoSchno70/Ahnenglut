@@ -163,19 +163,57 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     ' doppelte Personen: je Paar ein Kasten
     c = c + k + " .blatt .dublette { border-left: 3px solid " + farbe$(t, "b_dubletten") + "; padding: 4px 0 6px 8px; }" + nl
     c = c + k + " .blatt .dublette button.verwandter label { color: " + farbe$(t, "tinte") + "; }" + nl
-    c = c + k + " .blatt label.ortgruppe { color: " + farbe$(t, "tinte") + "; font-weight: bold; margin-top: 8px; }" + nl
-    c = c + k + " .blatt .aufgabe, " + k + " .blatt .luecke { border-left: 3px solid " + farbe$(t, "b_forschung") + "; padding: 2px 0 2px 8px; margin-top: 2px; }" + nl
-    c = c + k + " .blatt .aufgabe button.verwandter { padding: 0 4px; border-width: 0; background: none; box-shadow: none; }" + nl
-    c = c + k + " .blatt .aufgabe button.verwandter label { color: " + farbe$(t, "leise") + "; font-size: 11px; }" + nl
     c = c + k + " label.erledigt { color: " + farbe$(t, "leise") + "; text-decoration-line: line-through; }" + nl
-    c = c + k + " .aufgabeneu { margin: 6px 0 4px 0; }" + nl
     c = c + k + " .blatt label.gedenkrund { color: " + farbe$(t, "b_gedenktage") + "; font-weight: bold; }" + nl
     c = c + k + " .blatt .gedenkzeile.rund button.verwandter label { font-weight: bold; }" + nl
-    c = c + k + " .blatt .balken { background: " + farbe$(t, "b_statistik") + "; border-radius: 2px; }" + nl
-    c = c + k + " .blatt .balkenleer { background: " + farbe$(t, "leise") + "; opacity: 0.3; border-radius: 1px; }" + nl
-    c = c + k + " .blatt button.balkenwort { padding: 0 4px; min-height: 0; }" + nl
-    c = c + k + " .blatt button.balkenwort label { color: " + farbe$(t, "tinte") + "; }" + nl
-    c = c + k + " .blatt .balkenzeile { min-height: 22px; }" + nl
+    ' Statistik und Forschung: grosse Zahlen, Namen in der Schrift der Namen
+    DIM st AS STRING = k + " .blatt .schau"
+    c = c + st + " .abschnitt { margin-top: 12px; padding: 10px 14px 12px 14px; }" + nl
+    c = c + st + " .abschnitt .zwischentitel { font-size: 18px; }" + nl
+    c = c + st + " label.grosszahl { font-family: " + SERIF + "; font-size: 32px; font-weight: bold; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + st + " label.einheit { font-size: 14px; color: " + farbe$(t, "navtext") + "; padding-bottom: 6px; }" + nl
+    c = c + st + " label.wertwort { font-weight: bold; color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + st + " .darunter { margin-top: 8px; padding-top: 6px; border-top: 1px solid " + misch$(abschnittGrund$(t, "forschung"), farbe$(t, "b_forschung"), 0.25) + "; }" + nl
+    c = c + st + " .kennzahl { padding: 6px 12px 8px 12px; }" + nl
+    c = c + st + " .kennzahl image { -gtk-icon-transform: scale(1.4); margin: 0 5px 0 3px; }" + nl
+    FOR EACH a IN SPLIT$(ABSCHNITTE, " ")
+        c = c + st + " .kennzahl.a_" + a + " image, " + st + " .kennzahl.a_" + a + " label.grosszahl { color: " + farbe$(t, "b_" + a) + "; }" + nl
+    NEXT
+    ' die Forschung: Aufgaben und Vorschlaege als Zeilen in einer Karte
+    c = c + st + " .kartenkopf image { -gtk-icon-transform: scale(1.3); margin: 0 6px 0 3px; }" + nl
+    c = c + st + " .kartenkopf label.kopfzahl { font-family: " + SERIF + "; font-size: 18px; font-weight: bold; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + st + " label.grosstitel { font-family: " + SERIF + "; font-size: 20px; font-weight: bold; color: " + farbe$(t, "tinte") + "; margin-top: 20px; }" + nl
+    c = c + st + " label.aufgabetext { font-family: " + SERIF + "; font-size: 15px; font-weight: bold; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + st + " .forschzeile { padding: 6px 0; }" + nl
+    c = c + st + " label.zeichen { color: " + zeichenSchrift$(t) + "; border-radius: 16px; font-size: 11px; font-weight: bold; }" + nl
+    c = c + st + " button.flach, " + st + " button.flach.verwandter { padding: 1px 4px; min-height: 0; background: none; border: 1px solid transparent; border-radius: 6px; box-shadow: none; }" + nl
+    c = c + st + " button.haken { border-radius: 18px; padding: 4px; min-width: 24px; min-height: 24px; }" + nl
+    c = c + st + " button.loesen { background: none; border-color: transparent; box-shadow: none; }" + nl
+    FOR EACH a IN SPLIT$(ABSCHNITTE, " ")
+        DIM sa AS STRING = st + " .abschnitt.a_" + a
+        c = c + sa + " .kartenkopf image { color: " + farbe$(t, "b_" + a) + "; }" + nl
+        c = c + sa + " .forschzeile.weiter { border-top: 1px solid " + misch$(abschnittGrund$(t, a), farbe$(t, "b_" + a), 0.18) + "; }" + nl
+        c = c + sa + " button.flach:hover { background-color: " + knopfGrund$(t, a) + "; }" + nl
+    NEXT
+    c = c + st + " .z_mann label.grosszahl { color: " + farbe$(t, "g_m") + "; }" + nl
+    c = c + st + " .z_frau label.grosszahl { color: " + farbe$(t, "g_f") + "; }" + nl
+    c = c + st + " .z_kind label.grosszahl { color: " + farbe$(t, "b_forschung") + "; }" + nl
+    c = c + st + " button.balkenwort { padding: 0 4px; min-height: 0; background: none; border-color: transparent; box-shadow: none; }" + nl
+    c = c + st + " button.balkenwort label { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-size: 14px; }" + nl
+    c = c + st + " .erster button.balkenwort label { font-size: 19px; font-weight: bold; }" + nl
+    c = c + st + " label.balkenzahl { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + st + " .erster label.balkenzahl { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-size: 19px; font-weight: bold; }" + nl
+    c = c + st + " .balkenzeile { min-height: 25px; }" + nl
+    c = c + st + " button.wolke { padding: 1px 8px; min-height: 0; border: 1px solid transparent; border-radius: 6px; background: none; box-shadow: none; text-shadow: none; }" + nl
+    c = c + st + " button.wolke label { font-family: " + SERIF + "; }" + nl
+    c = c + st + " button.gr1 label { font-size: 15px; color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + st + " button.gr2 label { font-size: 19px; }" + nl
+    c = c + st + " button.gr3 label { font-size: 24px; font-weight: bold; }" + nl
+    c = c + st + " button.gr4 label { font-size: 30px; font-weight: bold; }" + nl
+    FOR EACH a IN ["mann", "frau"]
+        c = c + st + " .a_" + a + " button.wolke:hover { background-color: " + knopfGrund$(t, a) + "; }" + nl
+        c = c + st + " .a_" + a + " button.gr2 label, " + st + " .a_" + a + " button.gr3 label, " + st + " .a_" + a + " button.gr4 label { color: " + farbe$(t, "b_" + a) + "; }" + nl
+    NEXT
     ' die Leiste ueber dem Baum
     c = c + k + " .baumleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; padding: 3px 8px; }" + nl
     c = c + k + " .baumleiste label { color: " + farbe$(t, "leise") + "; }" + nl

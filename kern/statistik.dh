@@ -51,6 +51,7 @@ CLASS Statistik
     DIM geburtMonat AS ARRAY OF INTEGER
     DIM todMonat AS ARRAY OF INTEGER
     DIM ahnen AS ARRAY OF Zaehlung  ' je Generation: anzahl bekannt, wert moeglich
+    DIM ahnenReihe AS ARRAY OF Ahn  ' wer auf welchem Platz steht
     DIM ahnenPlaetze AS INTEGER     ' alle Plaetze in der Ahnenliste ...
     DIM ahnenPersonen AS INTEGER    ' ... und wie viele verschiedene Menschen
 END CLASS
@@ -267,6 +268,7 @@ FUNCTION statistikRechnen(b AS Stammbaum, stamm AS Person) AS Statistik
             s.ahnen[a.generation - 1].anzahl = s.ahnen[a.generation - 1].anzahl + 1
             verschieden[a.person.id] = TRUE
         NEXT
+        s.ahnenReihe = liste
         s.ahnenPlaetze = LEN(liste)
         s.ahnenPersonen = LEN(MAPKEYS(verschieden))
     END IF

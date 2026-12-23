@@ -1,6 +1,43 @@
 ' Forschungsliste (kern/forschung.dh): Aufgaben als _TODO in der Datei,
 ' ihre Ordnung nach dem Ort, und die Vorschlaege, was bei den Vorfahren fehlt.
 
+=== wohin es geht, und was fehlt
+' die Karten der Forschungsseite: Farbe und Sinnbild haengen daran
+IMPORT "ag.dh"
+DIM w AS STRING
+FOR EACH w IN ["Standesamt Gotha", "Einwohnermeldeamt Jena", "Amt Tenneberg", "Bürgeramt", "Kirchenarchiv Arnstadt", "Pfarrei St. Margarethen", "Dom zu Erfurt", "Radom", "Stadtarchiv Gotha", "Hauptfriedhof Gotha", "Friedhofsamt", "www.familysearch.org", "Ohrdruf", "  ", ""]
+    PRINT "„"; w; "“: "; zielArt$(w)
+NEXT
+DIM l AS Luecke = NEW Luecke()
+DIM t AS STRING
+FOR EACH t IN ["mutter|Mutter von Anna von der Aue suchen", "heirat|Heirat von Karl Kühn und Frieda Ritter suchen", "quelle|Quelle für die Daten von Otto Schulz finden"]
+    l.art = SPLIT$(t, "|")[0]
+    l.text = SPLIT$(t, "|")[1]
+    PRINT lueckeGruppe$(l); ": "; lueckeWer$(l)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+„Standesamt Gotha“: amt
+„Einwohnermeldeamt Jena“: amt
+„Amt Tenneberg“: amt
+„Bürgeramt“: amt
+„Kirchenarchiv Arnstadt“: kirche
+„Pfarrei St. Margarethen“: kirche
+„Dom zu Erfurt“: kirche
+„Radom“: ort
+„Stadtarchiv Gotha“: archiv
+„Hauptfriedhof Gotha“: friedhof
+„Friedhofsamt“: friedhof
+„www.familysearch.org“: netz
+„Ohrdruf“: ort
+„  “: 
+„“: 
+eltern: Anna von der Aue
+heirat: Karl Kühn und Frieda Ritter
+quelle: Otto Schulz
+
 === aufgaben in der datei
 IMPORT "ag.dh"
 DIM b AS Stammbaum = beispiel()

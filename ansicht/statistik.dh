@@ -1,12 +1,12 @@
 ' Ahnenglut -- Zahlen ueber den Stammbaum (in der Mitte statt des Baums, Strg+I)
 '
-' Oben die Summe; darunter wie vollstaendig die Ahnen der Stammperson sind,
-' die haeufigsten Namen und Orte, das Lebensalter je Jahrhundert, Heirat und
-' Kinder, Geburten und Tode je Monat -- jeweils als Balken. Ein Klick auf
-' einen Namen sucht ihn in der Liste, ein Klick auf einen Ort zeigt ihn auf
-' der Seite Orte. Gerechnet wird in kern/statistik.dh.
+' Jede Aussage hat ihre eigene Form und die Farbe, die sie auch sonst im
+' Programm hat: oben die Summen als grosse Zahlen, darunter Maenner und Frauen
+' als ein Band; die Ahnen der Stammperson als Felder (je Platz eines, gefuellt =
+' bekannt, ein Klick zeigt die Person); Nachnamen und Orte als Balken, Vornamen
+' so gross, wie sie haeufig sind; das Lebensalter als Saeulen; Geburten und Tode
+' ueber und unter der Reihe der Monate. Gerechnet wird in kern/statistik.dh.
 
-CONST BALKEN_PX = 260                   ' so breit ist der laengste Balken
 DIM MONATE_KURZ AS ARRAY OF STRING = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 DIM statistik AS Statistik = NIL
 DIM statGeplant AS BOOLEAN = FALSE
@@ -56,41 +56,71 @@ FUNCTION statLabel(text AS STRING, klasse AS STRING) AS GTKWIDGET
     RETURN l
 END FUNCTION
 
-' Eine Zeile: Wort, Balken (anzahl von hoechstens), Zahl dahinter.
-' auftrag "" = das Wort ist nur Text, sonst ein flacher Knopf
-FUNCTION balken(wort AS STRING, anzahl AS FLOAT, hoechstens AS FLOAT, text AS STRING, auftrag AS STRING, hinweis AS STRING) AS GTKWIDGET
+' Eine Flaeche, die sich selbst zeichnet: so breit, wie Platz ist
+FUNCTION statFlaeche(hoch AS INTEGER, malen AS FUNCREF) AS GTKWIDGET
+    DIM f AS GTKWIDGET = GTK_CANVAS()
+    GTK_SET_PROPERTY(f, "height-request", hoch)
+    GTK_SET_PROPERTY(f, "hexpand", TRUE)
+    GTK_CONNECT(f, "draw", malen)
+    RETURN f
+END FUNCTION
+
+' Eine Kennzahl: Sinnbild, grosse Zahl, das Wort darunter
+DIM statKachelText AS ARRAY OF STRING
+SUB statKachel(halter AS GTKWIDGET, zahl AS INTEGER, wort AS STRING, farbe AS STRING, sinnbild AS STRING, hinweis AS STRING = "")
+    DIM k AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD_CLASS(k, "abschnitt")
+    GTK_ADD_CLASS(k, "a_" + farbe)
+    GTK_ADD_CLASS(k, "kennzahl")
     DIM z AS GTKWIDGET = GTK_BOX(FALSE, 8)
-    GTK_ADD_CLASS(z, "balkenzeile")
-    DIM w AS GTKWIDGET
+    IF GTK_GET_WIDTH(mitteBox) >= 420 THEN GTK_ADD(z, GTK_ICON(sinnbild))
+    DIM n AS GTKWIDGET = statLabel(STR$(zahl), "grosszahl")
+    GTK_ADD(z, n)
+    GTK_ADD(k, z)
+    DIM w AS GTKWIDGET = GTK_LABEL(wort)
+    GTK_SET_PROPERTY(w, "xalign", 0.0)
+    GTK_SET_PROPERTY(w, "ellipsize", "end")
+    GTK_ADD(k, w)
+    IF hinweis <> "" THEN GTK_SET_PROPERTY(k, "tooltip-text", hinweis)
+    GTK_ADD(halter, k, expand: TRUE)
+    ARRAY_PUSH(statKachelText, GTK_GET_TEXT$(n) + " " + GTK_GET_TEXT$(w))
+END SUB
+
+' Der Name einer Flaeche traegt, was sie zeigt: "anteil|farbe"
+FUNCTION balkenMalen(w AS GTKWIDGET) AS BOOLEAN
+    DIM t AS ARRAY OF STRING = SPLIT$(GTK_GET_PROPERTY$(w, "name"), "|")
+    DIM breit AS FLOAT = GTK_GET_WIDTH(w)
+    DIM y AS FLOAT = GTK_GET_HEIGHT(w) / 2 - 5
+    GTK_DRAW_RECT(0, y, breit, 10, bahnFarbe$(thema, t[1]), 5)
+    GTK_DRAW_RECT(0, y, MAX(10, breit * VAL(t[0])), 10, bildFarbe$(thema, t[1]), 5)
+    RETURN FALSE
+END FUNCTION
+
+' Eine Zeile: das Wort als flacher Knopf, der Balken, die Zahl
+FUNCTION balken(z AS Zaehlung, hoechstens AS INTEGER, farbe AS STRING, auftrag AS STRING, hinweis AS STRING) AS GTKWIDGET
+    DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+    GTK_ADD_CLASS(zeile, "balkenzeile")
+    IF z.anzahl = hoechstens THEN GTK_ADD_CLASS(zeile, "erster")
     ' immer gleich breit, damit die Balken untereinander anfangen: ein langer
     ' Ort endet mit "…" und steht ganz im Hinweis
-    DIM l AS GTKWIDGET = GTK_LABEL(wort)
+    DIM l AS GTKWIDGET = GTK_LABEL(z.wort)
     GTK_SET_PROPERTY(l, "xalign", 0.0)
     GTK_SET_PROPERTY(l, "ellipsize", "end")
     GTK_SET_PROPERTY(l, "max-width-chars", 1)
-    IF auftrag = "" THEN
-        w = l
-        GTK_SET_PROPERTY(w, "tooltip-text", wort)
-    ELSE
-        w = auftragKnopf("", "", auftrag, IIF(LEN(wort) > 20, wort + LF, "") + hinweis, "balkenwort")
-        GTK_SET_PROPERTY(w, "relief", "none")
-        GTK_ADD(w, l)
-    END IF
-    GTK_SET_PROPERTY(w, "width-request", 180)
-    GTK_ADD(z, w)
-    DIM breite AS INTEGER = 0
-    IF hoechstens > 0 THEN breite = INT(BALKEN_PX * anzahl / hoechstens + 0.5)
-    DIM bk AS GTKWIDGET = GTK_BOX(FALSE, 0)
-    GTK_ADD_CLASS(bk, IIF(breite > 0, "balken", "balkenleer"))
-    GTK_SET_PROPERTY(bk, "width-request", MAX(2, breite))
-    GTK_SET_PROPERTY(bk, "height-request", 12)
-    GTK_SET_PROPERTY(bk, "valign", "center")
-    GTK_ADD(z, bk)
-    DIM t AS GTKWIDGET = GTK_LABEL(text)
-    GTK_ADD_CLASS(t, "leise")
-    GTK_SET_PROPERTY(t, "xalign", 0.0)
-    GTK_ADD(z, t)
-    RETURN z
+    DIM w AS GTKWIDGET = auftragKnopf("", "", auftrag, IIF(LEN(z.wort) > 16, z.wort + LF, "") + hinweis, "balkenwort")
+    GTK_SET_PROPERTY(w, "relief", "none")
+    GTK_ADD(w, l)
+    GTK_SET_PROPERTY(w, "width-request", IIF(statEng(), 100, 136))
+    GTK_ADD(zeile, w)
+    DIM f AS GTKWIDGET = statFlaeche(14, balkenMalen)
+    GTK_SET_PROPERTY(f, "name", STR$(z.anzahl / MAX(1, hoechstens)) + "|" + farbe)
+    GTK_ADD(zeile, f, expand: TRUE)
+    DIM t AS GTKWIDGET = GTK_LABEL(STR$(z.anzahl))
+    GTK_ADD_CLASS(t, "balkenzahl")
+    GTK_SET_PROPERTY(t, "xalign", 1.0)
+    GTK_SET_PROPERTY(t, "width-request", IIF(statEng(), 34, 46))
+    GTK_ADD(zeile, t)
+    RETURN zeile
 END FUNCTION
 
 ' Die groesste Anzahl einer Liste
@@ -103,129 +133,457 @@ FUNCTION hoechsteAnzahl(liste AS ARRAY OF Zaehlung) AS INTEGER
     RETURN m
 END FUNCTION
 
-' Eine Liste von Namen als Balken; ein Klick sucht den Namen
-FUNCTION namenBlock(titel AS STRING, liste AS ARRAY OF Zaehlung, auftragArt AS STRING, hinweis AS STRING) AS GTKWIDGET
-    DIM box AS GTKWIDGET = GTK_BOX(TRUE, 0)
-    GTK_ADD(box, zwischentitel(titel))
+' Eine Karte mit Titel, noch in keinem Halter
+FUNCTION statKarte(titel AS STRING, farbe AS STRING) AS GTKWIDGET
+    DIM a AS GTKWIDGET = GTK_BOX(TRUE, 4)
+    GTK_ADD_CLASS(a, "abschnitt")
+    GTK_ADD_CLASS(a, "a_" + farbe)
+    GTK_ADD(a, zwischentitel(titel))
+    RETURN a
+END FUNCTION
+
+' Eine Liste als Balken; ein Klick fuehrt zum Namen oder Ort
+FUNCTION namenBlock(titel AS STRING, farbe AS STRING, liste AS ARRAY OF Zaehlung, auftragArt AS STRING, hinweis AS STRING) AS GTKWIDGET
+    DIM box AS GTKWIDGET = statKarte(titel, farbe)
     IF LEN(liste) = 0 THEN GTK_ADD(box, statLabel("Noch keine.", "leise"))
     DIM m AS INTEGER = hoechsteAnzahl(liste)
     DIM z AS Zaehlung
     FOR EACH z IN liste
-        GTK_ADD(box, balken(z.wort, z.anzahl, m, STR$(z.anzahl), auftragArt + ":" + z.wort, hinweis))
+        GTK_ADD(box, balken(z, m, farbe, auftragArt + ":" + z.wort, hinweis))
     NEXT
     RETURN box
 END FUNCTION
 
+' Wie gross ein Vorname steht (Klasse gr1 bis gr4, Schriftgrad wie in stil.dh)
+DIM NAMEN_GRAD AS ARRAY OF INTEGER = [15, 19, 24, 30]
+FUNCTION namenStufe(anzahl AS INTEGER, hoechstens AS INTEGER) AS INTEGER
+    IF anzahl <= 1 THEN RETURN 0
+    RETURN MIN(3, 1 + INT(2 * (anzahl - 2) / MAX(1, hoechstens - 2) + 0.5))
+END FUNCTION
+
+' Vornamen, je haeufiger, desto groesser -- in Zeilen, wie sie in die Karte passen
+FUNCTION namenWolke(titel AS STRING, farbe AS STRING, liste AS ARRAY OF Zaehlung) AS GTKWIDGET
+    DIM box AS GTKWIDGET = statKarte(titel, farbe)
+    IF LEN(liste) = 0 THEN GTK_ADD(box, statLabel("Noch keine.", "leise"))
+    DIM m AS INTEGER = hoechsteAnzahl(liste)
+    DIM platz AS FLOAT = statKartePlatz()
+    DIM belegt AS FLOAT = 0
+    DIM reihe AS GTKWIDGET = NIL
+    DIM z AS Zaehlung
+    FOR EACH z IN liste
+        DIM g AS INTEGER = namenStufe(z.anzahl, m)
+        DIM wort AS STRING = z.wort + IIF(z.anzahl > 1, " ×" + STR$(z.anzahl), "")
+        ' daneben Rand und Luft des Knopfs
+        DIM breit AS FLOAT = GTK_DRAW_TEXT_WIDTH(wort, ZEICHEN_SERIF + IIF(g > 1, "Bold ", "") + STR$(NAMEN_GRAD[g]) + "px") + 20
+        IF reihe = NIL OR belegt + breit > platz THEN
+            reihe = GTK_BOX(FALSE, 4)
+            GTK_ADD(box, reihe)
+            belegt = 0
+        END IF
+        DIM k AS GTKWIDGET = auftragKnopf(wort, "", "statname:" + z.wort, anzahlWort$(z.anzahl, "Person", "Personen") + LF + "In der Liste suchen", "wolke")
+        GTK_ADD_CLASS(k, "gr" + STR$(g + 1))
+        GTK_SET_PROPERTY(k, "relief", "none")
+        GTK_SET_PROPERTY(k, "valign", "center")
+        GTK_ADD(reihe, k)
+        belegt = belegt + breit + 4
+    NEXT
+    RETURN box
+END FUNCTION
+
+' Eine grosse Zahl mit dem, was sie sagt
+FUNCTION statWert(zahl AS STRING, einheit AS STRING, wort AS STRING, dazu AS STRING, klasse AS STRING) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD_CLASS(k, klasse)
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 5)
+    GTK_ADD(z, statLabel(zahl, "grosszahl"))
+    IF einheit <> "" THEN
+        DIM e AS GTKWIDGET = statLabel(einheit, "einheit")
+        GTK_SET_PROPERTY(e, "valign", "end")
+        GTK_ADD(z, e)
+    END IF
+    GTK_ADD(k, z)
+    GTK_ADD(k, statLabel(wort, "wertwort"))
+    GTK_ADD(k, statLabel(dazu, "leise"))
+    RETURN k
+END FUNCTION
+
 ' Zwei Bloecke nebeneinander, auf einem schmalen Tisch untereinander
-CONST ZWEI_SPALTEN_AB = 1040
+CONST ZWEI_SPALTEN_AB = 740
 DIM statSchmal AS BOOLEAN = FALSE
+DIM statBreite AS INTEGER = 0           ' dafuer ist die Seite gebaut
 FUNCTION statIstSchmal() AS BOOLEAN
     RETURN GTK_GET_WIDTH(mitteBox) < ZWEI_SPALTEN_AB
 END FUNCTION
+' Rechts und links offene Felder in einem kleinen Fenster: noch knapper
+FUNCTION statEng() AS BOOLEAN
+    RETURN statBreite < 600
+END FUNCTION
+' So viel Platz hat eine Karte innen
+FUNCTION statKartePlatz() AS FLOAT
+    DIM innen AS FLOAT = statBreite - 60
+    IF NOT statSchmal THEN innen = (innen - 12) / 2
+    RETURN MAX(160, innen - 34)
+END FUNCTION
 FUNCTION nebeneinander(a AS GTKWIDGET, c AS GTKWIDGET) AS GTKWIDGET
-    IF statSchmal THEN
-        DIM u AS GTKWIDGET = GTK_BOX(TRUE, 2)
-        GTK_ADD(u, a)
-        GTK_ADD(u, c)
-        RETURN u
-    END IF
-    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 24)
-    GTK_SET_PROPERTY(z, "homogeneous", TRUE)
-    GTK_ADD(z, a, expand: TRUE)
-    GTK_ADD(z, c, expand: TRUE)
+    DIM z AS GTKWIDGET = GTK_BOX(statSchmal, IIF(statSchmal, 0, 12))
+    IF NOT statSchmal THEN GTK_SET_PROPERTY(z, "homogeneous", TRUE)
+    GTK_ADD(z, a, expand: NOT statSchmal)
+    GTK_ADD(z, c, expand: NOT statSchmal)
     RETURN z
 END FUNCTION
+
+' --- Die gezeichneten Bilder ---
+
+' Maenner, Frauen, ohne Angabe: ein Band im Verhaeltnis
+FUNCTION bandMalen(w AS GTKWIDGET) AS BOOLEAN
+    DIM s AS Statistik = statistik
+    IF s = NIL OR s.personen = 0 THEN RETURN FALSE
+    DIM zahlen AS ARRAY OF INTEGER = [s.maenner, s.frauen, s.personen - s.maenner - s.frauen]
+    DIM worte AS ARRAY OF STRING = [IIF(s.maenner = 1, " Mann", " Männer"), IIF(s.frauen = 1, " Frau", " Frauen"), " ohne Angabe"]
+    DIM farben AS ARRAY OF STRING = ["mann", "frau", "ohne"]
+    DIM breit AS FLOAT = GTK_GET_WIDTH(w)
+    DIM x AS FLOAT = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO 2
+        IF zahlen[i] = 0 THEN CONTINUE
+        DIM teil AS FLOAT = breit * zahlen[i] / s.personen
+        GTK_DRAW_RECT(x, 2, MAX(2, teil - 2), 26, bildFarbe$(thema, farben[i]), 4)
+        DIM text AS STRING = STR$(zahlen[i]) + worte[i]
+        ' zu schmal fuer die Schrift: es steht oben in der Zeile
+        IF GTK_DRAW_TEXT_WIDTH(text, ZEICHEN_SANS + "Bold 13px") + 16 < teil THEN GTK_DRAW_TEXT(text, x + 9, 6, vollSchrift$(thema), ZEICHEN_SANS + "Bold 13px")
+        x = x + teil
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Die Ahnen: je Generation eine Reihe, je Platz ein Feld; links die Vaterseite,
+' rechts die Mutterseite. So sieht man auch, WO etwas fehlt. Farben wie im
+' Faecher: die Eltern nach Geschlecht, darueber die vier Linien der Grosseltern.
+CONST AHNEN_REIHE = 34
+CONST AHNEN_OBEN = 22
+FUNCTION ahnenFarbe$(nr AS INTEGER, g AS INTEGER) AS STRING
+    IF g = 2 THEN RETURN IIF(nr = 2, "mann", "frau")
+    RETURN "linie" + STR$(nr \ (2 ^ (g - 3)) - 3)
+END FUNCTION
+DIM ahnenBild AS GTKWIDGET = NIL
+DIM ahnAufPlatz AS MAP OF Person        ' "5" (nach Kekulé) -> wer dort steht
+
+' Links das Wort, rechts Prozent und Anzahl; auf wenig Platz beides knapper
+FUNCTION ahnenEng() AS BOOLEAN
+    RETURN GTK_GET_WIDTH(ahnenBild) < 480
+END FUNCTION
+FUNCTION ahnenWort() AS INTEGER
+    RETURN IIF(ahnenEng(), 104, 150)
+END FUNCTION
+FUNCTION ahnenZahl() AS INTEGER
+    RETURN IIF(ahnenEng(), 60, 118)
+END FUNCTION
+FUNCTION ahnenBreite(w AS GTKWIDGET) AS FLOAT
+    RETURN MAX(80, GTK_GET_WIDTH(w) - ahnenWort() - ahnenZahl())
+END FUNCTION
+' Wo der i-te Platz der Generation g beginnt (i = zahl: wo der letzte endet)
+FUNCTION ahnenPlatzX(breit AS FLOAT, g AS INTEGER, i AS INTEGER) AS FLOAT
+    DIM zahl AS INTEGER = 2 ^ (g - 1)
+    RETURN ahnenWort() + (breit - 10) * i / zahl + IIF(i >= zahl / 2, 10, 0)
+END FUNCTION
+
+' Wer auf dem Platz steht: ganz, sonst nur der erste Vorname (alles im Hinweis)
+FUNCTION feldName$(platz AS STRING, breit AS FLOAT) AS STRING
+    IF NOT MAPHAS(ahnAufPlatz, platz) THEN RETURN ""
+    DIM p AS Person = ahnAufPlatz[platz]
+    DIM ganz AS STRING = vollerName$(p)
+    IF einfach$(p.vornamen) = "" OR GTK_DRAW_TEXT_WIDTH(ganz, ZEICHEN_SANS + "Bold 12px") <= breit THEN RETURN ganz
+    RETURN SPLIT$(einfach$(p.vornamen), " ")[0]
+END FUNCTION
+
+FUNCTION ahnenMalen(w AS GTKWIDGET) AS BOOLEAN
+    DIM s AS Statistik = statistik
+    IF s = NIL THEN RETURN FALSE
+    DIM breit AS FLOAT = ahnenBreite(w)
+    DIM leise AS STRING = farbe$(thema, "leise")
+    DIM tinte AS STRING = farbe$(thema, "tinte")
+    DIM halb AS FLOAT = (breit - 10) / 2
+    GTK_DRAW_TEXT("Vaterseite", ahnenWort(), 2, leise, ZEICHEN_SANS + "Italic 12px", halb, "center")
+    GTK_DRAW_TEXT("Mutterseite", ahnenWort() + halb + 10, 2, leise, ZEICHEN_SANS + "Italic 12px", halb, "center")
+    DIM g AS INTEGER
+    FOR g = 2 TO LEN(s.ahnen)
+        DIM y AS FLOAT = AHNEN_OBEN + (g - 2) * AHNEN_REIHE
+        DIM a AS Zaehlung = s.ahnen[g - 1]
+        DIM zahl AS INTEGER = 2 ^ (g - 1)
+        GTK_DRAW_TEXT(generationName$(g), 0, y + 4, tinte, ZEICHEN_SERIF + IIF(ahnenEng(), "11px", IIF(g > 6, "Bold 12px", "Bold 14px")), ahnenWort() - 6)
+        DIM feld AS FLOAT = (breit - 10) / zahl
+        DIM fuge AS FLOAT = IIF(feld >= 6, 2, IIF(feld >= 3, 1, 0))
+        DIM i AS INTEGER
+        FOR i = 0 TO zahl - 1
+            DIM x AS FLOAT = ahnenPlatzX(breit, g, i)
+            DIM farbe AS STRING = ahnenFarbe$(zahl + i, g)
+            DIM platz AS STRING = STR$(zahl + i)
+            DIM da AS BOOLEAN = MAPHAS(ahnAufPlatz, platz)
+            GTK_DRAW_RECT(x, y, MAX(1, feld - fuge), AHNEN_REIHE - 8, IIF(da, bildFarbe$(thema, farbe), bahnFarbe$(thema, farbe)), MIN(5, feld / 4))
+            IF feld >= 74 THEN GTK_DRAW_TEXT(IIF(da, feldName$(platz, feld - 16), "unbekannt"), x + 7, y + 5, IIF(da, vollSchrift$(thema), leise), ZEICHEN_SANS + IIF(da, "Bold 12px", "Italic 12px"), feld - 16)
+        NEXT
+        GTK_DRAW_TEXT(STR$(INT(100 * a.anzahl / a.wert + 0.5)) + " %", ahnenWort() + breit + 8, y + 1, tinte, ZEICHEN_SERIF + IIF(ahnenEng(), "Bold 14px", "Bold 17px"), IIF(ahnenEng(), 50, 58), "right")
+        IF NOT ahnenEng() THEN GTK_DRAW_TEXT(STR$(a.anzahl) + "/" + STR$(zahl), ahnenWort() + breit + 72, y + 6, leise, ZEICHEN_SANS + "11px", 50)
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Welcher Platz (nach Kekulé) unter der Maus liegt, 0 = keiner
+FUNCTION ahnenPlatzBei(x AS FLOAT, y AS FLOAT) AS INTEGER
+    IF statistik = NIL OR y < AHNEN_OBEN THEN RETURN 0
+    DIM g AS INTEGER = 2 + INT((y - AHNEN_OBEN) / AHNEN_REIHE)
+    IF g > LEN(statistik.ahnen) THEN RETURN 0
+    DIM breit AS FLOAT = ahnenBreite(ahnenBild)
+    DIM zahl AS INTEGER = 2 ^ (g - 1)
+    DIM weg AS FLOAT = x - ahnenWort()
+    IF weg < 0 OR weg >= breit THEN RETURN 0
+    IF weg >= (breit - 10) / 2 THEN weg = MAX((breit - 10) / 2, weg - 10)
+    RETURN zahl + MIN(zahl - 1, INT(weg * zahl / (breit - 10)))
+END FUNCTION
+
+FUNCTION ahnenBewegt(w AS GTKWIDGET) AS BOOLEAN
+    DIM nr AS INTEGER = ahnenPlatzBei(GTK_EVENT_GET_X(), GTK_EVENT_GET_Y())
+    DIM h AS STRING = ""
+    DIM da AS BOOLEAN = nr > 0 AND MAPHAS(ahnAufPlatz, STR$(nr))
+    IF da THEN
+        DIM p AS Person = ahnAufPlatz[STR$(nr)]
+        h = vollerName$(p) + IIF(lebensjahre$(p) = "", "", LF + lebensjahre$(p)) + LF + "Nr. " + STR$(nr) + " der Ahnenliste"
+    ELSEIF nr > 0 THEN
+        h = "Nr. " + STR$(nr) + " ist noch unbekannt"
+    END IF
+    GTK_SET_PROPERTY(w, "tooltip-text", h)
+    GTK_SET_CURSOR(w, IIF(da, "pointer", ""))
+    RETURN FALSE
+END FUNCTION
+FUNCTION ahnenGedrueckt(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_EVENT_GET_BUTTON() <> 1 THEN RETURN FALSE
+    DIM nr AS STRING = STR$(ahnenPlatzBei(GTK_EVENT_GET_X(), GTK_EVENT_GET_Y()))
+    IF MAPHAS(ahnAufPlatz, nr) THEN karteTun("statperson:" + ahnAufPlatz[nr].id)
+    RETURN TRUE
+END FUNCTION
+
+' Das Lebensalter: je Jahrhundert eine Saeule
+CONST ALTER_HOCH = 210
+FUNCTION alterMalen(w AS GTKWIDGET) AS BOOLEAN
+    IF statistik = NIL OR LEN(statistik.alter) = 0 THEN RETURN FALSE
+    DIM breit AS FLOAT = GTK_GET_WIDTH(w)
+    DIM boden AS FLOAT = ALTER_HOCH - 40
+    DIM z AS Zaehlung
+    DIM hoechstes AS FLOAT = 1
+    FOR EACH z IN statistik.alter
+        IF z.wert > hoechstes THEN hoechstes = z.wert
+    NEXT
+    DIM feld AS FLOAT = MIN(130, breit / LEN(statistik.alter))
+    DIM x AS FLOAT = 0
+    FOR EACH z IN statistik.alter
+        DIM hoch AS FLOAT = MAX(3, (boden - 30) * z.wert / hoechstes)
+        DIM dick AS FLOAT = INT(MIN(64, feld * 0.62))
+        DIM links AS FLOAT = INT(x + (feld - dick) / 2)
+        DIM rund AS FLOAT = MIN(6, hoch / 2)
+        GTK_DRAW_RECT(links, boden - hoch, dick, hoch, bildFarbe$(thema, "person"), rund)
+        GTK_DRAW_RECT(links, boden - hoch / 2, dick, hoch / 2, bildFarbe$(thema, "person"))
+        GTK_DRAW_TEXT(kommaKurz$(z.wert), x, boden - hoch - 27, farbe$(thema, "tinte"), ZEICHEN_SERIF + "Bold 19px", feld, "center")
+        GTK_DRAW_TEXT(jahrhundertWort$(z.wort), x, boden + 5, farbe$(thema, "tinte"), ZEICHEN_SANS + "Bold 12px", feld, "center")
+        GTK_DRAW_TEXT(anzahlWort$(z.anzahl, "Person", "Personen"), x, boden + 21, farbe$(thema, "leise"), ZEICHEN_SANS + "11px", feld, "center")
+        x = x + feld
+    NEXT
+    GTK_DRAW_LINE(0, boden, x, boden, farbe$(thema, "leise"), 1)
+    RETURN FALSE
+END FUNCTION
+
+' "61,3", aber "27"
+FUNCTION kommaKurz$(x AS FLOAT) AS STRING
+    RETURN SPLIT$(jahreWort$(x), " ")[0]
+END FUNCTION
+
+' Das Jahr: ueber den Monaten die Geburten, darunter die Tode
+CONST JAHR_HOCH = 230
+CONST JAHR_MITTE = 22
+FUNCTION jahrMalen(w AS GTKWIDGET) AS BOOLEAN
+    IF statistik = NIL THEN RETURN FALSE
+    DIM breit AS FLOAT = GTK_GET_WIDTH(w)
+    DIM feld AS FLOAT = breit / 12
+    ' beide Haelften im selben Massstab; die Reihe der Monate steht dort, wo
+    ' oben und unten genau Platz ist
+    DIM mg AS INTEGER = groesste(statistik.geburtMonat)
+    DIM mt AS INTEGER = groesste(statistik.todMonat)
+    DIM m AS INTEGER = MAX(1, mg + mt)
+    DIM raum AS FLOAT = JAHR_HOCH - JAHR_MITTE - 40
+    DIM mitteY AS FLOAT = INT(20 + raum * mg / m + JAHR_MITTE / 2)
+    DIM leise AS STRING = farbe$(thema, "leise")
+    DIM tinte AS STRING = farbe$(thema, "tinte")
+    DIM dick AS FLOAT = INT(MIN(40, feld * 0.62))
+    DIM i AS INTEGER
+    FOR i = 0 TO 11
+        DIM links AS FLOAT = INT(feld * i + (feld - dick) / 2)
+        DIM oben AS FLOAT = INT(raum * statistik.geburtMonat[i] / m)
+        DIM unten AS FLOAT = INT(raum * statistik.todMonat[i] / m)
+        DIM o AS FLOAT = mitteY - JAHR_MITTE / 2
+        DIM u AS FLOAT = mitteY + JAHR_MITTE / 2
+        IF oben > 0 THEN
+            GTK_DRAW_RECT(links, o - oben, dick, oben, bildFarbe$(thema, "orte"), MIN(5, oben / 2))
+            GTK_DRAW_RECT(links, o - oben / 2, dick, oben / 2, bildFarbe$(thema, "orte"))
+            GTK_DRAW_TEXT(STR$(statistik.geburtMonat[i]), feld * i, o - oben - 19, tinte, ZEICHEN_SERIF + "Bold 14px", feld, "center")
+        END IF
+        IF unten > 0 THEN
+            GTK_DRAW_RECT(links, u, dick, unten, bildFarbe$(thema, "hilfen"), MIN(5, unten / 2))
+            GTK_DRAW_RECT(links, u, dick, unten / 2, bildFarbe$(thema, "hilfen"))
+            GTK_DRAW_TEXT(STR$(statistik.todMonat[i]), feld * i, u + unten + 1, tinte, ZEICHEN_SERIF + "Bold 14px", feld, "center")
+        END IF
+        GTK_DRAW_TEXT(MONATE_KURZ[i], feld * i, mitteY - 8, leise, ZEICHEN_SANS + "Bold 12px", feld, "center")
+    NEXT
+    RETURN FALSE
+END FUNCTION
+FUNCTION groesste(zahlen AS ARRAY OF INTEGER) AS INTEGER
+    DIM m AS INTEGER = 0
+    DIM z AS INTEGER
+    FOR EACH z IN zahlen
+        m = MAX(m, z)
+    NEXT
+    RETURN m
+END FUNCTION
+FUNCTION jahrBewegt(w AS GTKWIDGET) AS BOOLEAN
+    DIM i AS INTEGER = CLAMP(INT(GTK_EVENT_GET_X() * 12 / MAX(1, GTK_GET_WIDTH(w))), 0, 11)
+    GTK_SET_PROPERTY(w, "tooltip-text", MONATE_KURZ[i] + ": " + STR$(statistik.geburtMonat[i]) + " geboren, " + STR$(statistik.todMonat[i]) + " gestorben")
+    RETURN FALSE
+END FUNCTION
+
+' Was eine Farbe bedeutet: ein Punkt und das Wort
+FUNCTION punktMalen(w AS GTKWIDGET) AS BOOLEAN
+    GTK_DRAW_RECT(0, GTK_GET_HEIGHT(w) / 2 - 5, 10, 10, bildFarbe$(thema, GTK_GET_PROPERTY$(w, "name")), 3)
+    RETURN FALSE
+END FUNCTION
+SUB legende(halter AS GTKWIDGET, farbe AS STRING, wort AS STRING)
+    DIM p AS GTKWIDGET = GTK_CANVAS()
+    GTK_SET_PROPERTY(p, "name", farbe)
+    GTK_SET_PROPERTY(p, "width-request", 12)
+    GTK_CONNECT(p, "draw", punktMalen)
+    GTK_ADD(halter, p)
+    DIM l AS GTKWIDGET = statLabel(wort, "")
+    GTK_SET_PROPERTY(l, "margin-end", 12)
+    GTK_ADD(halter, l)
+END SUB
 
 ' --- Fuellen ---
 
 SUB statFuellen()
+    statBreite = GTK_GET_WIDTH(mitteBox)
     statSchmal = statIstSchmal()
     DIM stamm AS Person = personVon(b, b.stammperson)
     IF stamm = NIL THEN stamm = personVon(b, wahlId)
     statistik = statistikRechnen(b, stamm)
     DIM s AS Statistik = statistik
+    ahnAufPlatz = {}
+    DIM ahn AS Ahn
+    FOR EACH ahn IN s.ahnenReihe
+        ahnAufPlatz[STR$(ahn.nr)] = ahn.person
+    NEXT
     IF s.personen = 0 THEN
         GTK_SET_TEXT(statSumme, "Noch niemand im Stammbaum.")
         GTK_SET_TEXT(statUnter, "")
     ELSE
-        GTK_SET_TEXT(statSumme, anzahlWort$(s.personen, "Person", "Personen") + " · " + anzahlWort$(s.familien, "Familie", "Familien") + " · " + anzahlWort$(s.orte, "Ort", "Orte") + " · " + anzahlWort$(s.quellen, "Quelle", "Quellen"))
+        DIM spanne AS INTEGER = s.bisJahr - s.vonJahr
+        GTK_SET_TEXT(statSumme, IIF(s.vonJahr = 0 OR spanne < 2, "Der Stammbaum in Zahlen", STR$(spanne) + " Jahre Familiengeschichte"))
         DIM u AS STRING = STR$(s.maenner) + IIF(s.maenner = 1, " Mann, ", " Männer, ") + STR$(s.frauen) + IIF(s.frauen = 1, " Frau", " Frauen")
         IF s.personen - s.maenner - s.frauen > 0 THEN u = u + ", " + STR$(s.personen - s.maenner - s.frauen) + " ohne Angabe"
-        IF s.vonJahr > 0 THEN u = u + " · Daten von " + STR$(s.vonJahr) + " bis " + STR$(s.bisJahr)
-        IF s.medien > 0 THEN u = u + " · " + anzahlWort$(s.medien, "Bild oder Dokument", "Bilder und Dokumente")
+        IF s.vonJahr > 0 THEN u = "Daten von " + STR$(s.vonJahr) + " bis " + STR$(s.bisJahr) + " · " + u
         GTK_SET_TEXT(statUnter, u)
     END IF
 
     GTK_FREE(statInnen)
-    statInnen = GTK_BOX(TRUE, 2)
+    ahnenBild = NIL
+    statKachelText = []
+    statInnen = GTK_BOX(TRUE, 0)
+    GTK_ADD_CLASS(statInnen, "schau")
     GTK_ADD(statHalter, statInnen)
     IF s.personen = 0 THEN RETURN
 
+    ' die Summen
+    DIM kacheln AS GTKWIDGET = GTK_BOX(FALSE, 8)
+    GTK_SET_PROPERTY(kacheln, "homogeneous", TRUE)
+    statKachel(kacheln, s.personen, IIF(s.personen = 1, "Person", "Personen"), "personen", "system-users-symbolic")
+    statKachel(kacheln, s.familien, IIF(s.familien = 1, "Familie", "Familien"), "baum", "ahnen-ehe-symbolic")
+    IF statEng() THEN
+        ' fuenf passen nicht in eine Zeile
+        GTK_ADD(statInnen, kacheln)
+        kacheln = GTK_BOX(FALSE, 8)
+        GTK_SET_PROPERTY(kacheln, "homogeneous", TRUE)
+    END IF
+    statKachel(kacheln, s.orte, IIF(s.orte = 1, "Ort", "Orte"), "orte", "mark-location-symbolic")
+    statKachel(kacheln, s.quellen, IIF(s.quellen = 1, "Quelle", "Quellen"), "quellen", "ahnen-quelle-symbolic")
+    statKachel(kacheln, s.medien, IIF(s.medien = 1, "Medium", "Medien"), "forschung", "ahnen-bild-symbolic", "Bilder und Dokumente")
+    GTK_ADD(statInnen, kacheln)
+    DIM bandBild AS GTKWIDGET = statFlaeche(30, bandMalen)
+    GTK_SET_PROPERTY(bandBild, "margin-top", 8)
+    GTK_SET_PROPERTY(bandBild, "tooltip-text", GTK_GET_TEXT$(statUnter))
+    GTK_ADD(statInnen, bandBild)
+
     ' die Ahnen der Stammperson
     IF stamm <> NIL AND LEN(s.ahnen) > 1 THEN
-        GTK_ADD(statInnen, zwischentitel("Die Ahnen von " + vollerName$(stamm)))
-        DIM a AS Zaehlung
-        FOR EACH a IN s.ahnen
-            DIM g AS INTEGER = INT(VAL(a.wort))
-            IF g = 1 THEN CONTINUE
-            DIM prozent AS INTEGER = INT(100 * a.anzahl / a.wert + 0.5)
-            GTK_ADD(statInnen, balken(roemisch$(g) + " " + generationName$(g), a.anzahl, a.wert, STR$(a.anzahl) + " von " + STR$(INT(a.wert)) + " (" + STR$(prozent) + " %)", "", ""))
-        NEXT
+        DIM ak AS GTKWIDGET = statKarte("Die Ahnen von " + vollerName$(stamm), "baum")
+        ahnenBild = statFlaeche(AHNEN_OBEN + (LEN(s.ahnen) - 1) * AHNEN_REIHE, ahnenMalen)
+        GTK_CONNECT(ahnenBild, "motion-notify-event", ahnenBewegt)
+        GTK_CONNECT(ahnenBild, "button-press-event", ahnenGedrueckt)
+        GTK_ADD(ak, ahnenBild)
         DIM schwund AS INTEGER = s.ahnenPlaetze - s.ahnenPersonen
-        DIM w AS STRING = STR$(s.ahnenPersonen - 1) + " Vorfahren bekannt"
+        DIM w AS STRING = anzahlWort$(s.ahnenPersonen - 1, "Vorfahr", "Vorfahren") + " bekannt"
         IF schwund > 0 THEN w = w + " · Ahnenschwund: " + IIF(schwund = 1, "ein Platz ist", STR$(schwund) + " Plätze sind") + " mit jemandem besetzt, der schon einmal vorkommt"
-        GTK_ADD(statInnen, statLabel(w, "leise"))
+        GTK_ADD(ak, statLabel(w, "leise"))
+        GTK_ADD(statInnen, ak)
     END IF
 
     ' Namen und Orte
-    GTK_ADD(statInnen, nebeneinander(namenBlock("Nachnamen (Geburtsnamen)", s.nachnamen, "statname", "In der Liste suchen"), namenBlock("Orte", s.orteTop, "statort", "Auf der Seite Orte zeigen")))
-    GTK_ADD(statInnen, nebeneinander(namenBlock("Vornamen der Männer", s.vornamenM, "statname", "In der Liste suchen"), namenBlock("Vornamen der Frauen", s.vornamenF, "statname", "In der Liste suchen")))
+    GTK_ADD(statInnen, nebeneinander(namenBlock("Nachnamen bei der Geburt", "personen", s.nachnamen, "statname", "In der Liste suchen"), namenBlock("Orte", "orte", s.orteTop, "statort", "Auf der Seite Orte zeigen")))
+    GTK_ADD(statInnen, nebeneinander(namenWolke("Vornamen der Männer", "mann", s.vornamenM), namenWolke("Vornamen der Frauen", "frau", s.vornamenF)))
 
     ' Lebensalter, Heirat, Kinder
-    DIM links AS GTKWIDGET = GTK_BOX(TRUE, 0)
-    GTK_ADD(links, zwischentitel("Wie alt sie wurden"))
+    DIM links AS GTKWIDGET = statKarte("Wie alt sie wurden", "person")
     IF LEN(s.alter) = 0 THEN
         GTK_ADD(links, statLabel("Dafür braucht es Geburt und Tod auf das Jahr genau.", "leise"))
     ELSE
-        DIM t AS Zaehlung
-        FOR EACH t IN s.alter
-            GTK_ADD(links, balken("geboren im " + jahrhundertWort$(t.wort), t.wert, 100, jahreWort$(t.wert) + " (" + anzahlWort$(t.anzahl, "Person", "Personen") + ")", "", ""))
-        NEXT
+        GTK_ADD(links, statLabel("Jahre im Mittel, nach dem Jahrhundert der Geburt", "leise"))
+        GTK_ADD(links, statFlaeche(ALTER_HOCH, alterMalen))
         IF s.aeltester <> "" THEN
             DIM ae AS Person = personVon(b, s.aeltester)
-            DIM ka AS GTKWIDGET = auftragKnopf("Am ältesten: " + vollerName$(ae) + " – " + STR$(s.aeltesterJahre) + " Jahre", "", "statperson:" + ae.id, "Die Person zeigen", "verwandter")
+            DIM ka AS GTKWIDGET = auftragKnopf("Am ältesten: " + vollerName$(ae) + ", " + STR$(s.aeltesterJahre) + " Jahre", "", "statperson:" + ae.id, "Die Person zeigen", "verwandter")
             GTK_ADD_CLASS(ka, "g_" + ae.geschlecht)
-            GTK_SET_PROPERTY(ka, "xalign", 0.0)
             GTK_SET_PROPERTY(ka, "margin-top", 4)
             GTK_ADD(links, ka)
         END IF
     END IF
-    DIM rechts AS GTKWIDGET = GTK_BOX(TRUE, 0)
-    GTK_ADD(rechts, zwischentitel("Heirat und Kinder"))
-    DIM hm AS FLOAT = MAX(s.heiratM.wert, s.heiratF.wert)
-    GTK_ADD(rechts, balken("Männer bei der Heirat", s.heiratM.wert, MAX(hm, 1), IIF(s.heiratM.anzahl = 0, "–", jahreWort$(s.heiratM.wert) + " (" + STR$(s.heiratM.anzahl) + ")"), "", ""))
-    GTK_ADD(rechts, balken("Frauen bei der Heirat", s.heiratF.wert, MAX(hm, 1), IIF(s.heiratF.anzahl = 0, "–", jahreWort$(s.heiratF.wert) + " (" + STR$(s.heiratF.anzahl) + ")"), "", ""))
+    DIM rechts AS GTKWIDGET = statKarte("Heirat und Kinder", "forschung")
+    DIM paar AS GTKWIDGET = GTK_BOX(statBreite < 420, 12)
+    GTK_SET_PROPERTY(paar, "homogeneous", TRUE)
+    GTK_ADD(paar, statWert(IIF(s.heiratM.anzahl = 0, "–", kommaKurz$(s.heiratM.wert)), IIF(s.heiratM.anzahl = 0, "", "Jahre"), "Männer bei der ersten Heirat", IIF(s.heiratM.anzahl = 0, "noch keine Angaben", "aus " + anzahlWort$(s.heiratM.anzahl, "Angabe", "Angaben")), "z_mann"), expand: TRUE)
+    GTK_ADD(paar, statWert(IIF(s.heiratF.anzahl = 0, "–", kommaKurz$(s.heiratF.wert)), IIF(s.heiratF.anzahl = 0, "", "Jahre"), "Frauen bei der ersten Heirat", IIF(s.heiratF.anzahl = 0, "noch keine Angaben", "aus " + anzahlWort$(s.heiratF.anzahl, "Angabe", "Angaben")), "z_frau"), expand: TRUE)
+    GTK_ADD(rechts, paar)
     IF s.kinder.anzahl > 0 THEN
-        GTK_ADD(rechts, statLabel(kommaZahl$(s.kinder.wert) + " Kinder je Familie (" + anzahlWort$(s.kinder.anzahl, "Familie", "Familien") + " mit Kindern), die meisten: " + STR$(s.meisteKinderZahl), "leise"))
+        DIM kinder AS GTKWIDGET = GTK_BOX(statBreite < 420, 12)
+        GTK_ADD_CLASS(kinder, "darunter")
+        GTK_SET_PROPERTY(kinder, "homogeneous", TRUE)
+        GTK_ADD(kinder, statWert(kommaZahl$(s.kinder.wert), "Kinder", "je Familie", anzahlWort$(s.kinder.anzahl, "Familie", "Familien") + " mit Kindern", "z_kind"), expand: TRUE)
+        GTK_ADD(kinder, statWert(STR$(s.meisteKinderZahl), IIF(s.meisteKinderZahl = 1, "Kind", "Kinder"), "in der größten Familie", "", "z_kind"), expand: TRUE)
+        GTK_ADD(rechts, kinder)
     END IF
-    GTK_ADD(rechts, statLabel("Das Alter bei der ersten Heirat, wo Geburt und Heirat genau genug bekannt sind.", "leise"))
+    DIM genau AS GTKWIDGET = statLabel("Gerechnet, wo Geburt und Heirat auf das Jahr genau bekannt sind.", "leise")
+    GTK_SET_PROPERTY(genau, "margin-top", 8)
+    GTK_ADD(rechts, genau)
     GTK_ADD(statInnen, nebeneinander(links, rechts))
 
-    ' Monate
-    DIM gb AS GTKWIDGET = GTK_BOX(TRUE, 0)
-    GTK_ADD(gb, zwischentitel("Geboren im Monat"))
-    DIM tb AS GTKWIDGET = GTK_BOX(TRUE, 0)
-    GTK_ADD(tb, zwischentitel("Gestorben im Monat"))
-    DIM mg AS INTEGER = 0
-    DIM i AS INTEGER
-    FOR i = 0 TO 11
-        mg = MAX(mg, MAX(s.geburtMonat[i], s.todMonat[i]))
-    NEXT
-    FOR i = 0 TO 11
-        GTK_ADD(gb, balken(MONATE_KURZ[i], s.geburtMonat[i], mg, STR$(s.geburtMonat[i]), "", ""))
-        GTK_ADD(tb, balken(MONATE_KURZ[i], s.todMonat[i], mg, STR$(s.todMonat[i]), "", ""))
-    NEXT
-    GTK_ADD(statInnen, nebeneinander(gb, tb))
+    ' das Jahr
+    DIM jahr AS GTKWIDGET = statKarte("Geburten und Tode je Monat", "statistik")
+    IF groesste(s.geburtMonat) + groesste(s.todMonat) = 0 THEN
+        GTK_ADD(jahr, statLabel("Dafür braucht es Daten mit Monat.", "leise"))
+    ELSE
+        DIM lg AS GTKWIDGET = GTK_BOX(FALSE, 5)
+        legende(lg, "orte", "geboren")
+        legende(lg, "hilfen", "gestorben")
+        GTK_ADD(jahr, lg)
+        DIM jb AS GTKWIDGET = statFlaeche(JAHR_HOCH, jahrMalen)
+        GTK_CONNECT(jb, "motion-notify-event", jahrBewegt)
+        GTK_ADD(jahr, jb)
+    END IF
+    GTK_ADD(statInnen, jahr)
     GTK_SHOW(statInnen)
 END SUB
 
@@ -242,9 +600,10 @@ SUB statNachziehen()
     GTK_TIMEOUT(250, statJetzt)
 END SUB
 
-' Das Fenster ist breiter oder schmaler geworden: eine Spalte oder zwei?
+' Das Fenster ist breiter oder schmaler geworden: eine Spalte oder zwei, und
+' passen die Vornamen noch in ihre Zeilen?
 FUNCTION statNeueGroesse(w AS GTKWIDGET) AS BOOLEAN
-    IF mitte = "statistik" AND statIstSchmal() <> statSchmal THEN statNachziehen()
+    IF mitte = "statistik" AND ABS(GTK_GET_WIDTH(mitteBox) - statBreite) > 24 THEN statNachziehen()
     RETURN FALSE
 END FUNCTION
 GTK_CONNECT(mitteBox, "size-allocate", statNeueGroesse)

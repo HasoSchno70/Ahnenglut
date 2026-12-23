@@ -286,12 +286,21 @@ zurück.
 
 ### Die Forschungsliste
 
-![Was noch zu suchen ist, geordnet nach dem Archiv](bilder/forschung.png)
+![Was noch zu suchen ist, geordnet nach dem Ziel](bilder/forschung.png)
 
 Die Forschungsliste (`Strg+T`) hält fest, was noch zu suchen ist und wo. Eine
-Aufgabe notiert man auf der Karte einer Person oder hier. Darunter schlägt
-Ahnenglut vor, was bei den Vorfahren der Stammperson noch fehlt, und sagt dazu,
-wo es stehen könnte. *Notieren* macht eine Aufgabe daraus.
+Aufgabe notiert man auf der Karte einer Person oder hier. Sobald etwas
+erledigt ist, zeigt ein Balken oben, wie weit man ist.
+
+Jedes Ziel hat seine eigene Karte. Farbe und Sinnbild sagen, wohin es geht:
+Kirche, Amt, Archiv, Friedhof, Internet oder einfach ein Ort. Ahnenglut liest das
+aus dem Text unter *Wo*. Der runde Haken legt eine Aufgabe nach unten zu den
+erledigten.
+
+Darunter schlägt Ahnenglut vor, was bei den Vorfahren der Stammperson noch
+fehlt: Eltern, Geburt oder Taufe, Heirat, Tod und Quellen, jedes für sich. Bei
+jedem Namen steht, wo man suchen könnte. *Notieren* macht eine Aufgabe daraus,
+ein Klick auf den Namen zeigt die Person.
 
 Gedruckt (`Strg+P`, *Forschungsliste*) nimmt man sie mit ins Archiv.
 
@@ -316,13 +325,18 @@ Die Hilfen (`Strg+H`) beantworten drei Fragen:
 
 ### Statistik
 
-![Wie vollständig die Ahnen sind, und die häufigsten Namen](bilder/statistik.png)
+![Die Summen, die Ahnen Feld für Feld und die häufigsten Namen](bilder/statistik.png)
 
-Die Statistik (`Strg+I`) zeigt, wie vollständig die Ahnen der Stammperson sind,
-die häufigsten Namen und Orte, wie alt die Menschen wurden und wann sie
-heirateten. Gerechnet wird nur mit Angaben, die genau genug sind. Ein Klick auf
-einen Namen sucht ihn in der Liste, ein Klick auf einen Ort öffnet ihn unter
-*Orte*.
+Die Statistik (`Strg+I`) beginnt mit den Summen. Darunter steht für jeden Platz
+unter den Ahnen der Stammperson ein Feld: kräftig, wer bekannt ist, blass, wer
+noch fehlt. Links ist die Vaterseite, rechts die Mutterseite, die Farben sind
+die des Fächers. So siehst du, in welcher Linie noch zu suchen ist. Die Maus
+über einem Feld nennt den Namen, ein Klick zeigt die Person.
+
+Es folgen die häufigsten Namen und Orte, wie alt die Menschen wurden, wann sie
+heirateten und in welchen Monaten sie geboren wurden und starben. Gerechnet
+wird nur mit Angaben, die genau genug sind. Ein Klick auf einen Namen sucht ihn
+in der Liste, ein Klick auf einen Ort öffnet ihn unter *Orte*.
 
 ### Gedenktage
 

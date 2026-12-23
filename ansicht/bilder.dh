@@ -122,7 +122,9 @@ FUNCTION bilderWeiter() AS BOOLEAN
             personWaehlen(werHeisst$("Johann Georg Brenner"), "baum")
             bilderAufgabe("Meisterbrief der Bäckerinnung", "Stadtarchiv Gotha")
             bilderAufgabe("Grab auf dem Hauptfriedhof fotografieren", "")
+            bilderAufgabe("Geburtsurkunde kopieren", "Standesamt Gotha")
             mitteZeigen("forschung")
+            forschTun("aufgabeok:" + STR$(probeForschAufgabe("Geburtsurkunde")))
         CASE 22
             bilderFoto("forschung")
             ' etwas, das nicht stimmen kann

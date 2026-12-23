@@ -57,6 +57,15 @@ FOR EACH t IN SPLIT$(THEMEN, " ")
         pruefe(t + " umrandet im abschnitt " + n, knopfSchrift$(t, n), abschnittGrund$(t, n), 4.5)
         pruefe(t + " voller knopf im abschnitt " + n, vollSchrift$(t), farbe$(t, "b_" + n), 4.5)
     NEXT
+    ' die Bilder der Statistik: Schrift auf den Feldern, bekannt gegen unbekannt
+    FOR EACH n IN ["mann", "frau", "ohne", "linie1", "linie2", "linie3", "linie4"]
+        pruefe(t + " schrift im bild " + n, vollSchrift$(t), bildFarbe$(t, n), 4.5)
+        pruefe(t + " leeres feld " + n, bildFarbe$(t, n), bahnFarbe$(t, n), 3)
+        pruefe(t + " unbekannt " + n, farbe$(t, "leise"), bahnFarbe$(t, n), 3)
+    NEXT
+    FOR EACH n IN ["personen", "orte", "person", "hilfen"]
+        pruefe(t + " balken " + n, bildFarbe$(t, n), bahnFarbe$(t, n), 3)
+    NEXT
     ' die Liste der Personen: Name, Jahre, Stammperson -- liegend, gewaehlt, unter der Maus
     FOR EACH n IN ["tinte", "navtext", "leise", "akzent", "b_orte", "b_hilfen"]
         pruefe(t + " liste " + n, farbe$(t, n), feldGrund$(t, "personen"), 4.5)
@@ -235,7 +244,7 @@ END FUNCTION
 --- argumente
 {sammlung}/../../..
 --- erwartet
-13 Sinnbilder
+17 Sinnbilder
 
 === jeder abschnitt beim eintragen hat seine farbe
 ' feldAbschnitt(..., "farbe") in den Ansichten: steht sie in ABSCHNITTE, gibt

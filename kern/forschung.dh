@@ -27,6 +27,25 @@ CLASS Aufgabe
     DIM erledigt AS BOOLEAN
 END CLASS
 
+' Wohin eine Aufgabe fuehrt, nach dem, was unter "Wo" steht: "kirche", "amt",
+' "friedhof", "archiv", "netz", "ort" (nur ein Ortsname) oder "" (nichts)
+FUNCTION zielArt$(wo AS STRING) AS STRING
+    IF TRIM$(wo) = "" THEN RETURN ""
+    DIM s AS STRING = LOWER$(wo)
+    DIM regel AS STRING
+    ' das Genauere zuerst: ein Kirchenarchiv ist bei der Kirche, ein Friedhofsamt beim Friedhof
+    FOR EACH regel IN ["friedhof:friedhof grab", "kirche:kirch pfarr dom st. taufbuch traubuch sterbebuch", "netz:http www. .de .com .org online internet familysearch matricula ancestry", "archiv:archiv museum bibliothek bücherei", "amt:standesamt meldeamt gemeindeamt eramt amt rathaus gericht behörde register"]
+        DIM t AS ARRAY OF STRING = SPLIT$(regel, ":")
+        DIM w AS STRING
+        FOR EACH w IN SPLIT$(t[1], " ")
+            DIM i AS INTEGER = INSTR(s, w)
+            ' kurze Woerter nur am Wortanfang: "Dom", nicht "Radom"
+            IF i >= 0 AND (LEN(w) > 3 OR i = 0 OR MID$(" " + s, i, 1) = " " OR LEFT$(w, 1) = ".") THEN RETURN t[0]
+        NEXT
+    NEXT
+    RETURN "ort"
+END FUNCTION
+
 CLASS Luecke
     DIM person AS STRING
     DIM nr AS INTEGER               ' nach Kekule, von der Ausgangsperson aus
@@ -376,6 +395,23 @@ FUNCTION lueckenFinden(b AS Stammbaum, p AS Person, bis AS INTEGER, heuteJahr AS
         ARRAY_PUSH(sortiert, aus[INT(VAL(RIGHT$(s, 6)))])
     NEXT
     RETURN sortiert
+END FUNCTION
+
+' Worum es bei einer Luecke geht: "eltern", "geburt", "heirat", "tod", "quelle"
+FUNCTION lueckeGruppe$(l AS Luecke) AS STRING
+    RETURN IIF(l.art = "vater" OR l.art = "mutter", "eltern", l.art)
+END FUNCTION
+
+' Nur der Name daraus: "Eltern von Otto Schulz suchen" -> "Otto Schulz"
+FUNCTION lueckeWer$(l AS Luecke) AS STRING
+    DIM i AS INTEGER = INSTR(l.text, " von ")
+    IF i < 0 THEN RETURN l.text
+    DIM s AS STRING = MID$(l.text, i + 5)
+    DIM ende AS STRING
+    FOR EACH ende IN [" suchen", " finden"]
+        IF RIGHT$(s, LEN(ende)) = ende THEN RETURN LEFT$(s, LEN(s) - LEN(ende))
+    NEXT
+    RETURN s
 END FUNCTION
 
 ' Eine Luecke als Aufgabe notieren: der Text samt Hinweis

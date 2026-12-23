@@ -167,6 +167,7 @@ probe: notiert: Notiert für Jonas Brenner | Feld leer TRUE | Forschung (1)
 probe: aus dem Vorschlag: Notiert: Eltern von Otto Schulz suchen – im Geburtsregister des Standesamts Ohrdruf (1901) stehen die Eltern | Ort Ohrdruf | noch vorgeschlagen FALSE
 probe: Karte: In die Forschungsliste notiert | offen bei Karl 1 | auf der Karte [Grabstein auf dem Friedhof fotografieren]
 probe: Liste: 3 Aufgaben offen | Ohrdruf: Eltern von Otto Schulz suchen – im Geburtsregister des Standesamts Ohrdruf (1901) stehen die Eltern (Otto Schulz) / Standesamt Gotha: Geburtsurkunde kopieren (Jonas Brenner) / -: Grabstein auf dem Friedhof fotografieren (Karl Kühn)
+probe: Karten: Ohrdruf orte 1, Standesamt Gotha statistik 1, Noch ohne Ort forschung 1, Eltern gesucht baum 10, Geburt oder Taufe orte 2, Heirat frau 4, Tod oder Begräbnis hilfen 6, Noch ohne Quelle quellen 8 | Band 0 von 3 erledigt
 probe: Karte von Jonas: [Geburtsurkunde kopieren]
 probe: auf der Karte erledigt: offen bei Karl 0 | auf der Karte [] | Erledigt: Grabstein auf dem Friedhof fotografieren
 probe: in der Datei: TRUE | erledigt TRUE
@@ -176,13 +177,17 @@ probe: wieder offen: 2 Aufgaben offen, 1 erledigt | Wieder offen: Grabstein auf 
 probe: drucken: Alle offenen Aufgaben, nach dem Ort geordnet – für den Weg ins Archiv. | 2 offene Aufgaben · 1 Seite | Generationen zu sehen FALSE | Schutz zu sehen FALSE
 probe: im Bericht: Grabstein TRUE, Otto FALSE (erledigt), Jonas TRUE | Datei Forschungsliste.pdf
 probe: zurück zur Ahnenliste: Generationen zu sehen TRUE | Schutz zu sehen TRUE
-probe: statistik: statistik | 33 Personen · 14 Familien · 9 Orte · 4 Quellen | 16 Männer, 16 Frauen, 1 ohne Angabe · Daten von 1690 bis 2020 · 9 Bilder und Dokumente
+probe: statistik: statistik | 330 Jahre Familiengeschichte | Daten von 1690 bis 2020 · 16 Männer, 16 Frauen, 1 ohne Angabe
+probe: kacheln: 33 Personen · 14 Familien · 9 Orte · 4 Quellen · 9 Medien
 probe: Nachnamen: Brenner 11, Kühn 3, Wagner 3, Hoffmann 2, Möller 2, Schulz 2, Vogel 2, Fischer 1, Hartung 1, Kirchner 1 | Orte: Gotha 21, Erfurt 6, Arnstadt 5, Jena 3, Friedrichroda 2, Ilmenau 2, Ohrdruf 2, Bremen 1, Weimar 1
 probe: Ahnen: 1 1, 2 2, 3 4, 4 8, 5 4, 6 2 | am ältesten: Erika Schulz
+probe: Statistik passt in die Breite: TRUE, Vornamen 013
+probe: Ahnenfeld: Heinz Kühn / 1930 – 1998 / Nr. 6 der Ahnenliste
+probe: angeklickt: Heinz Kühn
 probe: Name: Suche „Kühn“, Liste zu sehen TRUE | In der Liste: Kühn
 probe: Ort: orte | Suche „Arnstadt“
 probe: Person: Erika Schulz
-probe: nachgezogen: 34 Personen · 14 Familien · 9 Orte · 4 Quellen | Nachnamen: Brenner 11, Kühn 4, Wagner 3, Hoffmann 2, Möller 2, Schulz 2, Vogel 2, Fischer 1, Hartung 1, Kirchner 1 | am ältesten: Ottilie Kühn mit 99
+probe: nachgezogen: 34 Personen | Nachnamen: Brenner 11, Kühn 4, Wagner 3, Hoffmann 2, Möller 2, Schulz 2, Vogel 2, Fischer 1, Hartung 1, Kirchner 1 | am ältesten: Ottilie Kühn mit 99
 probe: faecher: 15 Stuecke, 240.0 Grad | Liegend zu sehen FALSE, Winkel zu sehen TRUE, Nachfahren FALSE
 probe: Klick auf Sabine Kühn -> gewählt Sabine Kühn | Mitte Lena Brenner
 probe: Doppelklick auf Walter Brenner -> Mitte Walter Brenner, 15 Stuecke
