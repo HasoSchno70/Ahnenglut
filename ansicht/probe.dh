@@ -71,6 +71,91 @@ FUNCTION dateiGroesse(p AS STRING) AS INTEGER
     RETURN FILE_SIZE(p)
 END FUNCTION
 
+' Ein Dialog wartet; was die Probe darin tut, kommt darum von einer Uhr
+SUB probeImDialog(tat AS FUNCREF)
+    GTK_TIMEOUT(120, tat)
+    probeWache = probeWache + 1
+    DIM nr AS INTEGER = probeWache
+    GTK_TIMEOUT(6000, FUNCTION() probeDialogHaengt(nr))
+END SUB
+DIM probeWache AS INTEGER = 0
+' Ein Fehler in einem Dialog kommt erst heraus, wenn er zu ist
+FUNCTION probeDialogHaengt(nr AS INTEGER) AS BOOLEAN
+    IF nr = probeWache AND GTK_DIALOG_RUNNING() <> NIL THEN
+        pz("der Dialog haengt")
+        probeDialogKnopf(-1)
+    END IF
+    RETURN FALSE
+END FUNCTION
+SUB probeDialogKnopf(i AS INTEGER)
+    GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), i)
+END SUB
+DIM probeWort AS STRING = ""
+
+FUNCTION probeBelegNeu() AS BOOLEAN
+    DIM p AS Person = gewaehlte()
+    pz("Quelle angeben: wofuer " + belegZielName$(b, p, belegZielListe[GTK_GET_SELECTED(dBelegZiel)]) + " (" + STR$(LEN(belegZielListe)) + " Ziele)")
+    GTK_SET_TEXT(eBelegSuche, "Kirchenbuch Jena, Taufen 1980-1990")
+    GTK_SET_TEXT(eBelegSeite, "S. 41, Nr. 3")
+    pz("zur Wahl: " + STR$(LEN(belegQuellenIds)) + ", die erste neu " + STR$(belegQuellenIds[0] = ""))
+    probeDialogKnopf(1)
+    RETURN FALSE
+END FUNCTION
+FUNCTION probeBelegHeirat() AS BOOLEAN
+    pz("zuletzt zuerst: " + quelleName$(quelleVon(b, belegQuellenIds[0])))
+    GTK_SET_SELECTED(dBelegZiel, LEN(belegZielListe) - 1)
+    GTK_SET_TEXT(eBelegSuche, "familienstamm")
+    pz("familienstamm: " + STR$(LEN(belegQuellenIds)) + ", gewaehlt " + quelleName$(quelleVon(b, belegQuellenIds[GTK_GET_SELECTED(belegQuellen)])))
+    GTK_EVENT_SEND(eBelegSuche, "key-press-event", keys: "Return")
+    RETURN FALSE
+END FUNCTION
+FUNCTION probeBelegFest() AS BOOLEAN
+    GTK_SNAPSHOT(GTK_DIALOG_RUNNING(), datenOrdner + "/dialog-beleg.png")
+    pz("steht fest: Suche " + STR$(eBelegSuche <> NIL) + ", in der Stelle " + STR$(GTK_GET_PROPERTY_BOOL(eBelegSeite, "is-focus")) + ", wofuer " + belegZielName$(b, gewaehlte(), belegZielListe[GTK_GET_SELECTED(dBelegZiel)]))
+    GTK_SET_TEXT(eBelegSeite, "S. 5")
+    probeDialogKnopf(1)
+    RETURN FALSE
+END FUNCTION
+FUNCTION probeQuelleAendern() AS BOOLEAN
+    GTK_SNAPSHOT(GTK_DIALOG_RUNNING(), datenOrdner + "/dialog-quelle.png")
+    pz("Dialog Quelle: " + GTK_GET_TEXT$(eqTitel))
+    GTK_SET_TEXT(eqAngaben, "Familienbesitz, Mappe 2")
+    probeDialogKnopf(1)
+    RETURN FALSE
+END FUNCTION
+FUNCTION probeQuelleNeu() AS BOOLEAN
+    probeDialogKnopf(1)                  ' ohne Titel
+    GTK_TIMEOUT(120, probeQuelleNeuWeiter)
+    RETURN FALSE
+END FUNCTION
+FUNCTION probeQuelleNeuWeiter() AS BOOLEAN
+    pz("ohne Titel: Dialog noch offen " + STR$(GTK_DIALOG_RUNNING() <> NIL) + ", Quellen " + STR$(LEN(b.quellen)))
+    GTK_SET_TEXT(eqTitel, "Ilmenau")
+    karteTun("quelleart:kirche")
+    karteTun("quelleart:amt")
+    probeDialogKnopf(1)
+    RETURN FALSE
+END FUNCTION
+FUNCTION probeDialogZu() AS BOOLEAN
+    probeWort = GTK_GET_TEXT$(eqTitel)
+    probeDialogKnopf(-1)
+    RETURN FALSE
+END FUNCTION
+FUNCTION probeDialogFokus() AS BOOLEAN
+    pz("quelle: Eingabe " + STR$(GTK_GET_PROPERTY_BOOL(eBelegSuche, "is-focus")))
+    probeDialogKnopf(0)
+    RETURN FALSE
+END FUNCTION
+' Je Zeile der Liste die Art der Quelle
+FUNCTION probeQuellArten() AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM id AS STRING
+    FOR EACH id IN quellenIds
+        ARRAY_PUSH(aus, quellenArtName$(quellenArt$(quelleVon(b, id))))
+    NEXT
+    RETURN aus
+END FUNCTION
+
 FUNCTION probeWeiter() AS BOOLEAN
     IF beendet THEN RETURN FALSE
     probeSchritt = probeSchritt + 1
@@ -241,19 +326,12 @@ FUNCTION probeWeiter() AS BOOLEAN
             GTK_SET_TEXT(suchFeld, "")
             ' eine neue Quelle fuer ihre Geburt
             personWaehlen(anna.id, "karte")
+            probeImDialog(probeBelegNeu)
             karteTun("beleg")
-            pz("Quelle angeben: offen " + STR$(GTK_GET_PROPERTY_BOOL(belegFeld, "visible")) + ", wofuer " + belegZielName$(b, anna, belegZielListe[GTK_GET_SELECTED(dBelegZiel)]) + " (" + STR$(LEN(belegZielListe)) + " Ziele)")
-            GTK_SET_TEXT(eBelegSuche, "Kirchenbuch Jena, Taufen 1980-1990")
-            GTK_SET_TEXT(eBelegSeite, "S. 41, Nr. 3")
-            pz("zur Wahl: " + STR$(LEN(belegQuellenIds)) + ", die erste neu " + STR$(belegQuellenIds[0] = ""))
-            karteTun("belegnehmen")
-            pz("belegt: " + STR$(LEN(belegeVon(b, anna))) + ", Quellen " + STR$(LEN(b.quellen)) + ", Feld offen " + STR$(GTK_GET_PROPERTY_BOOL(belegFeld, "visible")))
+            pz("belegt: " + STR$(LEN(belegeVon(b, anna))) + ", Quellen " + STR$(LEN(b.quellen)) + ", Dialog offen " + STR$(GTK_DIALOG_RUNNING() <> NIL))
             ' eine vorhandene fuer die Heirat, mit Eingabe
+            probeImDialog(probeBelegHeirat)
             karteTun("beleg")
-            GTK_SET_SELECTED(dBelegZiel, LEN(belegZielListe) - 1)
-            GTK_SET_TEXT(eBelegSuche, "familienstamm")
-            pz("familienstamm: " + STR$(LEN(belegQuellenIds)) + ", gewaehlt " + quelleName$(quelleVon(b, belegQuellenIds[GTK_GET_SELECTED(belegQuellen)])))
-            belegEingabe(eBelegSuche)
         CASE 16
             DIM an AS Person = personVon(b, wahlId)
             DIM bn AS Nennung
@@ -264,8 +342,25 @@ FUNCTION probeWeiter() AS BOOLEAN
             ' die Seite der Quellen
             quelleZeigen("S3")
             pz("Mitte " + mitte + ", Baum sichtbar " + STR$(GTK_GET_PROPERTY_BOOL(tisch, "visible")) + ", " + GTK_GET_TEXT$(quellenKopf) + ", " + GTK_GET_TEXT$(qName) + ", " + GTK_GET_TEXT$(qGenanntTitel))
-            GTK_SET_TEXT(eqAngaben, "Familienbesitz, Mappe 2")
-            pz("geaendert: " + quelleVon(b, "S3").angaben)
+            pz("Liste: " + JOIN$(probeQuellArten(), ", ") + " | " + GTK_GET_TEXT$(qArt) + " | " + qBeiText)
+            probeImDialog(probeQuelleAendern)
+            karteTun("quelleauf")
+            pz("geaendert: " + quelleVon(b, "S3").angaben + " | " + GTK_GET_TEXT$(qLiegt))
+            ' von der Quelle aus: sie steht schon fest
+            probeImDialog(probeBelegFest)
+            karteTun("quellebei")
+            pz("von hier aus: " + STR$(LEN(belegeVon(b, gewaehlte()))) + " Belege, " + GTK_GET_TEXT$(qGenanntTitel))
+            karteTun("belegweg:1")
+            ' eine neue mit einer Art; ohne Titel geht es nicht weiter
+            probeImDialog(probeQuelleNeu)
+            quelleNeu()
+            pz("neue Quelle: " + quelleName$(quelleVon(b, quelleId)) + " | " + GTK_GET_TEXT$(qArt) + ", Quellen " + STR$(LEN(b.quellen)))
+            quelleLoeschenFragen()
+            ' abgebrochen: nichts ist passiert
+            probeImDialog(probeDialogZu)
+            karteTun("quelleart:friedhof")
+            pz("abgebrochen: Quellen " + STR$(LEN(b.quellen)) + ", Titel war [" + probeWort + "]")
+            quelleZeigen("S3")
             GTK_SNAPSHOT(fenster, datenOrdner + "/quellen.png")
             karteTun("nennung:0")
             pz("Nennung 0 zeigt " + vollerName$(personVon(b, wahlId)))
@@ -1143,20 +1238,15 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("datum und vorschlag: " + GTK_GET_TEXT$(lDatum[0]) + ", Vorschlag " + STR$(GTK_GET_PROPERTY_BOOL(ortVorschlag[0], "visible")) + ", eigene Zeile " + STR$(GTK_GET_HEIGHT(gLeben) >= probeZahl + 10))
             karteTun("ort:0:Gotha")
             pz("uebernommen: " + GTK_GET_TEXT$(eOrt[0]) + ", weiter im Ort " + STR$(GTK_GET_PROPERTY_BOOL(eOrt[0], "is-focus")))
-            karteTun("beleg")
         CASE 83
-            ' ein aufgeklapptes Feld ist zu sehen: noch einmal hinrollen aendert nichts
+            ' ein Dialog: hineingeschrieben wird gleich oben
             ' (verglichen wird Bild gegen Bild: nichts darf blinken oder ausblenden)
             GTK_SET_SETTING("gtk-cursor-blink", FALSE)
             GTK_SET_PROPERTY(personRoll, "vscrollbar-policy", "external")
-            pz("quelle: Eingabe " + STR$(GTK_GET_PROPERTY_BOOL(eBelegSuche, "is-focus")))
+            probeImDialog(probeDialogFokus)
+            karteTun("beleg")
         CASE 84
-            GTK_SNAPSHOT(personFeld, datenOrdner + "/quelle-a.png")
-            GTK_SCROLL_TO(belegFeld)
         CASE 85
-            GTK_SNAPSHOT(personFeld, datenOrdner + "/quelle-b.png")
-            pz("quelle: in Sicht " + STR$(SHA256_FILE$(datenOrdner + "/quelle-a.png") = SHA256_FILE$(datenOrdner + "/quelle-b.png")))
-            karteTun("belegzu")
             karteTun("ereignisneu")
         CASE 86
             pz("ereignis: Eingabe " + STR$(GTK_GET_PROPERTY_BOOL(eEreignisDatum, "is-focus")))

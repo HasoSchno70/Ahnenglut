@@ -195,6 +195,17 @@ FUNCTION zeichenGrund$(thema AS STRING, geschlecht AS STRING) AS STRING
     RETURN g
 END FUNCTION
 
+' Der Name einer Art ueber ihren Quellen; das Grau der uebrigen waere dort zu blass
+FUNCTION artSchrift$(thema AS STRING, farbe AS STRING) AS STRING
+    RETURN farbe$(thema, IIF(farbe = "ohne", "leise", "b_" + farbe))
+END FUNCTION
+
+' Das Siegel einer Quelle: am Tag die Farbe ihrer Art, nachts gedaempft
+FUNCTION siegelGrund$(thema AS STRING, farbe AS STRING) AS STRING
+    IF thema = "nacht" THEN RETURN misch$(farbe$(thema, "b_" + farbe), farbe$(thema, "seite"), 0.6)
+    RETURN farbe$(thema, "b_" + farbe)
+END FUNCTION
+
 FUNCTION zeichenSchrift$(thema AS STRING) AS STRING
     RETURN IIF(thema = "nacht", farbe$(thema, "tinte"), "#ffffff")
 END FUNCTION

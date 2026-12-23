@@ -60,14 +60,22 @@ probe: Geschwister von Karin: 2, 32 Personen · 13 Familien
 probe: Anna: Anna Brenner geb. Hoffmann | geb. Hoffmann · * 1987 | Liste Brenner, Anna | Feld geborene
 probe: ihr Vater heisst Hoffmann, 33 Personen · 14 Familien | Feld geborener
 probe: Suche hoffmann: Personen (2 von 33)
-probe: Quelle angeben: offen TRUE, wofuer Geburt (3 Ziele)
+probe: Quelle angeben: wofuer Geburt (3 Ziele)
 probe: zur Wahl: 1, die erste neu TRUE
-probe: belegt: 1, Quellen 4, Feld offen FALSE
+probe: belegt: 1, Quellen 4, Dialog offen FALSE
+probe: zuletzt zuerst: Kirchenbuch Jena, Taufen 1980-1990
 probe: familienstamm: 2, gewaehlt Familienstammbuch Kühn
 probe: Beleg: Geburt · Kirchenbuch Jena, Taufen 1980-1990, S. 41, Nr. 3
 probe: Beleg: Heirat mit Jonas Brenner · Familienstammbuch Kühn
 probe: Mitte quellen, Baum sichtbar FALSE, Quellen (4), Familienstammbuch Kühn, Genannt bei (2)
-probe: geaendert: Familienbesitz, Mappe 2
+probe: Liste: Kirchenbücher, Kirchenbücher, Ämter und Register, Aus der Familie | Aus der Familie · 2 Belege | Bei Anna Brenner angeben
+probe: Dialog Quelle: Familienstammbuch Kühn
+probe: geaendert: Familienbesitz, Mappe 2 | Liegt in: Familienbesitz, Mappe 2
+probe: steht fest: Suche FALSE, in der Stelle TRUE, wofuer Geburt
+probe: von hier aus: 3 Belege, Genannt bei (3)
+probe: ohne Titel: Dialog noch offen TRUE, Quellen 4
+probe: neue Quelle: Standesamt Ilmenau | Ämter und Register · noch nirgends genannt, Quellen 5
+probe: abgebrochen: Quellen 4, Titel war [Grabstein ]
 probe: Nennung 0 zeigt Gertrud Vogel
 probe: Suche kirchenbuch: Quellen (2 von 4)
 probe: Orte: Orte (12), Quellen sichtbar FALSE
@@ -303,7 +311,6 @@ probe: schiene: ahnen nachfahren sanduhr faecher zeitleiste quellen orte karte p
 probe: datum und vorschlag: verstanden: 02.03.1992, Vorschlag TRUE, eigene Zeile TRUE
 probe: uebernommen: Gotha, weiter im Ort TRUE
 probe: quelle: Eingabe TRUE
-probe: quelle: in Sicht TRUE
 probe: ereignis: Eingabe TRUE
 probe: ereignis: in Sicht TRUE
 probe: andere Person: von oben TRUE
@@ -418,14 +425,22 @@ probe: Geschwister von Karin: 2, 32 Personen · 13 Familien
 probe: Anna: Anna Brenner geb. Hoffmann | geb. Hoffmann · * 1987 | Liste Brenner, Anna | Feld geborene
 probe: ihr Vater heisst Hoffmann, 33 Personen · 14 Familien | Feld geborener
 probe: Suche hoffmann: Personen (2 von 33)
-probe: Quelle angeben: offen TRUE, wofuer Geburt (3 Ziele)
+probe: Quelle angeben: wofuer Geburt (3 Ziele)
 probe: zur Wahl: 1, die erste neu TRUE
-probe: belegt: 1, Quellen 4, Feld offen FALSE
+probe: belegt: 1, Quellen 4, Dialog offen FALSE
+probe: zuletzt zuerst: Kirchenbuch Jena, Taufen 1980-1990
 probe: familienstamm: 2, gewaehlt Familienstammbuch Kühn
 probe: Beleg: Geburt · Kirchenbuch Jena, Taufen 1980-1990, S. 41, Nr. 3
 probe: Beleg: Heirat mit Jonas Brenner · Familienstammbuch Kühn
 probe: Mitte quellen, Baum sichtbar FALSE, Quellen (4), Familienstammbuch Kühn, Genannt bei (2)
-probe: geaendert: Familienbesitz, Mappe 2
+probe: Liste: Kirchenbücher, Kirchenbücher, Ämter und Register, Aus der Familie | Aus der Familie · 2 Belege | Bei Anna Brenner angeben
+probe: Dialog Quelle: Familienstammbuch Kühn
+probe: geaendert: Familienbesitz, Mappe 2 | Liegt in: Familienbesitz, Mappe 2
+probe: steht fest: Suche FALSE, in der Stelle TRUE, wofuer Geburt
+probe: von hier aus: 3 Belege, Genannt bei (3)
+probe: ohne Titel: Dialog noch offen TRUE, Quellen 4
+probe: neue Quelle: Standesamt Ilmenau | Ämter und Register · noch nirgends genannt, Quellen 5
+probe: abgebrochen: Quellen 4, Titel war [Grabstein ]
 probe: Nennung 0 zeigt Gertrud Vogel
 probe: Suche kirchenbuch: Quellen (2 von 4)
 probe: Orte: Orte (12), Quellen sichtbar FALSE

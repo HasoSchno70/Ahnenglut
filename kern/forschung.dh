@@ -31,19 +31,9 @@ END CLASS
 ' "friedhof", "archiv", "netz", "ort" (nur ein Ortsname) oder "" (nichts)
 FUNCTION zielArt$(wo AS STRING) AS STRING
     IF TRIM$(wo) = "" THEN RETURN ""
-    DIM s AS STRING = LOWER$(wo)
-    DIM regel AS STRING
     ' das Genauere zuerst: ein Kirchenarchiv ist bei der Kirche, ein Friedhofsamt beim Friedhof
-    FOR EACH regel IN ["friedhof:friedhof grab", "kirche:kirch pfarr dom st. taufbuch traubuch sterbebuch", "netz:http www. .de .com .org online internet familysearch matricula ancestry", "archiv:archiv museum bibliothek bücherei", "amt:standesamt meldeamt gemeindeamt eramt amt rathaus gericht behörde register"]
-        DIM t AS ARRAY OF STRING = SPLIT$(regel, ":")
-        DIM w AS STRING
-        FOR EACH w IN SPLIT$(t[1], " ")
-            DIM i AS INTEGER = INSTR(s, w)
-            ' kurze Woerter nur am Wortanfang: "Dom", nicht "Radom"
-            IF i >= 0 AND (LEN(w) > 3 OR i = 0 OR MID$(" " + s, i, 1) = " " OR LEFT$(w, 1) = ".") THEN RETURN t[0]
-        NEXT
-    NEXT
-    RETURN "ort"
+    DIM art AS STRING = artNach$(wo, ["friedhof:friedhof grab", "kirche:kirch pfarr dom st. taufbuch traubuch sterbebuch", "netz:http www. .de .com .org online internet familysearch matricula ancestry", "archiv:archiv museum bibliothek bücherei", "amt:standesamt meldeamt gemeindeamt eramt amt rathaus gericht behörde register"])
+    RETURN IIF(art = "", "ort", art)
 END FUNCTION
 
 CLASS Luecke

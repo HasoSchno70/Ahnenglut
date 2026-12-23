@@ -9,6 +9,13 @@
 
 DIM bilderSchritt AS INTEGER = 0
 
+' Ein Dialog wartet; fotografiert wird er darum von einer Uhr
+FUNCTION bilderDialog() AS BOOLEAN
+    GTK_SNAPSHOT(GTK_DIALOG_RUNNING(), PATHJOIN(bilderOrdner, "quelle-angeben.png"))
+    GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), -1)
+    RETURN FALSE
+END FUNCTION
+
 FUNCTION bilderWeiter() AS BOOLEAN
     IF beendet THEN RETURN FALSE
     bilderSchritt = bilderSchritt + 1
@@ -95,6 +102,8 @@ FUNCTION bilderWeiter() AS BOOLEAN
             quelleZeigen("S2")
         CASE 17
             bilderFoto("quellen")
+            GTK_TIMEOUT(500, bilderDialog)
+            karteTun("beleg")
             mitteZeigen("orte")
             ortWaehlen("Gotha")
         CASE 18

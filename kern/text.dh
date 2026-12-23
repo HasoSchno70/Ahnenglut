@@ -45,6 +45,23 @@ FUNCTION einfach$(t AS STRING) AS STRING
     RETURN JOIN$(aus, " ")
 END FUNCTION
 
+' Das erste Wort vor dem Doppelpunkt, dessen Woerter dahinter im Text stehen:
+' artNach$("Dom St. Blasii", ["kirche:kirch dom", "amt:amt"]) = "kirche"; sonst "".
+' Kurze Woerter nur am Wortanfang: "Dom", nicht "Radom"
+FUNCTION artNach$(text AS STRING, regeln AS ARRAY OF STRING) AS STRING
+    DIM s AS STRING = LOWER$(text)
+    DIM regel AS STRING
+    FOR EACH regel IN regeln
+        DIM t AS ARRAY OF STRING = SPLIT$(regel, ":")
+        DIM w AS STRING
+        FOR EACH w IN SPLIT$(t[1], " ")
+            DIM i AS INTEGER = INSTR(s, w)
+            IF i >= 0 AND (LEN(w) > 3 OR i = 0 OR MID$(" " + s, i, 1) = " " OR LEFT$(w, 1) = ".") THEN RETURN t[0]
+        NEXT
+    NEXT
+    RETURN ""
+END FUNCTION
+
 ' Zeilenenden auf LF
 FUNCTION nurLF$(t AS STRING) AS STRING
     RETURN REPLACE$(REPLACE$(t, CR + LF, LF), CR, LF)

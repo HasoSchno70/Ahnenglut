@@ -1,0 +1,264 @@
+' Ahnenglut -- Fragen in einem eigenen Fenster
+'
+' Dialoge von GTK in den Farben des Programms: eine Quelle eintragen oder
+' aendern, eine Quelle angeben, etwas loeschen. Erst der letzte Knopf (oder
+' Enter) uebernimmt, was drinsteht; Esc laesst alles, wie es war. Solange einer
+' offen ist, laeuft das Programm weiter -- danach wird darum neu nachgesehen,
+' ob es die Person oder die Quelle noch gibt.
+
+DIM dialogInnen AS GTKWIDGET = NIL       ' wohin der Inhalt kommt
+
+FUNCTION dialogNeu(titel AS STRING, unter AS STRING, knoepfe AS ARRAY OF STRING, breit AS INTEGER, art AS STRING = "") AS GTKWIDGET
+    DIM d AS GTKWIDGET = GTK_DIALOG(fenster, titel, knoepfe)
+    GTK_SET_PROPERTY(d, "resizable", FALSE)      ' so hoch wie sein Inhalt
+    GTK_ADD_CLASS(d, thema)
+    GTK_ADD_CLASS(d, "frage")
+    IF art <> "" THEN GTK_ADD_CLASS(d, art)
+    GTK_HEADERBAR(d, titel, unter)
+    dialogInnen = GTK_BOX(TRUE, 6)
+    GTK_ADD_CLASS(dialogInnen, "blatt")
+    GTK_ADD_CLASS(dialogInnen, "seite")
+    GTK_SET_PROPERTY(dialogInnen, "width-request", breit)
+    GTK_ADD(d, dialogInnen, expand: TRUE)
+    RETURN d
+END FUNCTION
+
+' Ein Eingabefeld im Dialog: Enter uebernimmt
+FUNCTION dialogFeld(g AS GTKWIDGET, zeile AS INTEGER, name AS STRING, wert AS STRING, beispiel AS STRING) AS GTKWIDGET
+    DIM e AS GTKWIDGET = GTK_ENTRY(wert)
+    GTK_SET_PROPERTY(e, "placeholder-text", beispiel)
+    GTK_SET_PROPERTY(e, "activates-default", TRUE)
+    feldZeile(g, zeile, name, e)
+    RETURN e
+END FUNCTION
+
+FUNCTION dialogText(text AS STRING, klasse AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_ADD_CLASS(l, klasse)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    GTK_SET_PROPERTY(l, "max-width-chars", 52)
+    RETURN l
+END FUNCTION
+
+' "Wirklich?" -- TRUE nur mit dem Knopf, der es tut
+FUNCTION dialogLoeschen(titel AS STRING, text AS STRING) AS BOOLEAN
+    DIM d AS GTKWIDGET = dialogNeu(titel, "", ["Behalten", "Löschen"], 440, "gefaehrlich")
+    GTK_ADD(dialogInnen, dialogText(text, "fragetext"))
+    DIM ja AS BOOLEAN = GTK_DIALOG_RUN(d) = 1
+    GTK_FREE(d)
+    RETURN ja
+END FUNCTION
+
+' --- Eine Quelle eintragen oder aendern -----------------------------------------------
+
+DIM eqTitel AS GTKWIDGET = NIL           ' NIL: der Dialog ist zu
+DIM eqAutor AS GTKWIDGET = NIL
+DIM eqAngaben AS GTKWIDGET = NIL
+DIM tqNotiz AS GTKWIDGET = NIL
+
+' Steht der Dialog da, wird hinter dem Titel weitergeschrieben, nicht darueber
+FUNCTION quelleTitelEnde() AS BOOLEAN
+    IF eqTitel <> NIL THEN GTK_EVENT_SEND(eqTitel, "key-press-event", 0, 0, 1, 1, "End")
+    RETURN FALSE
+END FUNCTION
+
+' Mit id = "" eine neue. Zurueck kommt ihre Nummer, "" = abgebrochen
+FUNCTION quelleFragen$(id AS STRING, titel AS STRING) AS STRING
+    DIM neu AS BOOLEAN = id = ""
+    DIM q AS Quelle = quelleVon(b, id)
+    IF NOT neu AND q = NIL THEN RETURN ""
+    DIM d AS GTKWIDGET = dialogNeu(IIF(neu, "Neue Quelle", "Quelle bearbeiten"), "", ["Abbrechen", IIF(neu, "Eintragen", "Übernehmen")], 560)
+    DIM a AS GTKWIDGET = feldAbschnitt(dialogInnen, zwischentitel(IIF(neu, "Was ist es?", "Die Quelle")), "quellen")
+    IF neu THEN GTK_ADD(a, quellenArtKnoepfe())
+    DIM g AS GTKWIDGET = GTK_GRID(6)
+    GTK_ADD(a, g)
+    eqTitel = dialogFeld(g, 0, "Titel", IIF(neu, titel, ""), "z. B. Kirchenbuch Ilmenau, Taufen 1780–1830")
+    eqAutor = dialogFeld(g, 1, "Geführt von", "", "Pfarramt, Standesamt, wer es schrieb")
+    eqAngaben = dialogFeld(g, 2, "Liegt in", "", "Archiv, Signatur, Film, Verlag")
+    tqNotiz = GTK_TEXTAREA()
+    GTK_SET_PROPERTY(tqNotiz, "wrap-mode", "word-char")
+    GTK_SET_PROPERTY(tqNotiz, "height-request", 70)
+    GTK_SET_PROPERTY(tqNotiz, "left-margin", 8)
+    GTK_SET_PROPERTY(tqNotiz, "right-margin", 8)
+    GTK_SET_PROPERTY(tqNotiz, "top-margin", 6)
+    GTK_SET_PROPERTY(tqNotiz, "accepts-tab", FALSE)
+    feldZeile(g, 3, "Notiz", tqNotiz)
+    IF NOT neu THEN
+        GTK_SET_TEXT(eqTitel, q.titel)
+        GTK_SET_TEXT(eqAutor, q.autor)
+        GTK_SET_TEXT(eqAngaben, q.angaben)
+        GTK_SET_TEXT(tqNotiz, q.notiz)
+    END IF
+    GTK_SET_PROPERTY(eqTitel, "has-focus", TRUE)
+    GTK_TIMEOUT(30, quelleTitelEnde)
+    DIM aus AS STRING = ""
+    WHILE GTK_DIALOG_RUN(d) = 1
+        DIM t AS STRING = einfach$(GTK_GET_TEXT$(eqTitel))
+        IF t = "" THEN
+            ' ohne Titel faende sie niemand wieder
+            GTK_ADD_CLASS(eqTitel, "unklar")
+            GTK_SET_PROPERTY(eqTitel, "has-focus", TRUE)
+            CONTINUE
+        END IF
+        IF neu THEN q = quelleAnlegen(b, t) ELSE q = quelleVon(b, id)
+        IF q = NIL THEN EXIT WHILE
+        DIM au AS STRING = einfach$(GTK_GET_TEXT$(eqAutor))
+        DIM wo AS STRING = einfach$(GTK_GET_TEXT$(eqAngaben))
+        DIM no AS STRING = GTK_GET_TEXT$(tqNotiz)
+        ' nichts geaendert: kein Schritt zum Zuruecknehmen
+        IF NOT neu AND q.titel = t AND q.autor = au AND q.angaben = wo AND q.notiz = no THEN EXIT WHILE
+        q.titel = t
+        q.autor = au
+        q.angaben = wo
+        q.notiz = no
+        aus = q.id
+        EXIT WHILE
+    WEND
+    eqTitel = NIL
+    eqAutor = NIL
+    eqAngaben = NIL
+    tqNotiz = NIL
+    GTK_FREE(d)
+    RETURN aus
+END FUNCTION
+
+' --- Eine Quelle angeben: wofuer, welche, welche Stelle -------------------------------
+
+DIM dBelegZiel AS GTKWIDGET = NIL        ' NIL: der Dialog ist zu
+DIM belegZielListe AS ARRAY OF STRING
+DIM eBelegSuche AS GTKWIDGET = NIL       ' NIL auch, wenn die Quelle schon feststeht
+DIM belegQuellen AS GTKWIDGET = NIL
+DIM belegQuellenIds AS ARRAY OF STRING   ' Zeile -> Quelle, "" = eine neue mit dem getippten Titel
+DIM eBelegSeite AS GTKWIDGET = NIL
+DIM belegZuletzt AS STRING = ""          ' die zuletzt angegebene: sie steht oben
+
+' Mit einer Quelle, wenn sie schon feststeht (von ihrer Seite aus)
+SUB belegFragen(quelle AS STRING = "")
+    DIM p AS Person = gewaehlte()
+    IF p = NIL THEN RETURN
+    DIM wer AS STRING = p.id
+    DIM fest AS Quelle = quelleVon(b, quelle)
+    DIM d AS GTKWIDGET = dialogNeu("Quelle angeben", vollerName$(p), ["Abbrechen", "Angeben"], 520)
+    DIM a AS GTKWIDGET = feldAbschnitt(dialogInnen, zwischentitel(IIF(fest = NIL, "Woher weißt du es?", quelleName$(fest))), "quellen")
+    DIM g AS GTKWIDGET = GTK_GRID(6)
+    GTK_ADD(a, g)
+    belegZielListe = belegZiele(b, p)
+    DIM namen AS ARRAY OF STRING
+    DIM z AS STRING
+    FOR EACH z IN belegZielListe
+        ARRAY_PUSH(namen, belegZielName$(b, p, z))
+    NEXT
+    dBelegZiel = GTK_DROPDOWN(namen)
+    GTK_SET_SELECTED(dBelegZiel, belegZielVorschlag(b, p))
+    feldZeile(g, 0, "Wofür", dBelegZiel)
+    IF fest = NIL THEN
+        eBelegSuche = dialogFeld(g, 1, "Quelle", "", "Quelle suchen oder neuen Titel tippen")
+        GTK_SET_PROPERTY(eBelegSuche, "primary-icon-name", "edit-find-symbolic")
+        DIM rahmen AS GTKWIDGET = GTK_BOX(TRUE, 0)
+        GTK_ADD_CLASS(rahmen, "wahl")
+        ' gleich hoch, auch wenn die Suche nur eine findet: sonst huepft der Dialog
+        GTK_SET_PROPERTY(rahmen, "height-request", 22 + 23 * MIN(8, LEN(b.quellen) + 1))
+        belegQuellen = GTK_LISTBOX()
+        GTK_ADD(rahmen, belegQuellen)
+        GTK_ATTACH(g, rahmen, 1, 2)
+        belegQuellenFuellen()
+        GTK_CONNECT(eBelegSuche, "changed", belegSucheGeaendert)
+    END IF
+    eBelegSeite = dialogFeld(g, 3, "Stelle", "", "Seite, Nummer, Eintrag")
+    GTK_SET_PROPERTY(IIF(fest = NIL, eBelegSuche, eBelegSeite), "has-focus", TRUE)
+    DIM getan AS BOOLEAN = FALSE
+    WHILE NOT getan
+        IF GTK_DIALOG_RUN(d) <> 1 THEN EXIT WHILE
+        getan = belegNehmen(wer, quelle)
+    WEND
+    dBelegZiel = NIL
+    eBelegSuche = NIL
+    belegQuellen = NIL
+    eBelegSeite = NIL
+    GTK_FREE(d)
+END SUB
+
+' Die Quellen zur Suche; passt keine genau, steht oben "Neue Quelle: …"
+SUB belegQuellenFuellen()
+    GTK_LISTBOX_CLEAR(belegQuellen)
+    belegQuellenIds = []
+    DIM suche AS STRING = einfach$(GTK_GET_TEXT$(eBelegSuche))
+    DIM genau AS BOOLEAN = FALSE
+    DIM q AS Quelle
+    FOR EACH q IN quellenSortiert(b)
+        IF sortierText$(einfach$(q.titel)) = sortierText$(suche) THEN genau = TRUE
+    NEXT
+    IF suche <> "" AND NOT genau THEN belegQuelleZeile("+ Neue Quelle: „" + suche + "“", "")
+    ' oft kommen mehrere Angaben aus demselben Buch: die letzte Quelle zuerst
+    DIM letzte AS Quelle = quelleVon(b, belegZuletzt)
+    IF letzte <> NIL THEN
+        IF passtZuQuelle(letzte, suche) THEN belegQuelleZeile(quelleName$(letzte), letzte.id)
+    END IF
+    FOR EACH q IN quellenSortiert(b)
+        IF LEN(belegQuellenIds) >= 8 THEN EXIT FOR
+        IF q.id <> belegZuletzt AND passtZuQuelle(q, suche) THEN belegQuelleZeile(quelleName$(q), q.id)
+    NEXT
+    GTK_SHOW(belegQuellen)
+    IF LEN(belegQuellenIds) > 0 THEN GTK_SET_SELECTED(belegQuellen, IIF(suche <> "" AND NOT genau AND LEN(belegQuellenIds) > 1, 1, 0))
+END SUB
+
+SUB belegQuelleZeile(text AS STRING, id AS STRING)
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    GTK_ADD_CLASS(z, "zeile")
+    IF id = "" THEN
+        GTK_ADD_CLASS(z, "neu")
+    ELSE
+        DIM stil AS ARRAY OF STRING = quellenStil(quellenArt$(quelleVon(b, id)))
+        DIM bildchen AS GTKWIDGET = GTK_ICON(stil[1])
+        GTK_ADD_CLASS(bildchen, "s_" + stil[0])
+        GTK_ADD(z, bildchen)
+    END IF
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_SET_PROPERTY(l, "tooltip-text", text)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
+    GTK_ADD(z, l, expand: TRUE)
+    GTK_ADD(belegQuellen, z)
+    ARRAY_PUSH(belegQuellenIds, id)
+END SUB
+
+FUNCTION belegSucheGeaendert(w AS GTKWIDGET) AS BOOLEAN
+    IF belegQuellen <> NIL THEN belegQuellenFuellen()
+    RETURN FALSE
+END FUNCTION
+
+' FALSE: es fehlt noch etwas, der Dialog bleibt offen
+FUNCTION belegNehmen(wer AS STRING, fest AS STRING) AS BOOLEAN
+    DIM p AS Person = personVon(b, wer)
+    DIM id AS STRING = fest
+    DIM neu AS BOOLEAN = FALSE
+    IF fest = "" THEN
+        DIM i AS INTEGER = GTK_GET_SELECTED(belegQuellen)
+        IF i < 0 OR i >= LEN(belegQuellenIds) THEN
+            GTK_ADD_CLASS(eBelegSuche, "unklar")
+            GTK_SET_PROPERTY(eBelegSuche, "has-focus", TRUE)
+            RETURN FALSE
+        END IF
+        id = belegQuellenIds[i]
+        neu = id = ""
+    END IF
+    DIM zi AS INTEGER = GTK_GET_SELECTED(dBelegZiel)
+    IF p = NIL OR zi < 0 THEN RETURN TRUE
+    DIM ziel AS STRING = belegZielListe[zi]
+    TRY
+        ' erst sehen, ob es das Ziel noch gibt: sonst bliebe eine Quelle ohne Beleg zurueck
+        belegListe(b, p, ziel)
+        IF neu THEN id = quelleAnlegen(b, GTK_GET_TEXT$(eBelegSuche)).id
+        belegDazu(b, p, ziel, id, GTK_GET_TEXT$(eBelegSeite))
+    CATCH e
+        melden("Keine Quelle angegeben: " + e)
+        RETURN TRUE
+    END TRY
+    belegZuletzt = id
+    aenderung()
+    IF wahlId = wer THEN belegeAufbauen(p)
+    quellenNachziehen()
+    melden(IIF(neu, "Neue Quelle „" + quelleName$(quelleVon(b, id)) + "“ – ", "") + belegZielName$(b, p, ziel) + " ist jetzt belegt")
+    RETURN TRUE
+END FUNCTION

@@ -226,29 +226,6 @@ DIM belegInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
 GTK_ADD(belegZeilen, belegInnen)
 DIM belegNennungen AS ARRAY OF Nennung   ' was die Zeilen zeigen, fuers Loesen
 
-' Eine Quelle angeben: wofuer, welche, welche Stelle
-DIM belegFeld AS GTKWIDGET = GTK_BOX(TRUE, 6)
-GTK_ADD_CLASS(belegFeld, "wahl")
-GTK_SET_PROPERTY(belegFeld, "no-show-all", TRUE)
-GTK_ADD(quellenBox, belegFeld)
-DIM belegGitter AS GTKWIDGET = GTK_GRID(6)
-GTK_ADD(belegFeld, belegGitter)
-DIM dBelegZiel AS GTKWIDGET = GTK_DROPDOWN([""])
-feldZeile(belegGitter, 0, "Wofür", dBelegZiel)
-DIM belegZielListe AS ARRAY OF STRING
-DIM eBelegSuche AS GTKWIDGET = GTK_ENTRY("")
-GTK_SET_PROPERTY(eBelegSuche, "placeholder-text", "Quelle suchen oder neuen Titel tippen")
-GTK_SET_PROPERTY(eBelegSuche, "primary-icon-name", "edit-find-symbolic")
-feldZeile(belegGitter, 1, "Quelle", eBelegSuche)
-DIM belegQuellen AS GTKWIDGET = GTK_LISTBOX()
-GTK_ATTACH(belegGitter, belegQuellen, 1, 2)
-DIM belegQuellenIds AS ARRAY OF STRING   ' Zeile -> Quelle, "" = eine neue mit dem getippten Titel
-DIM eBelegSeite AS GTKWIDGET = GTK_ENTRY("")
-GTK_SET_PROPERTY(eBelegSeite, "placeholder-text", "Seite, Nummer, Eintrag")
-feldZeile(belegGitter, 3, "Stelle", eBelegSeite)
-DIM belegFuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
-GTK_ADD(belegFuss, GTK_BOX(FALSE, 0), expand: TRUE)
-GTK_ADD(belegFeld, belegFuss)
 
 ' --- Forschung: was bei ihr noch zu suchen ist (ansicht/forschung.dh) ------------------
 DIM aForschung AS GTKWIDGET = feldAbschnitt(karte, zwischentitel("Forschung"), "forschung")
@@ -297,9 +274,6 @@ GTK_ADD(wahlFeld, wahlHinweis)
 DIM wahlFuss AS GTKWIDGET = GTK_BOX(FALSE, 4)
 GTK_ADD(wahlFuss, GTK_BOX(FALSE, 0), expand: TRUE)
 GTK_ADD(wahlFuss, auftragKnopf("Abbrechen", "", "wahlzu", "Zurück zur Familie (Esc)", "zweit"))
-GTK_ADD(belegFuss, auftragKnopf("Abbrechen", "", "belegzu", "Keine Quelle angeben", "zweit"))
-DIM kBelegNehmen AS GTKWIDGET = auftragKnopf("Angeben", "", "belegnehmen", "Die Quelle für das Gewählte angeben (Eingabe)", "suggested-action")
-GTK_ADD(belegFuss, kBelegNehmen)
 GTK_ADD(wahlFeld, wahlFuss)
 
 DIM familienHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
@@ -572,13 +546,13 @@ SUB personZeigen()
     kopfNachziehen()
     wahlSchliessen()
     ortVorschlaegeZu()
-    belegFeldSchliessen()
     ereignisFeldSchliessen()
     ereignisseAufbauen(p)
     belegeAufbauen(p)
     medienAufbauen(mbPerson, p.id)
     kopfBildNachziehen()
     familieAufbauen(p)
+    quelleBeiNachziehen()
     ' jemand anderes: die Karte beginnt wieder oben, beim Namen
     IF p.id <> karteZeigt THEN
         karteZeigt = p.id
@@ -598,7 +572,7 @@ SUB belegeAufbauen(p AS Person)
     FOR i = 0 TO LEN(belegNennungen) - 1
         DIM n AS Nennung = belegNennungen[i]
         DIM z AS GTKWIDGET = GTK_BOX(FALSE, 2)
-        DIM k AS GTKWIDGET = zeilenKnopfZwei(nennungWofuer$(b, n, p), belegText$(b, n.beleg), "quelle:" + n.beleg.quelle, "Die Quelle ansehen", "beleg")
+        DIM k AS GTKWIDGET = zeilenKnopfZwei(nennungWofuer$(b, n, p), belegText$(b, n.beleg), "quelle:" + n.beleg.quelle, "Die Quelle ansehen", "beleg", quellenSiegel(quellenArt$(quelleVon(b, n.beleg.quelle)), FALSE))
         GTK_ADD(z, k, expand: TRUE)
         GTK_ADD(z, auftragKnopf("", "list-remove-symbolic", "belegweg:" + STR$(i), "Diesen Beleg entfernen – die Quelle bleibt", "loesen"))
         GTK_ADD(belegInnen, z)
@@ -613,89 +587,6 @@ SUB belegeAufbauen(p AS Person)
     GTK_SHOW(belegInnen)
 END SUB
 
-SUB belegFeldOeffnen()
-    DIM p AS Person = gewaehlte()
-    IF p = NIL THEN RETURN
-    belegZielListe = belegZiele(b, p)
-    setzend = TRUE
-    GTK_DROPDOWN_CLEAR(dBelegZiel)
-    DIM z AS STRING
-    FOR EACH z IN belegZielListe
-        GTK_DROPDOWN_ADD(dBelegZiel, belegZielName$(b, p, z))
-    NEXT
-    ' am ehesten die Geburt (oder was es gibt)
-    GTK_SET_SELECTED(dBelegZiel, IIF(LEN(belegZielListe) > 1, 1, 0))
-    GTK_SET_TEXT(eBelegSuche, "")
-    GTK_SET_TEXT(eBelegSeite, "")
-    setzend = FALSE
-    belegQuellenFuellen()
-    GTK_SET_PROPERTY(belegZeilen, "visible", FALSE)
-    GTK_SET_PROPERTY(belegFeld, "no-show-all", FALSE)
-    GTK_SHOW(belegFeld)
-    feldZeigen(belegFeld, eBelegSuche)
-END SUB
-
-SUB belegFeldSchliessen()
-    GTK_SET_PROPERTY(belegFeld, "visible", FALSE)
-    GTK_SET_PROPERTY(belegZeilen, "visible", TRUE)
-END SUB
-
-' Die Quellen zur Suche; passt keine genau, steht oben "Neue Quelle: …"
-SUB belegQuellenFuellen()
-    GTK_LISTBOX_CLEAR(belegQuellen)
-    belegQuellenIds = []
-    DIM suche AS STRING = einfach$(GTK_GET_TEXT$(eBelegSuche))
-    DIM genau AS BOOLEAN = FALSE
-    DIM q AS Quelle
-    FOR EACH q IN quellenSortiert(b)
-        IF sortierText$(q.titel) = sortierText$(suche) THEN genau = TRUE
-    NEXT
-    IF suche <> "" AND NOT genau THEN belegQuelleZeile("+ Neue Quelle: „" + suche + "“", "")
-    FOR EACH q IN quellenSortiert(b)
-        IF LEN(belegQuellenIds) >= 8 THEN EXIT FOR
-        IF passtZuQuelle(q, suche) THEN belegQuelleZeile(quelleName$(q), q.id)
-    NEXT
-    GTK_SHOW(belegQuellen)
-    IF LEN(belegQuellenIds) > 0 THEN GTK_SET_SELECTED(belegQuellen, IIF(suche <> "" AND NOT genau AND LEN(belegQuellenIds) > 1, 1, 0))
-    GTK_SET_PROPERTY(kBelegNehmen, "sensitive", LEN(belegQuellenIds) > 0)
-END SUB
-
-SUB belegQuelleZeile(text AS STRING, id AS STRING)
-    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
-    GTK_ADD_CLASS(z, "zeile")
-    IF id = "" THEN GTK_ADD_CLASS(z, "neu")
-    DIM l AS GTKWIDGET = GTK_LABEL(text)
-    GTK_SET_PROPERTY(l, "xalign", 0.0)
-    GTK_SET_PROPERTY(l, "ellipsize", "end")
-    GTK_ADD(z, l, expand: TRUE)
-    GTK_ADD(belegQuellen, z)
-    ARRAY_PUSH(belegQuellenIds, id)
-END SUB
-
-SUB belegNehmen()
-    DIM p AS Person = gewaehlte()
-    DIM i AS INTEGER = GTK_GET_SELECTED(belegQuellen)
-    DIM zi AS INTEGER = GTK_GET_SELECTED(dBelegZiel)
-    IF p = NIL OR i < 0 OR i >= LEN(belegQuellenIds) OR zi < 0 THEN RETURN
-    DIM id AS STRING = belegQuellenIds[i]
-    DIM neu AS BOOLEAN = id = ""
-    DIM ziel AS STRING = belegZielListe[zi]
-    TRY
-        ' erst sehen, ob es das Ziel noch gibt: sonst bliebe eine Quelle ohne Beleg zurueck
-        belegListe(b, p, ziel)
-        IF neu THEN id = quelleAnlegen(b, GTK_GET_TEXT$(eBelegSuche)).id
-        belegDazu(b, p, ziel, id, GTK_GET_TEXT$(eBelegSeite))
-    CATCH e
-        melden("Keine Quelle angegeben: " + e)
-        RETURN
-    END TRY
-    aenderung()
-    belegFeldSchliessen()
-    belegeAufbauen(p)
-    quellenNachziehen()
-    melden(IIF(neu, "Neue Quelle „" + quelleName$(quelleVon(b, id)) + "“ – ", "") + belegZielName$(b, p, ziel) + " ist jetzt belegt")
-END SUB
-
 SUB belegLoesen(i AS INTEGER)
     DIM p AS Person = gewaehlte()
     IF p = NIL OR i < 0 OR i >= LEN(belegNennungen) THEN RETURN
@@ -705,29 +596,6 @@ SUB belegLoesen(i AS INTEGER)
     quellenNachziehen()
     melden("Beleg entfernt – die Quelle bleibt im Stammbaum")
 END SUB
-
-FUNCTION belegSucheGeaendert(w AS GTKWIDGET) AS BOOLEAN
-    IF NOT setzend THEN belegQuellenFuellen()
-    RETURN FALSE
-END FUNCTION
-GTK_CONNECT(eBelegSuche, "changed", belegSucheGeaendert)
-
-FUNCTION belegEingabe(w AS GTKWIDGET) AS BOOLEAN
-    planen("belegnehmen")
-    RETURN FALSE
-END FUNCTION
-GTK_CONNECT(eBelegSuche, "activate", belegEingabe)
-GTK_CONNECT(eBelegSeite, "activate", belegEingabe)
-
-FUNCTION belegTaste(w AS GTKWIDGET) AS BOOLEAN
-    IF GTK_EVENT_GET_KEY$() = "Escape" THEN
-        planen("belegzu")
-        RETURN TRUE
-    END IF
-    RETURN FALSE
-END FUNCTION
-GTK_CONNECT(eBelegSuche, "key-press-event", belegTaste)
-GTK_CONNECT(eBelegSeite, "key-press-event", belegTaste)
 
 ' --- Eine vorhandene Person waehlen ------------------------------------------------
 
@@ -1023,6 +891,7 @@ FUNCTION listeNachziehen() AS BOOLEAN
     IF NOT beendet THEN
         listeFuellen()
         orteNachziehen()
+        quelleBeiNachziehen()
     END IF
     RETURN FALSE
 END FUNCTION
@@ -1222,6 +1091,12 @@ SUB karteTun(auftrag AS STRING)
             GTK_SET_PROPERTY(eOrt[oi], "has-focus", TRUE)
         CASE "quellkarte"
             quelleKarte()
+        CASE "quelleauf"
+            quelleBearbeiten()
+        CASE "quelleart"
+            quelleMitArt(t[1])
+        CASE "quellebei"
+            quelleBei()
         CASE "quelleweg"
             quelleLoeschenFragen()
         CASE "nennung"
@@ -1253,11 +1128,7 @@ SUB karteTun(auftrag AS STRING)
         CASE "ereignis", "ereignisneu", "paten", "zeugen", "ereigniszu", "ereignisweg", "beteiligtweg", "beteiligtdazu", "beteiligtmit", "teilnahme"
             ereignisTun(auftrag)
         CASE "beleg"
-            belegFeldOeffnen()
-        CASE "belegzu"
-            belegFeldSchliessen()
-        CASE "belegnehmen"
-            belegNehmen()
+            belegFragen()
         CASE "belegweg"
             belegLoesen(INT(VAL(t[1])))
         CASE "quelle"

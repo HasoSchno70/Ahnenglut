@@ -218,3 +218,113 @@ Otto: ''
 1 NAME /Möller/
 2 SURN Möller
 wieder gelesen gleich: TRUE, Martha Schulz geb. Lange
+
+=== was fuer eine quelle es ist
+IMPORT "ag.dh"
+DIM b AS Stammbaum = NEW Stammbaum()
+DIM t AS STRING
+FOR EACH t IN ["Kirchenbuch Ilmenau, Taufen 1780-1830", "Sterbebuch St. Jakobi", "Standesamt Gotha, Geburtsregister", "Geburtsurkunde von Otto",
+        "Familienstammbuch Kühn", "Brief von Tante Hilde, 1962", "Erzählt beim Sommerfest", "Grabstein in Radom", "Friedhofsamt Gotha",
+        "Stadtarchiv Arnstadt, Bürgerbuch", "Gothaisches Tageblatt, Todesanzeigen", "www.familysearch.org", "Domkapitel", "Radomer Hefte", "Irgendwas"]
+    DIM q AS Quelle = quelleAnlegen(b, t)
+    PRINT "„"; t; "“: "; quellenArt$(q); " = "; quellenArtName$(quellenArt$(q)); " | "; JOIN$(quelleTitelTeile(q), " / ")
+NEXT
+' sagt der Titel nichts, zaehlt, wer sie fuehrt, dann, wo sie liegt
+DIM u AS Quelle = quelleAnlegen(b, "Band 7")
+u.angaben = "Landeskirchenarchiv Eisenach"
+PRINT "liegt: "; quellenArt$(u)
+u.autor = "Standesamt Gotha"
+PRINT "gefuehrt: "; quellenArt$(u)
+u.titel = "Traubuch 7"
+PRINT "titel: "; quellenArt$(u)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+„Kirchenbuch Ilmenau, Taufen 1780-1830“: kirche = Kirchenbücher | Kirchenbuch Ilmenau / Taufen 1780-1830
+„Sterbebuch St. Jakobi“: kirche = Kirchenbücher | Sterbebuch St. Jakobi / 
+„Standesamt Gotha, Geburtsregister“: amt = Ämter und Register | Standesamt Gotha / Geburtsregister
+„Geburtsurkunde von Otto“: amt = Ämter und Register | Geburtsurkunde von Otto / 
+„Familienstammbuch Kühn“: familie = Aus der Familie | Familienstammbuch Kühn / 
+„Brief von Tante Hilde, 1962“: familie = Aus der Familie | Brief von Tante Hilde / 1962
+„Erzählt beim Sommerfest“: familie = Aus der Familie | Erzählt beim Sommerfest / 
+„Grabstein in Radom“: friedhof = Grabsteine | Grabstein in Radom / 
+„Friedhofsamt Gotha“: friedhof = Grabsteine | Friedhofsamt Gotha / 
+„Stadtarchiv Arnstadt, Bürgerbuch“: archiv = Archive, Bücher, Zeitungen | Stadtarchiv Arnstadt / Bürgerbuch
+„Gothaisches Tageblatt, Todesanzeigen“: archiv = Archive, Bücher, Zeitungen | Gothaisches Tageblatt / Todesanzeigen
+„www.familysearch.org“: netz = Im Internet | www.familysearch.org / 
+„Domkapitel“: kirche = Kirchenbücher | Domkapitel / 
+„Radomer Hefte“:  = Weitere Quellen | Radomer Hefte / 
+„Irgendwas“:  = Weitere Quellen | Irgendwas / 
+liegt: kirche
+gefuehrt: amt
+titel: kirche
+
+=== die liste nach arten, der anfang eines titels
+IMPORT "ag.dh"
+DIM b AS Stammbaum = NEW Stammbaum()
+DIM t AS STRING
+FOR EACH t IN ["Zettel", "FamilySearch", "Standesamt Weimar", "Kirchenbuch Weimar", "Standesamt Gotha", "Friedhof Gotha", "Kirchenbuch Gotha", "Familienbibel", "Archiv Gotha"]
+    quelleAnlegen(b, t)
+NEXT
+DIM q AS Quelle
+FOR EACH q IN quellenNachArt(b)
+    PRINT q.titel
+NEXT
+PRINT "alle: "; LEN(quellenNachArt(b)); " von "; LEN(b.quellen)
+FOR EACH t IN ["", "Ilmenau", "Kirchenbuch", "Kirchenbuch Ilmenau", "Standesamt Ilmenau"]
+    PRINT "'"; t; "' -> '"; titelMitArt$(t, "amt"); "'"
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Kirchenbuch Gotha
+Kirchenbuch Weimar
+Standesamt Gotha
+Standesamt Weimar
+Familienbibel
+Friedhof Gotha
+Archiv Gotha
+FamilySearch
+Zettel
+alle: 9 von 9
+'' -> 'Standesamt '
+'Ilmenau' -> 'Standesamt Ilmenau'
+'Kirchenbuch' -> 'Standesamt '
+'Kirchenbuch Ilmenau' -> 'Standesamt Ilmenau'
+'Standesamt Ilmenau' -> 'Standesamt Ilmenau'
+
+=== womit das angeben anfaengt, wer genannt ist
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM w AS Person = wer(b, "Walter Brenner")
+DIM i AS INTEGER
+FOR i = 1 TO 5
+    DIM z AS INTEGER = belegZielVorschlag(b, w)
+    DIM ziel AS STRING = belegZiele(b, w)[z]
+    PRINT z; " "; belegZielName$(b, w, ziel)
+    belegDazu(b, w, ziel, "S1", STR$(i))
+NEXT
+DIM n AS Nennung
+FOR EACH n IN nennungen(b, "S1")
+    PRINT nennungWer$(b, n); " · "; n.beleg.seite
+NEXT
+' wer kein Ereignis hat: die Person im Ganzen
+PRINT belegZielVorschlag(b, personAnlegen(b, "Neu", "", "U"))
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+1 Geburt
+2 Tod
+3 Begräbnis
+4 Beruf
+5 Heirat mit Erika Schulz
+Walter Brenner · 1
+Walter Brenner · 2
+Walter Brenner · 3
+Walter Brenner · 4
+Friedrich Wilhelm Brenner · Geburtsregister 1898, Nr. 212
+Walter Brenner und Erika Schulz · 5
+0

@@ -75,6 +75,16 @@ FOR EACH t IN SPLIT$(THEMEN, " ")
     FOR EACH g IN ["M", "F", "U"]
         pruefe(t + " kreis " + g, zeichenSchrift$(t), zeichenGrund$(t, g), 4.5)
     NEXT
+    ' die Liste der Quellen: Titel, Belege und Scans; ihre Arten als Zwischenzeile, Siegel und Knopf
+    FOR EACH n IN ["tinte", "navtext", "leise", "b_orte", "b_hilfen"]
+        pruefe(t + " quellen " + n, farbe$(t, n), feldGrund$(t, "quellen"), 4.5)
+    NEXT
+    FOR EACH n IN ["hilfen", "statistik", "baum", "person", "quellen", "personen", "ohne"]
+        pruefe(t + " quellenart " + n, artSchrift$(t, n), feldGrund$(t, "quellen"), 4.5)
+        pruefe(t + " quellenart auf der seite " + n, farbe$(t, "b_" + n), farbe$(t, "seite"), 4.5)
+        pruefe(t + " siegel " + n, zeichenSchrift$(t), siegelGrund$(t, n), 4.5)
+    NEXT
+    pruefe(t + " dialog loeschen", vollSchrift$(t), farbe$(t, "fehler"), 4.5)
     ' die gewaehlte Zeile in einer Auswahl der Karte, auch "+ Neue Quelle ..."
     FOR EACH n IN ["tinte", "leise", "b_quellen"]
         pruefe(t + " " + n + " gewaehlt", farbe$(t, n), farbe$(t, "schweben"), 4.5)
@@ -110,7 +120,7 @@ PRINT INSTR(c, ".papier ") >= 0; " "; INSTR(c, ".nacht ") >= 0; " "; INSTR(c, "#
 ' nichts markiert
 DIM t AS STRING
 FOR EACH t IN SPLIT$(THEMEN, " ")
-    PRINT t; ": "; INSTR(c, "window." + t + " .personfeld .wahl row:selected {") >= 0; " "; INSTR(c, "window." + t + " .personfeld entry:not(:focus) selection {") >= 0
+    PRINT t; ": "; INSTR(c, "." + t + " .personfeld .wahl row:selected {") >= 0; " "; INSTR(c, "." + t + " .personfeld entry:not(:focus) selection {") >= 0
 NEXT
 --- datei ag.dh
 IMPORT "{sammlung}/../../../ansicht/stil.dh"
@@ -155,11 +165,11 @@ DIM gleich AS INTEGER = 0
 FOR EACH t IN SPLIT$(THEMEN, " ")
     DIM wege AS ARRAY OF STRING
     FOR EACH a IN SPLIT$(ABSCHNITTE, " ")
-        ARRAY_PUSH(wege, "window." + t + " .abschnitt.a_" + a)
+        ARRAY_PUSH(wege, "." + t + " .abschnitt.a_" + a)
     NEXT
     FOR EACH a IN SPLIT$(BEREICHE, " ")
-        ARRAY_PUSH(wege, "window." + t + " .f_" + a)
-        ARRAY_PUSH(wege, "window." + t + " .f_" + a + " .blatt")
+        ARRAY_PUSH(wege, "." + t + " .f_" + a)
+        ARRAY_PUSH(wege, "." + t + " .f_" + a + " .blatt")
     NEXT
     DIM w AS STRING
     FOR EACH w IN wege
@@ -254,7 +264,7 @@ DIM c AS STRING = stilCss$()
 DIM ohne AS INTEGER = 0
 DIM datei AS STRING
 DIM t AS STRING
-FOR EACH datei IN ["person", "quellen", "orte"]
+FOR EACH datei IN ["person", "quellen", "orte", "dialog"]
     DIM namen AS STRING = ""
     DIM z AS STRING
     FOR EACH z IN SPLIT$(READALL$(ARGPATH$(0) + "/" + datei + ".dh"), CHR$(10))
@@ -263,7 +273,7 @@ FOR EACH datei IN ["person", "quellen", "orte"]
         DIM f AS STRING = teile[LEN(teile) - 2]
         namen = namen + " " + f
         FOR EACH t IN SPLIT$(THEMEN, " ")
-            IF INSTR(c, "window." + t + " .abschnitt.a_" + f + " {") < 0 THEN
+            IF INSTR(c, "." + t + " .abschnitt.a_" + f + " {") < 0 THEN
                 PRINT "ohne Stil: "; t; " "; f
                 ohne = ohne + 1
             END IF
@@ -278,8 +288,9 @@ IMPORT "{sammlung}/../../../ansicht/stil.dh"
 {sammlung}/../../../ansicht
 --- erwartet
 person: person baum orte hilfen statistik quellen forschung personen
-quellen: quellen hilfen statistik personen
+quellen: personen statistik
 orte: orte karte dubletten personen
+dialog: quellen quellen
 ohne Stil: 0
 
 === das programmsymbol ist da

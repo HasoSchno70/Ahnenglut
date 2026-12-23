@@ -29,6 +29,111 @@ FUNCTION quelleName$(q AS Quelle) AS STRING
     RETURN q.titel
 END FUNCTION
 
+' --- Was fuer eine Quelle es ist -------------------------------------------------------
+
+' In dieser Folge stehen die Arten in der Liste; "" = keine davon
+CONST QUELLENARTEN = "kirche amt familie friedhof archiv netz"
+
+' GEDCOM kennt keine Art. Sie steht aber fast immer im Titel; sagt er nichts,
+' gilt, wer die Quelle fuehrt, und zuletzt, wo sie liegt
+FUNCTION quellenArt$(q AS Quelle) AS STRING
+    DIM regeln AS ARRAY OF STRING = [
+        "friedhof:friedhof grabstein grabmal gräber grab",
+        "familie:stammbuch ahnenpass brief tagebuch erinnerung erzähl mündlich album nachlass gespräch familienbesitz familienbibel postkarte",
+        "kirche:kirch pfarr tauf traubuch trauung sterbebuch konfirm seelenregister dom st.",
+        "amt:standesamt geburtsregister heiratsregister sterberegister urkunde meldeamt einwohner melderegister volkszählung rathaus gericht behörde amt",
+        "netz:http www. online internet familysearch ancestry matricula archion myheritage geneanet compgen",
+        "archiv:archiv museum bibliothek bücherei zeitung tageblatt wochenblatt anzeiger chronik adressbuch buch register"]
+    DIM t AS STRING
+    FOR EACH t IN [q.titel, q.autor, q.angaben]
+        DIM art AS STRING = artNach$(t, regeln)
+        IF art <> "" THEN RETURN art
+    NEXT
+    RETURN ""
+END FUNCTION
+
+FUNCTION quellenArtName$(art AS STRING) AS STRING
+    SELECT CASE art
+        CASE "kirche"
+            RETURN "Kirchenbücher"
+        CASE "amt"
+            RETURN "Ämter und Register"
+        CASE "familie"
+            RETURN "Aus der Familie"
+        CASE "friedhof"
+            RETURN "Grabsteine"
+        CASE "archiv"
+            RETURN "Archive, Bücher, Zeitungen"
+        CASE "netz"
+            RETURN "Im Internet"
+    END SELECT
+    RETURN "Weitere Quellen"
+END FUNCTION
+
+' Womit der Titel einer neuen Quelle dieser Art anfaengt
+FUNCTION quellenArtAnfang$(art AS STRING) AS STRING
+    SELECT CASE art
+        CASE "kirche"
+            RETURN "Kirchenbuch "
+        CASE "amt"
+            RETURN "Standesamt "
+        CASE "familie"
+            RETURN "Familienstammbuch "
+        CASE "friedhof"
+            RETURN "Grabstein "
+        CASE "archiv"
+            RETURN "Stadtarchiv "
+        CASE "netz"
+            RETURN "Internet: "
+    END SELECT
+    RETURN ""
+END FUNCTION
+
+' Der Titel faengt mit dem Wort dieser Art an; stand schon eins davor, gilt
+' das neue, was dahinter steht, bleibt
+FUNCTION titelMitArt$(titel AS STRING, art AS STRING) AS STRING
+    DIM rest AS STRING = titel
+    DIM a AS STRING
+    FOR EACH a IN SPLIT$(QUELLENARTEN, " ")
+        DIM w AS STRING = quellenArtAnfang$(a)
+        IF LEFT$(rest + " ", LEN(w)) = w THEN
+            rest = MID$(rest, LEN(w))
+            EXIT FOR
+        END IF
+    NEXT
+    RETURN quellenArtAnfang$(art) + rest
+END FUNCTION
+
+' Der Titel in zwei Teilen: "Kirchenbuch Ilmenau" und "Taufen 1780-1830"
+FUNCTION quelleTitelTeile(q AS Quelle) AS ARRAY OF STRING
+    DIM t AS STRING = quelleName$(q)
+    DIM i AS INTEGER = INSTR(t, ", ")
+    IF i <= 0 THEN RETURN [t, ""]
+    RETURN [LEFT$(t, i), MID$(t, i + 2)]
+END FUNCTION
+
+' Erst die Kirchenbuecher, dann die Aemter ...; in jeder Art nach dem Titel
+FUNCTION quellenNachArt(b AS Stammbaum) AS ARRAY OF Quelle
+    DIM faecher AS MAP OF ARRAY OF Quelle
+    DIM q AS Quelle
+    FOR EACH q IN quellenSortiert(b)
+        DIM art AS STRING = quellenArt$(q)
+        DIM fach AS ARRAY OF Quelle = []
+        IF MAPHAS(faecher, art) THEN fach = faecher[art]
+        ARRAY_PUSH(fach, q)
+        faecher[art] = fach
+    NEXT
+    DIM aus AS ARRAY OF Quelle
+    DIM a AS STRING
+    FOR EACH a IN SPLIT$(QUELLENARTEN + " ", " ")
+        IF NOT MAPHAS(faecher, a) THEN CONTINUE
+        FOR EACH q IN faecher[a]
+            ARRAY_PUSH(aus, q)
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
 ' Jedes Wort der Suche steht in Titel, Autor oder Angaben
 FUNCTION passtZuQuelle(q AS Quelle, suche AS STRING) AS BOOLEAN
     DIM s AS STRING = sortierText$(einfach$(suche))
@@ -155,6 +260,18 @@ FUNCTION nennungWofuer$(b AS Stammbaum, n AS Nennung, p AS Person) AS STRING
     RETURN t
 END FUNCTION
 
+' Wer da genannt ist: "Anna Brenner", bei einer Heirat beide
+FUNCTION nennungWer$(b AS Stammbaum, n AS Nennung) AS STRING
+    IF n.familie = "" THEN RETURN vollerName$(personVon(b, n.person))
+    DIM f AS Familie = familieVon(b, n.familie)
+    DIM namen AS ARRAY OF STRING
+    DIM id AS STRING
+    FOR EACH id IN [f.mann, f.frau]
+        IF personVon(b, id) <> NIL THEN ARRAY_PUSH(namen, vollerName$(personVon(b, id)))
+    NEXT
+    RETURN JOIN$(namen, " und ")
+END FUNCTION
+
 ' "Kirchenbuch Ilmenau, S. 34"
 FUNCTION belegText$(b AS Stammbaum, bl AS Beleg) AS STRING
     DIM t AS STRING = quelleName$(quelleVon(b, bl.quelle))
@@ -188,6 +305,17 @@ FUNCTION belegZielName$(b AS Stammbaum, p AS Person, ziel AS STRING) AS STRING
     IF LEN(t) = 1 THEN RETURN was
     DIM q AS Person = partnerIn(b, familieVon(b, t[1]), p)
     RETURN was + IIF(q = NIL, "", " mit " + vollerName$(q))
+END FUNCTION
+
+' Womit das Angeben anfaengt: das Erste, das noch keine Quelle hat -- die
+' Ereignisse vor der Person im Ganzen
+FUNCTION belegZielVorschlag(b AS Stammbaum, p AS Person) AS INTEGER
+    DIM ziele AS ARRAY OF STRING = belegZiele(b, p)
+    DIM i AS INTEGER
+    FOR i = 1 TO LEN(ziele) - 1
+        IF LEN(belegListe(b, p, ziele[i])) = 0 THEN RETURN i
+    NEXT
+    RETURN IIF(LEN(ziele) > 1, 1, 0)
 END FUNCTION
 
 ' Die Liste der Belege zu einem Ziel

@@ -14,7 +14,7 @@ CONST ZEICHEN_SERIF = "Georgia,Noto Serif,DejaVu Serif,serif "
 CONST ZEICHEN_SANS = "Segoe UI,Noto Sans,Cantarell,sans-serif "
 
 FUNCTION themaCss$(t AS STRING) AS STRING
-    DIM k AS STRING = "window." + t
+    DIM k AS STRING = "." + t             ' am Fenster und an jedem Dialog
     DIM c AS STRING = ""
     DIM nl AS STRING = CHR$(10)
     c = c + k + " { background-color: " + farbe$(t, "tisch") + "; color: " + farbe$(t, "tinte") + "; }" + nl
@@ -166,6 +166,34 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " label.erledigt { color: " + farbe$(t, "leise") + "; text-decoration-line: line-through; }" + nl
     c = c + k + " .blatt label.gedenkrund { color: " + farbe$(t, "b_gedenktage") + "; font-weight: bold; }" + nl
     c = c + k + " .blatt .gedenkzeile.rund button.verwandter label { font-weight: bold; }" + nl
+    ' die Dialoge
+    c = c + k + ".frage { background-color: " + farbe$(t, "seite") + "; }" + nl
+    c = c + k + ".frage .dialog-action-area { margin: 0 14px 6px 14px; }" + nl
+    c = c + k + ".frage .dialog-action-area button { background-image: none; box-shadow: none; text-shadow: none; border-radius: 5px; padding: 6px 16px; background-color: transparent; border: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + ".frage .dialog-action-area button label { color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + ".frage .dialog-action-area button:hover { border-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + ".frage .dialog-action-area button:last-child { background-color: " + farbe$(t, "b_quellen") + "; border-color: " + farbe$(t, "b_quellen") + "; }" + nl
+    c = c + k + ".frage .dialog-action-area button:last-child label { color: " + vollSchrift$(t) + "; font-weight: bold; }" + nl
+    c = c + k + ".frage.gefaehrlich .dialog-action-area button:last-child { background-color: " + farbe$(t, "fehler") + "; border-color: " + farbe$(t, "fehler") + "; }" + nl
+    c = c + k + ".frage .zwischentitel { font-weight: bold; }" + nl
+    c = c + k + ".frage .blatt { padding: 4px 14px 8px 14px; }" + nl
+    c = c + k + ".frage label.fragetext { font-size: 14px; color: " + farbe$(t, "tinte") + "; }" + nl
+    ' die Quellen: Siegel und Titel in der Farbe ihrer Art
+    c = c + k + " .siegel { border-radius: 16px; }" + nl
+    c = c + k + " .siegel.gross { border-radius: 28px; }" + nl
+    c = c + k + " .siegel image { color: " + zeichenSchrift$(t) + "; }" + nl
+    FOR EACH a IN SPLIT$(ABSCHNITTE, " ")
+        DIM sf AS STRING = farbe$(t, "b_" + a)
+        c = c + k + " .siegel.s_" + a + " { background-color: " + siegelGrund$(t, a) + "; }" + nl
+        c = c + k + " .navigator label.buchstabe.s_" + a + " { color: " + artSchrift$(t, a) + "; border-bottom-color: " + misch$(feldGrund$(t, "quellen"), sf, 0.35) + "; }" + nl
+        c = c + k + " .blatt label.quellart.s_" + a + ", " + k + " image.s_" + a + " { color: " + sf + "; }" + nl
+        c = c + k + " .blatt button.artknopf.s_" + a + " { border-left: 4px solid " + sf + "; }" + nl
+        c = c + k + " .blatt button.artknopf.s_" + a + " image { color: " + sf + "; }" + nl
+    NEXT
+    c = c + k + " .blatt label.quellart { font-size: 12px; font-weight: bold; }" + nl
+    c = c + k + " .blatt label.quellteil { font-family: " + SERIF + "; font-size: 16px; color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .blatt label.quellwo { font-size: 13px; color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .blatt label.quellnotiz { font-size: 13px; font-style: italic; color: " + farbe$(t, "leise") + "; margin-top: 4px; }" + nl
     ' Statistik und Forschung: grosse Zahlen, Namen in der Schrift der Namen
     DIM st AS STRING = k + " .blatt .schau"
     c = c + st + " .abschnitt { margin-top: 12px; padding: 10px 14px 12px 14px; }" + nl

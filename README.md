@@ -43,6 +43,8 @@ Die Familie Brenner auf den Bildern ist erfunden und liegt als
 - **Eintragen:** Daten, wie man sie sagt (`um 1850`, `vor 1945`), dazu Berufe,
   Paten, Zeugen, Quellen, Fotos und Urkunden. Auf Gruppenbildern bekommt jedes
   Gesicht seinen Namen.
+- **Belegen:** zu jeder Angabe die Quelle; Kirchenbücher, Standesämter und
+  Familienpapiere stehen geordnet beisammen, mit Scans und allen Fundstellen.
 - **Prüfen:** was nicht stimmen kann, wer doppelt steht, was noch zu suchen ist
   und wo es stehen könnte.
 - **Alte Quellen lesen:** Kirchenbuch-Daten wie „Dominica Laetare 1765“

@@ -217,12 +217,25 @@ Website nur ihr Gesicht.
 Eine Angabe ohne Quelle ist in zehn Jahren nicht mehr zu prüfen. Darum gibt
 *Quelle angeben* auf der Karte an, woher etwas stammt:
 
-1. **Wofür:** die Geburt, die Taufe, eine Heirat oder die Person im Ganzen.
-2. **Welche:** eine vorhandene Quelle suchen oder einen neuen Titel tippen.
-3. **Wo darin:** die Stelle, etwa „S. 34, Nr. 12“.
+![Eine Quelle für eine Person angeben](bilder/quelle-angeben.png)
 
-Die Seite *Quellen* (`F10`) zeigt jede Quelle: wer sie führte, wo sie liegt,
-ihre Scans und jede Stelle, an der sie genannt ist.
+1. **Wofür:** die Geburt, die Taufe, eine Heirat oder die Person im Ganzen.
+   Vorgeschlagen wird, was noch keine Quelle hat.
+2. **Quelle:** eine vorhandene suchen oder einen neuen Titel tippen. Die zuletzt
+   angegebene steht oben.
+3. **Stelle:** wo darin, etwa „S. 34, Nr. 12“.
+
+Die Seite *Quellen* (`F10`) ordnet alle Quellen nach ihrer Art: Kirchenbücher,
+Ämter, aus der Familie, Grabsteine, Archive und Zeitungen, Internet. Die Art
+liest Ahnenglut am Titel ab, etwa an „Kirchenbuch“ oder „Standesamt“. Rechts
+steht, wer die gewählte Quelle führte, wo sie liegt, bei wem sie genannt ist und
+welche Scans es gibt.
+
+- *Neue Quelle* fragt zuerst, was es ist, und fängt den Titel damit an.
+- *Bearbeiten* ändert Titel, Herkunft und Notiz. Erst *Übernehmen* gilt.
+- *Bei … angeben* trägt die Quelle gleich bei der Person ein, deren Karte offen
+  ist. Wer viele Angaben aus demselben Buch hat, wählt eine Person nach der
+  anderen und muss die Quelle nicht jedes Mal suchen.
 
 ## Orte und Landkarte
 
