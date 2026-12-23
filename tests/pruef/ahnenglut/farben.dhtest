@@ -74,6 +74,11 @@ FOR EACH t IN SPLIT$(THEMEN, " ")
     pruefe(t + " fehler auf der seite", farbe$(t, "fehler"), farbe$(t, "seite"), 4.5)
     pruefe(t + " rahmentext", farbe$(t, "rahmentext"), farbe$(t, "rahmen"), 4.5)
     pruefe(t + " rahmenleise", farbe$(t, "rahmenleise"), farbe$(t, "rahmen"), 4.5)
+    ' das Menue: der Text unter der Maus, der Streifen des Bereichs
+    FOR EACH n IN SPLIT$(BEREICHE, " ")
+        pruefe(t + " menue streifen " + n, farbe$("nacht", "b_" + n), farbe$(t, "rahmen"), 3)
+        pruefe(t + " menue unter der maus " + n, farbe$(t, "rahmentext"), misch$(farbe$(t, "rahmen"), farbe$("nacht", "b_" + n), 0.30), 4.5)
+    NEXT
 NEXT
 PRINT "zu schwach: "; schwach
 
@@ -104,6 +109,33 @@ IMPORT "{sammlung}/../../../ansicht/stil.dh"
 TRUE TRUE TRUE
 papier: TRUE TRUE
 nacht: TRUE TRUE
+
+=== jeder menuepunkt hat den streifen eines bereichs, den es gibt
+IMPORT "ag.dh"
+DIM z AS STRING
+DIM n AS INTEGER = 0
+FOR EACH z IN SPLIT$(REPLACE$(READALL$(ARGPATH$(0) + "/fenster.dh"), CHR$(13), ""), CHR$(10))
+    DIM i AS INTEGER = INSTR(z, "menuePunkt(" + CHR$(34))
+    IF i < 0 THEN CONTINUE
+    DIM w AS ARRAY OF STRING = SPLIT$(MID$(z, i), CHR$(34))
+    DIM f AS STRING = w[LEN(w) - 2]
+    n = n + 1
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(THEMEN, " ")
+        IF f <> "rahmen" AND INSTR(menueCss$(t), "menuitem.m_" + f + " {") < 0 THEN PRINT "ohne Streifen: "; w[1]; " "; f
+        ' wohin eine Seite gehoert, dessen Farbe hat sie
+        IF INSTR(" " + BEREICHE + " ", " " + w[3] + " ") >= 0 AND f <> w[3] THEN PRINT "falsche Farbe: "; w[1]; " "; f
+    NEXT
+NEXT
+PRINT n > 25
+PRINT INSTR(menueCss$("papier") + menueCss$("nacht"), "#ff00ff") < 0
+--- datei ag.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- argumente
+{sammlung}/../../../ansicht
+--- erwartet
+TRUE
+TRUE
 
 === knoepfe verschiedener aufgabe sehen verschieden aus
 IMPORT "ag.dh"

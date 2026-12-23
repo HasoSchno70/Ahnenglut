@@ -26,22 +26,26 @@ FUNCTION bilderWeiter() AS BOOLEAN
             bilderWer("Walter Brenner")
         CASE 2
             bilderFoto("fenster")
+            GTK_SET_CHECKED(kMenue, TRUE)
+        CASE 3
+            GTK_SNAPSHOT(menue, PATHJOIN(bilderOrdner, "menue.png"))
+            GTK_SET_CHECKED(kMenue, FALSE)
             bilderNummern("fenster", "uebersicht", [255, 46, 88, 905, 290, 90, 805, 90, 450, 690, 1340, 90, 1270, 46, 720, 988])
             FILE_DELETE(PATHJOIN(bilderOrdner, "fenster.png"))
             listeZeigen(FALSE)
             personFeldZeigen(FALSE)
             baumNeu("einpassen")
-        CASE 3
+        CASE 4
             bilderFoto("sanduhr")
             GTK_SET_VALUE(sAhnen, 3)
             artSetzen("ahnen")
             bilderWer("Lena Brenner")
-        CASE 4
+        CASE 5
             bilderFoto("ahnen")
             GTK_SET_VALUE(sNach, 3)
             artSetzen("nachfahren")
             bilderWer("Johann Georg Brenner")
-        CASE 5
+        CASE 6
             bilderFoto("nachfahren")
             GTK_SET_VALUE(sNach, 2)
             listeZeigen(TRUE)
@@ -49,67 +53,67 @@ FUNCTION bilderWeiter() AS BOOLEAN
             GTK_SET_VALUE(sAhnen, 5)
             artSetzen("faecher")
             bilderWer("Lena Brenner")
-        CASE 6
+        CASE 7
             bilderFoto("faecher")
             personFeldZeigen(FALSE)
             artSetzen("zeitleiste")
             baumNeu("einpassen")
-        CASE 7
+        CASE 8
             bilderFoto("zeitleiste")
             personFeldZeigen(TRUE)
             druckZeigen("chronik")
-        CASE 8
+        CASE 9
             bilderFoto("chronik")
             druckZeigen("ahnen")
-        CASE 9
+        CASE 10
             bilderFoto("drucken")
             druckZeigen("ortsfamilien")
-        CASE 10
+        CASE 11
             bilderFoto("ortsfamilien")
             personFeldZeigen(FALSE)
             artSetzen("faecher")
             GTK_SET_CHECKED(dTeilen, FALSE)
             GTK_SET_SELECTED(dPapier, 2)
             druckZeigen("poster")
-        CASE 11
+        CASE 12
             bilderFoto("poster")
             mitteZeigen("statistik")
-        CASE 12
+        CASE 13
             bilderFoto("statistik")
             mitteZeigen("gedenktage")
-        CASE 13
+        CASE 14
             bilderFoto("gedenktage")
             personFeldZeigen(TRUE)
             personWaehlen("I16", "baum")
             karteTun("m:p:wahl:M3")
             karteTun("m:p:gesichter:M3")
-        CASE 14
+        CASE 15
             bilderFoto("gesichter")
             karteTun("m:p:zu")
             mitteZeigen("quellen")
-        CASE 15
-            quelleZeigen("S2")
         CASE 16
+            quelleZeigen("S2")
+        CASE 17
             bilderFoto("quellen")
             mitteZeigen("orte")
             ortWaehlen("Gotha")
-        CASE 17
+        CASE 18
             bilderFoto("orte")
             personFeldZeigen(FALSE)
             mitteZeigen("hilfen")
             GTK_SET_TEXT(eFest, "3. Sonntag nach Trinitatis 1712")
             GTK_SET_TEXT(eLexikon, "anspanner")
-        CASE 18
+        CASE 19
             bilderFoto("hilfen")
             ' die Karte der Person, in einem Stueck; dazu das offene Feld fuer die Taufe
             personFeldZeigen(TRUE)
             artSetzen("sanduhr")
             personWaehlen(werHeisst$("Walter Brenner"), "baum")
-        CASE 19
+        CASE 20
             bilderPersonenkarte()
             karteTun("paten")
             GTK_SET_TEXT(eBeteiligt, "brenn")
-        CASE 20
+        CASE 21
             GTK_SNAPSHOT(ereignisPlatz, PATHJOIN(bilderOrdner, "paten.png"))
             karteTun("ereigniszu")
             ' etwas zu suchen
@@ -119,18 +123,18 @@ FUNCTION bilderWeiter() AS BOOLEAN
             bilderAufgabe("Meisterbrief der Bäckerinnung", "Stadtarchiv Gotha")
             bilderAufgabe("Grab auf dem Hauptfriedhof fotografieren", "")
             mitteZeigen("forschung")
-        CASE 21
+        CASE 22
             bilderFoto("forschung")
             ' etwas, das nicht stimmen kann
             personFeldZeigen(FALSE)
             ereignisVon(personVon(b, werHeisst$("Friedrich Wilhelm Brenner")).ereignisse, "BIRT").datum = "12 MAR 1933"
             aenderung()
             mitteZeigen("pruefen")
-        CASE 22
+        CASE 23
             bilderFoto("pruefen")
             rueckgaengig()
             dazuholenAus(PATH_DIR(beispielPfad$()) + "/familie-kuehn.ged")
-        CASE 23
+        CASE 24
             bilderFoto("doppelte")
             rueckgaengig()
             artSetzen("sanduhr")
@@ -139,16 +143,16 @@ FUNCTION bilderWeiter() AS BOOLEAN
             GTK_SET_VALUE(sAhnen, 2)
             personFeldZeigen(TRUE)
             bilderWer("Walter Brenner")
-        CASE 24
+        CASE 25
             bilderFoto("nacht")
             themaSetzen("papier")
             personFeldZeigen(FALSE)
             mitteZeigen("karte")
-        CASE 25
+        CASE 26
             landkarteWegZeigen(werHeisst$("Thomas Brenner"))
             GTK_TIMEOUT(6000, bilderWeiter)      ' die Kacheln kommen einzeln
             RETURN FALSE
-        CASE 26
+        CASE 27
             bilderFoto("karte")
             beenden()
             RETURN FALSE

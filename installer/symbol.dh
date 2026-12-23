@@ -1,4 +1,4 @@
-' Macht aus symbol.svg das Programmsymbol:
+' Macht aus sinnbilder/ahnenglut.svg das Programmsymbol:
 '
 '     dhrt run installer/symbol.dh
 '
@@ -45,7 +45,7 @@ BUFFER_SET_U16(kopf, 4, LEN(GROESSEN))
 DIM i AS INTEGER
 FOR i = 0 TO LEN(GROESSEN) - 1
     DIM n AS INTEGER = GROESSEN[i]
-    DIM bild AS IMAGE = IMAGE_LOAD_SVG("symbol.svg", n, n)
+    DIM bild AS IMAGE = IMAGE_LOAD_SVG("../sinnbilder/ahnenglut.svg", n, n)
     DIM teil AS BUFFER
     IF n = 256 THEN
         IMAGE_SAVE(bild, "ahnenglut.png", TRUE)

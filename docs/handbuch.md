@@ -56,6 +56,12 @@ der Baum mehr Platz braucht.
 
 ![Dasselbe bei Nacht](bilder/nacht.png)
 
+Im Menü oben rechts steht jede Funktion mit ihrer Taste. Der Streifen am Rand
+hat die Farbe des Bereichs, wie in der Leiste links. Ganz unten zeigt *Über
+Ahnenglut* die Fassung und öffnet den Ordner mit deinen Daten.
+
+![Das Menü](bilder/menue.png)
+
 ## Personen eintragen
 
 ![Die Karte einer Person, hier in drei Spalten nebeneinander](bilder/karte-person.png)
@@ -420,8 +426,8 @@ andere Programm der Ahnenforschung kann sie lesen.
 > ausfällt. Kopiere den Ordner mit Stammbaum und Bildern ab und zu auf einen
 > Stick.
 
-Entwurf, Sicherungen und Einstellungen liegen im Datenordner. Wo der ist, steht
-unter *Menü → Über Ahnenglut*, unter Windows meist in
+Entwurf, Sicherungen und Einstellungen liegen im Datenordner. *Menü → Über
+Ahnenglut* zeigt und öffnet ihn; unter Windows ist es meist
 `%APPDATA%\Ahnenglut`.
 
 ## Alle Tasten

@@ -175,6 +175,7 @@ END FUNCTION
 
 IF NOT gtkStarten() THEN END
 GTK_CSS(stilCss$())
+GTK_CSS(menueCss$(thema), "menue")
 ' die eigenen Sinnbilder (ahnen-...-symbolic): neben der Quelle, neben dem Programm
 CONST SINNBILDER = "sinnbilder"
 DIM sinnOrt AS STRING
@@ -191,6 +192,7 @@ IMPORT "ansicht/faecher.dh"
 IMPORT "ansicht/zeitleiste.dh"
 IMPORT "ansicht/website.dh"
 IMPORT "ansicht/handbuch.dh"
+IMPORT "ansicht/ueber.dh"
 IMPORT "ansicht/liste.dh"
 IMPORT "ansicht/medien.dh"
 IMPORT "ansicht/person.dh"
@@ -778,6 +780,7 @@ SUB themaSetzen(t AS STRING)
     GTK_REMOVE_CLASS(fenster, thema)
     thema = t
     GTK_ADD_CLASS(fenster, thema)
+    GTK_CSS(menueCss$(thema), "menue")
     setzend = TRUE
     GTK_SET_CHECKED(kNacht, thema = "nacht")
     setzend = FALSE
@@ -827,19 +830,6 @@ SUB beenden()
     druckAufraeumen()
     beendet = TRUE
     GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
-END SUB
-
-FUNCTION ueberText$() AS STRING
-    DIM t AS STRING = "Ahnenglut " + AHNENGLUT_FASSUNG + LF
-    t = t + "geschrieben von Hans Schnorrenberger" + LF + LF
-    t = t + "Ahnenforschung in Drachenhauch, mit GTK 3." + LF
-    t = t + "Gespeichert wird in GEDCOM 5.5.1 – jedes andere Programm der Ahnenforschung kann die Datei öffnen." + LF + LF
-    t = t + "Daten: " + datenOrdner
-    RETURN t
-END FUNCTION
-
-SUB ueberZeigen()
-    GTK_MESSAGE$(fenster, ueberText$(), "info")
 END SUB
 
 ' --- Signale mit Kennwort (Menue) --------------------------------------------------

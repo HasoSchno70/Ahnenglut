@@ -104,6 +104,11 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + ab + " .zwischentitel { color: " + farbe$(t, "b_" + a) + "; margin-top: 0; font-family: " + SERIF + "; font-size: 16px; }" + nl
         c = c + abschnittKnoepfe$(t, a, ab)
     NEXT
+    ' das Fenster "Ueber Ahnenglut"
+    c = c + k + ".ueber .ueberinnen { background-color: " + farbe$(t, "seite") + "; }" + nl
+    c = c + k + ".ueber .ueberinnen button { background-image: none; background-color: transparent; border: 1px solid transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 6px 10px; margin-top: 4px; }" + nl
+    c = c + k + ".ueber .ueberinnen label { color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + ".ueber .ueberinnen label.leise { color: " + farbe$(t, "leise") + "; font-size: 12px; }" + nl
     ' die Karte rechts
     c = c + k + " .personfeld { border-left: 1px solid " + farbe$(t, "linie") + "; }" + nl
     DIM kf AS STRING
@@ -233,15 +238,40 @@ FUNCTION kartenKnoepfe$(t AS STRING, w AS STRING) AS STRING
     RETURN c
 END FUNCTION
 
+' Klapplisten und Menues sind eigene Fenster ohne die Klasse des Themas; ihr
+' Stil wird darum getauscht, wenn es wechselt. Das Menue oben rechts gehoert
+' zum dunklen Rahmen: gleicher Grund, je Punkt der Streifen seines Bereichs.
+FUNCTION menueCss$(t AS STRING) AS STRING
+    DIM nl AS STRING = CHR$(10)
+    DIM c AS STRING = ""
+    c = c + "menu { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + farbe$(t, "linie") + "; padding: 4px 0; }" + nl
+    c = c + "menu menuitem { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + "menu menuitem:hover, .menu menuitem:hover { background-color: " + farbe$(t, "akzent") + "; color: " + vollSchrift$(t) + "; }" + nl
+    c = c + "menu menuitem:disabled { color: " + misch$(farbe$(t, "seite"), farbe$(t, "leise"), 0.6) + "; }" + nl
+    DIM m AS STRING = "menu.hauptmenue"
+    c = c + m + " { background-color: " + farbe$(t, "rahmen") + "; border: 1px solid " + farbe$(t, "rahmenhell") + "; padding: 6px 0; }" + nl
+    c = c + m + " menuitem { color: " + farbe$(t, "rahmentext") + "; padding: 5px 14px 5px 10px; border-left: 4px solid transparent; }" + nl
+    c = c + m + " menuitem accelerator { color: " + farbe$(t, "rahmenleise") + "; }" + nl
+    c = c + m + " menuitem check { color: " + farbe$("nacht", "akzent") + "; }" + nl
+    c = c + m + " menuitem:disabled { color: " + misch$(farbe$(t, "rahmen"), farbe$(t, "rahmenleise"), 0.5) + "; }" + nl
+    c = c + m + " separator { background-color: " + farbe$(t, "rahmenhell") + "; margin: 5px 0; min-height: 1px; }" + nl
+    c = c + m + " menuitem:hover { background-color: " + farbe$(t, "rahmenhell") + "; color: " + farbe$(t, "rahmentext") + "; }" + nl
+    DIM b AS STRING
+    FOR EACH b IN SPLIT$(BEREICHE, " ")
+        DIM f AS STRING = farbe$("nacht", "b_" + b)
+        c = c + m + " menuitem.m_" + b + " { border-left-color: " + f + "; }" + nl
+        c = c + m + " menuitem.m_" + b + ":hover { background-color: " + misch$(farbe$(t, "rahmen"), f, 0.30) + "; }" + nl
+    NEXT
+    RETURN c
+END FUNCTION
+
 FUNCTION stilCss$() AS STRING
     DIM c AS STRING = ""
     DIM t AS STRING
     FOR EACH t IN SPLIT$(THEMEN, " ")
         c = c + themaCss$(t)
     NEXT
-    ' Klapplisten und Menues sind eigene Fenster ohne Thema: der Balken darin
-    ' in der Farbe des Programms statt in GTKs Blau
-    c = c + "menu menuitem:hover, .menu menuitem:hover { background-color: " + farbe$("papier", "akzent") + "; color: #ffffff; }" + CHR$(10)
+    c = c + ".ueberinnen { padding: 4px 14px 14px 14px; }" + CHR$(10)
     ' Abstaende, fuer beide Themen
     c = c + ".personfeld .innen { padding: 10px 10px 14px 10px; }" + CHR$(10)
     c = c + ".abschnitt { border-radius: 6px; padding: 8px 10px 10px 10px; margin-top: 8px; }" + CHR$(10)

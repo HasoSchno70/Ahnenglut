@@ -87,7 +87,7 @@ mitgelieferten Beispielfamilie laufen, startet das Programm ohne fremdes GTK
 im Suchweg und entfernt es wieder. Die kurze Probe endet vor dem ersten
 Bericht: dessen Seiten brauchen OpenGL, und das hat der Rechner von GitHub
 nicht. Das Symbol, eine glühende Ahnentafel, zeichnet `installer/symbol.dh`
-aus `installer/symbol.svg`.
+aus `sinnbilder/ahnenglut.svg`.
 
 ## Prüfungen
 

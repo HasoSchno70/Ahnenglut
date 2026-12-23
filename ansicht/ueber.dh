@@ -1,0 +1,149 @@
+' Ahnenglut -- das Fenster "Ueber Ahnenglut"
+'
+' Oben das Programmsymbol, darum die Ahnen als Glutpunkte: jeder Ring eine
+' Generation, auf jedem doppelt so viele. Darunter Karten wie beim Eintragen:
+' das Programm, wo die Daten liegen, wohin es weitergeht.
+
+CONST UEBER_BREIT = 500
+CONST UEBER_HOCH = 262
+CONST PROJEKTSEITE = "https://github.com/HasoSchno70/Ahnenglut"
+
+DIM ueberFenster AS GTKWIDGET = NIL
+DIM ueberBild AS GTKWIDGET = NIL
+
+SUB ueberMalen(breit AS FLOAT)
+    DIM oben AS STRING = farbe$(thema, "rahmen")
+    DIM unten AS STRING = farbe$(thema, "leistenrand")
+    DIM glut AS STRING = farbe$("nacht", "akzent")
+    DIM mx AS FLOAT = breit / 2
+    DIM my AS FLOAT = 92
+    DIM i AS INTEGER
+    FOR i = 0 TO UEBER_HOCH - 1 STEP 2
+        GTK_DRAW_RECT(0, i, breit, 2, misch$(oben, unten, i / UEBER_HOCH))
+    NEXT
+    DIM g AS INTEGER
+    FOR g = 1 TO 5
+        DIM r AS FLOAT = 38 + g * 44
+        DIM grund AS STRING = misch$(oben, unten, 0.4)
+        ' ein Bogen von 220 Grad, unten offen wie der Ahnenfaecher: dort steht die Schrift
+        DIM x AS FLOAT = mx + COS(-200 * PI / 180) * r
+        DIM y AS FLOAT = my + SIN(-200 * PI / 180) * r
+        FOR i = 1 TO 44
+            DIM b2 AS FLOAT = (-200 + 5 * i) * PI / 180
+            GTK_DRAW_LINE(x, y, mx + COS(b2) * r, my + SIN(b2) * r, misch$(grund, glut, 0.24 - g * 0.025), 1)
+            x = mx + COS(b2) * r
+            y = my + SIN(b2) * r
+        NEXT
+        DIM zahl AS INTEGER = 2 ^ g
+        FOR i = 0 TO zahl - 1
+            DIM w AS FLOAT = (-200 + 220 * (i + 0.5) / zahl) * PI / 180
+            DIM kern AS FLOAT = 5.5 - g * 0.6
+            GTK_DRAW_CIRCLE(mx + COS(w) * r, my + SIN(w) * r, kern + 3, misch$(grund, glut, 0.22 - g * 0.02))
+            GTK_DRAW_CIRCLE(mx + COS(w) * r, my + SIN(w) * r, kern, misch$(grund, glut, 1.05 - g * 0.13))
+        NEXT
+    NEXT
+    DIM symbol AS STRING = sinnOrt + "/" + SINNBILDER + "/ahnenglut.svg"
+    IF FILE_EXISTS(symbol) THEN GTK_DRAW_IMAGE(symbol, mx - 56, my - 56, 112, 112)
+    GTK_DRAW_TEXT("Ahnenglut", 0, 158, farbe$(thema, "rahmentext"), ZEICHEN_SERIF + "Bold 32px", breit, "center")
+    GTK_DRAW_TEXT("Fassung " + AHNENGLUT_FASSUNG, 0, 199, glut, ZEICHEN_SANS + "Bold 14px", breit, "center")
+    GTK_DRAW_TEXT("Den Stammbaum aufschreiben, zeichnen und weitergeben", 0, 225, farbe$(thema, "rahmenleise"), ZEICHEN_SANS + "13px", breit, "center")
+END SUB
+
+FUNCTION ueberBildMalen(w AS GTKWIDGET) AS BOOLEAN
+    ueberMalen(GTK_GET_WIDTH(w))
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION ueberZeile(text AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    GTK_SET_PROPERTY(l, "max-width-chars", 40)
+    RETURN l
+END FUNCTION
+
+FUNCTION ueberKnopf(text AS STRING, sinnbild AS STRING, hinweis AS STRING, tat AS FUNCREF, art AS STRING) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_BUTTON(text, sinnbild)
+    GTK_SET_PROPERTY(k, "always-show-image", TRUE)
+    GTK_SET_PROPERTY(k, "tooltip-text", hinweis)
+    GTK_ADD_CLASS(k, art)
+    GTK_CONNECT(k, "clicked", tat)
+    RETURN k
+END FUNCTION
+
+FUNCTION ueberOrdner(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT probe THEN OPENDOC(datenOrdner)
+    melden("Der Datenordner ist offen")
+    RETURN FALSE
+END FUNCTION
+FUNCTION ueberHandbuch(w AS GTKWIDGET) AS BOOLEAN
+    handbuchZeigen()
+    RETURN FALSE
+END FUNCTION
+FUNCTION ueberNetz(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT probe THEN URL_OPEN(PROJEKTSEITE)
+    melden("Im Browser geöffnet")
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION ueberTaste(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_EVENT_GET_KEY$() <> "Escape" THEN RETURN FALSE
+    ueberZu()
+    RETURN TRUE
+END FUNCTION
+FUNCTION ueberWeg(w AS GTKWIDGET) AS BOOLEAN
+    ueberFenster = NIL                ' mit dem Kreuz geschlossen
+    RETURN FALSE
+END FUNCTION
+SUB ueberZu()
+    DIM f AS GTKWIDGET = ueberFenster
+    ueberFenster = NIL
+    IF f <> NIL THEN GTK_FREE(f)
+END SUB
+
+SUB ueberZeigen()
+    ueberZu()
+    ueberFenster = GTK_WINDOW("Über Ahnenglut", UEBER_BREIT, 200)
+    GTK_WINDOW_SET_PARENT(ueberFenster, fenster, TRUE)
+    GTK_SET_PROPERTY(ueberFenster, "border-width", 0)
+    GTK_SET_PROPERTY(ueberFenster, "resizable", FALSE)
+    GTK_ADD_CLASS(ueberFenster, thema)
+    GTK_ADD_CLASS(ueberFenster, "ueber")
+    GTK_HEADERBAR(ueberFenster, "Über Ahnenglut", "")
+    DIM alles AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    ueberBild = GTK_CANVAS()
+    GTK_SET_PROPERTY(ueberBild, "width-request", UEBER_BREIT)
+    GTK_SET_PROPERTY(ueberBild, "height-request", UEBER_HOCH)
+    GTK_CONNECT(ueberBild, "draw", ueberBildMalen)
+    GTK_ADD(alles, ueberBild)
+    DIM innen AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD_CLASS(innen, "ueberinnen")
+    GTK_ADD(alles, innen)
+
+    DIM a AS GTKWIDGET = feldAbschnitt(innen, zwischentitel("Das Programm"), "baum")
+    GTK_ADD(a, ueberZeile("Geschrieben von Hans Schnorrenberger in Drachenhauch, mit GTK 3."))
+    GTK_ADD(a, ueberZeile("Freie Software: MIT oder Apache-2.0."))
+
+    a = feldAbschnitt(innen, zwischentitel("Deine Daten"), "orte")
+    GTK_ADD(a, ueberZeile("Gespeichert wird in GEDCOM 5.5.1. Jedes andere Programm der Ahnenforschung kann die Datei öffnen."))
+    DIM ort AS GTKWIDGET = ueberZeile("Entwurf, Sicherungen und Einstellungen: " + datenOrdner)
+    GTK_ADD_CLASS(ort, "leise")
+    GTK_SET_PROPERTY(ort, "wrap-mode", "word-char")
+    GTK_SET_PROPERTY(ort, "selectable", TRUE)
+    GTK_SET_PROPERTY(ort, "can-focus", FALSE)
+    GTK_ADD(a, ort)
+    GTK_ADD(a, ueberKnopf("Ordner öffnen", "folder-open-symbolic", datenOrdner, ueberOrdner, "neu"))
+
+    a = feldAbschnitt(innen, zwischentitel("Hilfe und Neues"), "statistik")
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    DIM erster AS GTKWIDGET = ueberKnopf("Handbuch", "help-faq-symbolic", "Das Handbuch mit Bildern (F1)", ueberHandbuch, "suggested-action")
+    GTK_ADD(z, erster, expand: TRUE)
+    GTK_ADD(z, ueberKnopf("Projektseite", "web-browser-symbolic", PROJEKTSEITE, ueberNetz, "neu"), expand: TRUE)
+    GTK_ADD(a, z)
+
+    GTK_ADD(ueberFenster, alles)
+    GTK_CONNECT(ueberFenster, "key-press-event", ueberTaste)
+    GTK_CONNECT(ueberFenster, "destroy", ueberWeg)
+    GTK_SHOW(ueberFenster)
+    GTK_SET_PROPERTY(erster, "has-focus", TRUE)
+END SUB

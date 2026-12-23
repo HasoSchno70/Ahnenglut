@@ -129,10 +129,11 @@ DIM menue AS STRING = " "
 DIM z AS STRING
 DIM n AS INTEGER = 0
 FOR EACH z IN SPLIT$(fe, LF)
-    IF INSTR(z, "GTK_MENU_ITEM(menue") < 0 THEN CONTINUE
+    IF INSTR(z, "menuePunkt(" + ANF) < 0 THEN CONTINUE
     DIM w AS ARRAY OF STRING = SPLIT$(z, ANF)
     IF LEN(w) < 7 THEN CONTINUE
     DIM t AS STRING = w[5]
+    IF t = "" THEN CONTINUE
     IF INSTR(t, ">") >= 0 THEN t = LEFT$(t, LEN(t) - 1) + UPPER$(RIGHT$(t, 1))
     t = REPLACE$(REPLACE$(t, "<Control>", "Strg+"), "<Shift>", "Umschalt+")
     menue = menue + t + " "
