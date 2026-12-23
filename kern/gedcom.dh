@@ -25,7 +25,7 @@
 '
 ' Ohne Oberflaeche; braucht text, datum, stammbaum, quellen und medien.
 
-CONST AHNENGLUT_FASSUNG = "1.8"
+CONST AHNENGLUT_FASSUNG = "1.9"
 
 ' Was beim letzten Lesen auffiel (Kodierung, kaputte Zeilen)
 DIM gedcomHinweise AS ARRAY OF STRING
