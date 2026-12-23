@@ -33,6 +33,14 @@ So steht nach wenigen Minuten der Anfang:
 Wer schon einen Stammbaum in einem anderen Programm hat, exportiert ihn dort als
 GEDCOM (`.ged`) und öffnet die Datei hier mit `Strg+O`.
 
+## Der Vorspann
+
+Beim Start läuft ein kurzer Film mit Ton über den ganzen Bildschirm. Eine
+beliebige Taste oder ein Klick überspringt ihn; Ahnenglut lädt schon währenddessen
+und ist dann gleich da. Wer ihn nicht mehr sehen möchte, nimmt im Menü den Haken
+bei *Vorspann beim Start* weg. Öffnest du einen Stammbaum per Doppelklick auf
+seine Datei, kommt er nicht.
+
 ## Das Fenster
 
 ![Das Fenster von Ahnenglut](bilder/uebersicht.png)

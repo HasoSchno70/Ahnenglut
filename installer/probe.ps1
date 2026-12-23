@@ -37,6 +37,7 @@ try {
     if (-not (Test-Path "$ziel\beispiel\familie-brenner.ged")) { throw 'Die Beispielfamilie fehlt' }
     if (-not (Test-Path "$ziel\sinnbilder\hicolor\scalable\actions\ahnen-ehe-symbolic.svg")) { throw 'Die eigenen Sinnbilder fehlen' }
     if (-not (Test-Path "$ziel\docs\bilder\uebersicht.png")) { throw 'Die Bilder des Handbuchs fehlen' }
+    if (-not (Test-Path "$ziel\vorspann\ahnenglut.mp4") -or -not (Test-Path "$ziel\vorspann\ahnenglut.mp3")) { throw 'Der Vorspann fehlt' }
     $p = Starten @('--probe-start', "`"$ziel\beispiel\familie-brenner.ged`"")
     $aus = $p.StandardOutput.ReadToEnd()
     $p.WaitForExit()

@@ -66,6 +66,7 @@ IMPORT "kern/website.dh"
 IMPORT "kern/handbuch.dh"
 IMPORT "kern/sicherung.dh"
 IMPORT "ansicht/stil.dh"
+IMPORT "ansicht/vorspann.dh"
 
 CONST PROGRAMM = "Ahnenglut"
 CONST FILTER_GED = "GEDCOM-Stammbäume|*.ged;*.GED;*.gedcom"
@@ -79,6 +80,17 @@ DIM fotoZiel AS STRING = ""
 DIM bilderOrdner AS STRING = ""
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER = 0
+IF ARGC() = 1 THEN
+    IF ARG$(0) = "--vorspann" THEN
+        ' der Prozess, der nur den Vorspann zeigt; ohne OpenGL gibt es keinen
+        TRY
+            vorspannSpielen()
+        CATCH e
+            PRINT "Kein Vorspann: "; e
+        END TRY
+        END
+    END IF
+END IF
 WHILE ai < ARGC()
     IF ARG$(ai) = "--probe" THEN
         probe = TRUE
@@ -107,6 +119,9 @@ CONST TIPP_PAUSE = 700                       ' so lange Tippen ruht, endet ein S
 DIM schritte AS Schrittfolge = NEW Schrittfolge()
 DIM schrittZuletzt AS INTEGER = 0
 einstLaden(datenOrdner + "/einstellungen.ini")
+DIM hinten AS BOOLEAN = probe OR fotoZiel <> "" OR bilderOrdner <> "" OR ENV_GET$("AHNENGLUT_HINTEN", "") <> ""
+DIM vorspannAn AS BOOLEAN = einstJa("start.vorspann", TRUE)
+IF vorspannDran(vorspannAn, hinten, startDatei) THEN vorspannStarten()
 
 ' Eine Probe arbeitet an einer Kopie: die Datei selbst bleibt, wie sie ist
 ' (ihre Bilder bleiben neben ihr, `probeOrdner`). Die Bilder fuers Handbuch
@@ -897,6 +912,13 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             handbuchZeigen()
         CASE "ueber"
             ueberZeigen()
+        CASE "vorspann"
+            IF NOT setzend THEN
+                vorspannAn = GTK_GET_CHECKED(kVorspann)
+                einstSetzenJa("start.vorspann", vorspannAn)
+                einstSpeichern()
+                melden(IIF(vorspannAn, "Beim Start läuft der Vorspann", "Ahnenglut startet ohne Vorspann"))
+            END IF
         CASE "beenden"
             beenden()
     END SELECT
@@ -910,11 +932,11 @@ END FUNCTION
 GTK_CONNECT(fenster, "delete-event", fensterZu)
 
 ' --- Start -----------------------------------------------------------------
-DIM hinten AS BOOLEAN = probe OR fotoZiel <> "" OR bilderOrdner <> "" OR ENV_GET$("AHNENGLUT_HINTEN", "") <> ""
 IF hinten THEN
     GTK_SET_PROPERTY(fenster, "focus-on-map", FALSE)
     GTK_SET_PROPERTY(fenster, "accept-focus", FALSE)
 END IF
+vorspannAbwarten(VORSPANN_HOECHSTENS)
 GTK_SHOW(fenster)
 ansichtAnwenden()
 

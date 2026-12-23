@@ -131,6 +131,10 @@ NEXT
 FOR EACH bn IN DIR_LIST(wurzel + "/sinnbilder", "", TRUE, "files")
     gtkKopie(wurzel + "/sinnbilder/" + bn, stufe + "/sinnbilder/" + REPLACE$(bn, CHR$(92), "/"))
 NEXT
+' Der Vorspann, Bild und Ton
+FOR EACH bn IN DIR_LIST(wurzel + "/vorspann", "", TRUE, "files")
+    gtkKopie(wurzel + "/vorspann/" + bn, stufe + "/vorspann/" + REPLACE$(bn, CHR$(92), "/"))
+NEXT
 ' Das Handbuch fuer F1, mit seinen Bildern
 gtkKopie(wurzel + "/docs/handbuch.md", stufe + "/docs/handbuch.md")
 FOR EACH bn IN DIR_LIST(wurzel + "/docs/bilder", "", TRUE, "files")

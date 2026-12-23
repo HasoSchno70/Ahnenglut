@@ -90,6 +90,15 @@ nicht. Das Symbol, ein Baum mit Glut im Geäst, baut `installer/symbol.dh` aus
 `installer/symbol/`: aus dem Bild `baum.png` für die großen Größen und aus der
 einfacheren Zeichnung `klein.svg` für die kleinen.
 
+## Der Vorspann
+
+`vorspann/ahnenglut.mp4` (nur das Bild) und `.mp3` (der Ton) spielt ein zweiter
+Prozess, `Ahnenglut --vorspann` (`ansicht/vorspann.dh`), während der erste GTK und
+den Stammbaum lädt. So kostet er keine Ladezeit, und wo es kein OpenGL gibt,
+startet Ahnenglut ohne ihn. Er läuft nicht, wenn eine Datei geöffnet wird, bei
+den Proben und mit `AHNENGLUT_HINTEN=1`. Ein anderer Film braucht H.264 in MP4;
+seinen Ton spielt die Laufzeit nicht aus dem Film, darum die eigene Datei.
+
 ## Prüfungen
 
 ```

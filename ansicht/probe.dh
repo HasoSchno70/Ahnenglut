@@ -327,11 +327,14 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("entfernt: Medien " + STR$(LEN(b.medien)) + ", Walter hat noch " + STR$(LEN(medienVon(b, werHeisst$("Walter Brenner")))) + ", Anna " + STR$(LEN(medienVon(b, "I16"))))
             ' ohne Bilder im Baum
             GTK_SET_CHECKED(kBilder, FALSE)
+            GTK_SET_CHECKED(kVorspann, FALSE)
             ' ein Klick auf ein Portrait in der Familie: wie einer auf seine Zeile
             GTK_EVENT_SEND(letzterKreis, "button-press-event", 10, 10)
             GTK_EVENT_SEND(letzterKreis, "button-release-event", 10, 10)
         CASE 20
             pz("Bilder im Baum " + STR$(bilderImBaum))
+            pz("Vorspann " + STR$(vorspannAn) + ", gemerkt " + STR$(INSTR(READALL$(einstDatei), "vorspann=nein") >= 0))
+            GTK_SET_CHECKED(kVorspann, TRUE)
             pz("Klick auf das Portrait: " + vollerName$(gewaehlte()))
             GTK_SET_CHECKED(kBilder, TRUE)
             ' die Quelle mit ihrem Scan; eine Datei, die fehlt, und wiedergefunden

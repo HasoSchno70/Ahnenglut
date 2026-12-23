@@ -88,6 +88,7 @@ probe: neu: M9 brief.txt 'brief' | Medien 9, Kacheln 4
 probe: Öffnen: brief.txt
 probe: entfernt: Medien 8, Walter hat noch 1, Anna 2
 probe: Bilder im Baum FALSE
+probe: Vorspann FALSE, gemerkt TRUE
 probe: Klick auf das Portrait: Walter Brenner
 probe: Quelle S2: Kacheln 1, Taufen 1900, Seite 112
 probe: fehlt: Die Datei fehlt: verschollen.png
@@ -445,6 +446,7 @@ probe: neu: M9 brief.txt 'brief' | Medien 9, Kacheln 4
 probe: Öffnen: brief.txt
 probe: entfernt: Medien 8, Walter hat noch 1, Anna 2
 probe: Bilder im Baum FALSE
+probe: Vorspann FALSE, gemerkt TRUE
 probe: Klick auf das Portrait: Walter Brenner
 probe: Quelle S2: Kacheln 1, Taufen 1900, Seite 112
 probe: fehlt: Die Datei fehlt: verschollen.png

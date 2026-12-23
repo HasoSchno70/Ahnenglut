@@ -1,0 +1,126 @@
+' Der Vorspann beim Start (ansicht/vorspann.dh). Er spielt in einem eigenen
+' Prozess; hier laeuft er im Test selbst, neben dem Bildschirm und ohne Ton.
+
+=== wann er laeuft
+IMPORT "vsp.dh"
+PRINT "gewoehnlicher Start: "; vorspannDran(TRUE, FALSE, "")
+PRINT "abgeschaltet: "; vorspannDran(FALSE, FALSE, "")
+PRINT "bei einer Probe: "; vorspannDran(TRUE, TRUE, "")
+PRINT "mit einer Datei: "; vorspannDran(TRUE, FALSE, "familie.ged")
+--- datei vsp.dh
+IMPORT "{sammlung}/../../../ansicht/vorspann.dh"
+--- erwartet
+gewoehnlicher Start: TRUE
+abgeschaltet: FALSE
+bei einer Probe: FALSE
+mit einer Datei: FALSE
+
+=== er spielt ueber den ganzen schirm und in voller laenge
+IMPORT "vsp.dh"
+CHDIR(ARG$(0))
+DIM anfang AS INTEGER = MILLIS()
+vorspannSpielen()
+DIM s AS FLOAT = (MILLIS() - anfang) / 1000
+PRINT "gedauert: "; s > 15 AND s < 30
+PRINT "schirm: "; SCREENWIDTH() >= MONITOR_WIDTH(0) AND SCREENHEIGHT() >= MONITOR_HEIGHT(0)
+' genau so gross wie der Schirm hiesse: der Grafiktreiber blendet etwas ein
+PRINT "eine Zeile mehr: "; SCREENHEIGHT() > MONITOR_HEIGHT(0)
+--- datei vsp.dh
+IMPORT "{sammlung}/../../../ansicht/vorspann.dh"
+--- argumente
+{sammlung}/../../..
+--- umgebung
+DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
+--- erwartet
+vorspann: bis 20 s
+gedauert: TRUE
+schirm: TRUE
+eine Zeile mehr: TRUE
+
+=== ein klick ueberspringt ihn
+IMPORT "vsp.dh"
+AUTOMATION_PLAY("klick.txt")
+CHDIR(ARG$(0))
+DIM anfang AS INTEGER = MILLIS()
+vorspannSpielen()
+PRINT "gleich vorbei: "; (MILLIS() - anfang) / 1000 < 10
+--- datei vsp.dh
+IMPORT "{sammlung}/../../../ansicht/vorspann.dh"
+--- datei klick.txt
+# Bild 90, also nach gut einer Sekunde
+c 4
+e 0 7 300 300 0 0 // Event: bewegen
+e 90 7 310 300 0 0 // Event: bewegen
+e 91 6 0 0 0 0 // Event: druecken
+e 95 5 0 0 0 0 // Event: loslassen
+--- argumente
+{sammlung}/../../..
+--- umgebung
+DHRT_OFFSCREEN=1
+DHRT_NO_AUDIO=1
+--- enthaelt
+gleich vorbei: TRUE
+
+=== ohne film oder ohne opengl geht es ohne ihn weiter
+DIM p AS PROCESS = PROCESS_START("dhrt", "run", ARG$(0) + "/main.dh", "--", "--vorspann")
+DIM t AS STRING = ""
+WHILE PROCESS_RUNNING(p)
+    t = t + PROCESS_READ$(p)
+    SLEEP(20)
+WEND
+t = t + PROCESS_READ$(p)
+PRINT "ohne OpenGL: "; PROCESS_CODE(p); " "; INSTR(t, "Kein Vorspann: ") >= 0
+IMPORT "vsp.dh"
+' im Fallordner liegt kein Film
+vorspannSpielen()
+vorspannStarten()
+PRINT "ohne Film: "; vorspannLaeuft = NIL
+vorspannAbwarten(1.0)
+PRINT "weiter"
+--- datei vsp.dh
+IMPORT "{sammlung}/../../../ansicht/vorspann.dh"
+--- argumente
+{sammlung}/../../..
+--- umgebung
+DHRT_NO_WINDOW=1
+--- erwartet
+ohne OpenGL: 0 TRUE
+ohne Film: TRUE
+weiter
+
+=== das programm wartet auf ihn, aber nicht ewig
+IMPORT "vsp.dh"
+DIM anfang AS INTEGER = MILLIS()
+vorspannLaeuft = PROCESS_START("dhrt", "run", "schlafen.dh", "--", "700")
+vorspannSeit = MILLIS()
+vorspannAbwarten(20.0)
+PRINT "abgewartet: "; MILLIS() - anfang >= 700; " "; vorspannLaeuft = NIL
+anfang = MILLIS()
+vorspannLaeuft = PROCESS_START("dhrt", "run", "schlafen.dh", "--", "15000")
+vorspannSeit = MILLIS()
+vorspannAbwarten(1.0)
+PRINT "aufgegeben: "; MILLIS() - anfang < 9000; " "; vorspannLaeuft = NIL
+--- datei vsp.dh
+IMPORT "{sammlung}/../../../ansicht/vorspann.dh"
+--- datei schlafen.dh
+SLEEP(INT(VAL(ARG$(0))))
+--- erwartet
+abgewartet: TRUE TRUE
+aufgegeben: TRUE TRUE
+
+=== film und ton liegen bei, und der installer nimmt sie mit
+IMPORT "vsp.dh"
+DIM wo AS STRING = ARG$(0)
+DIM film AS BUFFER = FILE_READ_BYTES(wo + "/" + VORSPANN)
+PRINT "film: "; BUFFER_TO_STRING$(BUFFER_SLICE(film, 4, 8)); " "; BUFFER_LEN(film) > 1000000
+PRINT "ton: "; FILE_SIZE(wo + "/" + VORSPANN_TON) > 100000
+PRINT "installer: "; INSTR(READALL$(wo + "/installer/bauen.dh"), "DIR_LIST(wurzel + " + CHR$(34) + "/vorspann" + CHR$(34)) >= 0
+--- datei vsp.dh
+IMPORT "{sammlung}/../../../ansicht/vorspann.dh"
+--- argumente
+{sammlung}/../../..
+--- erwartet
+film: ftyp TRUE
+ton: TRUE
+installer: TRUE

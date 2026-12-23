@@ -1,0 +1,144 @@
+' Ahnenglut -- der Vorspann beim Start (vorspann/ahnenglut.mp4 und .mp3)
+'
+' Er laeuft in einem eigenen Prozess (Ahnenglut --vorspann) mit eigenem
+' Fenster, waehrend das Programm schon GTK laedt: so kostet er keine Ladezeit
+' extra, und wo es kein OpenGL gibt, endet nur er, und Ahnenglut startet ohne
+' ihn. Eine Taste oder ein Klick ueberspringt ihn; abschalten im Menue.
+
+IMPORT "video"
+IMPORT "audio"
+
+CONST VORSPANN = "vorspann/ahnenglut.mp4"
+CONST VORSPANN_TON = "vorspann/ahnenglut.mp3"
+CONST VORSPANN_AUF = 0.5            ' so lange wird das Fenster sichtbar (Sekunden)
+CONST VORSPANN_ZU = 0.45            ' und so lange geht es wieder
+CONST VORSPANN_HINWEIS = "Taste oder Klick: weiter"
+CONST VORSPANN_HOECHSTENS = 40.0    ' laenger wartet das Programm auf keinen Fall
+
+' Neben der Quelle, neben dem Programm oder eins darueber
+FUNCTION beilage$(datei AS STRING) AS STRING
+    DIM o AS STRING
+    FOR EACH o IN [DIR_CURRENT$(), PATH_DIR(EXEPATH$()), PATH_DIR(EXEPATH$()) + "/.."]
+        IF FILE_EXISTS(o + "/" + datei) THEN RETURN o + "/" + datei
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Nicht, wenn eine Datei geoeffnet wird (dann will man zu ihr), und nicht bei Proben
+FUNCTION vorspannDran(an AS BOOLEAN, imHintergrund AS BOOLEAN, datei AS STRING) AS BOOLEAN
+    RETURN an AND NOT imHintergrund AND datei = ""
+END FUNCTION
+
+' Windows laesst nur den nach vorn, dem es der erlaubt, der gerade vorn ist
+DECLARE FUNCTION vordergrundFuer LIB "user32" ALIAS "AllowSetForegroundWindow" (pid AS LONG) AS LONG
+
+' --- Der Prozess, der ihn zeigt ---------------------------------------------------
+
+SUB vorspannSpielen()
+    DIM film AS STRING = beilage$(VORSPANN)
+    IF film = "" THEN RETURN
+    ' alles, bevor SCREEN das Fenster zeigt: sonst blitzt kurz eins mit Rahmen auf
+    WINDOW_SET_UNDECORATED(TRUE)
+    WINDOW_SET_OPACITY(0.0)
+    DIM sb AS INTEGER = 1280
+    DIM sh AS INTEGER = 720
+    IF MONITOR_COUNT() > 0 THEN
+        ' der ganze Hauptbildschirm, als randloses Fenster: kein Umschalten der Aufloesung
+        sb = MONITOR_WIDTH(0)
+        sh = MONITOR_HEIGHT(0)
+        WINDOW_SET_POS(MONITOR_X(0), MONITOR_Y(0))
+    END IF
+    DIM v AS VIDEO = VIDEO_LOAD(film)
+    ' das Video so gross wie moeglich, unverzerrt; was bleibt, ist schwarz
+    DIM mass AS FLOAT = MIN(sb / VIDEO_WIDTH(v), sh / VIDEO_HEIGHT(v))
+    DIM vb AS INTEGER = INT(VIDEO_WIDTH(v) * mass + 0.5)
+    DIM vh AS INTEGER = INT(VIDEO_HEIGHT(v) * mass + 0.5)
+    DIM ton AS STRING = beilage$(VORSPANN_TON)
+    DIM klingt AS BOOLEAN = FALSE
+    ' die Schrift der Namen, wenn das System sie hat
+    DIM sf AS STRING
+    FOR EACH sf IN ["C:/Windows/Fonts/georgiai.ttf", "C:/Windows/Fonts/segoeui.ttf"]
+        IF FILE_EXISTS(sf) THEN
+            SETFONT(LOADFONT(sf, MAX(16, sh \ 60)))
+            EXIT FOR
+        END IF
+    NEXT
+    TRY
+        IF ton <> "" THEN
+            AUDIO_MUSIC_LOAD(ton)
+            AUDIO_MUSIC_SET_VOLUME(0.8)
+            klingt = TRUE
+        END IF
+    CATCH e
+        ' ohne Soundkarte eben stumm
+        klingt = FALSE
+    END TRY
+    ' eine Zeile hoeher als der Schirm: ein genau passendes Fenster haelt der
+    ' Treiber von NVIDIA fuer ein Spiel und blendet seine Werbung darueber
+    SCREEN(sb, sh + 1, "Ahnenglut", 1)
+    WINDOW_FOCUS()
+    MOUSE_SET_VISIBLE(FALSE)
+    VIDEO_PLAY(v)
+    IF klingt THEN AUDIO_MUSIC_PLAY(0)
+    DIM anfang AS INTEGER = MILLIS()
+    DIM zuSeit AS INTEGER = 0
+    DIM deckend AS FLOAT = 0.0
+    WHILE TRUE
+        DIM t AS FLOAT = (MILLIS() - anfang) / 1000
+        CLS(0)
+        VIDEO_DRAW(v, (sb - vb) \ 2, (sh - vh) \ 2, vb, vh)
+        ' erst sagen, wie es weitergeht, wenn jemand schaut
+        IF t > 1.5 AND zuSeit = 0 THEN TEXT(sb - sh \ 30 - TEXT_WIDTH(VORSPANN_HINWEIS), sh - sh \ 18, VORSPANN_HINWEIS, RGBA(230, 215, 190, INT(150 * MIN(1.0, t - 1.5))))
+        FLIP()
+        ' der Klick, der das Programm gestartet hat, zaehlt noch nicht
+        DIM weiter AS BOOLEAN = t > 0.4 AND (KEY_ANY_HIT() >= 0 OR MOUSE_HIT(0) OR MOUSE_HIT(1))
+        IF zuSeit = 0 AND (weiter OR QUITREQUESTED() OR WINDOW_CLOSE_REQUESTED() OR VIDEO_DURATION(v) - VIDEO_POSITION(v) < VORSPANN_ZU) THEN
+            zuSeit = MILLIS()
+            IF klingt THEN AUDIO_MUSIC_STOP(INT(VORSPANN_ZU * 1000))
+        END IF
+        IF zuSeit > 0 THEN
+            deckend = 1 - (MILLIS() - zuSeit) / 1000 / VORSPANN_ZU
+            IF deckend <= 0 THEN EXIT WHILE
+        ELSE
+            deckend = MIN(1.0, t / VORSPANN_AUF)
+        END IF
+        WINDOW_SET_OPACITY(deckend)
+    WEND
+    TRY
+        vordergrundFuer(-1)             ' jedem: gleich kommt das Hauptfenster
+    CATCH e
+        ' anderswo gibt es die Bibliothek nicht, und es braucht sie nicht
+    END TRY
+    PRINT "vorspann: bis "; ROUND(VIDEO_POSITION(v)); " s"
+END SUB
+
+' --- Das Programm, das auf ihn wartet -------------------------------------------------
+
+DIM vorspannLaeuft AS PROCESS = NIL
+DIM vorspannSeit AS INTEGER = 0
+
+SUB vorspannStarten()
+    TRY
+        IF beilage$(VORSPANN) = "" THEN RETURN
+        DIM exe AS STRING = EXEPATH$()
+        IF LOWER$(LEFT$(BASENAME(exe), 4)) = "dhrt" THEN
+            vorspannLaeuft = PROCESS_START(exe, "run", DIR_CURRENT$() + "/main.dh", "--", "--vorspann")
+        ELSE
+            vorspannLaeuft = PROCESS_START(exe, "--vorspann")
+        END IF
+        vorspannSeit = MILLIS()
+    CATCH e
+        PRINT "Ohne Vorspann: "; e
+    END TRY
+END SUB
+
+' Wartet, bis er zu Ende oder uebersprungen ist -- und nie laenger als erlaubt
+SUB vorspannAbwarten(hoechstens AS FLOAT)
+    IF vorspannLaeuft = NIL THEN RETURN
+    WHILE PROCESS_RUNNING(vorspannLaeuft)
+        IF (MILLIS() - vorspannSeit) / 1000 > hoechstens THEN PROCESS_KILL(vorspannLaeuft)
+        SLEEP(15)
+    WEND
+    PROCESS_CLOSE(vorspannLaeuft)
+    vorspannLaeuft = NIL
+END SUB
