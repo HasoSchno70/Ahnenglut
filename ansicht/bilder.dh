@@ -1,0 +1,75 @@
+' Ahnenglut -- die Bilder fuers README (--bilder ORDNER datei.ged)
+'
+' Geht durch die Ansichten und legt je Ansicht eine PNG in den Ordner. Dafuer
+' AHNENGLUT_DATEN auf einen leeren Ordner setzen, sonst gelten die eigenen
+' Einstellungen. Die Landkarte holt ihr Kartenbild von OpenStreetMap.
+
+DIM bilderSchritt AS INTEGER = 0
+
+FUNCTION bilderWeiter() AS BOOLEAN
+    IF beendet THEN RETURN FALSE
+    bilderSchritt = bilderSchritt + 1
+    SELECT CASE bilderSchritt
+        CASE 1
+            GTK_SET_VALUE(sAhnen, 2)
+            listeZeigen(FALSE)
+            personFeldZeigen(bilderSchritt > 1)
+            artSetzen("sanduhr")
+            bilderWer("Walter Brenner")
+        CASE 2
+            bilderFoto("sanduhr")
+            listeZeigen(TRUE)
+            personFeldZeigen(TRUE)
+            GTK_SET_VALUE(sAhnen, 5)
+            artSetzen("faecher")
+            bilderWer("Lena Brenner")
+        CASE 3
+            bilderFoto("faecher")
+            personFeldZeigen(FALSE)
+            artSetzen("zeitleiste")
+            baumNeu("einpassen")
+        CASE 4
+            bilderFoto("zeitleiste")
+            personFeldZeigen(TRUE)
+            druckZeigen("chronik")
+        CASE 5
+            bilderFoto("chronik")
+            mitteZeigen("statistik")
+        CASE 6
+            bilderFoto("statistik")
+            websiteNach(PATHJOIN(bilderOrdner, "website"))
+            themaSetzen("nacht")
+            GTK_SET_VALUE(sAhnen, 2)
+            listeZeigen(FALSE)
+            personFeldZeigen(bilderSchritt > 1)
+            artSetzen("sanduhr")
+            bilderWer("Walter Brenner")
+        CASE 7
+            bilderFoto("nacht")
+            listeZeigen(TRUE)
+            themaSetzen("papier")
+            personFeldZeigen(FALSE)
+            mitteZeigen("karte")
+        CASE 8
+            landkarteWegZeigen(werHeisst$("Thomas Brenner"))
+            GTK_TIMEOUT(6000, bilderWeiter)      ' die Kacheln kommen einzeln
+            RETURN FALSE
+        CASE 9
+            bilderFoto("karte")
+            beenden()
+            RETURN FALSE
+    END SELECT
+    GTK_TIMEOUT(900, bilderWeiter)
+    RETURN FALSE
+END FUNCTION
+
+SUB bilderFoto(name AS STRING)
+    GTK_SNAPSHOT(fenster, PATHJOIN(bilderOrdner, name + ".png"))
+    PRINT "Bild " + name
+END SUB
+
+SUB bilderWer(name AS STRING)
+    personWaehlen(werHeisst$(name), "liste")
+    fokusId = wahlId
+    baumNeu("einpassen")
+END SUB
