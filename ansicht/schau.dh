@@ -49,7 +49,7 @@ FUNCTION schauWort(text AS STRING, klasse AS STRING) AS GTKWIDGET
     DIM l AS GTKWIDGET = GTK_LABEL(text)
     IF klasse <> "" THEN GTK_ADD_CLASS(l, klasse)
     GTK_SET_PROPERTY(l, "xalign", 0.0)
-    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    umbruchSetzen(l, text)
     RETURN l
 END FUNCTION
 

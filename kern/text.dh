@@ -85,3 +85,13 @@ SUB sicherSchreiben(pfad AS STRING, inhalt AS STRING)
     WRITEALL(zwischen, inhalt)
     FILE_RENAME(zwischen, pfad)
 END SUB
+
+' Wie lang das laengste Wort ist (fuer Schilder, die umbrechen)
+FUNCTION laengstesWort(text AS STRING) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM w AS STRING
+    FOR EACH w IN SPLIT$(REPLACE$(text, CHR$(10), " "), " ")
+        IF LEN(w) > n THEN n = LEN(w)
+    NEXT
+    RETURN n
+END FUNCTION

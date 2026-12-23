@@ -546,7 +546,7 @@ FUNCTION ladenAus(datei AS STRING) AS BOOLEAN
         jetztSichern()
         DIM neu AS Stammbaum = gedcomLaden(datei)
         stammbaumZeigen(neu, datei)
-        DIM was AS STRING = STR$(LEN(neu.personen)) + " Personen geladen"
+        DIM was AS STRING = anzahlWort$(LEN(neu.personen), "Person", "Personen") + " geladen"
         IF LEN(gedcomHinweise) > 0 THEN was = was + " · " + gedcomHinweise[0] + IIF(LEN(gedcomHinweise) > 1, " (und " + STR$(LEN(gedcomHinweise) - 1) + " weitere Hinweise)", "")
         melden(was + entwurfHinweis$())
         RETURN TRUE

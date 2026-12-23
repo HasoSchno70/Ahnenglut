@@ -356,3 +356,22 @@ IMPORT "{sammlung}/_kern.dh"
 70.0: rechts
 rechts
 links 6
+
+=== ohne lage: die haeufigsten zuerst
+IMPORT "ag.dh"
+DIM z AS ARRAY OF STRING = ["0 HEAD"]
+DIM orte AS ARRAY OF STRING = ["Zella", "Suhl", "Ärnsdorf", "Suhl", "Bad Berka", "Suhl", "Zella"]
+DIM i AS INTEGER
+FOR i = 0 TO LEN(orte) - 1
+    ARRAY_PUSH(z, "0 @I" + STR$(i) + "@ INDI" + CHR$(10) + "1 BIRT" + CHR$(10) + "2 PLAC " + orte[i])
+NEXT
+ARRAY_PUSH(z, "0 TRLR")
+DIM b AS Stammbaum = gedcomLesen(JOIN$(z, CHR$(10)))
+PRINT JOIN$(kartenOhneLage(b, []), ", ")
+PRINT "nur zwei: "; JOIN$(kartenOhneLage(b, ["I2", "I6"]), ", ")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Suhl, Zella, Ärnsdorf, Bad Berka
+nur zwei: Ärnsdorf, Zella

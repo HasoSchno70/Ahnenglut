@@ -120,7 +120,7 @@ SUB gesFuellen()
         mitteZeigen("baum")
         RETURN
     END IF
-    GTK_SET_TEXT(gesTitel, mediumName$(m))
+    schildText(gesTitel, mediumName$(m))
     gesMarken = markierungen(b, gesMedium)
     DIM da AS BOOLEAN = FALSE
     DIM mk AS Markierung
@@ -208,7 +208,7 @@ SUB gesWahlFuellen()
     ELSEIF alle > LEN(gesWahlIds) THEN
         h = "… und " + STR$(alle - LEN(gesWahlIds)) + " weitere – die Suche grenzt ein"
     END IF
-    GTK_SET_TEXT(gesWahlHinweis, h)
+    schildText(gesWahlHinweis, h)
     GTK_SET_PROPERTY(gesWahlHinweis, "visible", h <> "")
 END SUB
 

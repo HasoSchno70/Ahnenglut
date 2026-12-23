@@ -93,11 +93,11 @@ SUB dubFuellen()
     END IF
     GTK_SET_TEXT(dubKopf, IIF(zwischen, "Zwei Stammbäume zusammenführen", "Doppelte Personen") + IIF(LEN(dubletten) = 0, "", " (" + STR$(LEN(dubletten)) + ")"))
     IF zwischen THEN
-        GTK_SET_TEXT(dubSumme, IIF(LEN(dubletten) = 0, "Kein Paar mehr zwischen den beiden Stammbäumen", IIF(LEN(dubletten) = 1, "Ein Paar zwischen den beiden Stammbäumen", STR$(LEN(dubletten)) + " Paare zwischen den beiden Stammbäumen") + " – zum Nachsehen"))
+        schildText(dubSumme, IIF(LEN(dubletten) = 0, "Kein Paar mehr zwischen den beiden Stammbäumen", IIF(LEN(dubletten) = 1, "Ein Paar zwischen den beiden Stammbäumen", STR$(LEN(dubletten)) + " Paare zwischen den beiden Stammbäumen") + " – zum Nachsehen"))
     ELSEIF LEN(dubletten) = 0 THEN
-        GTK_SET_TEXT(dubSumme, IIF(LEN(b.personen) = 0, "Noch niemand im Stammbaum.", "Niemand scheint doppelt da zu sein."))
+        schildText(dubSumme, IIF(LEN(b.personen) = 0, "Noch niemand im Stammbaum.", "Niemand scheint doppelt da zu sein."))
     ELSE
-        GTK_SET_TEXT(dubSumme, IIF(LEN(dubletten) = 1, "Ein Paar könnte derselbe Mensch sein", STR$(LEN(dubletten)) + " Paare könnten derselbe Mensch sein"))
+        schildText(dubSumme, IIF(LEN(dubletten) = 1, "Ein Paar könnte derselbe Mensch sein", STR$(LEN(dubletten)) + " Paare könnten derselbe Mensch sein"))
     END IF
     GTK_SET_TEXT(dubErklaerung, IIF(zwischen, dazuWas + " Hier stehen nur Paare, bei denen die eine Person aus dem alten, die andere aus dem dazugeholten Stammbaum ist. ", "") + "Ahnenglut vergleicht Namen nach dem Klang (Meier, Meyer, Maier), Geburt und Tod, den Geburtsort, die Eltern und die Partner. Beim Zusammenführen geht nichts verloren: was sich widerspricht, steht danach in der Notiz.")
     GTK_FREE(dubInnen)

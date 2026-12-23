@@ -316,7 +316,7 @@ SUB quelleKopf()
         qSiegelArt = art
     END IF
     DIM k AS INTEGER = LEN(nennungen(b, q.id))
-    GTK_SET_TEXT(qArt, quellenArtName$(art) + " · " + anzahlBelege$(k))
+    schildText(qArt, quellenArtName$(art) + " · " + anzahlBelege$(k))
     DIM teile AS ARRAY OF STRING = quelleTitelTeile(q)
     kopfSetzen(qName, teile[0])
     kopfSetzen(qTeil, teile[1])
@@ -328,7 +328,7 @@ END SUB
 
 ' Eine leere Zeile nimmt keinen Platz
 SUB kopfSetzen(l AS GTKWIDGET, t AS STRING)
-    GTK_SET_TEXT(l, t)
+    schildText(l, t)
     GTK_SET_PROPERTY(l, "visible", t <> "")
 END SUB
 

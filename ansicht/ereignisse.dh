@@ -194,7 +194,7 @@ SUB ereignisOeffnen(e AS Ereignis, bei AS STRING, neu AS BOOLEAN)
         wessen = vollerName$(personVon(b, MID$(bei, 2)))
     END IF
     DIM welche AS INTEGER = artIndex(e)
-    GTK_SET_TEXT(ereignisTitelL, IIF(neu AND welche >= 0, "Neues Ereignis von " + wessen, ereignisTitel$(e) + " – " + wessen))
+    schildText(ereignisTitelL, IIF(neu AND welche >= 0, "Neues Ereignis von " + wessen, ereignisTitel$(e) + " – " + wessen))
     setzend = TRUE
     IF welche >= 0 THEN GTK_SET_SELECTED(dEreignisArt, welche)
     GTK_SET_TEXT(eEreignisDatum, datumAnzeige$(e.datum))
@@ -267,12 +267,12 @@ SUB ereignisDatumHinweis()
     IF NOT datumVerstanden(e) THEN
         GTK_ADD_CLASS(eEreignisDatum, "unklar")
         GTK_ADD_CLASS(lEreignisDatum, "warnung")
-        GTK_SET_TEXT(lEreignisDatum, datumUnklar$(e))
+        schildText(lEreignisDatum, datumUnklar$(e))
         GTK_SET_PROPERTY(lEreignisDatum, "visible", TRUE)
         RETURN
     END IF
     DIM anzeige AS STRING = datumAnzeige$(datumFuerArt$(e, bearbeitet))
-    GTK_SET_TEXT(lEreignisDatum, "verstanden: " + anzeige)
+    schildText(lEreignisDatum, "verstanden: " + anzeige)
     GTK_SET_PROPERTY(lEreignisDatum, "visible", anzeige <> e)
 END SUB
 
@@ -347,6 +347,7 @@ SUB vorschlaegeFuellen()
             GTK_ADD_CLASS(z, "g_" + IIF(q.geschlecht = "M" OR q.geschlecht = "F", q.geschlecht, "U"))
             DIM l AS GTKWIDGET = GTK_LABEL(vollerName$(q))
             GTK_SET_PROPERTY(l, "xalign", 0.0)
+            GTK_SET_PROPERTY(l, "ellipsize", "end")
             GTK_ADD(z, l, expand: TRUE)
             DIM j AS GTKWIDGET = GTK_LABEL(lebensjahre$(q))
             GTK_ADD_CLASS(j, "leise")
@@ -458,7 +459,7 @@ FUNCTION eArtGeaendert(w AS GTKWIDGET) AS BOOLEAN
     ' "1960-1972" heisst beim Wohnort etwas anderes als bei der Auswanderung
     IF istJahrBisJahr(GTK_GET_TEXT$(eEreignisDatum)) THEN bearbeitet.datum = datumFuerArt$(GTK_GET_TEXT$(eEreignisDatum), bearbeitet)
     ereignisDatumHinweis()
-    IF bearbeitetNeu THEN GTK_SET_TEXT(ereignisTitelL, "Neues Ereignis: " + ereignisTitel$(bearbeitet))
+    IF bearbeitetNeu THEN schildText(ereignisTitelL, "Neues Ereignis: " + ereignisTitel$(bearbeitet))
     beschreibungsFeldSetzen()
     setzend = TRUE
     GTK_SET_TEXT(eEreignisText, REPLACE$(beschreibung$(bearbeitet), LF, " "))

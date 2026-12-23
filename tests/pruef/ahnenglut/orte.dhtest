@@ -132,3 +132,28 @@ Erfurt: Geburt von Lena Brenner, 1988
 Erfurt: Heirat von Felix Wagner und Lena Brenner, 2015
 Erfurt: Geburt von Emil Wagner, 2017
 Erfurt: Geburt von Mia Wagner, 2020
+
+=== leere felder sind kein ort
+' manche Programme schreiben ", , ," oder ein Leerzeichen, wo nichts eingetragen ist
+IMPORT "ag.dh"
+DIM b AS Stammbaum = gedcomLesen(!"0 HEAD\n0 @I1@ INDI\n1 NAME Karl /Vogt/\n1 BIRT\n2 DATE 1850\n2 PLAC ,,,\n1 DEAT\n2 DATE 1900\n2 PLAC  , , \n1 BURI\n2 PLAC Gotha\n0 TRLR")
+DIM o AS Ort
+FOR EACH o IN orteListe(b)
+    PRINT "["; o.name; "] "; o.anzahl
+NEXT
+PRINT "in der Datei: "; INSTR(gedcomText$(b, "23 DEC 2026", "x"), "PLAC ,") >= 0; " | geboren ["; ereignisOrt$(b.personen[0].ereignisse, "BIRT"); "] "; ereignisDatum$(b.personen[0].ereignisse, "BIRT")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+[Gotha] 1
+in der Datei: FALSE | geboren [] 1850
+
+=== das laengste wort eines schilds
+IMPORT "ag.dh"
+PRINT laengstesWort(""); " "; laengstesWort("Karl Vogt und Anna"); " "; laengstesWort("eins" + CHR$(10) + "Donaudampfschiff ab")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+0 4 16

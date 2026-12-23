@@ -343,13 +343,13 @@ FUNCTION zeilenKnopfZwei(titel AS STRING, unten AS STRING, auftrag AS STRING, hi
     DIM o AS GTKWIDGET = GTK_LABEL(titel)
     GTK_ADD_CLASS(o, "zeilentitel")
     GTK_SET_PROPERTY(o, "xalign", 0.0)
-    IF umbruch THEN GTK_SET_PROPERTY(o, "wrap", TRUE) ELSE GTK_SET_PROPERTY(o, "ellipsize", "end")
+    IF umbruch THEN umbruchSetzen(o, titel) ELSE GTK_SET_PROPERTY(o, "ellipsize", "end")
     GTK_ADD(t, o)
     IF unten <> "" THEN
         DIM u AS GTKWIDGET = GTK_LABEL(unten)
         GTK_ADD_CLASS(u, untenKlasse)
         GTK_SET_PROPERTY(u, "xalign", 0.0)
-        IF umbruch THEN GTK_SET_PROPERTY(u, "wrap", TRUE) ELSE GTK_SET_PROPERTY(u, "ellipsize", "end")
+        IF umbruch THEN umbruchSetzen(u, unten) ELSE GTK_SET_PROPERTY(u, "ellipsize", "end")
         GTK_ADD(t, u)
     END IF
     GTK_ADD(z, t, expand: TRUE)
@@ -407,11 +407,11 @@ END FUNCTION
 SUB kopfNachziehen()
     DIM p AS Person = gewaehlte()
     IF p = NIL THEN RETURN
-    GTK_SET_TEXT(pName, vollerName$(p))
+    schildText(pName, vollerName$(p))
     GTK_SET_TEXT(personKopf, IIF(p.geschlecht = "F", "Person · weiblich", IIF(p.geschlecht = "M", "Person · männlich", "Person")))
     DIM j AS STRING = lebensjahre$(p)
     DIM gz AS STRING = geborenZusatz$(p)
-    GTK_SET_TEXT(pJahre, IIF(gz = "", "", gz + " · ") + IIF(j = "", "Lebensdaten unbekannt", j))
+    schildText(pJahre, IIF(gz = "", "", gz + " · ") + IIF(j = "", "Lebensdaten unbekannt", j))
     DIM st AS Person = personVon(b, b.stammperson)
     DIM v AS STRING = ""
     IF p.id = b.stammperson THEN
@@ -426,7 +426,7 @@ SUB kopfNachziehen()
             v = w.text + " von " + vollerName$(st)
         END IF
     END IF
-    GTK_SET_TEXT(pVerwandt, v)
+    schildText(pVerwandt, v)
     GTK_SET_PROPERTY(kStamm, "sensitive", p.id <> b.stammperson)
     ' das Alter, wenn Geburt und Tod bekannt sind
     DIM a AS STRING = alter$(ereignisDatum$(p.ereignisse, "BIRT"), ereignisDatum$(p.ereignisse, "DEAT"))
@@ -466,7 +466,7 @@ SUB berufHinweis(p AS Person)
     DIM j AS INTEGER = datumJahr(ereignisDatum$(p.ereignisse, "BIRT"))
     IF j = 0 THEN j = datumJahr(ereignisDatum$(p.ereignisse, "CHR"))
     IF j = 0 OR j < 1900 THEN h = berufErklaerung$(GTK_GET_TEXT$(eBeruf))
-    GTK_SET_TEXT(lBeruf, h)
+    schildText(lBeruf, h)
     GTK_SET_PROPERTY(lBeruf, "visible", h <> "")
 END SUB
 
@@ -479,7 +479,7 @@ SUB lebtZeigen(p AS Person)
     ELSEIF s.immer THEN
         h = "beim Weitergeben nur der Name"
     END IF
-    GTK_SET_TEXT(lLebt, h)
+    schildText(lLebt, h)
     GTK_SET_PROPERTY(lLebt, "visible", h <> "")
     DIM vorher AS BOOLEAN = setzend
     setzend = TRUE
@@ -624,7 +624,7 @@ SUB wahlOeffnen(rolle AS STRING, famId AS STRING)
     IF p = NIL THEN RETURN
     wahlRolle = rolle
     wahlFam = famId
-    GTK_SET_TEXT(wahlTitel, wahlFrage$(p, rolle, familieVon(b, famId)))
+    schildText(wahlTitel, wahlFrage$(p, rolle, familieVon(b, famId)))
     setzend = TRUE
     GTK_SET_TEXT(wahlSuche, "")
     setzend = FALSE
@@ -676,7 +676,7 @@ SUB wahlFuellen()
     ELSEIF LEN(alle) > LEN(wahlIds) THEN
         h = "… und " + STR$(LEN(alle) - LEN(wahlIds)) + " weitere – die Suche grenzt ein"
     END IF
-    GTK_SET_TEXT(wahlHinweis, h)
+    schildText(wahlHinweis, h)
     GTK_SET_PROPERTY(wahlHinweis, "visible", h <> "")
 END SUB
 
@@ -762,7 +762,7 @@ END FUNCTION
 FUNCTION unterTitel(text AS STRING) AS GTKWIDGET
     DIM l AS GTKWIDGET = GTK_LABEL(text)
     GTK_ADD_CLASS(l, "familie")
-    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    umbruchSetzen(l, text)
     GTK_SET_PROPERTY(l, "xalign", 0.0)
     RETURN l
 END FUNCTION

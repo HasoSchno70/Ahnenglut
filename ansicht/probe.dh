@@ -1602,8 +1602,9 @@ FUNCTION probeWeiter() AS BOOLEAN
         CASE 112
             ' ein kleiner Schirm und lange Namen: das Fenster bleibt so klein, wie
             ' man es zieht, auf jeder Seite
-            stammbaumErsetzen(gedcomLesen(REPLACE$(REPLACE$(PROBE_PAAR, "Gotha", REPEAT$("Langenort, ", 12)), "/Fuchs/", "/" + REPEAT$("Hohenstein-", 8) + "/")))
-            personWaehlen("I1", "liste")
+            DIM langes AS STRING = REPLACE$(REPLACE$(PROBE_PAAR, "Gotha", REPEAT$("Langenort", 12) + ", " + REPEAT$("Langenort, ", 12)), "/Lenz/", "/" + REPEAT$("Hohenstein", 9) + "/")
+            stammbaumErsetzen(gedcomLesen(REPLACE$(langes, "Anna", REPEAT$("Anna", 25))))
+            personWaehlen("I2", "liste")
             GTK_SET_PROPERTY(aussen, "width-request", -1)
             GTK_SET_PROPERTY(aussen, "height-request", -1)
             GTK_WINDOW_SET_SIZE(fenster, 1000, 600)
@@ -1619,12 +1620,42 @@ FUNCTION probeWeiter() AS BOOLEAN
                     artSetzen(PROBE_SEITEN[probeSeite])
                 ELSE
                     mitteZeigen(PROBE_SEITEN[probeSeite])
+                    IF PROBE_SEITEN[probeSeite] = "orte" THEN ortWaehlen(orteNamen[0])
                 END IF
                 probeSeite = probeSeite + 1
                 probeSchritt = probeSchritt - 1
             ELSE
                 pz("kleines Fenster: " + STR$(probeSeite) + " Seiten, " + STR$(GTK_GET_WIDTH(aussen)) + " breit")
             END IF
+        CASE 114
+            ' tausend Gedenktage zum Drucken: gleich da sind nur die ersten Seiten,
+            ' jede andere, wenn man zu ihr rollt
+            stammbaumErsetzen(probeViele(1000))
+            druckZeigen("gedenktage")
+            pz("viele Seiten: " + STR$(LEN(druckBilder) > 25) + ", gleich fertig " + STR$(probeFertige()))
+        CASE 115
+            GTK_SCROLL_TO(druckBlaetter[LEN(druckBlaetter) - 1])
+        CASE 116
+            IF druckBilder[LEN(druckBilder) - 1] = "" AND probeWarten < 40 THEN
+                probeWarten = probeWarten + 1
+                probeSchritt = probeSchritt - 1
+            ELSE
+                probeWarten = 0
+                pz("ans Ende gerollt: letzte fertig " + STR$(FILE_EXISTS(druckBilder[LEN(druckBilder) - 1])) + ", die mittlere nicht " + STR$(druckBilder[LEN(druckBilder) \ 2] = ""))
+                ' ein anderer Bericht faengt oben an: sonst rechnete er auch die Seiten
+                ' dort, wo man eben noch war
+                druckZeigen("forschung")
+            END IF
+        CASE 117 TO 119
+            ' (Zeit zum Rechnen, falls er es doch tut)
+        CASE 120
+            druckGemalt = -1
+            DIM blatt AS GTKWIDGET
+            FOR EACH blatt IN druckBlaetter
+                GTK_REDRAW(blatt)
+            NEXT
+        CASE 121
+            pz("anderer Bericht: " + STR$(LEN(druckBilder) > 10) + ", oben " + STR$(druckGemalt >= 0 AND druckGemalt < 3))
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")
@@ -1662,6 +1693,16 @@ FUNCTION probeAlleNamen$(ordner AS STRING) AS STRING
         ARRAY_PUSH(aus, probeErster$(ordner + "/" + BASENAME(f)))
     NEXT
     RETURN JOIN$(aus, " ")
+END FUNCTION
+
+' Wie viele Druckseiten schon ein Bild haben
+FUNCTION probeFertige() AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM d AS STRING
+    FOR EACH d IN druckBilder
+        IF d <> "" THEN n = n + 1
+    NEXT
+    RETURN n
 END FUNCTION
 
 ' n Menschen, die vor ihrer Geburt starben, alle in Gotha und aus demselben Buch;

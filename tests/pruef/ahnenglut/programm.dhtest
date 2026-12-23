@@ -368,6 +368,9 @@ probe: nicht zu lesen: FALSE | „zwei.ged“ ließ sich nicht sichern [Schließ
 probe: Entwurf des anderen Fensters: 1
 probe: ins Leere geklickt: lebt noch
 probe: kleines Fenster: 15 Seiten, 1000 breit
+probe: viele Seiten: TRUE, gleich fertig 2
+probe: ans Ende gerollt: letzte fertig TRUE, die mittlere nicht TRUE
+probe: anderer Bericht: TRUE, oben TRUE
 probe: karte: immer gleich breit
 probe: ende
 

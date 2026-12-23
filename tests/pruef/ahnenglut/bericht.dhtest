@@ -667,3 +667,52 @@ das lange Wort: 2 Zeilen, keine breiter als die Seite TRUE
 [Ein kurzer Satz mit]
 [einigen Wörtern für]
 [eine schmale Spalte]
+
+=== jede seite des pdf traegt ihren eigenen text
+' gezeichnet wird in einem Gang durch alle Stuecke: hinter dem letzten der
+' einen Seite beginnt die naechste
+IMPORT "ag.dh"
+FUNCTION wieOft(t AS BUFFER, w AS STRING) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER = BUFFER_INDEXOF(t, BUFFER_FROM_STRING(w))
+    WHILE i >= 0
+        n = n + 1
+        i = BUFFER_INDEXOF(t, BUFFER_FROM_STRING(w), i + 1)
+    WEND
+    RETURN n
+END FUNCTION
+DIM w AS BerichtWahl = NEW BerichtWahl("gedenktage", "")
+w.jahr = 2026
+DIM s AS Satz = berichtSetzen(berichtBauen(beispiel(), w))
+PDF_SAVE(s.p, "x.pdf")
+DIM d AS BUFFER = FILE_READ_BYTES("x.pdf")
+' die Texte je Seite, wie sie im PDF stehen
+DIM texte AS ARRAY OF INTEGER
+DIM von AS INTEGER = BUFFER_INDEXOF(d, BUFFER_FROM_STRING("stream"))
+WHILE von >= 0
+    DIM bis AS INTEGER = BUFFER_INDEXOF(d, BUFFER_FROM_STRING("endstream"), von)
+    TRY
+        DIM n AS INTEGER = wieOft(BUFFER_INFLATE(BUFFER_SLICE(d, von + 7, bis - 1)), "TJ")
+        IF n > 0 THEN ARRAY_PUSH(texte, n)
+    CATCH e
+        ' (die Beschreibung der Datei ist nicht gepackt)
+    END TRY
+    von = BUFFER_INDEXOF(d, BUFFER_FROM_STRING("stream"), bis + 9)
+WEND
+PRINT "Seiten "; s.seiten; ", im PDF "; LEN(texte)
+DIM i AS INTEGER
+FOR i = 1 TO s.seiten
+    DIM soll AS INTEGER = IIF(i = 1, 2, 3)          ' Kopf und Fuss
+    DIM st AS Stueck
+    FOR EACH st IN s.stuecke
+        IF st.seite = i AND st.art = "text" THEN soll = soll + 1
+    NEXT
+    PRINT "Seite "; i; ": mehr als Kopf und Fuss "; soll > 5; ", gezeichnet "; texte[i - 1] = soll
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Seiten 2, im PDF 2
+Seite 1: mehr als Kopf und Fuss TRUE, gezeichnet TRUE
+Seite 2: mehr als Kopf und Fuss TRUE, gezeichnet TRUE

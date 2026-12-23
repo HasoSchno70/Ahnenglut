@@ -157,7 +157,7 @@ SUB orteListeFuellen()
         ' "Gotha, St. Margarethen": der Ort fett, was darin liegt schlicht
         DIM komma AS INTEGER = INSTR(o.name, ", ")
         DIM worte AS GTKWIDGET = GTK_BOX(FALSE, 6)
-        listeWort(worte, IIF(komma > 0, LEFT$(o.name, komma), o.name), "nachname", komma <= 0)
+        listeWort(worte, IIF(komma > 0, LEFT$(o.name, komma), o.name), "nachname", komma <= 0 OR komma > 28)
         IF komma > 0 THEN listeWort(worte, MID$(o.name, komma + 2), "vornamen", TRUE)
         GTK_ADD(z, worte, expand: TRUE)
         GTK_SET_PROPERTY(z, "tooltip-text", o.name + IIF(liegt, "", " – noch ohne Lage"))
@@ -182,7 +182,7 @@ SUB ortKarte()
     END IF
     GTK_SET_PROPERTY(oKarte, "no-show-all", FALSE)
     GTK_SHOW(oKarte)
-    GTK_SET_TEXT(oNameL, ortName)
+    schildText(oNameL, ortName)
     setzend = TRUE
     GTK_SET_TEXT(eoNeu, ortName)
     setzend = FALSE
@@ -228,7 +228,7 @@ SUB ortUmHinweisSetzen()
     ELSE
         h = "Alle " + STR$(LEN(ortStellen(b, ortName))) + " Stellen heißen danach „" + neu + "“."
     END IF
-    GTK_SET_TEXT(oUmHinweis, h)
+    schildText(oUmHinweis, h)
     GTK_SET_PROPERTY(kOrtUm, "sensitive", neu <> "" AND neu <> ortName)
 END SUB
 
@@ -310,7 +310,7 @@ GTK_CONNECT(eoNeu, "activate", oNeuEingabe)
 
 SUB ortLageZeigen()
     DIM l AS Lage = lageVon(b, ortName)
-    GTK_SET_TEXT(oLageL, IIF(l = NIL, "Noch keine – ohne Lage steht der Ort nicht auf der Landkarte.", lageText$(l)))
+    schildText(oLageL, IIF(l = NIL, "Noch keine – ohne Lage steht der Ort nicht auf der Landkarte.", lageText$(l)))
     setzend = TRUE
     GTK_SET_TEXT(eoLage, "")
     setzend = FALSE

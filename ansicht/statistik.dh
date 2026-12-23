@@ -52,7 +52,7 @@ FUNCTION statLabel(text AS STRING, klasse AS STRING) AS GTKWIDGET
     DIM l AS GTKWIDGET = GTK_LABEL(text)
     IF klasse <> "" THEN GTK_ADD_CLASS(l, klasse)
     GTK_SET_PROPERTY(l, "xalign", 0.0)
-    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    umbruchSetzen(l, text)
     RETURN l
 END FUNCTION
 
@@ -174,7 +174,15 @@ FUNCTION namenWolke(titel AS STRING, farbe AS STRING, liste AS ARRAY OF Zaehlung
         DIM g AS INTEGER = namenStufe(z.anzahl, m)
         DIM wort AS STRING = z.wort + IIF(z.anzahl > 1, " ×" + STR$(z.anzahl), "")
         ' daneben Rand und Luft des Knopfs
-        DIM breit AS FLOAT = GTK_DRAW_TEXT_WIDTH(wort, ZEICHEN_SERIF + IIF(g > 1, "Bold ", "") + STR$(NAMEN_GRAD[g]) + "px") + 20
+        DIM schrift AS STRING = ZEICHEN_SERIF + IIF(g > 1, "Bold ", "") + STR$(NAMEN_GRAD[g]) + "px"
+        DIM breit AS FLOAT = GTK_DRAW_TEXT_WIDTH(wort, schrift) + 20
+        ' breiter als die Karte darf auch der laengste Name nicht sein
+        DIM kurz AS STRING = z.wort
+        WHILE breit > platz AND LEN(kurz) > 3
+            kurz = LEFT$(kurz, LEN(kurz) - 1)
+            wort = kurz + "…" + IIF(z.anzahl > 1, " ×" + STR$(z.anzahl), "")
+            breit = GTK_DRAW_TEXT_WIDTH(wort, schrift) + 20
+        WEND
         IF reihe = NIL OR belegt + breit > platz THEN
             reihe = GTK_BOX(FALSE, 4)
             GTK_ADD(box, reihe)
@@ -479,15 +487,15 @@ SUB statFuellen()
         ahnAufPlatz[STR$(ahn.nr)] = ahn.person
     NEXT
     IF s.personen = 0 THEN
-        GTK_SET_TEXT(statSumme, "Noch niemand im Stammbaum.")
-        GTK_SET_TEXT(statUnter, "")
+        schildText(statSumme, "Noch niemand im Stammbaum.")
+        schildText(statUnter, "")
     ELSE
         DIM spanne AS INTEGER = s.bisJahr - s.vonJahr
-        GTK_SET_TEXT(statSumme, IIF(s.vonJahr = 0 OR spanne < 2, "Der Stammbaum in Zahlen", STR$(spanne) + " Jahre Familiengeschichte"))
+        schildText(statSumme, IIF(s.vonJahr = 0 OR spanne < 2, "Der Stammbaum in Zahlen", STR$(spanne) + " Jahre Familiengeschichte"))
         DIM u AS STRING = STR$(s.maenner) + IIF(s.maenner = 1, " Mann, ", " Männer, ") + STR$(s.frauen) + IIF(s.frauen = 1, " Frau", " Frauen")
         IF s.personen - s.maenner - s.frauen > 0 THEN u = u + ", " + STR$(s.personen - s.maenner - s.frauen) + " ohne Angabe"
         IF s.vonJahr > 0 THEN u = "Daten von " + STR$(s.vonJahr) + " bis " + STR$(s.bisJahr) + " · " + u
-        GTK_SET_TEXT(statUnter, u)
+        schildText(statUnter, u)
     END IF
 
     GTK_FREE(statInnen)

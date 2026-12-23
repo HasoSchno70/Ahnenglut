@@ -15,6 +15,19 @@
 ' So viele Zeilen bekommt eine Liste hoechstens: bei einer grossen Datei mit
 ' tausenden Befunden oder Belegen reichen GTK sonst die Fensterflaechen nicht
 CONST ZEILEN_HOECHSTENS = 300
+
+' Ein Schild mit Umbruch. GTK bricht nur zwischen Woertern, und das laengste
+' macht das Schild (und mit ihm die Seite) so breit: ein sehr langes darf
+' darum mitten durch
+CONST WORT_LANG = 28
+SUB umbruchSetzen(l AS GTKWIDGET, text AS STRING)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    GTK_SET_PROPERTY(l, "wrap-mode", IIF(laengstesWort(text) > WORT_LANG, "word-char", "word"))
+END SUB
+SUB schildText(l AS GTKWIDGET, text AS STRING)
+    GTK_SET_TEXT(l, text)
+    umbruchSetzen(l, text)
+END SUB
 CONST KAESTEN_HOECHSTENS = 100       ' dasselbe fuer Listen aus mehrzeiligen Kaesten
 
 ' Der Satz unter einer Frage, die etwas loescht

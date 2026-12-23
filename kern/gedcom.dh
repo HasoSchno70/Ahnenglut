@@ -458,6 +458,8 @@ FUNCTION ereignisAus(k AS Knoten) AS Ereignis
             END IF
         ELSEIF c.tag = "PLAC" AND e.ort = "" THEN
             e.ort = knotenText$(c)
+            ' manche Programme schreiben leere Felder als ", , ,": kein Ort
+            IF TRIM$(REPLACE$(e.ort, ",", " ")) = "" THEN e.ort = ""
             ' 3 MAP / 4 LATI N50.9489 / 4 LONG E10.7018: wo der Ort liegt
             DIM pk AS Knoten
             FOR EACH pk IN c.kinder

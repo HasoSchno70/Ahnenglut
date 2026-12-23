@@ -53,6 +53,9 @@ FUNCTION themaCss$(t AS STRING) AS STRING
             c = c + knopfArten$(feldTeil, farbe$(t, "b_" + bereich), vollSchrift$(t), knopfGrund$(t, bereich), knopfSchrift$(t, bereich), misch$(farbe$(t, "seite"), farbe$(t, "b_" + bereich), 0.4))
         NEXT
     NEXT
+    ' unter den Seiten beim Drucken liegt der Tisch
+    c = c + k + " .f_drucken .drucktisch { background-color: " + farbe$(t, "tisch") + "; }" + nl
+    c = c + k + " .drucktisch .druckkeine { color: " + farbe$(t, "leise") + "; font-style: italic; font-size: 14px; margin: 60px 24px 0 24px; }" + nl
     ' die Liste der Personen
     c = c + k + " .navigator { border-right: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .navigator row, " + k + " .navigator row:hover, " + k + " .navigator row:selected { background-color: transparent; padding: 0; }" + nl
@@ -304,6 +307,7 @@ FUNCTION knopfArten$(w AS STRING, voll AS STRING, vollSchrift AS STRING, grund A
     c = c + w + " button.zweit, " + w + " button.vorhanden { background-color: transparent; border: 1px solid " + rand + "; padding-left: 7px; padding-right: 7px; }" + nl
     c = c + w + " button.zweit, " + w + " button.zweit label, " + w + " button.vorhanden, " + w + " button.vorhanden label { color: " + schrift + "; }" + nl
     c = c + w + " button.neu:hover, " + w + " button.haken:hover, " + w + " button.zweit:hover, " + w + " button.vorhanden:hover { background-color: " + grund + "; border-color: " + voll + "; }" + nl
+    c = c + w + " button:disabled { opacity: 0.45; }" + nl
     RETURN c
 END FUNCTION
 

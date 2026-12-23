@@ -5,7 +5,9 @@
 ' fuer die gewaehlte Person, wie viele Generationen, mit Quellen, Bildern
 ' und Namensverzeichnis; darunter der Drucker. In der Mitte die Seiten, wie
 ' sie aus dem Drucker kommen. Gesetzt wird in kern/bericht.dh und
-' kern/berichtsatz.dh; jede Seite der Vorschau ist ein Bild im Datenordner.
+' kern/berichtsatz.dh; jede Seite der Vorschau ist ein Bild im Datenordner --
+' die ersten sofort, die anderen erst, wenn man zu ihnen rollt (die Gedenktage
+' eines grossen Stammbaums fuellen Hunderte von Seiten).
 '
 ' Eine Probe druckt nie aufs Papier, sondern in gedruckt.pdf im Datenordner;
 ' wer AHNENGLUT_DRUCKEN_NACH setzt,
@@ -14,6 +16,8 @@
 CONST DRUCK_VORSCHAU_PX = 1100      ' so breit wird jede Seite gerechnet
 CONST DRUCK_RAND = 24               ' um die Seiten herum
 CONST DRUCK_LUECKE = 20             ' zwischen zwei Seiten
+CONST DRUCK_SCHATTEN = 6            ' so weit reicht der Schatten darunter
+CONST DRUCK_SOFORT = 2              ' so viele Seiten stehen gleich da
 CONST DRUCK_HOECHSTENS = 760        ' so breit wird eine Seite hoechstens gezeigt
 DIM DRUCK_ARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "person", "chronik", "nachchronik", "ortsfamilien", "forschung", "gedenktage", "poster"]
 
@@ -32,7 +36,12 @@ DIM druckGeplant AS BOOLEAN = FALSE
 DIM druckDrucker AS ARRAY OF STRING
 DIM druckNach AS STRING = ENV_GET$("AHNENGLUT_DRUCKEN_NACH", "")
 IF probe AND druckNach = "" THEN druckNach = datenOrdner + "/gedruckt.pdf"
-DIM druckHoehe AS INTEGER = 0
+DIM druckBlaetter AS ARRAY OF GTKWIDGET   ' die Flaechen, eine je Seite
+DIM druckBlattH AS INTEGER = DRUCK_HOECHSTENS   ' so hoch ist eine Seite gerade
+DIM druckOffen AS ARRAY OF INTEGER   ' zu sehen, aber noch ohne Bild
+DIM druckRechnet AS BOOLEAN = FALSE
+DIM druckGemalt AS INTEGER = -1      ' die zuletzt gemalte Seite (die Probe liest es)
+DIM druckGezeigt AS STRING = ""     ' was zuletzt dalag: anderes faengt oben an
 DIM druckSeitenform AS FLOAT = SEITE_H / SEITE_B   ' Hoehe durch Breite einer Seite
 DIM posterFormat AS STRING = einstText$("drucken.papier", "a2")
 IF ARRAY_INDEXOF(POSTER_FORMATE, posterFormat) < 0 THEN posterFormat = "a2"
@@ -171,41 +180,126 @@ GTK_ADD(dLinks, dStand)
 
 DIM dRoll AS GTKWIDGET = GTK_SCROLLED()
 GTK_SET_PROPERTY(dRoll, "hscrollbar-policy", "never")
-DIM dSeiten AS GTKWIDGET = GTK_CANVAS()
+' in einem schmalen Fenster rollt die Mitte seitwaerts, statt dass von der
+' Vorschau nur ein Streifen bleibt
+GTK_SET_PROPERTY(dRoll, "width-request", 380)
+DIM dSeiten AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(dSeiten, "drucktisch")
 GTK_ADD(dRoll, dSeiten)
 GTK_ADD(druckInnen, dRoll, expand: TRUE)
+' steht dort, solange es keine Seite gibt
+DIM dKeine AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(dKeine, "druckkeine")
+GTK_SET_PROPERTY(dKeine, "wrap", TRUE)
+GTK_SET_PROPERTY(dKeine, "justify", "center")
+GTK_ADD(dSeiten, dKeine)
 
+' Ueber einer Seite: am Anfang der Rand, sonst die Luecke; der Schatten steht
+' unter der Seite, noch auf ihrer Flaeche
+FUNCTION druckBlattOben(i AS INTEGER) AS INTEGER
+    RETURN IIF(i = 0, DRUCK_RAND, DRUCK_LUECKE - DRUCK_SCHATTEN)
+END FUNCTION
+
+SUB druckBlattHoehe(i AS INTEGER)
+    GTK_SET_PROPERTY(druckBlaetter[i], "height-request", druckBlattOben(i) + druckBlattH + IIF(i = LEN(druckBilder) - 1, DRUCK_RAND, DRUCK_SCHATTEN))
+END SUB
+
+' Eine Seite; GTK malt nur, was zu sehen ist
 FUNCTION druckMalen(w AS GTKWIDGET) AS BOOLEAN
     DIM bw AS FLOAT = GTK_GET_WIDTH(w)
     DIM th AS STRING = thema
+    DIM i AS INTEGER = INT(VAL(GTK_GET_PROPERTY$(w, "name")))
     GTK_DRAW_RECT(0, 0, bw, GTK_GET_HEIGHT(w), farbe$(th, "tisch"), 0)
-    DIM n AS INTEGER = LEN(druckBilder)
-    IF n = 0 THEN
-        GTK_DRAW_TEXT(GTK_GET_TEXT$(dStand), 0, 60, farbe$(th, "leise"), ZEICHEN_SANS + "Italic 14px", bw, "center")
-        RETURN FALSE
-    END IF
+    ' (vor dem ersten Anordnen ist sie einen Punkt breit)
+    IF i >= LEN(druckBilder) OR bw < 4 * DRUCK_RAND THEN RETURN FALSE
     DIM pw AS FLOAT = MIN(bw - 2 * DRUCK_RAND, DRUCK_HOECHSTENS * 1.0)
     DIM ph AS FLOAT = pw * druckSeitenform
+    ' die Flaechen so hoch wie die Seiten (die Rolle laeuft dann mit); erst
+    ' danach steht fest, welche zu sehen sind
+    IF ABS(INT(ph) - druckBlattH) > 1 THEN
+        druckBlattH = INT(ph)
+        DIM k AS INTEGER
+        FOR k = 0 TO LEN(druckBilder) - 1
+            druckBlattHoehe(k)
+        NEXT
+        RETURN FALSE
+    END IF
+    druckGemalt = i
     DIM x AS FLOAT = (bw - pw) / 2
-    DIM i AS INTEGER
-    FOR i = 0 TO n - 1
-        DIM y AS FLOAT = DRUCK_RAND + i * (ph + DRUCK_LUECKE)
-        GTK_DRAW_RECT(x + 3, y + 4, pw, ph, farbe$(th, "schatten"), 2)
+    DIM y AS FLOAT = druckBlattOben(i)
+    GTK_DRAW_RECT(x + 3, y + 4, pw, ph, farbe$(th, "schatten"), 2)
+    IF druckBilder[i] = "" THEN
+        GTK_DRAW_RECT(x, y, pw, ph, "#ffffff", 0)
+        druckBestellen(i)
+    ELSE
         TRY
             GTK_DRAW_IMAGE(druckBilder[i], x, y, pw, ph, 0)
         CATCH e
             GTK_DRAW_RECT(x, y, pw, ph, "#ffffff", 0)
         END TRY
-    NEXT
-    ' die Flaeche so hoch wie die Seiten (die Rolle laeuft dann mit)
-    DIM hoch AS INTEGER = INT(2 * DRUCK_RAND + n * ph + (n - 1) * DRUCK_LUECKE)
-    IF ABS(hoch - druckHoehe) > 2 THEN
-        druckHoehe = hoch
-        GTK_SET_PROPERTY(dSeiten, "height-request", hoch)
     END IF
     RETURN FALSE
 END FUNCTION
-GTK_CONNECT(dSeiten, "draw", druckMalen)
+
+' Fuer jede Seite eine Flaeche; die alten bleiben, damit die Rolle stehen bleibt
+SUB blaetterZeigen()
+    DIM n AS INTEGER = LEN(druckBilder)
+    WHILE LEN(druckBlaetter) > n
+        GTK_FREE(ARRAY_POP(druckBlaetter))
+    WEND
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        IF i >= LEN(druckBlaetter) THEN
+            DIM w AS GTKWIDGET = GTK_CANVAS()
+            GTK_SET_PROPERTY(w, "name", STR$(i))
+            GTK_CONNECT(w, "draw", druckMalen)
+            GTK_ADD(dSeiten, w)
+            GTK_SHOW(w)
+            ARRAY_PUSH(druckBlaetter, w)
+        END IF
+        druckBlattHoehe(i)
+        GTK_REDRAW(druckBlaetter[i])
+    NEXT
+    schildText(dKeine, GTK_GET_TEXT$(dStand))
+    GTK_SET_PROPERTY(dKeine, "visible", n = 0)
+    ' nach einer Aenderung bleibt man bei der Seite, ein anderer Bericht faengt oben an
+    DIM zeigt AS STRING = druckArt + "|" + IIF(ARRAY_INDEXOF(["forschung", "gedenktage", "ortsfamilien"], druckArt) >= 0, "", wahlId) + "|" + druckOrt + "|" + STR$(druckJahr)
+    IF n > 0 AND zeigt <> druckGezeigt THEN
+        druckGezeigt = zeigt
+        GTK_SCROLL_TO(druckBlaetter[0])
+    END IF
+END SUB
+
+SUB druckBestellen(i AS INTEGER)
+    IF ARRAY_INDEXOF(druckOffen, i) < 0 THEN ARRAY_PUSH(druckOffen, i)
+    IF druckRechnet THEN RETURN
+    druckRechnet = TRUE
+    GTK_TIMEOUT(10, druckNaechste)
+END SUB
+
+' Eine bestellte Seite rechnen, die zuletzt gesehene zuerst (wer schnell rollt,
+' ist an den anderen schon vorbei)
+SUB druckNaechste()
+    druckRechnet = FALSE
+    IF beendet OR druckSatz = NIL OR LEN(druckOffen) = 0 THEN RETURN
+    DIM i AS INTEGER = ARRAY_POP(druckOffen)
+    IF i < LEN(druckBilder) THEN
+        IF druckBilder[i] = "" THEN
+            TRY
+                druckBilder[i] = druckSeitenbild$(i + 1)
+            CATCH e
+                melden("Seite " + STR$(i + 1) + " lässt sich nicht zeigen: " + e)
+                druckOffen = []
+                RETURN
+            END TRY
+            GTK_REDRAW(druckBlaetter[i])
+        END IF
+    END IF
+    IF LEN(druckOffen) > 0 THEN
+        druckRechnet = TRUE
+        GTK_TIMEOUT(10, druckNaechste)
+    END IF
+END SUB
 
 ' --- Setzen ---
 
@@ -274,8 +368,9 @@ SUB druckNeu()
     druckBericht = NIL
     alleDazu(druckWeg, druckBilder)
     druckBilder = []
+    druckOffen = []
     DIM p AS Person = personVon(b, wahlId)
-    GTK_SET_TEXT(dFuer, IIF(gt, "Ein Jahr Gedenktage, Monat für Monat: wer Geburtstag hat oder hätte, Hochzeitstage, Todestage.", IIF(ob, "Alle Familien eines Ortes, nach dem Familiennamen durchgezählt – dazu Verzeichnisse der Namen, der anderen Orte und der Berufe.", IIF(fl, "Alle offenen Aufgaben, nach dem Ort geordnet – für den Weg ins Archiv.", IIF(p = NIL, "Noch ist niemand gewählt.", "Für " + nameMitGeburt$(p))))))
+    schildText(dFuer, IIF(gt, "Ein Jahr Gedenktage, Monat für Monat: wer Geburtstag hat oder hätte, Hochzeitstage, Todestage.", IIF(ob, "Alle Familien eines Ortes, nach dem Familiennamen durchgezählt – dazu Verzeichnisse der Namen, der anderen Orte und der Berufe.", IIF(fl, "Alle offenen Aufgaben, nach dem Ort geordnet – für den Weg ins Archiv.", IIF(p = NIL, "Noch ist niemand gewählt.", "Für " + nameMitGeburt$(p))))))
     schutzHinweisSetzen()
     GTK_SET_PROPERTY(kDruckLos, "sensitive", FALSE)
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", FALSE)
@@ -286,8 +381,8 @@ SUB druckNeu()
         RETURN
     END IF
     IF p = NIL AND NOT fl THEN
-        GTK_SET_TEXT(dStand, "Wähle eine Person – in der Liste links oder im Baum.")
-        GTK_REDRAW(dSeiten)
+        schildText(dStand, "Wähle eine Person – in der Liste links oder im Baum.")
+        blaetterZeigen()
         RETURN
     END IF
     TRY
@@ -296,8 +391,8 @@ SUB druckNeu()
         druckSatz = berichtSetzen(druckBericht)
         druckVorschau()
     CATCH e
-        GTK_SET_TEXT(dStand, "Der Bericht lässt sich nicht setzen: " + e)
-        GTK_REDRAW(dSeiten)
+        schildText(dStand, "Der Bericht lässt sich nicht setzen: " + e)
+        blaetterZeigen()
         RETURN
     END TRY
     DIM t AS STRING = druckBericht.untertitel + " · " + IIF(druckSatz.seiten = 1, "1 Seite", STR$(druckSatz.seiten) + " Seiten")
@@ -309,51 +404,56 @@ SUB druckNeu()
         NEXT
         t = t + LF + "Nicht zu laden: " + JOIN$(namen, ", ")
     END IF
-    GTK_SET_TEXT(dStand, t)
+    schildText(dStand, t)
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", TRUE)
     GTK_SET_PROPERTY(kDruckWord, "sensitive", TRUE)
     GTK_SET_PROPERTY(kDruckLos, "sensitive", LEN(druckDrucker) > 0 OR druckNach <> "")
-    GTK_REDRAW(dSeiten)
+    blaetterZeigen()
 END SUB
 
 ' Das Poster: der Baum, wie er auf dem Tisch steht
 SUB posterNeu()
     IF baumLeer() THEN
-        GTK_SET_TEXT(dFuer, "Noch steht kein Baum auf dem Tisch.")
-        GTK_SET_TEXT(dStand, "Für ein Poster braucht es einen Baum – leg eine Person an oder öffne eine Datei.")
-        GTK_REDRAW(dSeiten)
+        schildText(dFuer, "Noch steht kein Baum auf dem Tisch.")
+        schildText(dStand, "Für ein Poster braucht es einen Baum – leg eine Person an oder öffne eine Datei.")
+        blaetterZeigen()
         RETURN
     END IF
-    GTK_SET_TEXT(dFuer, ausgabeTitel$() + " – " + IIF(baumArt = "zeitleiste", "als Zeitleiste", IIF(baumArt = "faecher", "als Fächer", IIF(baumArt = "sanduhr", "als Sanduhr", IIF(baumArt = "ahnen", "als Ahnenbaum", "als Nachfahrenbaum")))) + ", wie auf dem Tisch")
+    schildText(dFuer, ausgabeTitel$() + " – " + IIF(baumArt = "zeitleiste", "als Zeitleiste", IIF(baumArt = "faecher", "als Fächer", IIF(baumArt = "sanduhr", "als Sanduhr", IIF(baumArt = "ahnen", "als Ahnenbaum", "als Nachfahrenbaum")))) + ", wie auf dem Tisch")
     TRY
         druckSatz = posterSetzen(posterFormat, GTK_GET_CHECKED(dTeilen))
         druckSeitenform = PDF_PAGE_HEIGHT(druckSatz.p) / PDF_PAGE_WIDTH(druckSatz.p)
         druckVorschau()
     CATCH e
-        GTK_SET_TEXT(dStand, "Das Poster lässt sich nicht setzen: " + e)
-        GTK_REDRAW(dSeiten)
+        schildText(dStand, "Das Poster lässt sich nicht setzen: " + e)
+        blaetterZeigen()
         RETURN
     END TRY
-    GTK_SET_TEXT(dStand, posterWort$(posterPlan) + IIF(posterPlan.geteilt, "", " · " + IIF(druckSatz.seiten = 1, "1 Seite", STR$(druckSatz.seiten) + " Seiten")))
+    schildText(dStand, posterWort$(posterPlan) + IIF(posterPlan.geteilt, "", " · " + IIF(druckSatz.seiten = 1, "1 Seite", STR$(druckSatz.seiten) + " Seiten")))
     GTK_SET_PROPERTY(kDruckPdf, "sensitive", TRUE)
     GTK_SET_PROPERTY(kDruckLos, "sensitive", LEN(druckDrucker) > 0 OR druckNach <> "")
-    GTK_REDRAW(dSeiten)
+    blaetterZeigen()
 END SUB
 
-' Jede Seite als Bild in den Datenordner
+' Eine Seite als Bild in den Datenordner; liefert die Datei
+FUNCTION druckSeitenbild$(n AS INTEGER) AS STRING
+    ' PDF_PREVIEW braucht die Bilder der Laufzeit: ein Bild weckt sie
+    IMAGE_FREE(IMAGE_NEW(1, 1))
+    DIM datei AS STRING = datenOrdner + "/vorschau/druck-" + STR$(druckNr) + "-" + STR$(n) + ".png"
+    DIM bild AS IMAGE = PDF_PREVIEW(druckSatz.p, n, DRUCK_VORSCHAU_PX)
+    IMAGE_SAVE(bild, datei, TRUE)
+    IMAGE_FREE(bild)
+    RETURN datei
+END FUNCTION
+
+' Die ersten Seiten gleich, fuer die anderen ein leerer Platz
 SUB druckVorschau()
     DIM ordner AS STRING = datenOrdner + "/vorschau"
     IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
-    ' PDF_PREVIEW braucht die Bilder der Laufzeit: ein Bild weckt sie
-    IMAGE_FREE(IMAGE_NEW(1, 1))
     druckNr = druckNr + 1
     DIM n AS INTEGER
     FOR n = 1 TO druckSatz.seiten
-        DIM datei AS STRING = ordner + "/druck-" + STR$(druckNr) + "-" + STR$(n) + ".png"
-        DIM bild AS IMAGE = PDF_PREVIEW(druckSatz.p, n, DRUCK_VORSCHAU_PX)
-        IMAGE_SAVE(bild, datei, TRUE)
-        IMAGE_FREE(bild)
-        ARRAY_PUSH(druckBilder, datei)
+        IF n <= DRUCK_SOFORT THEN ARRAY_PUSH(druckBilder, druckSeitenbild$(n)) ELSE ARRAY_PUSH(druckBilder, "")
     NEXT
     ' was GTK schon nicht mehr zeigt, kann weg (die eben ersetzten erst beim naechsten Mal)
     DIM d AS STRING
@@ -374,7 +474,7 @@ END SUB
 SUB alleDazu(liste AS ARRAY OF STRING, mehr AS ARRAY OF STRING)
     DIM d AS STRING
     FOR EACH d IN mehr
-        ARRAY_PUSH(liste, d)
+        IF d <> "" THEN ARRAY_PUSH(liste, d)
     NEXT
 END SUB
 
@@ -450,7 +550,7 @@ SUB druckOrteFuellen()
     FOR EACH o IN ofbOrte(b)
         IF o.name = jetzt THEN wahl = LEN(druckOrte)
         ARRAY_PUSH(druckOrte, o.name)
-        GTK_DROPDOWN_ADD(dOrt, o.name + " (" + STR$(o.anzahl) + ")")
+        GTK_DROPDOWN_ADD(dOrt, IIF(LEN(o.name) > 32, RTRIM$(LEFT$(o.name, 30)) + " …", o.name) + " (" + STR$(o.anzahl) + ")")
     NEXT
     IF LEN(druckOrte) = 0 THEN GTK_DROPDOWN_ADD(dOrt, "Noch kein Ort eingetragen")
     GTK_SET_SELECTED(dOrt, wahl)
@@ -605,7 +705,7 @@ GTK_CONNECT(dTeilen, "toggled", dWahlGeaendert)
 GTK_CONNECT(dDrucker, "changed", dDruckerGeaendert)
 
 SUB schutzHinweisSetzen()
-    GTK_SET_TEXT(dSchutzHinweis, schutzText$() + " – gilt auch für das Bild des Baums und „Für andere speichern“")
+    schildText(dSchutzHinweis, schutzText$() + " – gilt auch für das Bild des Baums und „Für andere speichern“")
 END SUB
 
 ' Wie Lebende auf dem Papier stehen -- gilt auch fuer Bild und GEDCOM fuer andere

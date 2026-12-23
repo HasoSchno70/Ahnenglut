@@ -177,9 +177,9 @@ SUB forschFuellen()
     DIM fertig AS INTEGER = LEN(forschAufgaben) - offen
     GTK_SET_TEXT(forschKopf, IIF(offen = 0, "Forschung", "Forschung (" + STR$(offen) + ")"))
     IF LEN(forschAufgaben) = 0 THEN
-        GTK_SET_TEXT(forschSumme, "Noch keine Aufgaben notiert")
+        schildText(forschSumme, "Noch keine Aufgaben notiert")
     ELSE
-        GTK_SET_TEXT(forschSumme, IIF(offen = 1, "1 Aufgabe offen", STR$(offen) + " Aufgaben offen") + IIF(fertig = 0, "", ", " + STR$(fertig) + " erledigt"))
+        schildText(forschSumme, IIF(offen = 1, "1 Aufgabe offen", STR$(offen) + " Aufgaben offen") + IIF(fertig = 0, "", ", " + STR$(fertig) + " erledigt"))
     END IF
     DIM gw AS Person = personVon(b, wahlId)
     GTK_SET_TEXT(forschFuer, IIF(gw = NIL, "Für eine neue Aufgabe erst eine Person wählen.", "Neue Aufgabe für " + nameMitGeburt$(gw)))

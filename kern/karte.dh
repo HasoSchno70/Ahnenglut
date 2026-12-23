@@ -399,19 +399,35 @@ END FUNCTION
 ' Wie viele Orte dieser Personen keine Lage haben (leer = alle)
 FUNCTION kartenOhneLage(b AS Stammbaum, personen AS ARRAY OF STRING) AS ARRAY OF STRING
     DIM alle AS BOOLEAN = LEN(personen) = 0
-    DIM aus AS ARRAY OF STRING
+    DIM wer AS MAP OF BOOLEAN
+    DIM id AS STRING
+    FOR EACH id IN personen
+        wer[id] = TRUE
+    NEXT
+    DIM zahl AS MAP OF INTEGER
     DIM s AS OrtStelle
     FOR EACH s IN alleStellen(b)
-        IF MAPHAS(b.ortLage, s.ereignis.ort) OR ARRAY_INDEXOF(aus, s.ereignis.ort) >= 0 THEN CONTINUE
+        IF MAPHAS(b.ortLage, s.ereignis.ort) THEN CONTINUE
         IF NOT alle THEN
             IF s.person <> "" THEN
-                IF ARRAY_INDEXOF(personen, s.person) < 0 THEN CONTINUE
+                IF NOT MAPHAS(wer, s.person) THEN CONTINUE
             ELSE
                 DIM f AS Familie = familieVon(b, s.familie)
-                IF ARRAY_INDEXOF(personen, f.mann) < 0 AND ARRAY_INDEXOF(personen, f.frau) < 0 THEN CONTINUE
+                IF NOT (MAPHAS(wer, f.mann) OR MAPHAS(wer, f.frau)) THEN CONTINUE
             END IF
         END IF
-        ARRAY_PUSH(aus, s.ereignis.ort)
+        zahl[s.ereignis.ort] = MAPGETOR(zahl, s.ereignis.ort, 0) + 1
+    NEXT
+    ' die haeufigsten zuerst, gleich oft genannte nach dem Namen
+    DIM reihe AS ARRAY OF STRING
+    DIM o AS STRING
+    FOR EACH o IN MAPKEYS(zahl)
+        ARRAY_PUSH(reihe, PADL$(STR$(999999 - zahl[o]), 6, "0") + sortierText$(o) + CHR$(SORT_FUGE) + o)
+    NEXT
+    SORT(reihe)
+    DIM aus AS ARRAY OF STRING
+    FOR EACH o IN reihe
+        ARRAY_PUSH(aus, MID$(o, INSTR(o, CHR$(SORT_FUGE)) + 1))
     NEXT
     RETURN aus
 END FUNCTION

@@ -602,14 +602,18 @@ END FUNCTION
 ' Zweiter Gang: Seite fuer Seite ins PDF, mit Kopf und Fuss
 SUB satzZeichnen(s AS Satz)
     s.schrift = ""
+    ' die Stuecke stehen schon nach Seiten: hinter dem letzten der einen
+    ' beginnt die naechste
+    DIM naechstes AS INTEGER = 0
     DIM n AS INTEGER
     FOR n = 1 TO s.seiten
         IF n > 1 THEN PDF_PAGE(s.p)
         seitenRahmen(s, n)
-        DIM st AS Stueck
-        FOR EACH st IN s.stuecke
-            IF st.seite = n THEN stueckZeichnen(s, st)
-        NEXT
+        WHILE naechstes < LEN(s.stuecke)
+            IF s.stuecke[naechstes].seite <> n THEN EXIT WHILE
+            stueckZeichnen(s, s.stuecke[naechstes])
+            naechstes = naechstes + 1
+        WEND
     NEXT
 END SUB
 

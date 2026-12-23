@@ -147,7 +147,7 @@ FUNCTION angabenBauen(mb AS MedienBereich, m AS Medium, p AS Person, bildId AS S
     IF LEN(andere) > 0 THEN
         DIM al AS GTKWIDGET = GTK_LABEL(JOIN$(andere, ", "))
         GTK_SET_PROPERTY(al, "xalign", 0.0)
-        GTK_SET_PROPERTY(al, "wrap", TRUE)
+        umbruchSetzen(al, JOIN$(andere, ", "))
         GTK_ADD_CLASS(al, "leise")
         feldZeile(g, 2, "Auch bei", al)
     END IF
@@ -155,7 +155,7 @@ FUNCTION angabenBauen(mb AS MedienBereich, m AS Medium, p AS Person, bildId AS S
     IF drauf <> "" THEN
         DIM dl AS GTKWIDGET = GTK_LABEL(drauf)
         GTK_SET_PROPERTY(dl, "xalign", 0.0)
-        GTK_SET_PROPERTY(dl, "wrap", TRUE)
+        umbruchSetzen(dl, drauf)
         GTK_ADD_CLASS(dl, "leise")
         feldZeile(g, 3, IIF(LEN(markierungen(b, m.id)) > 1, "Von links", "Darauf"), dl)
     END IF

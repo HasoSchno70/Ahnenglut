@@ -463,3 +463,23 @@ PRINT ""
 --- erwartet
 /ahnenglut.png: TRUE
 16 20 24 32 40 48 64 128 0 
+
+=== ein gesperrter knopf sieht auch so aus
+IMPORT "ag.dh"
+DIM t AS STRING
+DIM n AS STRING
+DIM fehlt AS INTEGER = 0
+FOR EACH t IN ["papier", "nacht"]
+    DIM c AS STRING = themaCss$(t)
+    FOR EACH n IN SPLIT$(BEREICHE, " ")
+        IF INSTR(c, "." + t + " .f_" + n + " button:disabled { opacity:") < 0 THEN
+            PRINT t; ": "; n
+            fehlt = fehlt + 1
+        END IF
+    NEXT
+NEXT
+PRINT "ohne Regel: "; fehlt
+--- datei ag.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+ohne Regel: 0
