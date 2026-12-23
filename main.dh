@@ -75,6 +75,7 @@ DIM BAUMARTEN AS ARRAY OF STRING = ["ahnen", "nachfahren", "sanduhr", "faecher",
 DIM probe AS BOOLEAN = FALSE
 DIM probeKurz AS BOOLEAN = FALSE     ' --probe-start: nur bis vor den ersten Bericht
 DIM fotoZiel AS STRING = ""
+DIM bilderOrdner AS STRING = ""
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER = 0
 WHILE ai < ARGC()
@@ -86,6 +87,9 @@ WHILE ai < ARGC()
     ELSEIF ARG$(ai) = "--foto" AND ai + 1 < ARGC() THEN
         ai = ai + 1
         fotoZiel = ARGPATH$(ai)
+    ELSEIF ARG$(ai) = "--bilder" AND ai + 1 < ARGC() THEN
+        ai = ai + 1
+        bilderOrdner = ARGPATH$(ai)
     ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
         startDatei = ARGPATH$(ai)
     END IF
@@ -192,6 +196,7 @@ IMPORT "ansicht/gesichter.dh"
 IMPORT "ansicht/poster.dh"
 IMPORT "ansicht/drucken.dh"
 IMPORT "ansicht/probe.dh"
+IMPORT "ansicht/bilder.dh"
 
 ' --- Anzeige -------------------------------------------------------------
 
@@ -901,7 +906,7 @@ END FUNCTION
 GTK_CONNECT(fenster, "delete-event", fensterZu)
 
 ' --- Start -----------------------------------------------------------------
-DIM hinten AS BOOLEAN = probe OR fotoZiel <> "" OR ENV_GET$("AHNENGLUT_HINTEN", "") <> ""
+DIM hinten AS BOOLEAN = probe OR fotoZiel <> "" OR bilderOrdner <> "" OR ENV_GET$("AHNENGLUT_HINTEN", "") <> ""
 IF hinten THEN
     GTK_SET_PROPERTY(fenster, "focus-on-map", FALSE)
     GTK_SET_PROPERTY(fenster, "accept-focus", FALSE)
@@ -942,5 +947,6 @@ END IF
 
 IF probe THEN GTK_TIMEOUT(300, probeWeiter)
 IF fotoZiel <> "" THEN GTK_TIMEOUT(900, fotoMachen)
+IF bilderOrdner <> "" THEN GTK_TIMEOUT(900, bilderWeiter)
 
 GTK_MAIN(beiSignal)
