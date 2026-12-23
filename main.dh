@@ -378,7 +378,6 @@ END FUNCTION
 
 DIM sichernFragt AS BOOLEAN = FALSE  ' gerade steht eine Frage oder Meldung dazu offen
 DIM rettung AS STRING = ""           ' wohin der Stand ging, als die Datei nicht zu schreiben war
-DIM probeAntwort AS STRING = "yes"   ' was die Probe auf Fragen antwortet
 
 SUB jetztSichern()
     IF NOT geaendert OR sichernFragt THEN RETURN
@@ -408,9 +407,8 @@ SUB jetztSichern()
         melden(IIF(pfad = "", "Entwurf gesichert ", "Gesichert ") + gesichertUm)
     CATCH e
         standRetten()
-        DIM wo AS STRING = IIF(rettung = "", "", LF + LF + "Was du eingetragen hast, liegt solange hier:" + LF + rettung)
         sichernFragt = TRUE
-        IF NOT probe THEN GTK_MESSAGE$(fenster, "Ahnenglut konnte nicht sichern:" + LF + e + wo, "error")
+        meldeFehler(IIF(pfad = "", "Der Entwurf", "„" + BASENAME(pfad) + "“") + " ließ sich nicht sichern", IIF(rettung = "", "Sichere unter einem anderen Namen, sonst geht verloren, was du eingetragen hast.", "Was du eingetragen hast, ist nicht verloren. Es liegt solange bei den Sicherungen."), IIF(rettung = "", "", rettung + LF) + ohneBefehl$(e))
         sichernFragt = FALSE
         melden("Nicht gesichert: " + e)
     END TRY
@@ -433,13 +431,12 @@ END SUB
 FUNCTION fremdKlaeren() AS BOOLEAN
     DIM datei AS STRING = IIF(pfad = "", entwurfDatei, pfad)
     DIM weg AS STRING = sicherungPlatz$(datei, datenOrdner + "/sicherungen")
-    DIM frage AS STRING = IIF(pfad = "", "Der Entwurf", "„" + BASENAME(pfad) + "“") + " wurde inzwischen woanders geändert – vielleicht ist Ahnenglut zweimal offen." + LF + LF
-    frage = frage + "Mit dem weitermachen, was in diesem Fenster steht? Bei „Nein“ wird die andere Fassung geladen. Die jeweils andere bleibt aufgehoben:" + LF + weg
     sichernFragt = TRUE
-    DIM antwort AS STRING = IIF(probe, probeAntwort, "")
-    IF NOT probe THEN antwort = GTK_MESSAGE$(fenster, frage, "question")
+    DIM d AS GTKWIDGET = dialogSatzNeu("Welche Fassung gilt?", IIF(pfad = "", "Der Entwurf", "„" + BASENAME(pfad) + "“") + " wurde inzwischen woanders geändert", "Vielleicht ist Ahnenglut zweimal offen. Womit weiter? Die Fassung, die du nicht nimmst, bleibt aufgehoben:", weg, ["Die andere laden", "Die in diesem Fenster"], "statistik", "edit-copy-symbolic")
+    ' zugemacht: in diesem Fenster aendert sich nichts
+    DIM hier AS BOOLEAN = dialogAntwort(d, 1) <> 0
     sichernFragt = FALSE
-    IF antwort = "yes" THEN
+    IF hier THEN
         FILE_COPY(datei, weg)
         RETURN TRUE
     END IF
@@ -554,7 +551,7 @@ FUNCTION ladenAus(datei AS STRING) AS BOOLEAN
         RETURN TRUE
     CATCH e
         melden("Nicht geöffnet: " + e)
-        IF NOT probe THEN GTK_MESSAGE$(fenster, "„" + BASENAME(datei) + "“ ließ sich nicht öffnen:" + LF + e, "error")
+        meldeFehler("„" + BASENAME(datei) + "“ ließ sich nicht öffnen", "", e)
         RETURN FALSE
     END TRY
 END FUNCTION
@@ -667,7 +664,7 @@ FUNCTION weitergebenNach(ziel AS STRING) AS BOOLEAN
         RETURN TRUE
     CATCH e
         melden("Nicht gesichert: " + e)
-        IF NOT probe THEN GTK_MESSAGE$(fenster, "Ahnenglut konnte nicht sichern:" + LF + e, "error")
+        meldeFehler("„" + BASENAME(ziel) + "“ ließ sich nicht sichern", "Dein eigener Stammbaum ist davon nicht betroffen.", e)
         RETURN FALSE
     END TRY
 END FUNCTION
@@ -679,7 +676,7 @@ SUB weitergebenFragen()
     IF ziel = "" THEN RETURN
     IF LOWER$(RIGHT$(ziel, 4)) <> ".ged" THEN ziel = ziel + ".ged"
     IF pfad <> "" AND pfadVergleich$(ziel) = pfadVergleich$(pfad) THEN
-        GTK_MESSAGE$(fenster, "Das ist die Datei, an der du arbeitest. Bitte einen anderen Namen wählen – sonst gingen die Angaben der Lebenden verloren.", "warning")
+        meldeHinweis("Für andere speichern", "Bitte einen anderen Namen wählen", "„" + BASENAME(ziel) + "“ ist die Datei, an der du arbeitest. Darin gingen sonst die Angaben der Lebenden verloren.", "personen", "document-save-symbolic")
         RETURN
     END IF
     weitergebenNach(ziel)
@@ -786,8 +783,7 @@ END SUB
 SUB personLoeschenFragen()
     DIM p AS Person = personVon(b, wahlId)
     IF p = NIL THEN RETURN
-    DIM frage AS STRING = "„" + vollerName$(p) + "“ aus dem Stammbaum löschen?" + LF + LF + "Die Verbindungen zu Eltern, Partnern und Kindern gehen dabei verloren. „Rückgängig“ (Strg+Z) holt alles zurück, solange der Stammbaum offen ist."
-    IF GTK_MESSAGE$(fenster, frage, "question") = "yes" THEN personEntfernen(p.id)
+    IF frageGefahr("Person löschen", "Aus dem Stammbaum löschen?", "Die Verbindungen zu Eltern, Partnern und Kindern gehen dabei verloren." + ZURUECKHOLEN, "Behalten", "Löschen", "user-trash-symbolic", [p]) THEN personEntfernen(p.id)
 END SUB
 
 ' --- Ansicht ---------------------------------------------------------------------
@@ -834,13 +830,13 @@ SUB einstellungenSichern()
 END SUB
 
 SUB beenden()
-    IF beendet OR sichernFragt THEN RETURN
+    ' ein Dialog wartet noch auf seine Antwort: erst die, dann das Ende
+    IF beendet OR sichernFragt OR GTK_DIALOG_RUNNING() <> NIL THEN RETURN
     jetztSichern()
     IF geaendert AND rettung = "" AND LEN(b.personen) > 0 THEN
         ' weder die Datei noch die Sicherungen liessen sich schreiben
-        IF NOT probe THEN
-            IF GTK_MESSAGE$(fenster, "Der Stammbaum ist nicht gesichert. Trotzdem beenden? Was du seit dem letzten Sichern eingetragen hast, wäre verloren." + LF + LF + "Mit „Nein“ bleibt Ahnenglut offen – sichere dann unter einem anderen Namen.", "question") <> "yes" THEN RETURN
-        END IF
+        DIM leer AS ARRAY OF Person
+        IF NOT frageGefahr("Ahnenglut beenden", "Beenden, ohne zu sichern?", "Was du seit dem letzten Sichern eingetragen hast, wäre verloren. Bleibt Ahnenglut offen, kannst du unter einem anderen Namen sichern.", "Offen lassen", "Trotzdem beenden", "document-save-symbolic", leer) THEN RETURN
     END IF
     einstellungenSichern()
     druckAufraeumen()

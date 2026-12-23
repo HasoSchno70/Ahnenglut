@@ -27,7 +27,7 @@ FUNCTION websiteNach(ordner AS STRING) AS BOOLEAN
     DIM grund AS STRING = webOrdnerFrei$(ordner)
     IF grund <> "" THEN
         melden("Nicht gesichert: " + grund)
-        IF NOT probe THEN GTK_MESSAGE$(fenster, grund + LF + LF + "Bitte einen neuen oder leeren Ordner wählen. Ahnenglut überschreibt nur eine Website, die es selbst geschrieben hat.", "warning")
+        meldeHinweis("Als Website sichern", "Bitte einen neuen oder leeren Ordner wählen", grund + " Ahnenglut überschreibt nur eine Website, die es selbst geschrieben hat.", "drucken", "folder-open-symbolic")
         RETURN FALSE
     END IF
     TRY
@@ -55,7 +55,7 @@ FUNCTION websiteNach(ordner AS STRING) AS BOOLEAN
         RETURN TRUE
     CATCH e
         melden("Nicht gesichert: " + e)
-        IF NOT probe THEN GTK_MESSAGE$(fenster, "Ahnenglut konnte die Website nicht sichern:" + LF + e, "error")
+        meldeFehler("Die Website ließ sich nicht sichern", "Dein Stammbaum ist unverändert.", e)
         RETURN FALSE
     END TRY
 END FUNCTION
@@ -68,7 +68,7 @@ SUB websiteFragen()
     DIM ordner AS STRING = GTK_FILE_SAVE$(fenster, "Als Website sichern – ein neuer Ordner · " + schutzText$(), websiteTitel$() + " (Website)", "", IIF(pfad = "", "", PATH_DIR(pfad)))
     IF ordner = "" THEN RETURN
     IF NOT websiteNach(ordner) THEN RETURN
-    IF GTK_MESSAGE$(fenster, "Die Website liegt im Ordner „" + BASENAME(ordner) + "“: " + STR$(websiteSeiten) + " Seiten. Sie geht in jedem Browser auf, ohne Netz – zum Weitergeben den ganzen Ordner kopieren." + LF + LF + "Jetzt ansehen?", "question") = "yes" THEN
+    IF frage("Als Website sichern", "Die Website ist fertig", "Sie liegt im Ordner „" + BASENAME(ordner) + "“ und hat " + STR$(websiteSeiten) + " Seiten. Jeder Browser zeigt sie, auch ohne Netz. Zum Weitergeben den ganzen Ordner kopieren.", "Schließen", "Ansehen", "drucken", "web-browser-symbolic") THEN
         OPENDOC(ordner + "/index.html")
     END IF
 END SUB

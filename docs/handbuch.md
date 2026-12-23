@@ -452,6 +452,9 @@ PDF …*.
   es die alte Fassung auf, die letzten zwanzig je Datei.
 - **Zweimal offen?** Hat ein anderes Programm dieselbe Datei geändert, fragt
   Ahnenglut, welche Fassung gilt. Die andere kommt zu den Sicherungen.
+- **Bei jeder Frage** steht auf den Knöpfen, was geschieht. `Esc` lässt alles, wie
+  es ist. Geht etwas verloren, ist der Knopf dafür rot, und die Eingabetaste
+  nimmt den anderen.
 
 Der Stammbaum ist eine gewöhnliche Datei im Format GEDCOM, keine Datenbank. Jedes
 andere Programm der Ahnenforschung kann sie lesen.

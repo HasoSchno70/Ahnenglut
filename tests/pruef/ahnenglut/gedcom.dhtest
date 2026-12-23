@@ -341,3 +341,17 @@ IMPORT "{sammlung}/_kern.dh"
 leer: FALSE
 mit Ort: TRUE
 bestätigt: TRUE
+
+=== was eine fehlermeldung einem menschen sagt
+IMPORT "ag.dh"
+DIM t AS STRING
+FOR EACH t IN ["WRITEALL: Q:/weg/a.ged: Das System kann den Pfad nicht finden. (os error 3)", "FILE_ENCODING$: Datei 'a.ged' nicht gefunden", "Der Text: ist Deutsch", "PDF: kaputt (os error 32) am Ende"]
+    PRINT ohneBefehl$(t)
+NEXT
+--- datei ag.dh
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Q:/weg/a.ged: Das System kann den Pfad nicht finden.
+Datei 'a.ged' nicht gefunden
+Der Text: ist Deutsch
+kaputt am Ende

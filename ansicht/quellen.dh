@@ -18,14 +18,18 @@ END FUNCTION
 ' Das runde Siegel vor einer Quelle: das Sinnbild ihrer Art auf deren Farbe
 FUNCTION quellenSiegel(art AS STRING, gross AS BOOLEAN) AS GTKWIDGET
     DIM stil AS ARRAY OF STRING = quellenStil(art)
+    RETURN siegelNeu(stil[0], stil[1], gross)
+END FUNCTION
+
+FUNCTION siegelNeu(farbe AS STRING, sinnbild AS STRING, gross AS BOOLEAN) AS GTKWIDGET
     DIM s AS GTKWIDGET = GTK_BOX(FALSE, 0)
     GTK_ADD_CLASS(s, "siegel")
     IF gross THEN GTK_ADD_CLASS(s, "gross")
-    GTK_ADD_CLASS(s, "s_" + stil[0])
+    GTK_ADD_CLASS(s, "s_" + farbe)
     GTK_SET_PROPERTY(s, "width-request", IIF(gross, 56, LISTE_KREIS))
     GTK_SET_PROPERTY(s, "height-request", IIF(gross, 56, LISTE_KREIS))
     GTK_SET_PROPERTY(s, "valign", IIF(gross, "start", "center"))
-    DIM i AS GTKWIDGET = GTK_ICON(stil[1])
+    DIM i AS GTKWIDGET = GTK_ICON(sinnbild)
     IF gross THEN GTK_SET_PROPERTY(i, "pixel-size", 30)
     GTK_ADD(s, i, expand: TRUE)
     RETURN s
@@ -409,8 +413,11 @@ SUB quelleLoeschenFragen()
     DIM q AS Quelle = quelleVon(b, quelleId)
     IF q = NIL THEN RETURN
     DIM k AS INTEGER = LEN(nennungen(b, q.id))
-    IF k > 0 AND NOT probe THEN
-        IF NOT dialogLoeschen("Quelle löschen?", "„" + quelleName$(q) + "“" + LF + "Sie ist " + IIF(k = 1, "an einer Stelle", "an " + STR$(k) + " Stellen") + " genannt; diese Belege verschwinden mit ihr.") THEN RETURN
+    IF k > 0 THEN
+        DIM leer AS ARRAY OF Person
+        IF NOT frageGefahr("Quelle löschen", "„" + quelleName$(q) + "“ löschen?", "Sie ist " + IIF(k = 1, "an einer Stelle", "an " + STR$(k) + " Stellen") + " genannt; " + IIF(k = 1, "dieser Beleg verschwindet", "diese Belege verschwinden") + " mit ihr." + ZURUECKHOLEN, "Behalten", "Löschen", "user-trash-symbolic", leer) THEN RETURN
+        q = quelleVon(b, q.id)
+        IF q = NIL THEN RETURN
     END IF
     quelleLoeschen(b, q)
     aenderung()

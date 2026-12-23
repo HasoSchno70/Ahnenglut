@@ -46,6 +46,7 @@ probe: ahnen nach dem Bild: 3 Kaesten
 probe: gesichert: ja, Datum ja
 probe: sicherung: 1
 probe: wieder gelesen: 31 Personen, 15 Familien
+probe: Löschen gefragt: Aus dem Stammbaum löschen? [Löschen] + Aus dem Stammbaum löschen? [Löschen] + Aus dem Stammbaum löschen? [Löschen] + Aus dem Stammbaum löschen? [Löschen] | zu, Enter, nein, ja: 0 0 0 -1
 probe: geloescht: 30 Personen · 13 Familien, gewaehlt Petra
 probe: thema nacht
 probe: wahl: Wer ist der Vater von Gertrud Vogel? offen TRUE, Familie zu TRUE
@@ -152,6 +153,7 @@ probe: Taufe: verstanden: 05.03.1690 (Dominica Laetare 1690) – gregorianisch; 
 probe: doppelt: dubletten | Niemand scheint doppelt da zu sein.
 probe: nachgezogen: Ein Paar könnte derselbe Mensch sein | Doppelte Personen (1) | Johann Georg Brenner + Joh. Georg Brener: ähnlicher Name, beide * 05.05.1865, beide aus Gotha
 probe: ein Klick: Joh. Georg Brener (der neue)
+probe: so gelassen: 0 | Zu einer Person machen? [Zusammenführen]
 probe: zusammengeführt: 34 -> 33 Personen | Joh. Georg Brener ist jetzt in Johann Georg Brenner – 2 Abweichungen in der Notiz | gewählt Johann Georg Brenner | Niemand scheint doppelt da zu sein.
 probe: Berufe: Bäckermeister, Bäcker | Notiz: Beim Zusammenführen abweichend – Vornamen: Joh. Georg; Name: Brener
 probe: wieder: Johann Georg Brenner + Johann Georg Brenner: gleicher Name, beide aus Gotha
@@ -225,7 +227,7 @@ probe: Poster: Lena Brenner und die Familie in der Zeit – als Zeitleiste, wie 
 probe: Website: TRUE, 35 Seiten, Titel Die Familie Brenner, Baum TRUE, Bilder 9
 probe: Startseite: Baum TRUE, Daten TRUE, Hinweis Von 12 Personen, die vermutlich leben, stehen hier keine Lebensdaten – zu ihrem Schutz.
 probe: Daten: Bilder im Ordner TRUE, Pfade von hier FALSE | Jonas Brenner, geboren 17.09.1985: auf der Seite FALSE, in den Daten FALSE
-probe: nochmal: TRUE, in einen fremden Ordner: FALSE
+probe: nochmal: TRUE, in einen fremden Ordner: FALSE | Bitte einen neuen oder leeren Ordner wählen [Schließen]
 probe: Karte: karte, 9 Orte · 2 ohne Lage, Orte 9
 probe: Nadeln: 7 | Gotha, Thüringen +2 21 | Erfurt 6 | Arnstadt 5 | Jena 3 | Ilmenau 2 | Ohrdruf 2 | Weimar 1, Zoom 8.8
 probe: Klick: Gotha, Thüringen, Gotha, St. Margarethen, Gotha, Hauptfriedhof | 21 Ereignisse, zuerst Geburt von Johann Georg Brenner, 1865
@@ -356,11 +358,13 @@ probe: viele: gedenktage … und 700 weitere – im Kalender zum Drucken stehen 
 probe: viele: forschung … und 800 weitere – sie rücken nach, sobald oben etwas erledigt ist
 probe: familien: nach den Zeugen 0, mit Scheidung 1, ohne 0
 probe: angefangene Taufe im Stand: FALSE
-probe: zwei Fenster, meins gilt: Datei Kaspar, aufgehoben Konrad
-probe: danach ohne Frage: Datei Kuno, Sicherungen 1
+probe: zwei Fenster, meins gilt: Datei Kaspar, aufgehoben Konrad | „zwei.ged“ wurde inzwischen woanders geändert [Die in diesem Fenster]
+probe: danach ohne Frage: Datei Kuno, Sicherungen 1, gefragt nichts
+probe: zugemacht: Datei Klaus, hier Klaus
 probe: das andere gilt: Datei Konrad, hier Konrad, geändert FALSE, aufgehoben TRUE
 probe: noch einmal geöffnet: Kurt
-probe: nicht zu schreiben: gerettet Kasimir, noch ungesichert TRUE
+probe: nicht zu schreiben: gerettet Kasimir, noch ungesichert TRUE | „zwei.ged“ ließ sich nicht sichern [Schließen]
+probe: nicht zu lesen: FALSE | „zwei.ged“ ließ sich nicht sichern [Schließen] + „fehlt.ged“ ließ sich nicht öffnen [Schließen]
 probe: Entwurf des anderen Fensters: 1
 probe: ins Leere geklickt: lebt noch
 probe: kleines Fenster: 15 Seiten, 1000 breit
@@ -411,6 +415,7 @@ probe: ahnen nach dem Bild: 3 Kaesten
 probe: gesichert: ja, Datum ja
 probe: sicherung: 1
 probe: wieder gelesen: 31 Personen, 15 Familien
+probe: Löschen gefragt: Aus dem Stammbaum löschen? [Löschen] + Aus dem Stammbaum löschen? [Löschen] + Aus dem Stammbaum löschen? [Löschen] + Aus dem Stammbaum löschen? [Löschen] | zu, Enter, nein, ja: 0 0 0 -1
 probe: geloescht: 30 Personen · 13 Familien, gewaehlt Petra
 probe: thema nacht
 probe: wahl: Wer ist der Vater von Gertrud Vogel? offen TRUE, Familie zu TRUE

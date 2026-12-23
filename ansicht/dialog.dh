@@ -1,19 +1,20 @@
 ' Ahnenglut -- Fragen in einem eigenen Fenster
 '
-' Dialoge von GTK in den Farben des Programms: eine Quelle eintragen oder
-' aendern, eine Quelle angeben, etwas loeschen. Erst der letzte Knopf (oder
-' Enter) uebernimmt, was drinsteht; Esc laesst alles, wie es war. Solange einer
-' offen ist, laeuft das Programm weiter -- danach wird darum neu nachgesehen,
-' ob es die Person oder die Quelle noch gibt.
+' Dialoge von GTK in den Farben des Programms: Fragen, Meldungen, eine Quelle
+' eintragen oder angeben. Auf den Knoepfen steht, was geschieht, nicht "Ja" und
+' "Nein"; Esc laesst alles, wie es war. Enter drueckt den letzten Knopf -- darum
+' steht dort bei einer gefaehrlichen Frage der harmlose. Solange ein Dialog
+' offen ist, laeuft das Programm weiter: danach wird neu nachgesehen, ob es die
+' Person oder die Quelle noch gibt.
 
 DIM dialogInnen AS GTKWIDGET = NIL       ' wohin der Inhalt kommt
 
-FUNCTION dialogNeu(titel AS STRING, unter AS STRING, knoepfe AS ARRAY OF STRING, breit AS INTEGER, art AS STRING = "") AS GTKWIDGET
+FUNCTION dialogNeu(titel AS STRING, unter AS STRING, knoepfe AS ARRAY OF STRING, breit AS INTEGER, farbe AS STRING) AS GTKWIDGET
     DIM d AS GTKWIDGET = GTK_DIALOG(fenster, titel, knoepfe)
     GTK_SET_PROPERTY(d, "resizable", FALSE)      ' so hoch wie sein Inhalt
     GTK_ADD_CLASS(d, thema)
     GTK_ADD_CLASS(d, "frage")
-    IF art <> "" THEN GTK_ADD_CLASS(d, art)
+    GTK_ADD_CLASS(d, "f_" + farbe)
     GTK_HEADERBAR(d, titel, unter)
     dialogInnen = GTK_BOX(TRUE, 6)
     GTK_ADD_CLASS(dialogInnen, "blatt")
@@ -41,14 +42,81 @@ FUNCTION dialogText(text AS STRING, klasse AS STRING) AS GTKWIDGET
     RETURN l
 END FUNCTION
 
-' "Wirklich?" -- TRUE nur mit dem Knopf, der es tut
-FUNCTION dialogLoeschen(titel AS STRING, text AS STRING) AS BOOLEAN
-    DIM d AS GTKWIDGET = dialogNeu(titel, "", ["Behalten", "Löschen"], 440, "gefaehrlich")
-    GTK_ADD(dialogInnen, dialogText(text, "fragetext"))
-    DIM ja AS BOOLEAN = GTK_DIALOG_RUN(d) = 1
-    GTK_FREE(d)
-    RETURN ja
+' --- Fragen und Meldungen ---------------------------------------------------------------
+
+DIM dialogSatz AS STRING = ""            ' was gross im letzten Dialog stand (fuer die Probe)
+DIM dialogKnoepfe AS ARRAY OF STRING
+
+' Ein Siegel, daneben gross, worum es geht, darunter, was es heisst. `dazu`
+' (ein Dateiname, eine Fehlermeldung) steht klein in einem Kasten
+FUNCTION dialogSatzNeu(titel AS STRING, satz AS STRING, text AS STRING, dazu AS STRING, knoepfe AS ARRAY OF STRING, farbe AS STRING, sinnbild AS STRING) AS GTKWIDGET
+    DIM d AS GTKWIDGET = dialogNeu(titel, "", knoepfe, 500, farbe)
+    dialogSatz = satz
+    dialogKnoepfe = knoepfe
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 16)
+    GTK_ADD(dialogInnen, z)
+    GTK_ADD(z, siegelNeu(farbe, sinnbild, TRUE))
+    DIM t AS GTKWIDGET = GTK_BOX(TRUE, 6)
+    GTK_SET_PROPERTY(t, "valign", "center")
+    GTK_ADD(z, t, expand: TRUE)
+    DIM s AS GTKWIDGET = dialogText(satz, "fragesatz")
+    GTK_SET_PROPERTY(s, "max-width-chars", 34)          ' die Schrift ist groesser
+    GTK_ADD(t, s)
+    IF text <> "" THEN GTK_ADD(t, dialogText(text, "fragetext"))
+    IF dazu <> "" THEN
+        DIM l AS GTKWIDGET = dialogText(dazu, "fragedazu")
+        GTK_SET_PROPERTY(l, "wrap-mode", "word-char")      ' ein Pfad hat keine Leerzeichen
+        GTK_ADD(t, l)
+    END IF
+    dialogInnen = t
+    RETURN d
 END FUNCTION
+
+' Zeigen, auf den Knopf warten, wegraeumen. -1 = zugemacht. `tut`: der Knopf,
+' der es tut (die Probe drueckt ihn)
+FUNCTION dialogAntwort(d AS GTKWIDGET, tut AS INTEGER) AS INTEGER
+    IF probe THEN probeFrage(tut)
+    DIM i AS INTEGER = GTK_DIALOG_RUN(d)
+    GTK_FREE(d)
+    RETURN i
+END FUNCTION
+
+' TRUE nur mit dem Knopf `ja`
+FUNCTION frage(titel AS STRING, satz AS STRING, text AS STRING, nein AS STRING, ja AS STRING, farbe AS STRING, sinnbild AS STRING) AS BOOLEAN
+    RETURN dialogAntwort(dialogSatzNeu(titel, satz, text, "", [nein, ja], farbe, sinnbild), 1) = 1
+END FUNCTION
+
+' Dabei geht etwas verloren: der Knopf, der es tut, ist rot und steht vorn.
+' `leute`: wen es trifft, mit Bild
+FUNCTION frageGefahr(titel AS STRING, satz AS STRING, text AS STRING, nein AS STRING, ja AS STRING, sinnbild AS STRING, leute AS ARRAY OF Person) AS BOOLEAN
+    DIM d AS GTKWIDGET = dialogSatzNeu(titel, satz, text, "", [ja, nein], "fehler", sinnbild)
+    dialogLeute(leute)
+    RETURN dialogAntwort(d, 0) = 0
+END FUNCTION
+
+SUB dialogLeute(leute AS ARRAY OF Person)
+    DIM p AS Person
+    FOR EACH p IN leute
+        DIM z AS GTKWIDGET = GTK_BOX(FALSE, 10)
+        GTK_ADD_CLASS(z, "frageperson")
+        GTK_ADD(z, personKreis(p, medienOrdner$()))
+        DIM t AS GTKWIDGET = GTK_BOX(TRUE, 0)
+        GTK_SET_PROPERTY(t, "valign", "center")
+        GTK_ADD(z, t, expand: TRUE)
+        GTK_ADD(t, dialogText(vollerName$(p), "fragename"))
+        IF lebensjahre$(p) <> "" THEN GTK_ADD(t, dialogText(lebensjahre$(p), "fragejahre"))
+        GTK_ADD(dialogInnen, z)
+    NEXT
+END SUB
+
+' Etwas ging nicht: was, und was das System dazu sagt
+SUB meldeFehler(satz AS STRING, text AS STRING, dazu AS STRING)
+    dialogAntwort(dialogSatzNeu("Das ging nicht", satz, text, ohneBefehl$(dazu), ["Schließen"], "fehler", "dialog-warning-symbolic"), 0)
+END SUB
+
+SUB meldeHinweis(titel AS STRING, satz AS STRING, text AS STRING, farbe AS STRING, sinnbild AS STRING)
+    dialogAntwort(dialogSatzNeu(titel, satz, text, "", ["Schließen"], farbe, sinnbild), 0)
+END SUB
 
 ' --- Eine Quelle eintragen oder aendern -----------------------------------------------
 
@@ -68,7 +136,7 @@ FUNCTION quelleFragen$(id AS STRING, titel AS STRING) AS STRING
     DIM neu AS BOOLEAN = id = ""
     DIM q AS Quelle = quelleVon(b, id)
     IF NOT neu AND q = NIL THEN RETURN ""
-    DIM d AS GTKWIDGET = dialogNeu(IIF(neu, "Neue Quelle", "Quelle bearbeiten"), "", ["Abbrechen", IIF(neu, "Eintragen", "Übernehmen")], 560)
+    DIM d AS GTKWIDGET = dialogNeu(IIF(neu, "Neue Quelle", "Quelle bearbeiten"), "", ["Abbrechen", IIF(neu, "Eintragen", "Übernehmen")], 560, "quellen")
     DIM a AS GTKWIDGET = feldAbschnitt(dialogInnen, zwischentitel(IIF(neu, "Was ist es?", "Die Quelle")), "quellen")
     IF neu THEN GTK_ADD(a, quellenArtKnoepfe())
     DIM g AS GTKWIDGET = GTK_GRID(6)
@@ -139,7 +207,7 @@ SUB belegFragen(quelle AS STRING = "")
     IF p = NIL THEN RETURN
     DIM wer AS STRING = p.id
     DIM fest AS Quelle = quelleVon(b, quelle)
-    DIM d AS GTKWIDGET = dialogNeu("Quelle angeben", vollerName$(p), ["Abbrechen", "Angeben"], 520)
+    DIM d AS GTKWIDGET = dialogNeu("Quelle angeben", vollerName$(p), ["Abbrechen", "Angeben"], 520, "quellen")
     DIM a AS GTKWIDGET = feldAbschnitt(dialogInnen, zwischentitel(IIF(fest = NIL, "Woher weißt du es?", quelleName$(fest))), "quellen")
     DIM g AS GTKWIDGET = GTK_GRID(6)
     GTK_ADD(a, g)

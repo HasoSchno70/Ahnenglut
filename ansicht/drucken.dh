@@ -490,7 +490,7 @@ SUB druckLos()
             melden(seiten + IIF(kopien > 1, " in " + STR$(kopien) + " Exemplaren", "") + " an „" + drucker + "“ geschickt")
         END IF
     CATCH e
-        GTK_MESSAGE$(fenster, "„" + drucker + "“ hat den Bericht nicht angenommen:" + LF + e, "error")
+        meldeFehler(IIF(druckNach = "", "„" + drucker + "“ hat den Bericht nicht angenommen", "„" + BASENAME(druckNach) + "“ ließ sich nicht sichern"), IIF(druckNach = "", "Ist der Drucker an und hat er Papier? Als PDF sichern geht auch ohne ihn.", ""), e)
     END TRY
 END SUB
 
@@ -511,7 +511,7 @@ FUNCTION druckPdfNach(ziel AS STRING) AS BOOLEAN
             PDF_SAVE(druckSatz.p, ziel)
         END IF
     CATCH e
-        GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht sichern:" + LF + e, "error")
+        meldeFehler("„" + BASENAME(ziel) + "“ ließ sich nicht sichern", "Ist die Datei gerade in einem anderen Programm offen? Dann dort schließen und noch einmal sichern.", e)
         RETURN FALSE
     END TRY
     einstSetzen("drucken.ordner", PATH_DIR(ziel))
@@ -535,7 +535,7 @@ FUNCTION druckWordNach(ziel AS STRING) AS BOOLEAN
     TRY
         fehlen = berichtWord(druckBericht, ziel)
     CATCH e
-        GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht sichern:" + LF + e, "error")
+        meldeFehler("„" + BASENAME(ziel) + "“ ließ sich nicht sichern", "Ist die Datei gerade in einem anderen Programm offen? Dann dort schließen und noch einmal sichern.", e)
         RETURN FALSE
     END TRY
     einstSetzen("drucken.ordner", PATH_DIR(ziel))

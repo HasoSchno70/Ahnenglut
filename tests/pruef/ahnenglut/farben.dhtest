@@ -84,7 +84,13 @@ FOR EACH t IN SPLIT$(THEMEN, " ")
         pruefe(t + " quellenart auf der seite " + n, farbe$(t, "b_" + n), farbe$(t, "seite"), 4.5)
         pruefe(t + " siegel " + n, zeichenSchrift$(t), siegelGrund$(t, n), 4.5)
     NEXT
-    pruefe(t + " dialog loeschen", vollSchrift$(t), farbe$(t, "fehler"), 4.5)
+    ' die Dialoge: der Knopf, der es tut, das Siegel, der Kasten darunter
+    FOR EACH n IN SPLIT$(BEREICHE + " fehler", " ")
+        pruefe(t + " dialogknopf " + n, vollSchrift$(t), farbe$(t, "b_" + n), 4.5)
+        pruefe(t + " dialogsiegel " + n, zeichenSchrift$(t), siegelGrund$(t, n), 3)     ' ein grosses Bild, keine Schrift
+    NEXT
+    pruefe(t + " dialogkasten", farbe$(t, "navtext"), farbe$(t, "nav"), 4.5)
+    pruefe(t + " dialogjahre", farbe$(t, "leise"), farbe$(t, "nav"), 4.5)
     ' die gewaehlte Zeile in einer Auswahl der Karte, auch "+ Neue Quelle ..."
     FOR EACH n IN ["tinte", "leise", "b_quellen"]
         pruefe(t + " " + n + " gewaehlt", farbe$(t, n), farbe$(t, "schweben"), 4.5)
@@ -292,6 +298,51 @@ quellen: personen statistik
 orte: orte karte dubletten personen
 dialog: quellen quellen
 ohne Stil: 0
+
+=== jede frage und meldung hat das aussehen des programms
+' GTK_MESSAGE$ zeigt ein graues Fenster mit "Ja" und "Nein" -- dafuer gibt es
+' ansicht/dialog.dh. Und jedes Siegel dort hat seine Farbe in beiden Themen
+IMPORT "ag.dh"
+DIM c AS STRING = stilCss$()
+DIM grau AS INTEGER = 0
+DIM farblos AS INTEGER = 0
+DIM siegel AS INTEGER = 0
+DIM datei AS STRING
+DIM alle AS ARRAY OF STRING = [ARGPATH$(0) + "/main.dh"]
+FOR EACH datei IN DIR_LIST(ARGPATH$(0) + "/ansicht", "*.dh")
+    ARRAY_PUSH(alle, ARGPATH$(0) + "/ansicht/" + datei)
+NEXT
+FOR EACH datei IN alle
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(READALL$(datei), CHR$(10))
+        IF INSTR(z, "GTK_MESSAGE") >= 0 THEN
+            PRINT "grau: "; BASENAME(datei); ": "; TRIM$(z)
+            grau = grau + 1
+        END IF
+        IF INSTR(z, "SUB ") >= 0 OR INSTR(z, "FUNCTION ") >= 0 THEN CONTINUE
+        IF INSTR(z, "dialogSatzNeu(") < 0 AND INSTR(z, "frage(") < 0 AND INSTR(z, "meldeHinweis(") < 0 THEN CONTINUE
+        DIM fund AS STRING
+        FOR EACH fund IN REGEX_FIND_ALL(z, ", " + CHR$(34) + "[a-z]+" + CHR$(34) + ", " + CHR$(34) + "[a-z-]+-symbolic" + CHR$(34))
+            siegel = siegel + 1
+            DIM m AS ARRAY OF STRING = SPLIT$(fund, CHR$(34))
+            DIM t AS STRING
+            FOR EACH t IN SPLIT$(THEMEN, " ")
+                IF INSTR(c, "." + t + " .siegel.s_" + m[1] + " {") < 0 OR INSTR(c, "." + t + ".frage.f_" + m[1] + " ") < 0 THEN
+                    PRINT "ohne Farbe: "; t; " "; m[1]
+                    farblos = farblos + 1
+                END IF
+            NEXT
+        NEXT
+    NEXT
+NEXT
+PRINT "grau "; grau; ", ohne Farbe "; farblos; ", Dialoge gesehen "; siegel
+--- datei ag.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+IMPORT "regex"
+--- argumente
+{sammlung}/../../..
+--- erwartet
+grau 0, ohne Farbe 0, Dialoge gesehen 7
 
 === das programmsymbol ist da
 ' fehlt das Bild, bleibt die Stelle im Fenster "Über Ahnenglut" ohne ein Wort leer

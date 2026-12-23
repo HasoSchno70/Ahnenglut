@@ -198,10 +198,12 @@ SUB dubTun(auftrag AS STRING)
             DIM i AS INTEGER = INT(VAL(t[1]))
             IF i < 0 OR i >= LEN(dubletten) THEN RETURN
             DIM d AS Dublette = dubletten[i]
-            IF NOT probe THEN
-                DIM frage AS STRING = "„" + vollerName$(personVon(b, d.zweite)) + "“ mit „" + vollerName$(personVon(b, d.erste)) + "“ zusammenführen?" + LF + LF + "Es bleibt eine Person; alle Angaben, Familien, Quellen und Bilder beider kommen zusammen. Was sich widerspricht, steht danach in der Notiz. „Rückgängig“ (Strg+Z) macht es ungeschehen, solange der Stammbaum offen ist."
-                IF GTK_MESSAGE$(fenster, frage, "question") <> "yes" THEN RETURN
-            END IF
+            DIM pe AS Person = personVon(b, d.erste)
+            DIM pw AS Person = personVon(b, d.zweite)
+            IF pe = NIL OR pw = NIL THEN RETURN
+            DIM fd AS GTKWIDGET = dialogSatzNeu("Zusammenführen", "Zu einer Person machen?", "Alle Angaben, Familien, Quellen und Bilder kommen zusammen. Was sich widerspricht, steht danach in der Notiz." + ZURUECKHOLEN, "", ["So lassen", "Zusammenführen"], "dubletten", "ahnen-eins-symbolic")
+            dialogLeute([pe, pw])
+            IF dialogAntwort(fd, 1) <> 1 THEN RETURN
             dubZusammen(d)
         CASE "dubnein"
             DIM j AS INTEGER = INT(VAL(t[1]))
@@ -249,7 +251,7 @@ FUNCTION dazuholenAus(datei AS STRING) AS BOOLEAN
         z = gedcomLaden(datei)
     CATCH e
         melden("Nicht dazugeholt: " + e)
-        IF NOT probe THEN GTK_MESSAGE$(fenster, "„" + BASENAME(datei) + "“ ließ sich nicht lesen:" + LF + e, "error")
+        meldeFehler("„" + BASENAME(datei) + "“ ließ sich nicht lesen", "Dein Stammbaum ist unverändert.", e)
         RETURN FALSE
     END TRY
     IF LEN(z.personen) = 0 THEN

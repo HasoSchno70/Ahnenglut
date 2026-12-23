@@ -17,6 +17,9 @@
 CONST ZEILEN_HOECHSTENS = 300
 CONST KAESTEN_HOECHSTENS = 100       ' dasselbe fuer Listen aus mehrzeiligen Kaesten
 
+' Der Satz unter einer Frage, die etwas loescht
+CONST ZURUECKHOLEN = " „Rückgängig“ (Strg+Z) holt alles zurück, solange der Stammbaum offen ist."
+
 ' Unter einer gekuerzten Liste: "… und 1250 weitere"
 DIM weitereText AS STRING = ""      ' was zuletzt dort stand (die Probe liest es)
 SUB weitereZeile(wohin AS GTKWIDGET, alle AS INTEGER, hoechstens AS INTEGER, dazu AS STRING)

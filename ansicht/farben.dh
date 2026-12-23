@@ -85,6 +85,8 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
         ' die vier Linien der Grosseltern in der Statistik, wie im Faecher
         CASE "b_linie1", "b_linie2", "b_linie3", "b_linie4"
             RETURN farbPaar$(MID$(name, 2))
+        CASE "b_fehler"
+            RETURN farbPaar$("fehler")
         CASE "b_ohne"
             RETURN farbPaar$("g_u")
         CASE "g_u"

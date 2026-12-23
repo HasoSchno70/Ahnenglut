@@ -92,6 +92,24 @@ SUB probeDialogKnopf(i AS INTEGER)
 END SUB
 DIM probeWort AS STRING = ""
 
+' Was die Probe auf Fragen antwortet: 1 ja, 0 nein, -1 macht den Dialog zu, -2 drueckt Enter
+DIM probeAntwort AS INTEGER = 1
+DIM probeFragen AS ARRAY OF STRING       ' die Fragen und Meldungen, seit zuletzt nachgesehen wurde
+SUB probeFrage(tut AS INTEGER)
+    DIM i AS INTEGER = IIF(probeAntwort = 1, tut, IIF(probeAntwort = 0, 1 - tut, probeAntwort))
+    ARRAY_PUSH(probeFragen, dialogSatz + " [" + dialogKnoepfe[tut] + "]")
+    GTK_TIMEOUT(40, FUNCTION() probeFrageDruecken(i))
+END SUB
+FUNCTION probeFrageDruecken(i AS INTEGER) AS BOOLEAN
+    IF i = -2 THEN GTK_EVENT_SEND(GTK_DIALOG_RUNNING(), "key-press-event", keys: "Return") ELSE probeDialogKnopf(i)
+    RETURN FALSE
+END FUNCTION
+FUNCTION probeGefragt$() AS STRING
+    DIM t AS STRING = IIF(LEN(probeFragen) = 0, "nichts", JOIN$(probeFragen, " + "))
+    probeFragen = []
+    RETURN t
+END FUNCTION
+
 FUNCTION probeBelegNeu() AS BOOLEAN
     DIM p AS Person = gewaehlte()
     pz("Quelle angeben: wofuer " + belegZielName$(b, p, belegZielListe[GTK_GET_SELECTED(dBelegZiel)]) + " (" + STR$(LEN(belegZielListe)) + " Ziele)")
@@ -154,6 +172,25 @@ FUNCTION probeQuellArten() AS ARRAY OF STRING
         ARRAY_PUSH(aus, quellenArtName$(quellenArt$(quelleVon(b, id))))
     NEXT
     RETURN aus
+END FUNCTION
+
+' Ein Bild der Karte, wenn nichts mehr rollt oder ausblendet: erst wenn zwei
+' hintereinander gleich sind. FALSE = der Schritt kommt gleich noch einmal
+DIM probeBild AS STRING = ""
+DIM probeWarten AS INTEGER = 0
+FUNCTION probeRuhig(name AS STRING) AS BOOLEAN
+    DIM datei AS STRING = datenOrdner + "/" + name + ".png"
+    GTK_SNAPSHOT(personFeld, datei)
+    DIM jetzt AS STRING = SHA256_FILE$(datei)
+    IF jetzt <> probeBild AND probeWarten < 20 THEN
+        probeBild = jetzt
+        probeWarten = probeWarten + 1
+        probeSchritt = probeSchritt - 1
+        RETURN FALSE
+    END IF
+    probeBild = ""
+    probeWarten = 0
+    RETURN TRUE
 END FUNCTION
 
 FUNCTION probeWeiter() AS BOOLEAN
@@ -265,7 +302,19 @@ FUNCTION probeWeiter() AS BOOLEAN
                 pz("wieder gelesen: " + STR$(LEN(wieder.personen)) + " Personen, " + STR$(LEN(wieder.familien)) + " Familien")
             END IF
         CASE 11
-            personEntfernen(probeNeu)
+            ' die Frage: zugemacht, Enter und "Behalten" lassen alles, erst "Löschen" loescht
+            personWaehlen(probeNeu, "liste")
+            probeGefragt$()
+            DIM vorAllem AS INTEGER = LEN(b.personen)
+            DIM bleibt AS ARRAY OF STRING
+            DIM antwort AS INTEGER
+            FOR EACH antwort IN [-1, -2, 0, 1]
+                probeAntwort = antwort
+                karteTun("loeschen")
+                ARRAY_PUSH(bleibt, STR$(LEN(b.personen) - vorAllem))
+            NEXT
+            probeAntwort = 1
+            pz("Löschen gefragt: " + probeGefragt$() + " | zu, Enter, nein, ja: " + JOIN$(bleibt, " "))
             pz("geloescht: " + zahlText$() + ", gewaehlt " + vollerName$(personVon(b, wahlId)))
             themaSetzen("nacht")
             pz("thema " + thema)
@@ -624,6 +673,11 @@ FUNCTION probeWeiter() AS BOOLEAN
             karteTun("dubperson:" + zweiter)
             pz("ein Klick: " + vollerName$(gewaehlte()) + " (" + IIF(wahlId = zweiter, "der neue", "?") + ")")
             DIM vorher AS INTEGER = LEN(b.personen)
+            probeFragen = []
+            probeAntwort = 0
+            karteTun("dubzus:0")
+            pz("so gelassen: " + STR$(LEN(b.personen) - vorher) + " | " + probeGefragt$())
+            probeAntwort = 1
             karteTun("dubzus:0")
             pz("zusammengeführt: " + STR$(vorher) + " -> " + STR$(LEN(b.personen)) + " Personen | " + GTK_GET_TEXT$(statusLinks) + " | gewählt " + vollerName$(gewaehlte()) + " | " + GTK_GET_TEXT$(dubSumme))
             pz("Berufe: " + probeBerufe$(gewaehlte()) + " | Notiz: " + REPLACE$(gewaehlte().notiz, LF, " / "))
@@ -888,7 +942,7 @@ FUNCTION probeWeiter() AS BOOLEAN
             DIM tag AS STRING = datumAnzeige$(ereignisDatum$(lebt.ereignisse, "BIRT"))
             DIM ihre AS STRING = READALL(web + "/" + seiteVon$(lebt))
             pz("Daten: Bilder im Ordner " + STR$(INSTR(ged, "FILE bilder/") >= 0) + ", Pfade von hier " + STR$(INSTR(ged, ":/") >= 0 OR INSTR(ged, ":" + CHR$(92)) >= 0) + " | " + vollerName$(lebt) + ", geboren " + tag + ": auf der Seite " + STR$(INSTR(ihre, tag) >= 0) + ", in den Daten " + STR$(INSTR(ged, "DATE " + ereignisDatum$(lebt.ereignisse, "BIRT")) >= 0))
-            pz("nochmal: " + STR$(websiteNach(web)) + ", in einen fremden Ordner: " + STR$(websiteNach(datenOrdner)))
+            pz("nochmal: " + STR$(websiteNach(web)) + ", in einen fremden Ordner: " + STR$(websiteNach(datenOrdner)) + " | " + probeFragen[LEN(probeFragen) - 1])
         CASE 52
             ' die Karte: Nadeln fuer die Orte mit Lage, Friedrichroda und Bremen fehlen
             GTK_SET_CHECKED(kKarte, TRUE)
@@ -1249,21 +1303,22 @@ FUNCTION probeWeiter() AS BOOLEAN
         CASE 85
             karteTun("ereignisneu")
         CASE 86
-            pz("ereignis: Eingabe " + STR$(GTK_GET_PROPERTY_BOOL(eEreignisDatum, "is-focus")))
-            GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-a.png")
-            GTK_SCROLL_TO(ereignisFeld)
+            IF probeRuhig("feld-a") THEN
+                pz("ereignis: Eingabe " + STR$(GTK_GET_PROPERTY_BOOL(eEreignisDatum, "is-focus")))
+                GTK_SCROLL_TO(ereignisFeld)
+            END IF
         CASE 87
-            GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-b.png")
-            pz("ereignis: in Sicht " + STR$(SHA256_FILE$(datenOrdner + "/feld-a.png") = SHA256_FILE$(datenOrdner + "/feld-b.png")))
-            karteTun("ereigniszu")
-            GTK_SCROLL_TO(tatenBox)
+            IF probeRuhig("feld-b") THEN
+                pz("ereignis: in Sicht " + STR$(SHA256_FILE$(datenOrdner + "/feld-a.png") = SHA256_FILE$(datenOrdner + "/feld-b.png")))
+                karteTun("ereigniszu")
+                GTK_SCROLL_TO(tatenBox)
+            END IF
         CASE 88
             ' jemand anderes: die Karte beginnt oben
             GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-a.png")
             personWaehlen(werHeisst$("Thomas Brenner"), "karte")
         CASE 89
-            GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-a.png")
-            GTK_SCROLL_TO(personInnen)
+            IF probeRuhig("feld-a") THEN GTK_SCROLL_TO(personInnen)
         CASE 90
             GTK_SNAPSHOT(personFeld, datenOrdner + "/feld-b.png")
             GTK_SET_PROPERTY(personRoll, "vscrollbar-policy", "automatic")
@@ -1484,17 +1539,24 @@ FUNCTION probeWeiter() AS BOOLEAN
             DIM sich AS STRING = datenOrdner + "/sicherungen"
             GTK_SET_TEXT(eVornamen, "Kaspar")
             WRITEALL(pfad, vomAndern)
+            probeFragen = []
             jetztSichern()
-            pz("zwei Fenster, meins gilt: Datei " + probeErster$(pfad) + ", aufgehoben " + probeErster$(sich + "/" + probeLetzte$(sich)))
+            pz("zwei Fenster, meins gilt: Datei " + probeErster$(pfad) + ", aufgehoben " + probeErster$(sich + "/" + probeLetzte$(sich)) + " | " + probeGefragt$())
             GTK_SET_TEXT(eVornamen, "Kuno")
             jetztSichern()
-            pz("danach ohne Frage: Datei " + probeErster$(pfad) + ", Sicherungen " + STR$(LEN(DIR_LIST(sich, "zwei*"))))
-            probeAntwort = "no"
+            pz("danach ohne Frage: Datei " + probeErster$(pfad) + ", Sicherungen " + STR$(LEN(DIR_LIST(sich, "zwei*"))) + ", gefragt " + probeGefragt$())
+            ' zugemacht: in diesem Fenster aendert sich nichts
+            probeAntwort = -1
+            GTK_SET_TEXT(eVornamen, "Klaus")
+            WRITEALL(pfad, vomAndern)
+            jetztSichern()
+            pz("zugemacht: Datei " + probeErster$(pfad) + ", hier " + b.personen[0].vornamen)
+            probeAntwort = 0
             GTK_SET_TEXT(eVornamen, "Kilian")
             WRITEALL(pfad, vomAndern)
             jetztSichern()
             pz("das andere gilt: Datei " + probeErster$(pfad) + ", hier " + b.personen[0].vornamen + ", geändert " + STR$(geaendert) + ", aufgehoben " + STR$(INSTR(probeAlleNamen$(sich), "Kilian") >= 0))
-            probeAntwort = "yes"
+            probeAntwort = 1
             ' dieselbe Datei noch einmal geoeffnet: was eben getippt ist, bleibt
             GTK_SET_TEXT(eVornamen, "Kurt")
             ladenAus(pfad)
@@ -1502,8 +1564,10 @@ FUNCTION probeWeiter() AS BOOLEAN
             ' der Ordner ist weg: der Stand geht zu den Sicherungen
             GTK_SET_TEXT(eVornamen, "Kasimir")
             pfad = datenOrdner + "/stick/zwei.ged"
+            probeFragen = []
             jetztSichern()
-            pz("nicht zu schreiben: gerettet " + probeErster$(rettung) + ", noch ungesichert " + STR$(geaendert))
+            pz("nicht zu schreiben: gerettet " + probeErster$(rettung) + ", noch ungesichert " + STR$(geaendert) + " | " + probeGefragt$())
+            pz("nicht zu lesen: " + STR$(ladenAus(datenOrdner + "/fehlt.ged")) + " | " + probeGefragt$())
             geaendert = FALSE
             pfad = datenOrdner + "/zwei.ged"
             ' und der Entwurf, den ein zweites Fenster weitergeschrieben hat, bleibt

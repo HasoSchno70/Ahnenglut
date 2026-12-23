@@ -654,8 +654,7 @@ END SUB
 
 ' Einmal fragen; die Antwort gilt, bis man den Knopf Kartenbild umschaltet
 SUB netzFragen()
-    DIM a AS STRING = GTK_MESSAGE$(fenster, "Für die Karte holt Ahnenglut das Kartenbild von OpenStreetMap und sucht die Lage von Orten bei Nominatim." + LF + LF + "Dabei gehen nur Ortsnamen und der gezeigte Kartenausschnitt ins Netz – keine Namen von Personen, keine Daten. Was einmal geholt ist, bleibt auf diesem Rechner." + LF + LF + "Das Kartenbild laden?", "question")
-    kartenNetz = IIF(a = "yes", "ja", "nein")
+    kartenNetz = IIF(frage("Landkarte", "Das Kartenbild aus dem Netz laden?", "Ahnenglut holt es von OpenStreetMap und sucht die Lage von Orten bei Nominatim." + LF + LF + "Dabei gehen nur Ortsnamen und der gezeigte Ausschnitt ins Netz – keine Namen von Personen, keine Daten. Was einmal geholt ist, bleibt auf diesem Rechner.", "Ohne Kartenbild", "Kartenbild laden", "karte", "ahnen-landkarte-symbolic"), "ja", "nein")
     einstSetzen("karte.netz", kartenNetz)
     setzend = TRUE
     GTK_SET_CHECKED(kKartenbild, kartenNetz = "ja")

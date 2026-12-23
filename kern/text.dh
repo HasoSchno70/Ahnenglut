@@ -34,6 +34,12 @@ FUNCTION enthaeltSuche(text AS STRING, gesucht AS STRING) AS BOOLEAN
     RETURN INSTR(ohnePunkte$(text), s) >= 0
 END FUNCTION
 
+' Was eine Fehlermeldung einem Menschen sagt: ohne den Befehl vorn ("WRITEALL: ")
+' und die Nummer des Systems hinten ("(os error 3)")
+FUNCTION ohneBefehl$(t AS STRING) AS STRING
+    RETURN REGEX_REPLACE(REGEX_REPLACE(t, "^[A-Z][A-Z0-9_]+\$?: ", ""), " \(os error \d+\)", "")
+END FUNCTION
+
 ' Leerraum innen auf ein Leerzeichen, aussen weg
 FUNCTION einfach$(t AS STRING) AS STRING
     DIM teile AS ARRAY OF STRING = SPLIT$(REPLACE$(REPLACE$(REPLACE$(t, CR, " "), LF, " "), CHR$(9), " "), " ")
