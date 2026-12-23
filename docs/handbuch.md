@@ -1,4 +1,6 @@
-# Ahnenglut
+# Ahnenglut – das Handbuch
+
+*[Zurück zur Übersicht](../README.md)*
 
 Ein **Programm für die Ahnenforschung in Drachenhauch** mit GTK 3: Personen
 und Familien eintragen, den Stammbaum zeichnen lassen, als Bild oder PDF
@@ -10,7 +12,7 @@ Geschrieben von **Hans Schnorrenberger**, in
 einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`. Gestaltet wie
 das Schreibprogramm [Rauchzeichen](https://github.com/HasoSchno70/Rauchzeichen).
 
-![Ahnenglut bei Tag](screenshot.png)
+![Ahnenglut bei Tag](bilder/fenster.png)
 
 ## Die Oberfläche
 
@@ -183,6 +185,8 @@ Karte der gewählten *Person*, jeder Abschnitt zum Eintragen in seiner Farbe. Un
   nicht mit, ein Monat nur, wenn er dasteht). Ein Klick auf einen Namen
   sucht ihn in der Liste, ein Klick auf einen Ort zeigt ihn auf der Seite
   *Orte*.
+
+  ![Statistik](bilder/statistik.png)
 - **Gedenktage** (`Strg+G`): wer heute Geburtstag hat oder hätte, wessen
   Hochzeit sich jährt, wer an diesem Tag starb – darunter die nächsten vier
   Wochen und jeder Monat eines wählbaren Jahres, mit Wochentag. Lebende
@@ -378,6 +382,10 @@ Bilder, Lage des Baums, Berichte und ihr Satz, Farben, was der Installer von GTK
 ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
 bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es
 sieht; `--probe-start` tut dasselbe kurz, bis vor den ersten Bericht.
+
+`dhrt run main.dh -- --bilder ORDNER beispiel/familie-brenner.ged` macht die
+Bilder für das README. Vorher `AHNENGLUT_DATEN` auf einen leeren Ordner setzen,
+sonst gelten die eigenen Einstellungen.
 
 ## Lizenz
 
