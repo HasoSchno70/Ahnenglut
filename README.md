@@ -26,7 +26,7 @@ BASIC, und gestaltet wie das Schreibprogramm
 | | |
 |---|---|
 | **Ahnenfächer**<br>![Fächer](docs/bilder/faecher.png) | **Wer wann lebte**<br>![Zeitleiste](docs/bilder/zeitleiste.png) |
-| **Lebenswege auf der Karte**<br>![Karte](docs/bilder/karte.png) | **Die Familie als Chronik zum Drucken**<br>![Chronik](docs/bilder/chronik.png) |
+| **Lebenswege auf der Landkarte**<br>![Landkarte](docs/bilder/karte.png) | **Die Familie als Chronik zum Drucken**<br>![Chronik](docs/bilder/chronik.png) |
 | **Als Website zum Weitergeben**<br>![Website](docs/bilder/website.png) | **Bei Nacht**<br>![Nacht](docs/bilder/nacht.png) |
 
 Die Familie Brenner auf den Bildern ist erfunden und liegt als
@@ -53,7 +53,10 @@ Die Familie Brenner auf den Bildern ist erfunden und liegt als
 
 Gesichert wird von selbst, `Strg+Z` nimmt bis zu 100 Schritte zurück. Ins Netz
 geht Ahnenglut für die Karte erst, wenn man es erlaubt, und dann nie mit Namen
-von Personen. Jede Funktion im Einzelnen steht im **[Handbuch](docs/handbuch.md)**.
+von Personen.
+
+Wie alles geht, zeigt das **[Handbuch mit Bildern](docs/handbuch.md)**. Im
+Programm öffnet `F1` es beim Kapitel der Seite, die gerade zu sehen ist.
 
 ## Loslegen
 
@@ -80,7 +83,8 @@ Benutzt und geprüft wird Ahnenglut unter Windows.
 |---|---|
 | Klick, Doppelklick | Person wählen, Baum um sie herum stellen |
 | Pfeiltasten | zu Eltern, Kindern und Geschwistern |
-| `F2` `F3` `F4` | Karte, Zeitleiste, Fächer |
+| `F1` | das Handbuch |
+| `F2` `F3` `F4` | Landkarte, Zeitleiste, Fächer |
 | `F10` `F11` `F12` | Quellen, Orte, Prüfen |
 | `Strg+D` `Strg+T` | Doppelte, Forschungsliste |
 | `Strg+P` `Strg+E` | drucken, Baum als Bild oder PDF |
@@ -93,8 +97,8 @@ dhrt test tests/pruef
 
 Die Prüfungen rechnen alles Wesentliche ohne Fenster nach und bedienen danach
 das ganze Programm an einer Kopie der Beispielfamilie. Wie der Installer
-entsteht und was die Probeläufe tun, steht im
-[Handbuch](docs/handbuch.md#der-installer-für-windows).
+entsteht und was die Probeläufe tun, steht in der
+[Technik](docs/technik.md#der-installer-für-windows).
 
 ## Lizenz
 

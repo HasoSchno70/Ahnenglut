@@ -63,6 +63,7 @@ IMPORT "kern/gedenktage.dh"
 IMPORT "kern/ortsfamilien.dh"
 IMPORT "kern/zusammen.dh"
 IMPORT "kern/website.dh"
+IMPORT "kern/handbuch.dh"
 IMPORT "kern/sicherung.dh"
 IMPORT "ansicht/stil.dh"
 
@@ -108,10 +109,11 @@ DIM schrittZuletzt AS INTEGER = 0
 einstLaden(datenOrdner + "/einstellungen.ini")
 
 ' Eine Probe arbeitet an einer Kopie: die Datei selbst bleibt, wie sie ist
-' (ihre Bilder bleiben neben ihr, `probeOrdner`)
+' (ihre Bilder bleiben neben ihr, `probeOrdner`). Die Bilder fuers Handbuch
+' entstehen ebenso: dafuer kommt manches in den Stammbaum
 DIM probeOrdner AS STRING = ""
-IF probe AND startDatei <> "" THEN
-    DIM kopie AS STRING = datenOrdner + "/probe.ged"
+IF (probe OR bilderOrdner <> "") AND startDatei <> "" THEN
+    DIM kopie AS STRING = datenOrdner + "/" + IIF(probe, "probe.ged", BASENAME(startDatei))
     FILE_COPY(startDatei, kopie)
     probeOrdner = PATH_DIR(REALPATH$(startDatei))
     startDatei = kopie
@@ -188,6 +190,7 @@ IMPORT "ansicht/baum.dh"
 IMPORT "ansicht/faecher.dh"
 IMPORT "ansicht/zeitleiste.dh"
 IMPORT "ansicht/website.dh"
+IMPORT "ansicht/handbuch.dh"
 IMPORT "ansicht/liste.dh"
 IMPORT "ansicht/medien.dh"
 IMPORT "ansicht/person.dh"
@@ -900,6 +903,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "suchen"
             IF NOT listeAn THEN listeZeigen(TRUE)
             GTK_SET_PROPERTY(suchFeld, "has-focus", TRUE)
+        CASE "handbuch"
+            handbuchZeigen()
         CASE "ueber"
             ueberZeigen()
         CASE "beenden"
@@ -929,6 +934,7 @@ IF startDatei <> "" THEN
         IF probeOrdner <> "" THEN
             schritteUmziehen(schritte, probeOrdner, medienOrdner$())
             medienUmziehen(b, probeOrdner, medienOrdner$())
+            listeFuellen()
             personZeigen()
         END IF
     ELSE

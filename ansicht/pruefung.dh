@@ -69,7 +69,7 @@ SUB pruefFuellen()
         GTK_ADD_CLASS(k, IIF(befunde[i].fehler, "befundfehler", "befundhinweis"))
         GTK_SET_PROPERTY(k, "xalign", 0.0)
         GTK_ADD(z, k, expand: TRUE)
-        GTK_ADD(z, auftragKnopf("Stimmt so", "", "befundok:" + STR$(i), "Nicht mehr melden – wird in der Datei vermerkt", "loesen"))
+        GTK_ADD(z, auftragKnopf("Stimmt so", "object-select-symbolic", "befundok:" + STR$(i), "Nicht mehr melden – wird in der Datei vermerkt", "gut"))
         GTK_ADD(pruefInnen, z)
     NEXT
     weitereZeile(pruefInnen, LEN(befunde), ZEILEN_HOECHSTENS, " – sie rücken nach, sobald oben etwas erledigt ist")

@@ -51,7 +51,7 @@ DIM landkarteSeite AS GTKWIDGET = GTK_BOX(TRUE, 0)
 GTK_ADD_CLASS(landkarteSeite, "seite")
 GTK_SET_PROPERTY(landkarteSeite, "no-show-all", TRUE)
 GTK_ADD(mitteBox, landkarteSeite, expand: TRUE)
-DIM landkarteKopf AS GTKWIDGET = feldKopf("Karte", landkarteSeite, "karte", landkarteZuGeklickt)
+DIM landkarteKopf AS GTKWIDGET = feldKopf("Landkarte", landkarteSeite, "karte", landkarteZuGeklickt)
 
 ' die Leiste: wessen Orte, alles zeigen, suchen
 DIM landkarteLeiste AS GTKWIDGET = GTK_BOX(FALSE, 6)
@@ -345,7 +345,7 @@ SUB landkarteRechtsFuellen()
                 GTK_ADD(kRechtsInnen, auftragKnopf(w.was + " · " + w.ort, "", "kartenort:" + w.ort, "Diesen Ort wählen", "verwandter"))
             NEXT
         END IF
-        GTK_ADD(kRechtsInnen, auftragKnopf("Weg ausblenden", "window-close-symbolic", "kartenwegweg", "", ""))
+        GTK_ADD(kRechtsInnen, auftragKnopf("Weg ausblenden", "window-close-symbolic", "kartenwegweg", "Wieder alle Orte zeigen", "zweit"))
     END IF
     ' die gewaehlten Orte
     DIM name AS STRING
@@ -364,7 +364,7 @@ SUB landkarteRechtsFuellen()
             ARRAY_PUSH(kartenStellen, s)
         NEXT
         stellenAlle = stellenAlle + LEN(k.stellen)
-        GTK_ADD(kRechtsInnen, auftragKnopf("Unter Orte bearbeiten", "document-edit-symbolic", "kartenorte:" + k.ort, "Umbenennen, Lage ändern (F11)", ""))
+        GTK_ADD(kRechtsInnen, auftragKnopf("Unter Orte bearbeiten", "document-edit-symbolic", "kartenorte:" + k.ort, "Umbenennen, Lage ändern (F11)", "zweit"))
     NEXT
     weitereZeile(kRechtsInnen, stellenAlle, ZEILEN_HOECHSTENS, " – unter Orte")
     IF kartenWegVon = "" AND LEN(kartenWahl) = 0 THEN

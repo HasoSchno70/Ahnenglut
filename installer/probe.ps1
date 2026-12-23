@@ -36,6 +36,7 @@ try {
     #    Quellen -- und endet
     if (-not (Test-Path "$ziel\beispiel\familie-brenner.ged")) { throw 'Die Beispielfamilie fehlt' }
     if (-not (Test-Path "$ziel\sinnbilder\hicolor\scalable\actions\ahnen-ehe-symbolic.svg")) { throw 'Die eigenen Sinnbilder fehlen' }
+    if (-not (Test-Path "$ziel\docs\bilder\uebersicht.png")) { throw 'Die Bilder des Handbuchs fehlen' }
     $p = Starten @('--probe-start', "`"$ziel\beispiel\familie-brenner.ged`"")
     $aus = $p.StandardOutput.ReadToEnd()
     $p.WaitForExit()

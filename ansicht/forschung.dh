@@ -56,7 +56,7 @@ DIM eForschWo AS GTKWIDGET = GTK_ENTRY("")
 GTK_SET_PROPERTY(eForschWo, "placeholder-text", "Wo: Archiv, Kirchenbuch, Ort")
 GTK_SET_PROPERTY(eForschWo, "width-chars", 18)
 GTK_ADD(forschNeuZeile, eForschWo)
-DIM kForschNeu AS GTKWIDGET = auftragKnopf("Notieren", "list-add-symbolic", "aufgabeneu", "Die Aufgabe bei der gewählten Person notieren (Eingabe)", "")
+DIM kForschNeu AS GTKWIDGET = auftragKnopf("Notieren", "list-add-symbolic", "aufgabeneu", "Die Aufgabe bei der gewählten Person notieren (Eingabe)", "suggested-action")
 GTK_ADD(forschNeuZeile, kForschNeu)
 GTK_ADD(forschNeu, forschNeuZeile)
 
@@ -177,7 +177,7 @@ SUB forschFuellen()
             GTK_ADD(sl, forschLabel(l.text, ""))
             IF l.warum <> "" THEN GTK_ADD(sl, forschLabel(l.warum, "leise"))
             GTK_ADD(zl, sl, expand: TRUE)
-            GTK_ADD(zl, auftragKnopf("Notieren", "", "luecke:" + STR$(i), "Als Aufgabe in die Liste" + IIF(l.wo = "", "", " – Ort: " + l.wo), ""))
+            GTK_ADD(zl, auftragKnopf("Notieren", "list-add-symbolic", "luecke:" + STR$(i), "Als Aufgabe in die Liste" + IIF(l.wo = "", "", " – Ort: " + l.wo), "neu"))
             GTK_ADD(forschInnen, zl)
         NEXT
         IF LEN(forschLuecken) > FORSCH_VORSCHLAEGE THEN

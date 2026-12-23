@@ -1,0 +1,44 @@
+' Ahnenglut -- F1: das Handbuch im Browser, beim Kapitel der offenen Seite
+'
+' docs/handbuch.md liegt neben der Quelle wie neben dem Programm; die Seite
+' daraus (kern/handbuch.dh) kommt in den Datenordner, die Bilder bleiben, wo
+' sie sind.
+
+CONST HANDBUCH = "docs/handbuch.md"
+
+FUNCTION handbuchPfad$() AS STRING
+    DIM ort AS STRING
+    FOR EACH ort IN [DIR_CURRENT$(), PATH_DIR(EXEPATH$()), PATH_DIR(EXEPATH$()) + "/..", IIF(probe, probeOrdner + "/..", ".")]
+        IF FILE_EXISTS(ort + "/" + HANDBUCH) THEN RETURN REALPATH$(ort + "/" + HANDBUCH)
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Schreibt die Seite und sagt, wo sie liegt; "" = es gibt kein Handbuch
+FUNCTION handbuchSchreiben$() AS STRING
+    DIM md AS STRING = handbuchPfad$()
+    IF md = "" THEN RETURN ""
+    DIM ziel AS STRING = datenOrdner + "/handbuch.html"
+    DIM ort AS STRING = "file:///" + adresseVon$(REPLACE$(PATH_DIR(md), "\", "/")) + "/"
+    sicherSchreiben(ziel, handbuchSeite$(READALL$(md), ort, handbuchKapitel$(IIF(mitte = "baum", baumArt, mitte)), AHNENGLUT_FASSUNG))
+    RETURN ziel
+END FUNCTION
+
+' Was in einem Pfad fuer den Browser etwas anderes hiesse
+FUNCTION adresseVon$(p AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(REPLACE$(REPLACE$(p, "%", "%25"), " ", "%20"), "#", "%23"), "?", "%3F")
+END FUNCTION
+
+SUB handbuchZeigen()
+    TRY
+        DIM seite AS STRING = handbuchSchreiben$()
+        IF seite = "" THEN
+            melden("Das Handbuch liegt nicht neben dem Programm – im Netz: " + HANDBUCH_NETZ + "handbuch.md")
+            RETURN
+        END IF
+        IF NOT probe THEN OPENDOC(seite)
+        melden("Das Handbuch ist im Browser offen")
+    CATCH e
+        melden("Das Handbuch ließ sich nicht öffnen: " + e)
+    END TRY
+END SUB

@@ -104,8 +104,8 @@ SUB dubFuellen()
         FOR EACH ds IN dubletten
             IF dubletteSicher(ds) THEN sicher = sicher + 1
         NEXT
-        IF sicher > 0 THEN GTK_ADD(zk, auftragKnopf("Sichere zusammenführen (" + STR$(sicher) + ")", "", "dubsicher", "Alle Paare, bei denen auch Geburt, Taufe oder Tod passen, ohne Nachfrage zusammenführen", ""))
-        GTK_ADD(zk, auftragKnopf("Alle doppelten zeigen", "", "dubzeigalle", "Auch Paare innerhalb eines der beiden Stammbäume", "loesen"))
+        IF sicher > 0 THEN GTK_ADD(zk, auftragKnopf("Sichere zusammenführen (" + STR$(sicher) + ")", "ahnen-eins-symbolic", "dubsicher", "Alle Paare, bei denen auch Geburt, Taufe oder Tod passen, ohne Nachfrage zusammenführen", "suggested-action"))
+        GTK_ADD(zk, auftragKnopf("Alle doppelten zeigen", "", "dubzeigalle", "Auch Paare innerhalb eines der beiden Stammbäume", "zweit"))
         GTK_ADD(dubInnen, zk)
     END IF
     DIM i AS INTEGER
@@ -130,8 +130,8 @@ SUB dubFuellen()
         GTK_SET_PROPERTY(l, "wrap", TRUE)
         GTK_ADD(kasten, l)
         DIM knoepfe AS GTKWIDGET = GTK_BOX(FALSE, 6)
-        GTK_ADD(knoepfe, auftragKnopf("Zusammenführen", "", "dubzus:" + STR$(i), "Eine Person daraus machen – es bleibt die linke, alles von der rechten kommt dazu", ""), expand: FALSE)
-        GTK_ADD(knoepfe, auftragKnopf("Verschiedene Menschen", "", "dubnein:" + STR$(i), "Nicht mehr vorschlagen – wird in der Datei vermerkt", "loesen"), expand: FALSE)
+        GTK_ADD(knoepfe, auftragKnopf("Zusammenführen", "ahnen-eins-symbolic", "dubzus:" + STR$(i), "Eine Person daraus machen – es bleibt die linke, alles von der rechten kommt dazu", "suggested-action"), expand: FALSE)
+        GTK_ADD(knoepfe, auftragKnopf("Verschiedene Menschen", "", "dubnein:" + STR$(i), "Nicht mehr vorschlagen – wird in der Datei vermerkt", "zweit"), expand: FALSE)
         GTK_ADD(kasten, knoepfe)
         GTK_ADD(dubInnen, kasten)
     NEXT

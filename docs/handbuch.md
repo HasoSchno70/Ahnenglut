@@ -2,397 +2,491 @@
 
 *[Zurück zur Übersicht](../README.md)*
 
-Ein **Programm für die Ahnenforschung in Drachenhauch** mit GTK 3: Personen
-und Familien eintragen, den Stammbaum zeichnen lassen, als Bild oder PDF
-sichern. Der Name kommt von der Glut, die von Generation zu Generation
-weitergegeben wird.
+Ahnenglut hält fest, wer zur Familie gehört, woher man es weiß und was noch zu
+suchen ist. Dieses Handbuch zeigt Bereich für Bereich, wie es geht. Im Programm
+öffnet `F1` es im Browser, gleich beim Kapitel der Seite, die gerade zu sehen
+ist.
 
-Geschrieben von **Hans Schnorrenberger**, in
-[Drachenhauch](https://github.com/HasoSchno70/Drachenhauch),
-einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`. Gestaltet wie
-das Schreibprogramm [Rauchzeichen](https://github.com/HasoSchno70/Rauchzeichen).
+Alle Bilder zeigen die Familie Brenner aus Thüringen. Sie ist erfunden und liegt
+dem Programm bei: *Menü → Die Beispielfamilie öffnen*. Daran lässt sich alles
+ausprobieren.
 
-![Ahnenglut bei Tag](bilder/fenster.png)
+## Der erste Stammbaum
 
-## Die Oberfläche
+So steht nach wenigen Minuten der Anfang:
 
-Ganz links stehen die **Bereiche**, jeder in seiner Farbe: die fünf Arten des
-Baums (*Ahnen*, *Nachfahren*, *Sanduhr*, *Fächer*, *Zeitleiste*), die Liste der *Personen* und die
-Karte der gewählten *Person*, jeder Abschnitt zum Eintragen in seiner Farbe. Unten schaltet *Nacht* auf dunkel.
+1. **Dich selbst anlegen.** Unten links auf *Neue Person* klicken und rechts
+   Vornamen, Nachnamen, Geschlecht und Geburt eintragen.
+2. **Zum Ausgangspunkt machen.** Ganz unten auf der Karte *Stammperson* drücken.
+   Von ihr aus rechnet Ahnenglut die Verwandtschaft: „Großvater von …“.
+3. **Die Eltern dazu.** Im Baum stehen über dir zwei gestrichelte Kästen. Ein
+   Klick darauf legt Vater oder Mutter an.
+4. **Weiter nach oben.** Auf den Vater klicken, seine Daten eintragen, dann
+   seine Eltern. Nach unten geht es genauso: *Kind eintragen* und *Ehe* stehen
+   rechts unter *Familie*.
+5. **Einen Namen geben.** `Strg+S` fragt beim ersten Mal nach der Datei. Danach
+   sichert Ahnenglut von selbst.
 
-- **Der Baum** auf dem Tisch in der Mitte: als Ahnentafel (die Vorfahren, nach
-  Kekulé nummeriert), als Nachfahrentafel (Kinder, Enkel, mit allen Ehen) oder
-  als Sanduhr (beides). Stehend oder liegend, Generationen einstellbar.
-  Klick wählt eine Person, Doppelklick stellt den Baum um sie, Ziehen
-  verschiebt, das Mausrad zoomt; die Pfeiltasten gehen zu Eltern, Kindern und
-  Geschwistern.
-- **Der Ahnenfächer** (`F4`): die Vorfahren als Ringe um die Person – die
-  Eltern im ersten, die Großeltern im zweiten Ring, links die Seite des
-  Vaters, rechts die der Mutter. Die vier Linien der Großeltern haben je eine
-  Farbe; außen wird die Schrift gedreht und läuft zur Mitte hin. Als
-  Halbkreis, Dreiviertel- oder Vollkreis; Klick, Doppelklick und das Sichern
-  als Bild gehen wie im Baum, ein leeres Stück legt den fehlenden Elternteil
-  an.
-- **Die Zeitleiste** (`F3`): jede Person aus dem Baum als Lebenslinie
-  über den Jahren, nach der Geburt untereinander – wer wann lebte und wer
-  wessen Zeitgenosse war. Darauf die Heirat (Ring), die Kinder (Punkt) und
-  die anderen Ereignisse; was Jahre dauerte, wie ein Militärdienst, als
-  Band. Dahinter die Zeiten der Geschichte (Kriege, Spanische Grippe,
-  Inflation, Teilung), mit *Geschichte* ein- und auszuschalten. Was
-  ungenau ist, bleibt sichtbar ungenau: „um 1900“ läuft weich an, ein Tod
-  ohne Datum läuft aus, wer vermutlich lebt, reicht bis heute. Fehlt einem
-  Verstorbenen die Geburt, wird sie aus den Verwandten geschätzt. Zeigt
-  die Maus auf eine Marke, steht dort, was es war; die Pfeiltasten gehen
-  von Linie zu Linie. Beim Weitergeben (Bild, Poster) stehen Lebende nicht
-  in der Zeit, nur unten mit dem Namen – die Lage ihrer Linie verriete
-  sonst die Jahre.
-- **Fehlt ein Elternteil**, steht ein gestrichelter Kasten da: ein Klick
-  darauf legt Vater oder Mutter an.
-- **Die Karte** rechts: Namen, Geschlecht, Geburt, Taufe, Tod, Begräbnis (je
-  Datum und Ort), Beruf, Notiz, Quellen, darunter die Familie mit Eltern,
-  Geschwistern, jeder Ehe samt Heirat, Scheidung und Kindern (nach der Geburt
-  geordnet). `–` löst eine Verbindung (die Person bleibt).
-- **Die Knöpfe der Karte** zeigen, was sie tun: gefüllt die Hauptsache
-  (*Fertig*, *Angeben*, *In die Mitte*), getönt in der Farbe des Abschnitts
-  und mit eigenem Sinnbild, was etwas Neues einträgt (*Kind* – Kinderwagen,
-  *Ehe* – Ringe, *Paten* – Taufbecken, *Trauzeugen* – Schreibfeder …),
-  umrandet, was daneben noch geht, rot das Löschen.
-- **Suchen:** „luttich“ und „luettich“ finden auch „Lüttich“, `Esc` leert
-  das Suchfeld. Ein Datum, das es nicht gibt, wird rot und sagt warum („den
-  31. Februar gibt es nicht“).
-- **Vorhandene …** neben *Kind eintragen*, *Vater eintragen* und den anderen
-  Knöpfen der Familie verbindet eine Person, die schon im
-  Stammbaum steht – etwa wenn zwei Zweige zusammenlaufen. Zur Wahl steht nur,
-  wer passen kann: kein Nachfahre als Vater, kein Vorfahr als Kind, niemand,
-  der nach dem eigenen Kind geboren ist; wem die Jahre passen, steht oben.
-  Hat das Kind schon eine Mutter, kommt der Vater zu ihr dazu; gibt es das
-  Paar schon, kommt das Kind in dessen Familie, statt eine zweite anzulegen.
-- **Geburtsname:** Bei einer verheirateten Frau steht unter *Nachname* der
-  Name aus der Ehe und unter *geborene* ihr Geburtsname – „Anna Brenner
-  geb. Hoffmann“. Die Familie, aus der sie kommt, heißt in der Karte
-  „Eltern – Familie Hoffmann“; ein Vater, den man dort einträgt, heißt
-  gleich Hoffmann. Gesucht wird unter beiden Namen.
-- Oben auf der Karte steht, wie die Person mit der
-  **Stammperson** verwandt ist: „Ururgroßvater von Lena Brenner“,
-  „Cousine 2. Grades“, „Schwiegersohn“ …
-- **Daten** tippt man, wie man sie sagt: `12.3.1850`, `März 1850`, `um 1850`,
-  `vor 1945`, `zwischen 1850 und 1855`, `1850-1855`, `10.3.1700 (jul.)`. Was
-  Ahnenglut nicht versteht, bleibt als Text stehen und wird rot markiert.
-- **Die Liste** links steht nach Buchstaben geordnet; im Kreis das Portrait
-  oder die Anfangsbuchstaben in der Farbe des Geschlechts, darunter Geburt,
-  Tod und Geburtsname. Sie sucht in Namen und Jahren (`brenner 18`).
-- **Weitere Ereignisse, Paten und Zeugen:** unter den Lebensdaten trägt man
-  Konfirmation, Wohnorte, Auswanderung, Militärdienst, Religion, Titel und
-  mehr ein, mit Datum, Ort und Beschreibung. *Paten* und *Trauzeugen* gehören
-  zur Taufe und zur Heirat: wer im Stammbaum steht, wird beim Tippen
-  vorgeschlagen und verknüpft, wer nicht, steht mit seinem Namen da, wie im
-  Kirchenbuch. In der Karte eines Paten steht umgekehrt, wo er Pate oder
-  Zeuge war. Gespeichert wird als `ASSO` mit `RELA` am Ereignis.
-- **Bilder und Dokumente**: Fotos, Urkunden, Briefe, Scans an einer Person
-  oder Quelle. *Bild oder Dokument* nimmt eine Datei dazu; ein Klick auf die
-  Kachel zeigt Titel, Datei und wer das Bild noch hat, dazu *Öffnen*, *Im
-  Baum* und Entfernen (die Datei bleibt liegen). Dieselbe Datei bei einer
-  zweiten Person wird dasselbe Bild – ein Hochzeitsfoto steht bei beiden.
-  Das erste Foto einer Person (oder das gewählte) zeigt der Baum rund im
-  Kasten und die Karte oben; *Bilder im Baum* im Menü schaltet das ab. Ist
-  eine Datei verschwunden, findet *Datei suchen …* sie wieder.
-- **Gesichter auf Fotos**: *Gesichter* bei einem Bild zeigt es groß; mit der
-  Maus zieht man einen Rahmen um ein Gesicht und sagt, wer es ist (wer das
-  Bild schon hat, steht zuerst zur Wahl). Die Namen stehen auf dem Foto, ein
-  Klick wählt einen Rahmen, *Entf* nimmt ihn wieder weg. Ist ein
-  Gruppenbild das Bild einer Person im Baum, zeigen Baum, Karte, Berichte
-  und Website nur ihr Gesicht; unter dem Bild steht in Chronik und Website
-  „von links: …“. In der Datei steht der Rahmen als `_CROP` beim Verweis
-  (wie `CROP` in GEDCOM 7), andere Programme lesen das Bild wie bisher.
-- **Quellen** (F10): woher man es weiß – Kirchenbuch, Standesamtsregister,
-  Urkunde, Brief, Grabstein. In der Karte gibt *Quelle angeben* eine an:
-  wofür (Geburt, Taufe, Heirat mit …, die Person im Ganzen), welche (eine
-  vorhandene suchen oder einen neuen Titel tippen) und die Stelle darin
-  („S. 34, Nr. 12“). Die Seite *Quellen* zeigt jede Quelle mit Titel, wer
-  sie führte, wo sie liegt, einer Notiz – und wo sie genannt ist.
-- **Orte** (F11): alle Orte mit ihrer Zahl und was dort geschah. *Überall
-  ändern* benennt einen Ort an jeder Stelle um; heißt der neue Name schon
-  so, sind beide danach einer. Ähnliche Schreibweisen stehen dabei
-  („Gotha“, „gotha“, „Gotha, Hauptfriedhof“). Wer in der Karte einen Ort
-  tippt, bekommt die passenden, die schon da sind, zum Anklicken. Unter
-  *Lage* steht, wo der Ort liegt: Breite und Länge in jeder üblichen
-  Schreibweise (`50.9489, 10.7018`, `50°56′56″ N 10°42′6″ O`) oder einfach
-  die Adresse einer Karte von OpenStreetMap oder Google Maps einfügen;
-  *Im Netz suchen* fragt Nominatim.
-- **Karte** (F2): jeder Ort mit Lage als Nadel auf der Landkarte, grün wo
-  vor allem geboren und getauft wurde, orange für Heiraten, blau für Tod
-  und Begräbnis; die Zahl sagt, wie viele Ereignisse. Nahe Orte stehen als
-  eine Nadel, bis man näher kommt. Ein Klick auf eine Nadel zeigt rechts,
-  was dort geschah; ein Klick auf ein Ereignis den **Lebensweg** der Person
-  als Linie von Ort zu Ort, mit der Strecke. Ziehen schiebt, das Mausrad
-  zoomt, oben wählt man alle Orte oder nur die der Familie im Baum.
-  *Orte suchen* findet die Lage der Orte, die noch keine haben – es
-  versucht den Namen, wie er dasteht, dann ohne Klammern, dann nur den
-  ersten Teil („Altenbergen (bei Gotha), Kirchspiel“ → „Altenbergen“).
-  Das Kartenbild kommt von [OpenStreetMap](https://www.openstreetmap.org/copyright)
-  (© OpenStreetMap-Mitwirkende), die Suche von Nominatim. Ins Netz geht
-  Ahnenglut dafür erst, wenn man es einmal erlaubt hat, und dann nur mit
-  Ortsnamen und Kartenausschnitten – nie mit Namen von Personen. Geholte
-  Kacheln bleiben im Datenordner (`kacheln/`); ohne Netz stehen die Nadeln
-  auf leerem Grund.
-- **Prüfen** (F12): was nicht stimmen kann – Tod vor der Geburt, Taufe vor
-  der Geburt, eine Mutter unter zwölf, ein Kind nach dem Tod der Mutter oder
-  mehr als zehn Monate nach dem Tod des Vaters, Heirat vor dem vierzehnten
-  Jahr, Geschwister im Abstand von wenigen Monaten – und was auffällt: eine
-  Mutter über 48, eine späte Taufe, zwei Geschwister mit demselben Namen,
-  jemand ohne Tod, der heute über 105 wäre, jemand, der mit niemandem
-  verbunden ist. Ungenaue Angaben („um 1850“ = 1845 bis 1855, „vor 1900“)
-  gelten erst als Fehler, wenn sie in keiner Deutung passen; julianische
-  Daten werden umgerechnet. Ein Klick zeigt die Person, *Stimmt so* nimmt
-  den Befund aus der Liste (gemerkt in der Datei als `1 _AG_GEPRUEFT`).
-- **Doppelte Personen** (`Strg+D`): wer zweimal im Stammbaum steht, etwa aus
-  zwei Quellen oder zwei zusammengetragenen Dateien. Verglichen werden die
-  Namen nach ihrem Klang (Kölner Phonetik: Meier, Meyer und Maier, Brenner
-  und Brener), Geburt oder Taufe, Tod, der Geburtsort, die Eltern und die
-  Partner; ein anderes Geschlecht, Geburten Jahre auseinander, Eltern und
-  Kind oder ein Ehepaar sind nie ein Paar. *Zusammenführen* macht eine
-  Person daraus, ohne etwas zu verlieren: Ereignisse, Quellen, Bilder,
-  Familien, Paten- und Zeugenstellen kommen zusammen, das genauere Datum und
-  der genauere Ort bleiben, Widersprüche stehen danach in der Notiz.
-  *Verschiedene Menschen* nimmt ein Paar aus der Liste (gemerkt als
-  `1 _AG_VERSCHIEDEN`).
-- **Zwei Stammbäume zusammenführen** (*Datei → Einen zweiten Stammbaum
-  dazuholen …*): der Stammbaum eines Vetters oder einer Tante kommt zum
-  eigenen dazu. Seine Personen, Familien, Quellen, Bilder und Notizen
-  bekommen neue Nummern, damit sich nichts in die Quere kommt; eine Quelle
-  mit demselben Titel und Verfasser und ein Bild mit derselben Datei sind
-  danach nur einmal da, Bildpfade zeigen vom neuen Ort aus weiter auf ihre
-  Dateien. Wer in beiden steht und sicher derselbe ist – gleicher Name, viele
-  Übereinstimmungen und dazu dieselbe Geburt, Taufe oder derselbe Tod –,
-  wird gleich eins; die übrigen Paare zwischen beiden Stammbäumen stehen auf
-  der Seite *Doppelte* zum Nachsehen. Ein *Rückgängig* nimmt das ganze
-  Dazuholen zurück. Zum Ausprobieren liegt neben der Beispielfamilie
-  `beispiel/familie-kuehn.ged`, der (erfundene) Stammbaum ihrer Verwandten
-  aus Arnstadt.
-- **Forschungsliste** (`Strg+T`): was noch zu suchen ist, und wo. Eine
-  Aufgabe gehört zu einer Person – notiert auf ihrer Karte oder auf der
-  Seite *Forschung*, mit dem Ort, an dem man suchen will (Archiv,
-  Kirchenbuch, Standesamt). Die Liste ordnet nach diesem Ort, erledigte
-  stehen darunter. Dazu Vorschläge, was bei den Vorfahren der Stammperson
-  fehlt – Eltern, Geburt, Heirat, Tod, eine Quelle –, die nahen
-  Generationen zuerst und mit einem Hinweis, wo es stehen könnte („im
-  Taufeintrag 1832 in Friedrichroda stehen die Eltern“, seit 1876 „im
-  Geburtsregister des Standesamts …“, „getraut wurde meist im Ort der
-  Braut“); *Notieren* macht eine Aufgabe daraus. Gedruckt
-  (`Strg+P`, *Forschungsliste*) nimmt man sie mit ins Archiv. In der Datei
-  steht jede Aufgabe als `1 _TODO` bei der Person (`2 PLAC` der Ort,
-  `2 STAT DONE` erledigt), wie bei anderen Programmen auch.
-- **Statistik** (`Strg+I`): wie vollständig die Ahnen der Stammperson sind
-  (Generation für Generation, mit Ahnenschwund), die häufigsten Nachnamen
-  (nach dem Geburtsnamen), Vornamen und Orte, wie alt die Menschen wurden
-  (nach dem Jahrhundert ihrer Geburt), das Alter bei der ersten Heirat,
-  Kinder je Familie, Geburten und Tode je Monat – als Balken. Gerechnet
-  wird nur mit Angaben, die genau genug sind („um 1850“ zählt beim Alter
-  nicht mit, ein Monat nur, wenn er dasteht). Ein Klick auf einen Namen
-  sucht ihn in der Liste, ein Klick auf einen Ort zeigt ihn auf der Seite
-  *Orte*.
+> Man muss nicht alles wissen, um anzufangen. Ein Name genügt, und „um 1880“ ist
+> ein brauchbares Datum.
 
-  ![Statistik](bilder/statistik.png)
-- **Gedenktage** (`Strg+G`): wer heute Geburtstag hat oder hätte, wessen
-  Hochzeit sich jährt, wer an diesem Tag starb – darunter die nächsten vier
-  Wochen und jeder Monat eines wählbaren Jahres, mit Wochentag. Lebende
-  „werden 38“, bei Verstorbenen steht, wie lange es her ist („geboren 1929 ·
-  100 Jahre“); runde Jahrestage sind hervorgehoben, eine Hochzeit von
-  Lebenden heißt nach 25 Jahren silbern, nach 50 golden, nach 60 diamanten.
-  Es zählt nur ein Datum auf den Tag genau; ohne Geburt die Taufe, eine
-  geschiedene Ehe nicht, wer am 29. Februar geboren ist, steht in den
-  anderen Jahren am 28. *Als Kalender sichern* schreibt eine `.ics`-Datei
-  für Outlook, Thunderbird, Google- oder Apple-Kalender (jeder Tag ein
-  Termin, der sich jedes Jahr wiederholt), *Drucken* das gewählte Jahr
-  Monat für Monat – beide mit dem Schutz der Lebenden wie beim
-  Weitergeben.
-- **Hilfen für alte Quellen** (`Strg+H`):
-  - *Datum aus dem Kirchenbuch*: „Dominica Laetare 1765“, „3. Sonntag nach
-    Trinitatis 1712“ (auch „Dom. 3 p. Trin.“), „Montag nach Michaelis 1790“,
-    „2. Advent 1800“ – mit Wochentag, julianisch vor 1583 und, wo es darauf
-    ankommt (1583 bis 1700), in beiden Kalendern: katholische Gebiete
-    rechneten schon gregorianisch, evangelische bis 1700 julianisch. Dieselben
-    Angaben versteht jedes Datumsfeld der Karte; das Wort des Kirchenbuchs
-    bleibt dabei stehen (`INT 17 MAR 1765 (Laetare 1765)`).
-  - *Lexikon*: rund 160 Einträge – 90 alte Berufe (Anspänner, Kossät, Büdner, Häusler …),
-    lateinische Wörter der Kirchenbücher (copulati, levantes, 9bris …), alte
-    Wörter und Maße. Unter dem Beruf einer Person, die vor 1900 geboren ist,
-    steht die Erklärung von selbst.
-  - *Im Netz suchen*: FamilySearch, GEDBAS, Matricula (Kirchenbücher nach
-    Ort), das Ortsverzeichnis GOV und die Metasuche von genealogy.net,
-    vorbelegt mit der gewählten Person. Übermittelt wird nur, was in den
-    drei Feldern steht.
+Wer schon einen Stammbaum in einem anderen Programm hat, exportiert ihn dort als
+GEDCOM (`.ged`) und öffnet die Datei hier mit `Strg+O`.
 
-## Dateien
+## Das Fenster
 
-Gespeichert wird in **GEDCOM 5.5.1** (UTF-8), dem Format, das jedes Programm
-der Ahnenforschung liest und schreibt. Ahnenglut liest auch ANSEL,
-Windows-1252, UTF-16 und den alten Zeichensatz von DOS, und was es selbst
-nicht bearbeitet (Archive, Bilder an Ereignissen, eigene Felder anderer Programme), schreibt es unverändert
-zurück. Bilder und Dokumente sind eigene Datensätze (`0 @M1@ OBJE` mit
-`1 FILE`), Personen und Quellen nennen sie (`1 OBJE @M1@`, das Bild für den
-Baum mit `2 _PRIM Y`). Die Datei steht relativ zum Ordner des Stammbaums,
-wenn sie darin liegt – so zieht ein Ordner samt Bildern um; *Speichern
-unter* in einen anderen Ordner passt die Pfade an. Quellen stehen
-als eigene Datensätze (`0 @S1@ SOUR`) mit Belegen an den Ereignissen
-(`2 SOUR @S1@` / `3 PAGE`), der Name aus der Ehe als zweiter `NAME` mit
-`TYPE married`; gelesen wird auch `_MARNM`. Die Lage eines Ortes steht, wie
-der Standard es will, unter jedem `PLAC` (`3 MAP` / `4 LATI N50.9489` /
-`4 LONG E10.7018`).
+![Das Fenster von Ahnenglut](bilder/uebersicht.png)
 
-- Gesichert wird **von selbst**, kurz nachdem man aufgehört hat zu tippen.
-  Vor dem ersten Schreiben in eine Datei bleibt ihre alte Fassung als
-  Sicherung im Datenordner (die letzten 20 je Datei).
-- Hat inzwischen **jemand anders** in dieselbe Datei geschrieben (Ahnenglut
-  zweimal offen, ein anderes Programm), wird gefragt, welche Fassung gilt; die
-  andere kommt zu den Sicherungen. Dorthin geht der Stand auch, wenn sich die
-  Datei nicht schreiben lässt (Stick abgezogen).
-- **Rückgängig** (`Strg+Z`, der Pfeil oben links) und **Wiederholen**
-  (`Strg+Y`) gehen über alles, was den Stammbaum ändert – auch über eine
-  gelöschte Person samt ihren Familien, zusammengeführte Dubletten oder
-  einen überall umbenannten Ort. Was man in ein Feld tippt, ist ein Schritt,
-  bis man eine andere Person wählt, einen Knopf drückt oder kurz innehält.
-  Der Hinweis am Pfeil sagt, was zurückkäme („Rückgängig: Paul Brenner
-  gelöscht“). Bis zu 100 Schritte, solange das Programm offen ist; was nach
-  dem Rückgängig gilt, wird wieder von selbst gesichert.
-- Ohne eigene Datei arbeitet man im **Entwurf**; *Speichern unter* macht eine
-  daraus. Wer eine andere Datei öffnet oder einen neuen Stammbaum anfängt,
-  verliert ihn nicht: *Den Entwurf zurückholen* (im Menü) zeigt ihn wieder.
-- **Baum als Bild oder PDF** (`Strg+E`): PDF zum Drucken, PNG, oder SVG.
-- **Als Website sichern** (im Menü): der Stammbaum als kleine Website in
-  einem Ordner, die in jedem Browser aufgeht – ohne Server, ohne Netz, zum
-  Weitergeben auf einem Stick oder zum Hochladen. Eine Startseite mit dem
-  Baum, wie er gerade auf dem Tisch steht, und den Familiennamen; ein
-  Verzeichnis aller Namen; je Person eine Seite mit Lebensdaten, Eltern und
-  Großeltern, Ehen, Kindern, Geschwistern, Paten, Notizen, Quellen und
-  Bildern, jeder Name ein Verweis. Dazu die Daten als GEDCOM-Datei mit den
-  Bildern daneben. Hell oder dunkel, wie der Browser eingestellt ist, und
-  auch auf dem Telefon lesbar. Lebende sind geschützt wie beim Weitergeben;
-  ein Ordner, in dem schon anderes liegt, wird nicht angetastet – nur eine
-  Website von Ahnenglut wird beim nächsten Mal erneuert.
-- **Lebende schützen**: wer vermutlich noch lebt (kein Tod eingetragen,
-  jünger als 110 Jahre; ohne eigene Geburt geschätzt aus Eltern, Partnern
-  und Kindern, ohne jeden Anhalt lieber geschützt), steht beim Weitergeben
-  nur mit Namen da – im Bild des Baums, in den Berichten, in der Website
-  und in *Für andere speichern …*, einer GEDCOM-Kopie für Verwandte oder
-  GEDBAS.
-  Lebensdaten, Orte, Notizen, Quellen, Bilder und die Heirat bleiben weg;
-  auf Wunsch auch die Vornamen („Lebend“). Der eigene Stammbaum bleibt
-  vollständig. Die Karte sagt bei jeder Person, ob sie geschützt wird;
-  *verstorben* (`1 DEAT Y`) gilt für Tote ohne bekanntes Datum, *immer
-  schützen* (`1 RESN privacy`) auch für Verstorbene.
-- **Berichte zum Drucken** (`Strg+P`, der Drucker-Knopf über dem Baum oder
-  der auf der Karte): die **Ahnenliste** nach Kekulé (Generation für
-  Generation, wer zweimal vorkommt, steht beim zweiten Mal als „siehe Nr. 8“),
-  die **Nachfahrenliste** mit Nummern wie 1.2.1 samt Ehepartnern und deren
-  Eltern, das **Personenblatt** – alles über eine Person auf einer Seite,
-  mit Bild –, die **Forschungsliste** und die **Gedenktage** eines Jahres. Links wählt man Bericht, Generationen, Quellen, Bilder und das
-  Namensverzeichnis; in der Mitte steht die Vorschau, die jeder Änderung im
-  Stammbaum folgt. *Drucken* geht an den gewählten Drucker, *Als PDF …*
-  sichert die Datei, *Als Word …* eine `.docx` zum Weiterschreiben: mit
-  Vorlagen für Überschriften (sie stehen in Words Navigationsbereich),
-  Namen, Erzählung, Belege und Zeitgeschehen, die Porträts rechts neben dem
-  Namen, das Namensverzeichnis zweispaltig – Word und LibreOffice öffnen sie
-  ohne Rückfrage.
-- **Ortsfamilienbuch** (unter *Drucken*): alle Familien eines Ortes, wie in
-  den gedruckten Büchern der Vereine – nach dem Familiennamen des Mannes
-  durchgezählt, Frauen unter ihrem Geburtsnamen, bei jedem Paar die Heirat,
-  Eltern und Kinder. Eine Zahl in Klammern führt zur Familie der Eltern oder
-  zur eigenen Familie eines Kindes; bei zwei Ehen verweisen beide Einträge
-  aufeinander. Ins Buch kommt, wer im Ort geheiratet, ein Kind taufen lassen
-  oder dort gelebt hat; wer nur dort genannt ist, steht unter *Weitere
-  Personen*. Am Ende stehen ein Namensverzeichnis, die anderen Orte und die
-  Berufe, jeweils mit den Nummern. „Gotha, St. Margarethen“ und
-  „Gotha, Hauptfriedhof“ zählen zu Gotha; Lebende sind geschützt wie bei
-  allen Berichten.
-- **Poster** (unter *Drucken*): Baum, Fächer oder Zeitleiste, wie sie auf
-  dem Tisch stehen, auf A4 bis A0 – stehend oder liegend, je nachdem, wie
-  sie größer werden; Titel und Ränder wachsen mit. Für den Drucker zu Hause
-  verteilt auf A4-Blätter mit Schnittmarken und dem Hinweis, wohin jedes
-  gehört – um bis zu 5 % verkleinert, wenn das Blätter spart (A2 auf 6); ein
-  ganzes Blatt sichert *Als PDF …* verlustfrei für die Druckerei.
-- **Familienchronik** (im Menü oder unter *Drucken*): der Stammbaum erzählt
-  in ganzen Sätzen – „Friedrich Wilhelm Brenner wurde am 12. März 1898 in
-  Gotha geboren, als Sohn von Johann Georg Brenner (Nr. 16) und Christiane
-  Sauer (Nr. 17). Er war Bäcker. Von 1916 bis 1918 leistete er
-  Militärdienst.“ Die **Chronik der Vorfahren** beginnt bei den ältesten
-  Ahnen und geht Generation für Generation bis zur gewählten Person, je
-  Paar die beiden Leben und dann ihre Ehe mit den Kindern; die **Chronik der
-  Nachfahren** geht vom Stammvater zu Kindern und Enkeln, die Ehepartner
-  kurz. Vorn eine Einleitung (wie viele Menschen, wer am frühesten geboren
-  wurde, wo die Familie vor allem lebte), vor jeder Generation auf Wunsch
-  das **Zeitgeschehen** ihrer Lebenszeit, dazu Bilder, Quellen und das
-  Namensverzeichnis. Wer vermutlich noch lebt, steht in der Gegenwart („Sie
-  ist Bibliothekarin“) – und ohne Lebensdaten, wie es unter *Lebende
-  Personen* eingestellt ist. Als Word-Datei gesichert, lässt sie sich zu
-  einem eigenen Familienbuch weiterschreiben.
-- Im Menü liegt eine **Beispielfamilie** zum Ausprobieren – die Familie
-  Brenner aus Thüringen, vollständig erfunden; ihre Orte haben schon eine
-  Lage, bis auf zwei zum Suchen.
+1. **Oben links:** neuer Stammbaum, öffnen, speichern, rückgängig, wiederholen.
+2. **Die Bereiche:** fünf Arten, den Baum zu zeichnen, darunter die Seiten für
+   Quellen, Orte, Landkarte und alles Weitere. Jeder Bereich hat seine Farbe,
+   *Nacht* schaltet auf dunkel.
+3. **Die Personen**, nach dem Alphabet, mit einem Feld zum Suchen.
+4. **Über dem Baum:** wie viele Generationen, stehend oder liegend, Zoom, als
+   Bild sichern, drucken.
+5. **Der Baum.** Ein Klick wählt eine Person, ein Doppelklick stellt den Baum um
+   sie.
+6. **Die Karte der Person:** alles, was man über sie weiß, und alles, was sich
+   eintragen lässt.
+7. **Das Menü** mit allen Funktionen und ihren Tasten.
+8. **Unten** steht, was gerade geschah.
 
-## Starten
+Die Liste links (`F8`) und die Karte rechts (`F9`) lassen sich ausblenden, wenn
+der Baum mehr Platz braucht.
 
-```
-dhrt paket hole
-dhrt run main.dh
-dhrt run main.dh -- meine-familie.ged
-```
+![Dasselbe bei Nacht](bilder/nacht.png)
 
-`dhrt paket hole` holt das Modul `gtk` nach `pakete/` (gebraucht wird
-`modul-gtk-14` oder neuer). GTK 3 selbst bringt
-unter Windows zum Beispiel Inkscape oder GIMP mit; Ahnenglut sucht dort.
+## Personen eintragen
 
-## Der Installer für Windows
+![Die Karte einer Person, hier in drei Spalten nebeneinander](bilder/karte-person.png)
 
-Wer nur forschen will, nimmt den Installer: `Ahnenglut-Setup-<Fassung>.exe`
-bei den Releases. Dafür braucht es weder Drachenhauch noch GTK. Er installiert
-für den angemeldeten Benutzer oder für alle und legt einen Eintrag im
-Startmenü an. Neben das Programm kommt die Beispielfamilie (*Menü → Die
-Beispielfamilie öffnen*). GEDCOM-Dateien (`.ged`) öffnet Ahnenglut per
-Doppelklick nur, wenn man das beim Installieren ankreuzt; sonst steht es dort
-unter „Öffnen mit“, und das bisherige Programm bleibt. Beim Entfernen bleiben
-Stammbäume, Bilder und Einstellungen liegen.
+Die Karte rechts ist der Ort zum Eintragen. Jeder Abschnitt hat seine Farbe, und
+die Knöpfe zeigen, was sie tun:
 
-Selbst bauen:
+- **Gefüllt** ist die Hauptsache, etwa *In die Mitte* oder *Fertig*.
+- **Getönt, mit eigenem Sinnbild,** ist alles, was etwas Neues einträgt: der
+  Kinderwagen für ein Kind, die Ringe für eine Ehe, das Taufbecken für die Paten.
+- **Umrandet** ist, was daneben noch geht.
+- **Rot** löscht. `Strg+Z` holt es zurück.
 
-```
-dhrt run installer/bauen.dh
-```
+### Name
 
-baut daraus `installer/output/Ahnenglut-Setup-<Fassung>.exe` (die Fassung steht
-in `kern/gedcom.dh`). Gebraucht werden Inno Setup 6, das Modul `gtk` und GTK 3
-von MSYS2 (`mingw-w64-ucrt-x86_64-gtk3`, `-librsvg` und
-`-webp-pixbuf-loader`; ein anderer Ort mit `--gtk`). Mitgenommen werden die
-Bildlader für SVG, PNG, JPEG, GIF, BMP, TIFF, ICO und WebP, die Bildarten
-alter Fotos und Scans. Mit `--zum-probieren` geht auch das GTK von Inkscape
-(ohne WebP). So ein Installer ist nur für den eigenen Rechner: Inkscape
-liefert die Lizenztexte nicht mit, die zum Weitergeben dazugehören.
+Bei einer verheirateten Frau steht unter *Nachname* der Name aus der Ehe und
+unter *geborene* ihr Geburtsname: „Anna Brenner geb. Möller“. Gesucht wird unter
+beiden. Ein Vater, den man bei ihr einträgt, heißt gleich Möller.
 
-Auf GitHub macht das der Workflow *Installer*, von Hand oder für ein Tag
-`v<Fassung>` samt Release-Entwurf. `installer/probe.ps1` installiert das
-Ergebnis. Dann lässt es die kurze Selbstprobe (`--probe-start`) an der
-mitgelieferten Beispielfamilie laufen, startet das Programm ohne fremdes GTK
-im Suchweg und entfernt es wieder. Die kurze Probe endet vor dem ersten
-Bericht: dessen Seiten brauchen OpenGL, und das hat der Rechner von GitHub
-nicht. Das Symbol, eine glühende Ahnentafel, zeichnet `installer/symbol.dh`
-aus `installer/symbol.svg`.
+### Daten, wie man sie sagt
 
-## Prüfungen
+Ein Datum tippt man, wie man es weiß:
 
-```
-dhrt test tests/pruef
-```
+| Eingabe | Bedeutung |
+|---|---|
+| `12.3.1850` | auf den Tag genau |
+| `März 1850`, `1850` | nur Monat und Jahr, nur das Jahr |
+| `um 1850` | ungefähr |
+| `vor 1945`, `nach 1900` | nur eine Grenze ist bekannt |
+| `zwischen 1850 und 1855`, `1850-1855` | irgendwann dazwischen |
+| `10.3.1700 (jul.)` | nach dem alten, julianischen Kalender |
+| `Laetare 1765` | wie im Kirchenbuch, siehe [Hilfen](#hilfen-für-alte-quellen) |
 
-Die Rechenkerne (Daten, Kalender, Kirchenjahr, Lexikon, Suchadressen, GEDCOM, Ereignisse, Prüfen, Dubletten, Lebende, Forschung, Statistik, Gedenktage, Zusammenführen, Ortsfamilienbuch, Gesichter, Fächer, Zeitleiste, Poster, Website, Karte, Familienchronik, Word, Rückgängig, Verwandtschaft, Verbinden, Quellen, Orte,
-Bilder, Lage des Baums, Berichte und ihr Satz, Farben, was der Installer von GTK mitnimmt) sind
-ohne Fenster prüfbar; `dhrt run main.dh -- --probe beispiel/familie-brenner.ged`
-bedient das Programm selbst an einer Kopie der Datei und schreibt mit, was es
-sieht; `--probe-start` tut dasselbe kurz, bis vor den ersten Bericht.
+Ein Datum, das es nicht gibt, wird rot und sagt warum: „den 31. Februar gibt es
+nicht“. Was Ahnenglut nicht versteht, bleibt als Text stehen und geht nicht
+verloren.
 
-`dhrt run main.dh -- --bilder ORDNER beispiel/familie-brenner.ged` macht die
-Bilder für das README. Vorher `AHNENGLUT_DATEN` auf einen leeren Ordner setzen,
-sonst gelten die eigenen Einstellungen.
+Bei den Orten erscheinen beim Tippen die, die schon im Stammbaum stehen. Ein
+Klick übernimmt sie; so bleibt ein Ort überall gleich geschrieben.
 
-## Lizenz
+*Verstorben* kreuzt man an, wenn der Tod sicher, aber kein Datum bekannt ist.
+*Immer schützen* gilt beim [Weitergeben](#lebende-sind-geschützt).
 
-MIT oder Apache-2.0, nach Wahl.
+### Familie
+
+Unter *Familie* stehen Eltern, Geschwister, jede Ehe und ihre Kinder, geordnet
+nach der Geburt. Ein Klick auf einen Namen führt zu dieser Person. Der Strich
+rechts daneben löst nur die Verbindung, die Person selbst bleibt.
+
+- *Kind eintragen*, *Vater eintragen*, *Ehe* und die anderen legen eine **neue**
+  Person an.
+- *Vorhandene …* daneben verbindet mit jemandem, der **schon im Stammbaum**
+  steht, etwa wenn zwei Zweige zusammenlaufen. Zur Wahl steht nur, wer passen
+  kann: kein Nachfahre als Vater, niemand, der nach dem eigenen Kind geboren ist.
+
+### Weitere Ereignisse, Paten und Zeugen
+
+![Paten einer Taufe eintragen](bilder/paten.png)
+
+*Ereignis eintragen* nimmt Konfirmation, Wohnorte, Auswanderung, Militärdienst,
+Titel und mehr auf, mit Datum, Ort und Beschreibung.
+
+*Paten* gehören zur Taufe, *Trauzeugen* zur Heirat. Beim Tippen erscheint, wer
+im Stammbaum steht. Wer dort nicht steht, wird mit seinem Namen festgehalten, wie
+im Kirchenbuch; dafür ist *Dazu* da. In der Karte des Paten steht umgekehrt, bei
+wem er Pate war.
+
+### Personen finden
+
+Das Suchfeld (`Strg+F`) sucht in Namen und Jahren zugleich: `brenner 18` findet
+alle Brenners mit einer 18 in den Lebensdaten. Umlaute darf man weglassen,
+„luttich“ und „luettich“ finden auch „Lüttich“. `Esc` leert das Feld.
+
+## Den Stammbaum zeichnen
+
+Alle fünf Arten lassen sich gleich bedienen: Klick wählt, Doppelklick stellt den
+Baum um diese Person, Ziehen verschiebt, das Mausrad zoomt. `0` zeigt wieder das
+Ganze. Mit den Pfeiltasten geht es zu Eltern, Kindern und Geschwistern.
+
+### Ahnen, Nachfahren, Sanduhr
+
+![Die Ahnen von Lena Brenner, drei Generationen zurück](bilder/ahnen.png)
+
+**Ahnen** (`F5`) zeigt die Vorfahren. Die kleinen Zahlen sind die nach Kekulé:
+Der Vater hat immer die doppelte Nummer seines Kindes, die Mutter eine mehr.
+Fehlt ein Elternteil, steht dort ein gestrichelter Kasten zum Eintragen.
+
+![Die Nachfahren von Johann Georg Brenner](bilder/nachfahren.png)
+
+**Nachfahren** (`F6`) zeigt Kinder, Enkel und Urenkel mit allen Ehen.
+
+![Vier Generationen als Sanduhr](bilder/sanduhr.png)
+
+**Sanduhr** (`F7`) zeigt beides, die gewählte Person steht in der Mitte.
+
+### Der Ahnenfächer
+
+![Der Fächer: jede Linie der Großeltern in ihrer Farbe](bilder/faecher.png)
+
+Der Fächer (`F4`) legt die Vorfahren als Ringe um die Person: innen die Eltern,
+dann die Großeltern und so fort, links die Seite des Vaters, rechts die der
+Mutter. Er lässt sich als Halbkreis, Dreiviertel- oder Vollkreis öffnen. Auch
+hier legt ein Klick auf ein leeres Stück den fehlenden Elternteil an.
+
+### Die Zeitleiste
+
+![Wer wann lebte, mit der Geschichte dahinter](bilder/zeitleiste.png)
+
+Die Zeitleiste (`F3`) zeichnet jede Person als Lebenslinie über den Jahren. So
+sieht man, wer wessen Zeitgenosse war. Auf der Linie sitzen die Heirat (Ring),
+die Kinder (Punkt) und andere Ereignisse; zeigt die Maus darauf, steht dort, was
+es war. Dahinter liegen Kriege, Inflation und Teilung, abschaltbar mit
+*Geschichte*.
+
+Ungenaues bleibt ungenau: „um 1900“ läuft weich an, ein Tod ohne Datum läuft
+aus.
+
+## Bilder und Dokumente
+
+*Bild oder Dokument* auf der Karte nimmt ein Foto, eine Urkunde oder einen Scan
+dazu. Ein Klick auf die Kachel zeigt Titel und Datei, *Öffnen* und *Im Baum*.
+Dasselbe Bild kann bei mehreren Personen stehen, ein Hochzeitsfoto etwa bei
+beiden.
+
+Das erste Foto einer Person zeigen Baum, Liste und Karte rund neben dem Namen.
+*Im Baum* bestimmt ein anderes dafür, *Bilder im Baum* im Menü schaltet sie ab.
+
+> Ahnenglut kopiert die Bilder nicht, es merkt sich nur, wo sie liegen. Am
+> einfachsten legt man sie in einen Ordner neben den Stammbaum: Dann zieht alles
+> zusammen um. Ist eine Datei verschwunden, findet *Datei suchen …* sie wieder.
+
+### Gesichter auf Fotos
+
+![Wer ist wer auf dem Hochzeitsbild](bilder/gesichter.png)
+
+*Gesichter* bei einem Bild zeigt es groß. Mit der Maus zieht man einen Rahmen um
+ein Gesicht und sagt, wer es ist. Ein Klick wählt einen Rahmen, `Entf` nimmt ihn
+weg. Ist ein Gruppenbild das Bild einer Person, zeigen Baum, Karte, Berichte und
+Website nur ihr Gesicht.
+
+## Quellen: woher man es weiß
+
+![Eine Quelle mit ihrem Scan und den Stellen, die sie nennen](bilder/quellen.png)
+
+Eine Angabe ohne Quelle ist in zehn Jahren nicht mehr zu prüfen. Darum gibt
+*Quelle angeben* auf der Karte an, woher etwas stammt:
+
+1. **Wofür:** die Geburt, die Taufe, eine Heirat oder die Person im Ganzen.
+2. **Welche:** eine vorhandene Quelle suchen oder einen neuen Titel tippen.
+3. **Wo darin:** die Stelle, etwa „S. 34, Nr. 12“.
+
+Die Seite *Quellen* (`F10`) zeigt jede Quelle: wer sie führte, wo sie liegt,
+ihre Scans und jede Stelle, an der sie genannt ist.
+
+## Orte und Landkarte
+
+### Orte
+
+![Alles, was in Gotha geschah](bilder/orte.png)
+
+Die Seite *Orte* (`F11`) sammelt alle Orte und was dort geschah.
+
+- *Überall ändern* benennt einen Ort an jeder Stelle um. Gibt es den neuen Namen
+  schon, werden beide einer.
+- *Ähnlich geschrieben* zeigt, was vermutlich derselbe Ort ist.
+- *Lage* sagt, wo er liegt. Man tippt Breite und Länge (`50.9489, 10.7018`),
+  fügt die Adresse einer Karte von OpenStreetMap oder Google Maps ein oder
+  nimmt *Im Netz suchen*.
+
+### Die Landkarte
+
+![Der Lebensweg von Thomas Brenner](bilder/karte.png)
+
+Die Landkarte (`F2`) zeigt jeden Ort mit Lage als Nadel: grün, wo vor allem
+geboren und getauft wurde, orange für Heiraten, blau für Tod und Begräbnis. Die
+Zahl sagt, wie viele Ereignisse es sind. Ein Klick auf eine Nadel zeigt sie
+rechts, ein Klick auf ein Ereignis den **Lebensweg** der Person als Linie von Ort
+zu Ort.
+
+*Orte suchen* findet die Lage aller Orte, die noch keine haben.
+
+> Für die Karte geht Ahnenglut ins Netz, aber erst, wenn du es einmal erlaubt
+> hast, und nur mit Ortsnamen und Kartenausschnitten. Namen von Personen gehen
+> dafür nie hinaus. *Kartenbild* oben rechts schaltet es wieder ab.
+
+Das Kartenbild kommt von [OpenStreetMap](https://www.openstreetmap.org/copyright)
+(© OpenStreetMap-Mitwirkende), die Suche von Nominatim.
+
+## Ordnung halten
+
+### Angaben prüfen
+
+![Hier ist beim Geburtsjahr eines Mannes etwas verrutscht](bilder/pruefen.png)
+
+*Prüfen* (`F12`) zeigt, was nicht stimmen kann: ein Tod vor der Geburt, eine
+Mutter unter zwölf, ein Kind lange nach dem Tod des Vaters. Darunter steht, was
+nur auffällt, etwa jemand ohne Tod, der heute 120 wäre. Ein Klick zeigt die
+Person. Ist doch alles richtig, nimmt *Stimmt so* den Eintrag für immer aus der
+Liste.
+
+### Doppelte Personen
+
+*Doppelte* (`Strg+D`) findet Menschen, die zweimal eingetragen sind. Verglichen
+wird nach dem Klang der Namen (Meier, Meyer, Maier), nach Daten, Eltern und
+Partnern. *Zusammenführen* macht eine Person daraus und verliert nichts:
+Widersprüche stehen danach in der Notiz. *Verschiedene Menschen* nimmt das Paar
+aus der Liste.
+
+### Einen zweiten Stammbaum dazuholen
+
+![Der Stammbaum der Verwandten ist dazugekommen](bilder/doppelte.png)
+
+Eine Tante oder ein Vetter forscht auch? *Menü → Einen zweiten Stammbaum
+dazuholen …* legt beide zusammen. Wer sicher derselbe ist, wird gleich eins, die
+unklaren Paare stehen zum Nachsehen da. Ein einziges `Strg+Z` nimmt alles wieder
+zurück.
+
+> Zum Ausprobieren liegt neben der Beispielfamilie `familie-kuehn.ged`, der
+> ebenso erfundene Stammbaum ihrer Verwandten aus Arnstadt.
+
+## Forschen
+
+### Die Forschungsliste
+
+![Was noch zu suchen ist, geordnet nach dem Archiv](bilder/forschung.png)
+
+Die Forschungsliste (`Strg+T`) hält fest, was noch zu suchen ist und wo. Eine
+Aufgabe notiert man auf der Karte einer Person oder hier. Darunter schlägt
+Ahnenglut vor, was bei den Vorfahren der Stammperson noch fehlt, und sagt dazu,
+wo es stehen könnte. *Notieren* macht eine Aufgabe daraus.
+
+Gedruckt (`Strg+P`, *Forschungsliste*) nimmt man sie mit ins Archiv.
+
+### Hilfen für alte Quellen
+
+![Kirchenbuch-Datum, Lexikon und Suche im Netz](bilder/hilfen.png)
+
+Die Hilfen (`Strg+H`) beantworten drei Fragen:
+
+- **Wann war das?** „3. Sonntag nach Trinitatis 1712“ wird zum Datum mit
+  Wochentag. Lateinische Angaben wie „Dominica Laetare 1765“ gehen auch, und wo
+  es darauf ankommt, stehen beide Kalender da. Dieselben Angaben versteht jedes
+  Datumsfeld.
+- **Was heißt das?** Das Lexikon erklärt rund 160 alte Berufe, lateinische
+  Wörter und Maße. Bei Personen, die vor 1900 geboren sind, steht die Erklärung
+  gleich unter dem Beruf.
+- **Wer weiß mehr?** Mit einem Klick zu FamilySearch, GEDBAS, Matricula, dem
+  Ortsverzeichnis GOV und der Metasuche von genealogy.net. Übermittelt wird nur,
+  was in den drei Feldern steht.
+
+## Zahlen und Tage
+
+### Statistik
+
+![Wie vollständig die Ahnen sind, und die häufigsten Namen](bilder/statistik.png)
+
+Die Statistik (`Strg+I`) zeigt, wie vollständig die Ahnen der Stammperson sind,
+die häufigsten Namen und Orte, wie alt die Menschen wurden und wann sie
+heirateten. Gerechnet wird nur mit Angaben, die genau genug sind. Ein Klick auf
+einen Namen sucht ihn in der Liste, ein Klick auf einen Ort öffnet ihn unter
+*Orte*.
+
+### Gedenktage
+
+![Was sich in den nächsten Wochen jährt](bilder/gedenktage.png)
+
+Die Gedenktage (`Strg+G`) sagen, wer heute und in den nächsten vier Wochen
+Geburtstag hat oder hätte, welche Hochzeit sich jährt und wer an diesem Tag
+starb. Runde Jahrestage sind hervorgehoben.
+
+*Als Kalender sichern …* schreibt eine Datei für Outlook, Thunderbird, Google-
+oder Apple-Kalender, *Drucken …* das ganze Jahr auf Papier.
+
+## Drucken und weitergeben
+
+### Lebende sind geschützt
+
+Wer vermutlich noch lebt, steht in allem, was hinausgeht, nur mit Namen: ohne
+Daten, Orte, Notizen und Bilder. Als lebend gilt, wer keinen Tod eingetragen hat
+und jünger als 110 Jahre ist; im Zweifel wird geschützt. Der eigene Stammbaum
+bleibt vollständig.
+
+Unter *Drucken → Lebende Personen* lassen sich auch die Vornamen weglassen oder
+alles zeigen. Auf der Karte steht bei jeder Person, ob sie geschützt wird.
+
+### Drucken
+
+![Die Ahnenliste, links die Einstellungen](bilder/drucken.png)
+
+`Strg+P` öffnet die Druckseite. Links wählt man, was es werden soll, in der
+Mitte steht die Vorschau.
+
+| Bericht | Was darin steht |
+|---|---|
+| Ahnenliste | die Vorfahren nach Kekulé, Generation für Generation |
+| Nachfahrenliste | Kinder, Enkel und ihre Ehen, nummeriert wie 1.2.1 |
+| Personenblatt | alles über eine Person |
+| Chronik der Vorfahren, der Nachfahren | die Familie erzählt, in ganzen Sätzen |
+| Ortsfamilienbuch | alle Familien eines Ortes, mit Verweisen und Verzeichnissen |
+| Forschungsliste | was noch zu suchen ist, nach dem Archiv |
+| Gedenktage im Jahr | Geburts-, Hochzeits- und Todestage, Monat für Monat |
+| Poster vom Baum | der Baum, wie er auf dem Tisch liegt, groß |
+
+*Drucken* geht an den Drucker, *Als PDF …* und *Als Word …* sichern eine Datei.
+Die Word-Datei hat richtige Überschriften und lässt sich weiterschreiben.
+
+### Familienchronik
+
+![Die Chronik beginnt bei den ältesten Vorfahren](bilder/chronik.png)
+
+Die Chronik (im Menü oder unter *Drucken*) macht aus den Daten eine Erzählung:
+„Friedrich Wilhelm Brenner wurde am 12. März 1898 in Gotha geboren, als Sohn von
+…“. Vor jeder Generation steht auf Wunsch das Zeitgeschehen ihrer Jahre. Als
+Word-Datei ist sie ein guter Anfang für ein eigenes Familienbuch.
+
+### Ortsfamilienbuch
+
+![Alle Familien eines Ortes, durchgezählt](bilder/ortsfamilien.png)
+
+Wie in den gedruckten Büchern der Vereine stehen hier alle Familien eines Ortes,
+nach dem Namen des Mannes geordnet. Eine Zahl in Klammern führt zur Familie der
+Eltern oder eines Kindes.
+
+### Poster
+
+![Der Fächer als Poster auf A2](bilder/poster.png)
+
+Baum, Fächer oder Zeitleiste werden zum Poster, von A4 bis A0. *Auf A4-Blätter
+verteilt* zerlegt es für den Drucker zu Hause, mit Schnittmarken und dem Hinweis,
+wohin jedes Blatt gehört. Für die Druckerei nimmt man ein ganzes Blatt *Als
+PDF …*.
+
+### Als Bild, Website oder GEDCOM
+
+![Eine Person auf der fertigen Website](bilder/website.png)
+
+- **Als Bild:** `Strg+E` sichert den Baum als PDF, PNG oder SVG.
+- **Als Website:** *Menü → Als Website sichern* legt einen Ordner an, der in
+  jedem Browser aufgeht, auch vom Stick und ohne Netz. Jede Person hat ihre
+  Seite, jeder Name ist ein Verweis.
+- **Als GEDCOM:** *Menü → Für andere speichern* schreibt eine Kopie für
+  Verwandte oder für GEDBAS, mit geschützten Lebenden.
+
+## Speichern und Sicherheit
+
+- **Ahnenglut sichert von selbst**, kurz nachdem du aufgehört hast zu tippen.
+- **Rückgängig** (`Strg+Z`) und **Wiederholen** (`Strg+Y`) gehen bis zu hundert
+  Schritte zurück, auch über eine gelöschte Person samt ihrer Familie. Das gilt,
+  solange das Programm offen ist.
+- **Ohne eigene Datei** arbeitest du im Entwurf. Er geht nicht verloren, auch
+  wenn du etwas anderes öffnest: *Menü → Den Entwurf zurückholen*.
+- **Sicherungen:** Bevor Ahnenglut eine Datei zum ersten Mal überschreibt, hebt
+  es die alte Fassung auf, die letzten zwanzig je Datei.
+- **Zweimal offen?** Hat ein anderes Programm dieselbe Datei geändert, fragt
+  Ahnenglut, welche Fassung gilt. Die andere kommt zu den Sicherungen.
+
+Der Stammbaum ist eine gewöhnliche Datei im Format GEDCOM, keine Datenbank. Jedes
+andere Programm der Ahnenforschung kann sie lesen.
+
+> Die Datei ist nicht verschlüsselt: Wer an deinen Rechner kommt, kann sie lesen.
+> Und eine Sicherung auf demselben Rechner hilft nicht, wenn die Festplatte
+> ausfällt. Kopiere den Ordner mit Stammbaum und Bildern ab und zu auf einen
+> Stick.
+
+Entwurf, Sicherungen und Einstellungen liegen im Datenordner. Wo der ist, steht
+unter *Menü → Über Ahnenglut*, unter Windows meist in
+`%APPDATA%\Ahnenglut`.
+
+## Alle Tasten
+
+| Taste | Was sie tut |
+|---|---|
+| `F1` | dieses Handbuch |
+| `F2` | Landkarte |
+| `F3` | Zeitleiste |
+| `F4` | Fächer |
+| `F5` | Ahnen |
+| `F6` | Nachfahren |
+| `F7` | Sanduhr |
+| `F8` | Liste der Personen ein und aus |
+| `F9` | Karte der Person ein und aus |
+| `F10` | Quellen |
+| `F11` | Orte |
+| `F12` | Angaben prüfen |
+| `Strg+N` | neuer Stammbaum |
+| `Strg+O` | öffnen |
+| `Strg+S` | speichern |
+| `Strg+Umschalt+S` | speichern unter |
+| `Strg+Z` | rückgängig |
+| `Strg+Y` | wiederholen |
+| `Strg+Umschalt+N` | neue Person |
+| `Strg+F` | Person suchen |
+| `Strg+E` | Baum als Bild oder PDF |
+| `Strg+P` | drucken |
+| `Strg+D` | doppelte Personen |
+| `Strg+T` | Forschungsliste |
+| `Strg+I` | Statistik |
+| `Strg+G` | Gedenktage |
+| `Strg+H` | Hilfen |
+| `Strg+Umschalt+L` | Nacht ein und aus |
+| `Strg+Q` | beenden |
+
+Im Baum:
+
+| Taste | Was sie tut |
+|---|---|
+| Pfeile | zu Eltern, Kindern und Geschwistern |
+| `Eingabe` | den Baum um die gewählte Person stellen |
+| `+` und `-` | größer und kleiner |
+| `0` | alles zeigen |
+
+## Fragen und Antworten
+
+**Eine Person steht nicht im Baum, nur in der Liste.** Der Baum zeigt nur, wer
+mit der Person in der Mitte verbunden ist und innerhalb der eingestellten
+Generationen liegt. Ein Doppelklick auf sie in der Liste stellt den Baum um sie.
+
+**Ich habe Vater und Kind falsch verbunden.** Der Strich neben dem Namen unter
+*Familie* löst die Verbindung, die Person bleibt. Danach mit *Vorhandene …* den
+richtigen wählen.
+
+**Ein Bild erscheint nicht mehr.** Die Datei liegt nicht mehr, wo sie lag. Ein
+Klick auf die Kachel, dann *Datei suchen …*.
+
+**Beim Drucken fehlen Geburtsdaten.** Die Person lebt vermutlich noch und ist
+geschützt. Unter *Drucken → Lebende Personen* lässt sich das ändern. Ist sie
+gestorben, auf der Karte *verstorben* ankreuzen.
+
+**Kann ich die Datei in einem anderen Programm weiter benutzen?** Ja. Was dessen
+Felder angeht, die Ahnenglut nicht kennt: Sie bleiben beim Speichern unverändert
+stehen.
+
+Wie das Dateiformat im Einzelnen aussieht und wie man Ahnenglut selbst baut,
+steht in der [Technik](technik.md).

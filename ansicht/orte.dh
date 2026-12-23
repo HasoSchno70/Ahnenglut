@@ -101,7 +101,7 @@ GTK_ADD(oaLage, oLageHinweis)
 DIM oLageTaten AS GTKWIDGET = GTK_BOX(FALSE, 4)
 DIM kLageSuchen AS GTKWIDGET = auftragKnopf("Im Netz suchen", "edit-find-symbolic", "lagesuchen", "Bei Nominatim (OpenStreetMap) – nur der Ortsname geht hinaus", "zweit")
 GTK_ADD(oLageTaten, kLageSuchen)
-DIM kLageKarte AS GTKWIDGET = auftragKnopf("Auf der Karte", "location-services-active-symbolic", "lagekarte", "Die Karte mit diesem Ort (F2)", "zweit")
+DIM kLageKarte AS GTKWIDGET = auftragKnopf("Auf der Landkarte", "ahnen-landkarte-symbolic", "lagekarte", "Die Landkarte mit diesem Ort (F2)", "zweit")
 GTK_ADD(oLageTaten, kLageKarte)
 DIM kLageWeg AS GTKWIDGET = auftragKnopf("", "edit-delete-symbolic", "lageweg", "Die Lage löschen", "gefahr")
 GTK_ADD(oLageTaten, kLageWeg)
@@ -299,7 +299,7 @@ GTK_CONNECT(eoNeu, "activate", oNeuEingabe)
 
 SUB ortLageZeigen()
     DIM l AS Lage = lageVon(b, ortName)
-    GTK_SET_TEXT(oLageL, IIF(l = NIL, "Noch keine – ohne Lage steht der Ort nicht auf der Karte.", lageText$(l)))
+    GTK_SET_TEXT(oLageL, IIF(l = NIL, "Noch keine – ohne Lage steht der Ort nicht auf der Landkarte.", lageText$(l)))
     setzend = TRUE
     GTK_SET_TEXT(eoLage, "")
     setzend = FALSE

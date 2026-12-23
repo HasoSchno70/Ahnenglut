@@ -196,18 +196,21 @@ FUNCTION lexNorm$(t AS STRING) AS STRING
 END FUNCTION
 
 ' Wie gut ein Eintrag passt: 4 genau, 3 Anfang eines Worts, 2 in einem Wort,
-' 1 in der Erklaerung, 0 gar nicht
+' 1 in der Erklaerung, 0 gar nicht. "anspanner" findet den Anspaenner, wie bei
+' Personen und Orten (enthaeltSuche)
 FUNCTION lexikonGuete(e AS LexikonEintrag, such AS STRING) AS INTEGER
     DIM best AS INTEGER = 0
     DIM w AS STRING
     FOR EACH w IN e.woerter
-        DIM n AS STRING = lexNorm$(w)
-        IF n = such THEN RETURN 4
-        IF LEFT$(n, LEN(such)) = such THEN
-            best = MAX(best, 3)
-        ELSEIF INSTR(n, such) >= 0 THEN
-            best = MAX(best, 2)
-        END IF
+        DIM n AS STRING
+        FOR EACH n IN [lexNorm$(w), REPLACE$(ohnePunkte$(w), ".", "")]
+            IF n = such THEN RETURN 4
+            IF LEFT$(n, LEN(such)) = such THEN
+                best = MAX(best, 3)
+            ELSEIF INSTR(n, such) >= 0 THEN
+                best = MAX(best, 2)
+            END IF
+        NEXT
     NEXT
     IF best = 0 AND LEN(such) >= 4 AND INSTR(lexNorm$(e.text), such) >= 0 THEN best = 1
     RETURN best

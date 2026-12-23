@@ -91,6 +91,7 @@ probe: Klick auf das Portrait: Walter Brenner
 probe: Quelle S2: Kacheln 1, Taufen 1900, Seite 112
 probe: fehlt: Die Datei fehlt: verschollen.png
 probe: wiedergefunden: da TRUE | <beispiel>/medien/kirchenbuch-waltershausen-1900.png
+probe: F1: Das Handbuch ist im Browser offen | TRUE | Bilder TRUE
 probe: drucken: Drucken | Für Lena Brenner | Lena Brenner · 5 Generationen · 19 Personen · 2 Seiten
 probe: Vorschau: 2 Seiten als Bild, da TRUE, Drucken TRUE, PDF TRUE
 probe: Nachfahren: Für Johann Georg Brenner | Johann Georg Brenner · 5 Generationen · 7 Nachfahren · 1 Seite | Generationen zu sehen TRUE
@@ -219,7 +220,7 @@ probe: Rad: Zoom 8.8 -> 9.8, Gotha versetzt um 0 px
 probe: gezogen: Gotha um 120 px, gewählt 0
 probe: Familie: 8 Orte, Zoom 9.4
 probe: alle: 9 Orte · 2 ohne Lage, Weg 3
-probe: Bremen: Noch keine – ohne Lage steht der Ort nicht auf der Karte. | Übernehmen FALSE
+probe: Bremen: Noch keine – ohne Lage steht der Ort nicht auf der Landkarte. | Übernehmen FALSE
 probe: falsch: Daraus wird keine Lage – Breite und Länge, z. B. 50.9489, 10.7018. | Übernehmen FALSE
 probe: Adresse: wird 53,0793° N, 8,8017° O
 probe: gesetzt: 53,0793° N, 8,8017° O | „Bremen“ liegt bei 53,0793° N, 8,8017° O | Feld leer TRUE
@@ -227,7 +228,7 @@ probe: auf der Karte: karte, gewählt Bremen, 10 Orte · 1 ohne Lage
 probe: suchen: TRUE, Die Lage des Ortes ohne Lage im Netz suchen (Nominatim, OpenStreetMap) – nur die Ortsnamen gehen hinaus
 probe: gesucht: 1 von 1 Ort gefunden | 50,8578° N, 10,5651° O | 11 Orte, suchen FALSE
 probe: nicht gefunden: 1 von 2 Orten gefunden; nicht gefunden: Nirgendwo | 50,8301° N, 10,6178° O
-probe: gelöscht: Noch keine – ohne Lage steht der Ort nicht auf der Karte. | TRUE
+probe: gelöscht: Noch keine – ohne Lage steht der Ort nicht auf der Landkarte. | TRUE
 probe: in der Datei: Friedrichroda TRUE, Bremen FALSE
 probe: getippt: Walther Karl Brenner | Rückgängig: die letzte Änderung (Strg+Z)
 probe: rückgängig: Walter Brenner, im Feld Walter | Rückgängig: Walther Karl Brenner geändert | Wiederholen: Walther Karl Brenner geändert (Strg+Y)
@@ -441,5 +442,6 @@ probe: Klick auf das Portrait: Walter Brenner
 probe: Quelle S2: Kacheln 1, Taufen 1900, Seite 112
 probe: fehlt: Die Datei fehlt: verschollen.png
 probe: wiedergefunden: da TRUE | <beispiel>/medien/kirchenbuch-waltershausen-1900.png
+probe: F1: Das Handbuch ist im Browser offen | TRUE | Bilder TRUE
 probe: karte: immer gleich breit
 probe: ende

@@ -1,0 +1,155 @@
+' Das Handbuch (docs/handbuch.md) und die Seite, die F1 daraus macht.
+
+=== aus dem Text wird die Seite
+IMPORT "ag.dh"
+DIM inhalt AS ARRAY OF STRING
+PRINT handbuchText$(READALL$("probe.md"), "file:///C:/Mein%20Ort/", inhalt)
+PRINT JOIN$(inhalt, " | ")
+PRINT handbuchVerzeichnis$(inhalt)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- datei probe.md
+# Titel
+
+*[Zurück zur Übersicht](../README.md)*
+
+Ein Absatz mit **fett**, *schräg* und `Strg+S`
+über zwei Zeilen, a < b & "c".
+
+## Quellen: woher man es weiß
+
+![Ein "Bild"](bilder/x.png)
+
+1. **Eins:** der Anfang
+   geht weiter.
+2. Zwei mit `*Stern*`
+
+- Punkt, siehe [Hilfen](#hilfen)
+- [Technik](technik.md) und [Netz](https://example.org/)
+
+### Tabelle
+
+| Taste | Tut |
+|---|---|
+| `F1` | hilft |
+
+> Ein Hinweis
+> über zwei Zeilen.
+
+```
+x < y
+```
+--- erwartet
+<h1 id="titel">Titel</h1>
+<p>Ein Absatz mit <b>fett</b>, <i>schräg</i> und <code>Strg+S</code> über zwei Zeilen, a &lt; b &amp; &quot;c&quot;.</p>
+<h2 id="quellen-woher-man-es-weiß">Quellen: woher man es weiß</h2>
+<figure><a href="file:///C:/Mein%20Ort/bilder/x.png"><img src="file:///C:/Mein%20Ort/bilder/x.png" alt="Ein &quot;Bild&quot;"></a><figcaption>Ein &quot;Bild&quot;</figcaption></figure>
+<ol>
+<li><b>Eins:</b> der Anfang geht weiter.</li>
+<li>Zwei mit <code>*Stern*</code></li>
+</ol>
+<ul>
+<li>Punkt, siehe <a href="#hilfen">Hilfen</a></li>
+<li><a href="https://github.com/HasoSchno70/Ahnenglut/blob/main/docs/technik.md">Technik</a> und <a href="https://example.org/">Netz</a></li>
+</ul>
+<h3 id="tabelle">Tabelle</h3>
+<table><tr><th>Taste</th><th>Tut</th></tr>
+<tr><td><code>F1</code></td><td>hilft</td></tr>
+</table>
+<p class="tipp">Ein Hinweis über zwei Zeilen.</p>
+<pre>x &lt; y</pre>
+2Quellen: woher man es weiß | 3Tabelle
+<a class="s2" href="#quellen-woher-man-es-weiß">Quellen: woher man es weiß</a>
+<a class="s3" href="#tabelle">Tabelle</a>
+
+
+=== jede Seite hat ihr Kapitel, jedes Bild und jeder Verweis sein Ziel
+IMPORT "ag.dh"
+DIM docs AS STRING = ARGPATH$(0) + "/docs/"
+DIM md AS STRING = nurLF$(READALL$(docs + "handbuch.md"))
+DIM inhalt AS ARRAY OF STRING
+DIM seite AS STRING = handbuchText$(md, "", inhalt)
+DIM s AS STRING
+DIM n AS INTEGER = 0
+' die Seiten der Schiene, dazu die Baumarten und die Gesichter
+FOR EACH s IN ["ahnen", "nachfahren", "sanduhr", "faecher", "zeitleiste", "quellen", "orte", "karte", "pruefen", "dubletten", "forschung", "statistik", "gedenktage", "hilfen", "drucken", "gesichter"]
+    DIM k AS STRING = handbuchKapitel$(s)
+    IF k = "" OR INSTR(LF + md, LF + "### " + k + LF) < 0 AND INSTR(LF + md, LF + "## " + k + LF) < 0 THEN PRINT "kein Kapitel: "; s; " ["; k; "]"
+    n = n + 1
+NEXT
+PRINT n; " Seiten"
+' Verweise innerhalb, Bilder und Dateien
+DIM teile AS ARRAY OF STRING = SPLIT$(seite, "href=" + ANF)
+DIM i AS INTEGER
+FOR i = 1 TO LEN(teile) - 1
+    DIM z AS STRING = LEFT$(teile[i], INSTR(teile[i], ANF))
+    IF LEFT$(z, 1) = "#" THEN
+        IF INSTR(seite, " id=" + ANF + MID$(z, 1) + ANF) < 0 THEN PRINT "Verweis ohne Ziel: "; z
+    ELSE
+        z = REPLACE$(z, HANDBUCH_NETZ, "")
+        IF LEFT$(z, 4) <> "http" AND NOT FILE_EXISTS(docs + z) THEN PRINT "Datei fehlt: "; z
+    END IF
+NEXT
+' kein Anker doppelt: der Verweis traefe den falschen
+DIM anker AS ARRAY OF STRING
+FOR EACH s IN inhalt
+    DIM a AS STRING = handbuchAnker$(MID$(s, 1))
+    IF ARRAY_INDEXOF(anker, a) >= 0 THEN PRINT "Anker doppelt: "; a
+    ARRAY_PUSH(anker, a)
+NEXT
+' jedes Bild wird gebraucht, und die Auszeichnung ist ueberall aufgegangen
+DIM alles AS STRING = md + READALL$(ARGPATH$(0) + "/README.md")
+FOR EACH s IN DIR_LIST(docs + "bilder")
+    IF INSTR(alles, "bilder/" + s + ")") < 0 THEN PRINT "ungebraucht: "; s
+NEXT
+DIM t AS STRING
+FOR EACH t IN ["**", "`", "](", "<p>|", "<p>!["]
+    IF INSTR(seite, t) >= 0 THEN PRINT "nicht umgesetzt: "; t; " in ..."; MID$(seite, MAX(0, INSTR(seite, t) - 40), 80)
+NEXT
+PRINT LEN(SPLIT$(seite, "<figure>")) > 20; " "; LEN(anker) > 30
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- argumente
+{sammlung}/../../..
+--- erwartet
+16 Seiten
+TRUE TRUE
+
+=== die tasten im handbuch sind die im menue
+' Beide Richtungen: jede Taste des Menues steht in "Alle Tasten", und was dort
+' mit Strg oder F steht, gibt es auch.
+IMPORT "ag.dh"
+DIM md AS STRING = nurLF$(READALL$(ARGPATH$(0) + "/docs/handbuch.md"))
+DIM fe AS STRING = nurLF$(READALL$(ARGPATH$(0) + "/ansicht/fenster.dh"))
+DIM von AS INTEGER = INSTR(md, "## Alle Tasten")
+DIM tafel AS STRING = MID$(md, von, INSTR(md, "Im Baum:", von) - von)
+DIM menue AS STRING = " "
+DIM z AS STRING
+DIM n AS INTEGER = 0
+FOR EACH z IN SPLIT$(fe, LF)
+    IF INSTR(z, "GTK_MENU_ITEM(menue") < 0 THEN CONTINUE
+    DIM w AS ARRAY OF STRING = SPLIT$(z, ANF)
+    IF LEN(w) < 7 THEN CONTINUE
+    DIM t AS STRING = w[5]
+    IF INSTR(t, ">") >= 0 THEN t = LEFT$(t, LEN(t) - 1) + UPPER$(RIGHT$(t, 1))
+    t = REPLACE$(REPLACE$(t, "<Control>", "Strg+"), "<Shift>", "Umschalt+")
+    menue = menue + t + " "
+    n = n + 1
+    IF INSTR(tafel, "| `" + t + "` |") < 0 THEN PRINT "fehlt im Handbuch: "; t
+NEXT
+FOR EACH z IN SPLIT$(tafel, LF)
+    IF LEFT$(z, 3) <> "| `" THEN CONTINUE
+    DIM taste AS STRING = SPLIT$(z, "`")[1]
+    ' die Baumarten und die Seitenfelder haben keinen Eintrag im Menue
+    IF INSTR(menue, " " + taste + " ") < 0 AND INSTR(fe, ANF + taste + ANF) < 0 THEN PRINT "gibt es nicht: "; taste
+NEXT
+PRINT n > 15
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- argumente
+{sammlung}/../../..
+--- erwartet
+TRUE

@@ -156,8 +156,8 @@ GTK_ADD(dLinks, dKopienZeile)
 
 DIM dKnoepfe AS GTKWIDGET = GTK_BOX(FALSE, 6)
 GTK_SET_PROPERTY(dKnoepfe, "margin-top", 8)
-DIM kDruckPdf AS GTKWIDGET = auftragKnopf("Als PDF …", "document-save-symbolic", "druck:pdf", "Den Bericht als PDF-Datei sichern", "")
-DIM kDruckWord AS GTKWIDGET = auftragKnopf("Als Word …", "x-office-document-symbolic", "druck:word", "Den Bericht als Word-Datei (.docx) sichern, zum Weiterschreiben – mit Vorlagen für Überschriften, Namen und Text", "")
+DIM kDruckPdf AS GTKWIDGET = auftragKnopf("Als PDF …", "document-save-symbolic", "druck:pdf", "Den Bericht als PDF-Datei sichern", "neu")
+DIM kDruckWord AS GTKWIDGET = auftragKnopf("Als Word …", "x-office-document-symbolic", "druck:word", "Den Bericht als Word-Datei (.docx) sichern, zum Weiterschreiben – mit Vorlagen für Überschriften, Namen und Text", "neu")
 DIM kDruckLos AS GTKWIDGET = auftragKnopf("Drucken", "document-print-symbolic", "druck:los", "An den gewählten Drucker schicken", "suggested-action")
 GTK_ADD(dKnoepfe, kDruckPdf, expand: TRUE)
 GTK_ADD(dKnoepfe, kDruckWord, expand: TRUE)
@@ -403,7 +403,8 @@ END SUB
 
 SUB druckerHolen()
     TRY
-        druckDrucker = PRINTERS()
+        ' (auf den Bildern fuers Handbuch steht nicht, wie der eigene heisst)
+        druckDrucker = IIF(bilderOrdner = "", PRINTERS(), ["Mein Drucker"])
     CATCH e
         druckDrucker = []
     END TRY

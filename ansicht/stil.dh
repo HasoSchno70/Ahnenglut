@@ -47,6 +47,11 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + f + " .feldkopf button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; }" + nl
         c = c + f + " .feldkopf button:hover { background-color: " + misch$(kopfGrund$(t, bereich), "#000000", 0.18) + "; }" + nl
         c = c + f + " .zwischentitel { color: " + farbe$(t, "b_" + bereich) + "; font-weight: bold; font-size: 12px; margin-top: 10px; }" + nl
+        ' die Knoepfe einer Seite in ihrer Farbe, wie die der Abschnitte
+        DIM feldTeil AS STRING
+        FOR EACH feldTeil IN [f, f + " .blatt"]
+            c = c + knopfArten$(feldTeil, farbe$(t, "b_" + bereich), vollSchrift$(t), knopfGrund$(t, bereich), knopfSchrift$(t, bereich), misch$(farbe$(t, "seite"), farbe$(t, "b_" + bereich), 0.4))
+        NEXT
     NEXT
     ' die Liste der Personen
     c = c + k + " .navigator { border-right: 1px solid " + farbe$(t, "linie") + "; }" + nl
@@ -146,6 +151,10 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .blatt .lexikon { border-left: 3px solid " + farbe$(t, "b_hilfen") + "; padding: 2px 0 2px 8px; margin-top: 4px; }" + nl
     c = c + k + " .blatt .lexikon label { color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .blatt .lexikon label.lexwort { color: " + farbe$(t, "b_hilfen") + "; font-weight: bold; }" + nl
+    ' "Stimmt so" ist kein Loeschen: gruen auf der roten Seite
+    c = c + k + " .blatt button.gut { background-color: transparent; border: 1px solid " + misch$(farbe$(t, "seite"), farbe$(t, "b_orte"), 0.4) + "; }" + nl
+    c = c + k + " .blatt button.gut, " + k + " .blatt button.gut label { color: " + knopfSchrift$(t, "orte") + "; }" + nl
+    c = c + k + " .blatt button.gut:hover { background-color: " + knopfGrund$(t, "orte") + "; border-color: " + farbe$(t, "b_orte") + "; }" + nl
     ' doppelte Personen: je Paar ein Kasten
     c = c + k + " .blatt .dublette { border-left: 3px solid " + farbe$(t, "b_dubletten") + "; padding: 4px 0 6px 8px; }" + nl
     c = c + k + " .blatt .dublette button.verwandter label { color: " + farbe$(t, "tinte") + "; }" + nl

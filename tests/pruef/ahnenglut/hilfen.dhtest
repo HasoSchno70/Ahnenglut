@@ -133,7 +133,7 @@ INT @#DJULIAN@ 30 MAR 1690 (Laetare 1690)
 === lexikon
 IMPORT "ag.dh"
 DIM s AS STRING
-FOR EACH s IN ["Kossät", "kossat", "KÖTTER", "koetter", "Boettcher", "Anspaenner", "schmied", "copulati", "9bris", "Pate", "x", "Glasbläser"]
+FOR EACH s IN ["Kossät", "kossat", "KÖTTER", "koetter", "Boettcher", "Anspaenner", "anspanner", "schmied", "copulati", "9bris", "Pate", "x", "Glasbläser"]
     DIM t AS ARRAY OF STRING
     DIM e AS LexikonEintrag
     FOR EACH e IN lexikonSuchen(s)
@@ -160,6 +160,7 @@ KÖTTER: Kötter
 koetter: Kötter
 Boettcher: Böttcher
 Anspaenner: Anspänner
+anspanner: Anspänner
 schmied: Schmied, Nagelschmied, Kupferschmied
 copulati: copulatus
 9bris: 7bris

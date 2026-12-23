@@ -54,3 +54,4 @@ FUNCTION wer(b AS Stammbaum, name AS STRING) AS Person
     NEXT
     THROW "niemand heisst " + name
 END FUNCTION
+IMPORT "../../../kern/handbuch.dh"

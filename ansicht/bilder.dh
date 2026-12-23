@@ -1,8 +1,11 @@
-' Ahnenglut -- die Bilder fuers README (--bilder ORDNER datei.ged)
+' Ahnenglut -- die Bilder fuer README und Handbuch (--bilder ORDNER datei.ged)
 '
 ' Geht durch die Ansichten und legt je Ansicht eine PNG in den Ordner. Dafuer
 ' AHNENGLUT_DATEN auf einen leeren Ordner setzen, sonst gelten die eigenen
-' Einstellungen. Die Landkarte holt ihr Kartenbild von OpenStreetMap.
+' Einstellungen. Die Landkarte holt ihr Kartenbild von OpenStreetMap, wenn dort
+' in einstellungen.ini unter [karte] netz=ja steht; sonst fragt sie, und der
+' Lauf wartet. Gearbeitet wird an einer Kopie der Datei: fuer die Seiten Prüfen,
+' Doppelte und Forschung kommt etwas hinein, das es dort zu sehen gibt.
 
 DIM bilderSchritt AS INTEGER = 0
 
@@ -11,50 +14,141 @@ FUNCTION bilderWeiter() AS BOOLEAN
     bilderSchritt = bilderSchritt + 1
     SELECT CASE bilderSchritt
         CASE 1
+            ' ohne die Uebergaenge des Themas: ein Bild zeigte sie halb fertig
+            GTK_CSS("* { transition: none; }")
+            ' (vom letzten Lauf kann anderes eingestellt sein)
+            themaSetzen("papier")
+            listeZeigen(TRUE)
+            personFeldZeigen(TRUE)
             GTK_SET_VALUE(sAhnen, 2)
-            listeZeigen(FALSE)
-            personFeldZeigen(bilderSchritt > 1)
+            GTK_SET_VALUE(sNach, 2)
             artSetzen("sanduhr")
             bilderWer("Walter Brenner")
         CASE 2
+            bilderFoto("fenster")
+            bilderNummern("fenster", "uebersicht", [255, 46, 88, 905, 290, 90, 805, 90, 450, 690, 1340, 90, 1270, 46, 720, 988])
+            FILE_DELETE(PATHJOIN(bilderOrdner, "fenster.png"))
+            listeZeigen(FALSE)
+            personFeldZeigen(FALSE)
+            baumNeu("einpassen")
+        CASE 3
             bilderFoto("sanduhr")
+            GTK_SET_VALUE(sAhnen, 3)
+            artSetzen("ahnen")
+            bilderWer("Lena Brenner")
+        CASE 4
+            bilderFoto("ahnen")
+            GTK_SET_VALUE(sNach, 3)
+            artSetzen("nachfahren")
+            bilderWer("Johann Georg Brenner")
+        CASE 5
+            bilderFoto("nachfahren")
+            GTK_SET_VALUE(sNach, 2)
             listeZeigen(TRUE)
             personFeldZeigen(TRUE)
             GTK_SET_VALUE(sAhnen, 5)
             artSetzen("faecher")
             bilderWer("Lena Brenner")
-        CASE 3
+        CASE 6
             bilderFoto("faecher")
             personFeldZeigen(FALSE)
             artSetzen("zeitleiste")
             baumNeu("einpassen")
-        CASE 4
+        CASE 7
             bilderFoto("zeitleiste")
             personFeldZeigen(TRUE)
             druckZeigen("chronik")
-        CASE 5
+        CASE 8
             bilderFoto("chronik")
+            druckZeigen("ahnen")
+        CASE 9
+            bilderFoto("drucken")
+            druckZeigen("ortsfamilien")
+        CASE 10
+            bilderFoto("ortsfamilien")
+            personFeldZeigen(FALSE)
+            artSetzen("faecher")
+            GTK_SET_CHECKED(dTeilen, FALSE)
+            GTK_SET_SELECTED(dPapier, 2)
+            druckZeigen("poster")
+        CASE 11
+            bilderFoto("poster")
             mitteZeigen("statistik")
-        CASE 6
+        CASE 12
             bilderFoto("statistik")
+            mitteZeigen("gedenktage")
+        CASE 13
+            bilderFoto("gedenktage")
+            personFeldZeigen(TRUE)
+            personWaehlen("I16", "baum")
+            karteTun("m:p:wahl:M3")
+            karteTun("m:p:gesichter:M3")
+        CASE 14
+            bilderFoto("gesichter")
+            karteTun("m:p:zu")
+            mitteZeigen("quellen")
+        CASE 15
+            quelleZeigen("S2")
+        CASE 16
+            bilderFoto("quellen")
+            mitteZeigen("orte")
+            ortWaehlen("Gotha")
+        CASE 17
+            bilderFoto("orte")
+            personFeldZeigen(FALSE)
+            mitteZeigen("hilfen")
+            GTK_SET_TEXT(eFest, "3. Sonntag nach Trinitatis 1712")
+            GTK_SET_TEXT(eLexikon, "anspanner")
+        CASE 18
+            bilderFoto("hilfen")
+            ' die Karte der Person, in einem Stueck; dazu das offene Feld fuer die Taufe
+            personFeldZeigen(TRUE)
+            artSetzen("sanduhr")
+            personWaehlen(werHeisst$("Walter Brenner"), "baum")
+        CASE 19
+            bilderPersonenkarte()
+            karteTun("paten")
+            GTK_SET_TEXT(eBeteiligt, "brenn")
+        CASE 20
+            GTK_SNAPSHOT(ereignisPlatz, PATHJOIN(bilderOrdner, "paten.png"))
+            karteTun("ereigniszu")
+            ' etwas zu suchen
+            personWaehlen(werHeisst$("Karl Kühn"), "baum")
+            bilderAufgabe("Taufe im Kirchenbuch nachsehen", "Kirchenarchiv Arnstadt")
+            personWaehlen(werHeisst$("Johann Georg Brenner"), "baum")
+            bilderAufgabe("Meisterbrief der Bäckerinnung", "Stadtarchiv Gotha")
+            bilderAufgabe("Grab auf dem Hauptfriedhof fotografieren", "")
+            mitteZeigen("forschung")
+        CASE 21
+            bilderFoto("forschung")
+            ' etwas, das nicht stimmen kann
+            personFeldZeigen(FALSE)
+            ereignisVon(personVon(b, werHeisst$("Friedrich Wilhelm Brenner")).ereignisse, "BIRT").datum = "12 MAR 1933"
+            aenderung()
+            mitteZeigen("pruefen")
+        CASE 22
+            bilderFoto("pruefen")
+            rueckgaengig()
+            dazuholenAus(PATH_DIR(beispielPfad$()) + "/familie-kuehn.ged")
+        CASE 23
+            bilderFoto("doppelte")
+            rueckgaengig()
+            artSetzen("sanduhr")
             websiteNach(PATHJOIN(bilderOrdner, "website"))
             themaSetzen("nacht")
             GTK_SET_VALUE(sAhnen, 2)
-            listeZeigen(FALSE)
-            personFeldZeigen(bilderSchritt > 1)
-            artSetzen("sanduhr")
+            personFeldZeigen(TRUE)
             bilderWer("Walter Brenner")
-        CASE 7
+        CASE 24
             bilderFoto("nacht")
-            listeZeigen(TRUE)
             themaSetzen("papier")
             personFeldZeigen(FALSE)
             mitteZeigen("karte")
-        CASE 8
+        CASE 25
             landkarteWegZeigen(werHeisst$("Thomas Brenner"))
             GTK_TIMEOUT(6000, bilderWeiter)      ' die Kacheln kommen einzeln
             RETURN FALSE
-        CASE 9
+        CASE 26
             bilderFoto("karte")
             beenden()
             RETURN FALSE
@@ -69,7 +163,74 @@ SUB bilderFoto(name AS STRING)
 END SUB
 
 SUB bilderWer(name AS STRING)
-    personWaehlen(werHeisst$(name), "liste")
+    personWaehlen(werHeisst$(name), "baum")
     fokusId = wahlId
     baumNeu("einpassen")
+END SUB
+
+SUB bilderAufgabe(was AS STRING, wo AS STRING)
+    aufgabeAnlegen(b, gewaehlte(), was, wo, heuteGed$())
+    aenderung()
+END SUB
+
+' --- Nummern ins Bild ---------------------------------------------------------
+
+DIM bilderFlaeche AS GTKWIDGET = GTK_CANVAS()
+DIM bilderQuelle AS STRING = ""
+DIM bilderPunkte AS ARRAY OF INTEGER       ' x, y, x, y ... je Nummer die Mitte
+DIM bilderSpalten AS ARRAY OF INTEGER      ' wo jede Spalte in einem hohen Bild anfaengt
+CONST SPALTEN_LUFT = 14
+
+' Ein hohes, schmales Bild in Spalten nebeneinander
+SUB bilderSpaltenMalen(breit AS INTEGER, hoch AS INTEGER)
+    DIM grund AS STRING = feldGrund$("papier", "person")
+    DIM ganz AS INTEGER = (breit + SPALTEN_LUFT) * LEN(bilderSpalten)
+    GTK_DRAW_RECT(0, 0, ganz, hoch, grund)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bilderSpalten) - 1
+        DIM x AS INTEGER = i * (breit + SPALTEN_LUFT) + SPALTEN_LUFT \ 2
+        GTK_DRAW_IMAGE(bilderQuelle, x, -bilderSpalten[i], breit, hoch)
+        IF i < LEN(bilderSpalten) - 1 THEN GTK_DRAW_RECT(x, bilderSpalten[i + 1] - bilderSpalten[i], breit, hoch, grund)
+    NEXT
+END SUB
+
+' Die Karte der gewaehlten Person ganz: drei Spalten, getrennt zwischen den
+' Abschnitten, die davor und dahinter liegen
+SUB bilderPersonenkarte()
+    bilderQuelle = PATHJOIN(bilderOrdner, "karte-ganz.png")
+    GTK_SNAPSHOT(personInnen, bilderQuelle)
+    bilderSpalten = [0, 763, 1388]
+    DIM g AS ARRAY OF INTEGER = bildGroesse(bilderQuelle)
+    GTK_CANVAS_SAVE(bilderFlaeche, PATHJOIN(bilderOrdner, "karte-person.png"), (g[0] + SPALTEN_LUFT) * 3, 766, 1)
+    FILE_DELETE(bilderQuelle)
+    bilderSpalten = []
+    PRINT "Bild karte-person"
+END SUB
+
+FUNCTION bilderMalen(w AS GTKWIDGET) AS BOOLEAN
+    IF bilderQuelle = "" THEN RETURN FALSE
+    DIM g AS ARRAY OF INTEGER = bildGroesse(bilderQuelle)
+    IF LEN(bilderSpalten) > 0 THEN
+        bilderSpaltenMalen(g[0], g[1])
+        RETURN FALSE
+    END IF
+    GTK_DRAW_IMAGE(bilderQuelle, 0, 0, g[0], g[1])
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bilderPunkte) \ 2 - 1
+        DIM x AS INTEGER = bilderPunkte[i * 2]
+        DIM y AS INTEGER = bilderPunkte[i * 2 + 1]
+        GTK_DRAW_CIRCLE(x, y, 19, "#ffffff")
+        GTK_DRAW_CIRCLE(x, y, 16, farbe$("papier", "akzent"))
+        GTK_DRAW_TEXT(STR$(i + 1), x - 20, y - 13, "#ffffff", ZEICHEN_SANS + "Bold 18px", 40, "center")
+    NEXT
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(bilderFlaeche, "draw", bilderMalen)
+
+SUB bilderNummern(von AS STRING, nach AS STRING, punkte AS ARRAY OF INTEGER)
+    bilderQuelle = PATHJOIN(bilderOrdner, von + ".png")
+    bilderPunkte = punkte
+    DIM g AS ARRAY OF INTEGER = bildGroesse(bilderQuelle)
+    GTK_CANVAS_SAVE(bilderFlaeche, PATHJOIN(bilderOrdner, nach + ".png"), g[0], g[1], 1)
+    PRINT "Bild " + nach
 END SUB

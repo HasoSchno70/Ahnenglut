@@ -1,0 +1,258 @@
+' Ahnenglut -- das Handbuch als Seite fuer den Browser (F1)
+'
+' Geschrieben ist es in docs/handbuch.md, so steht es auch auf GitHub. Daraus
+' wird hier eine HTML-Seite mit Inhaltsverzeichnis: Ueberschriften, Absaetze,
+' Listen, Tabellen, Bilder, Hinweise (> ...), Code. Mehr braucht es nicht.
+
+IMPORT "text.dh"
+
+CONST HANDBUCH_NETZ = "https://github.com/HasoSchno70/Ahnenglut/blob/main/docs/"
+CONST ANF = CHR$(34)
+
+' Das Kapitel zu dem, was gerade zu sehen ist: F1 schlaegt es auf
+FUNCTION handbuchKapitel$(seite AS STRING) AS STRING
+    SELECT CASE seite
+        CASE "ahnen", "nachfahren", "sanduhr"
+            RETURN "Ahnen, Nachfahren, Sanduhr"
+        CASE "faecher"
+            RETURN "Der Ahnenfächer"
+        CASE "zeitleiste"
+            RETURN "Die Zeitleiste"
+        CASE "quellen"
+            RETURN "Quellen: woher man es weiß"
+        CASE "orte"
+            RETURN "Orte"
+        CASE "karte"
+            RETURN "Die Landkarte"
+        CASE "pruefen"
+            RETURN "Angaben prüfen"
+        CASE "dubletten"
+            RETURN "Doppelte Personen"
+        CASE "forschung"
+            RETURN "Die Forschungsliste"
+        CASE "statistik"
+            RETURN "Statistik"
+        CASE "gedenktage"
+            RETURN "Gedenktage"
+        CASE "hilfen"
+            RETURN "Hilfen für alte Quellen"
+        CASE "drucken"
+            RETURN "Drucken"
+        CASE "gesichter"
+            RETURN "Gesichter auf Fotos"
+    END SELECT
+    RETURN ""
+END FUNCTION
+
+' Der Anker einer Ueberschrift, so wie GitHub ihn bildet
+FUNCTION handbuchAnker$(titel AS STRING) AS STRING
+    DIM t AS STRING = LOWER$(REPLACE$(TRIM$(titel), " ", "-"))
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(t) - 1
+        IF INSTR("abcdefghijklmnopqrstuvwxyz0123456789äöüß-_", MID$(t, i, 1)) >= 0 THEN aus = aus + MID$(t, i, 1)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION hbSicher$(t AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(REPLACE$(REPLACE$(t, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"), ANF, "&quot;")
+END FUNCTION
+
+' "**fett**" und "*schraeg*": jedes zweite Mal zu
+FUNCTION hbPaare$(t AS STRING, zeichen AS STRING, marke AS STRING) AS STRING
+    DIM teile AS ARRAY OF STRING = SPLIT$(t, zeichen)
+    IF LEN(teile) MOD 2 = 0 THEN RETURN t            ' eins bleibt offen: es ist keins
+    DIM aus AS STRING = teile[0]
+    DIM i AS INTEGER
+    FOR i = 1 TO LEN(teile) - 1
+        aus = aus + IIF(i MOD 2 = 1, "<" + marke + ">", "</" + marke + ">") + teile[i]
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wohin ein Verweis zeigt: im Handbuch selbst, ins Netz, sonst die Datei auf GitHub
+FUNCTION hbZiel$(ziel AS STRING) AS STRING
+    IF LEFT$(ziel, 1) = "#" OR LEFT$(ziel, 4) = "http" THEN RETURN ziel
+    RETURN HANDBUCH_NETZ + ziel
+END FUNCTION
+
+FUNCTION hbVerweise$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM rest AS STRING = t
+    WHILE TRUE
+        DIM m AS INTEGER = INSTR(rest, "](")
+        IF m < 0 THEN RETURN aus + rest
+        DIM a AS INTEGER = INSTRREV(LEFT$(rest, m), "[")
+        DIM z AS INTEGER = INSTR(rest, ")", m)
+        IF a < 0 OR z < 0 THEN RETURN aus + rest
+        aus = aus + LEFT$(rest, a) + "<a href=" + ANF + hbZiel$(MID$(rest, m + 2, z - m - 2)) + ANF + ">" + MID$(rest, a + 1, m - a - 1) + "</a>"
+        rest = MID$(rest, z + 1)
+    WEND
+    RETURN aus
+END FUNCTION
+
+' Eine Zeile Fliesstext; was zwischen Gravis steht, bleibt woertlich
+FUNCTION hbZeile$(t AS STRING) AS STRING
+    DIM teile AS ARRAY OF STRING = SPLIT$(hbSicher$(t), "`")
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(teile) - 1
+        ' (ein Platzhalter haelt den Code aus fett und schraeg heraus)
+        IF i MOD 2 = 1 THEN aus = aus + CHR$(1) + STR$(i) + CHR$(2) ELSE aus = aus + teile[i]
+    NEXT
+    aus = hbVerweise$(hbPaare$(hbPaare$(aus, "**", "b"), "*", "i"))
+    FOR i = 1 TO LEN(teile) - 1 STEP 2
+        aus = REPLACE$(aus, CHR$(1) + STR$(i) + CHR$(2), "<code>" + teile[i] + "</code>")
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION hbTabellenZeile$(z AS STRING, marke AS STRING) AS STRING
+    DIM t AS STRING = TRIM$(z)
+    DIM zellen AS ARRAY OF STRING = SPLIT$(MID$(t, 1, LEN(t) - 2), "|")
+    DIM aus AS STRING = "<tr>"
+    DIM k AS STRING
+    FOR EACH k IN zellen
+        aus = aus + "<" + marke + ">" + hbZeile$(TRIM$(k)) + "</" + marke + ">"
+    NEXT
+    RETURN aus + "</tr>"
+END FUNCTION
+
+' Beginnt hier etwas Neues, das einen Absatz oder Listenpunkt beendet?
+FUNCTION hbBeginn(z AS STRING) AS BOOLEAN
+    DIM t AS STRING = TRIM$(z)
+    RETURN t = "" OR LEFT$(t, 1) = "#" OR LEFT$(t, 2) = "- " OR LEFT$(t, 1) = "|" OR LEFT$(t, 1) = ">" OR LEFT$(t, 2) = "![" OR LEFT$(t, 3) = "```" OR hbNummer(t) > 0
+END FUNCTION
+
+' "3. Text": wie lang die Nummer davor ist, 0 = keine
+FUNCTION hbNummer(t AS STRING) AS INTEGER
+    DIM p AS INTEGER = INSTR(t, ". ")
+    IF p < 1 OR p > 2 THEN RETURN 0
+    DIM i AS INTEGER
+    FOR i = 0 TO p - 1
+        IF INSTR("0123456789", MID$(t, i, 1)) < 0 THEN RETURN 0
+    NEXT
+    RETURN p + 2
+END FUNCTION
+
+' Der Text, aus Zeilen; bilderOrt steht vor den Pfaden der Bilder ("" = wie im
+' Text). In inhalt sammeln sich die Ueberschriften fuers Verzeichnis
+FUNCTION handbuchText$(md AS STRING, bilderOrt AS STRING, inhalt AS ARRAY OF STRING) AS STRING
+    DIM z AS ARRAY OF STRING = SPLIT$(nurLF$(md), LF)
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(z)
+        DIM t AS STRING = TRIM$(z[i])
+        ' (der Weg zurueck zum README gilt nur auf GitHub)
+        IF t = "" OR LEFT$(t, 8) = "*[Zurück" THEN
+            i = i + 1
+        ELSEIF LEFT$(t, 1) = "#" THEN
+            DIM stufe AS INTEGER = INSTR(t, " ")
+            DIM titel AS STRING = MID$(t, stufe + 1)
+            ARRAY_PUSH(aus, "<h" + STR$(stufe) + " id=" + ANF + handbuchAnker$(titel) + ANF + ">" + hbZeile$(titel) + "</h" + STR$(stufe) + ">")
+            IF stufe = 2 OR stufe = 3 THEN ARRAY_PUSH(inhalt, STR$(stufe) + titel)
+            i = i + 1
+        ELSEIF LEFT$(t, 2) = "![" THEN
+            DIM m AS INTEGER = INSTR(t, "](")
+            DIM wort AS STRING = MID$(t, 2, m - 2)
+            DIM datei AS STRING = MID$(t, m + 2, LEN(t) - m - 3)
+            DIM quelle AS STRING = ANF + hbSicher$(bilderOrt + datei) + ANF
+            ARRAY_PUSH(aus, "<figure><a href=" + quelle + "><img src=" + quelle + " alt=" + ANF + hbSicher$(wort) + ANF + "></a><figcaption>" + hbZeile$(wort) + "</figcaption></figure>")
+            i = i + 1
+        ELSEIF LEFT$(t, 3) = "```" THEN
+            DIM code AS ARRAY OF STRING
+            i = i + 1
+            WHILE i < LEN(z) AND LEFT$(z[i], 3) <> "```"
+                ARRAY_PUSH(code, hbSicher$(z[i]))
+                i = i + 1
+            WEND
+            i = i + 1
+            ARRAY_PUSH(aus, "<pre>" + JOIN$(code, LF) + "</pre>")
+        ELSEIF LEFT$(t, 1) = "|" THEN
+            ARRAY_PUSH(aus, "<table>" + hbTabellenZeile$(z[i], "th"))
+            i = i + 2                                ' die Zeile mit den Strichen
+            WHILE i < LEN(z) AND LEFT$(TRIM$(z[i]), 1) = "|"
+                ARRAY_PUSH(aus, hbTabellenZeile$(z[i], "td"))
+                i = i + 1
+            WEND
+            ARRAY_PUSH(aus, "</table>")
+        ELSEIF LEFT$(t, 1) = ">" THEN
+            DIM tipp AS STRING = ""
+            WHILE i < LEN(z) AND LEFT$(TRIM$(z[i]), 1) = ">"
+                tipp = tipp + " " + TRIM$(MID$(TRIM$(z[i]), 1))
+                i = i + 1
+            WEND
+            ARRAY_PUSH(aus, "<p class=" + ANF + "tipp" + ANF + ">" + hbZeile$(TRIM$(tipp)) + "</p>")
+        ELSEIF LEFT$(t, 2) = "- " OR hbNummer(t) > 0 THEN
+            DIM art AS STRING = IIF(LEFT$(t, 2) = "- ", "ul", "ol")
+            ARRAY_PUSH(aus, "<" + art + ">")
+            WHILE i < LEN(z)
+                t = TRIM$(z[i])
+                DIM vorn AS INTEGER = IIF(LEFT$(t, 2) = "- ", 2, hbNummer(t))
+                IF vorn = 0 OR (art = "ul") <> (LEFT$(t, 2) = "- ") THEN EXIT WHILE
+                DIM punkt AS STRING = MID$(t, vorn)
+                i = i + 1
+                WHILE i < LEN(z)
+                    IF hbBeginn(z[i]) THEN EXIT WHILE
+                    punkt = punkt + " " + TRIM$(z[i])
+                    i = i + 1
+                WEND
+                ARRAY_PUSH(aus, "<li>" + hbZeile$(punkt) + "</li>")
+            WEND
+            ARRAY_PUSH(aus, "</" + art + ">")
+        ELSE
+            DIM absatz AS STRING = t
+            i = i + 1
+            WHILE i < LEN(z)
+                IF hbBeginn(z[i]) THEN EXIT WHILE
+                absatz = absatz + " " + TRIM$(z[i])
+                i = i + 1
+            WEND
+            ARRAY_PUSH(aus, "<p>" + hbZeile$(absatz) + "</p>")
+        END IF
+    WEND
+    RETURN JOIN$(aus, LF)
+END FUNCTION
+
+FUNCTION handbuchVerzeichnis$(inhalt AS ARRAY OF STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM e AS STRING
+    FOR EACH e IN inhalt
+        aus = aus + "<a class=" + ANF + "s" + LEFT$(e, 1) + ANF + " href=" + ANF + "#" + handbuchAnker$(MID$(e, 1)) + ANF + ">" + hbZeile$(MID$(e, 1)) + "</a>" + LF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die ganze Seite; kapitel = wo sie aufgeschlagen wird ("" = vorn)
+FUNCTION handbuchSeite$(md AS STRING, bilderOrt AS STRING, kapitel AS STRING, fassung AS STRING) AS STRING
+    DIM inhalt AS ARRAY OF STRING
+    DIM text AS STRING = handbuchText$(md, bilderOrt, inhalt)
+    DIM s AS STRING = "<!DOCTYPE html>" + LF + "<html lang=" + ANF + "de" + ANF + "><head><meta charset=" + ANF + "utf-8" + ANF + ">" + LF
+    s = s + "<meta name=" + ANF + "viewport" + ANF + " content=" + ANF + "width=device-width, initial-scale=1" + ANF + ">" + LF
+    s = s + "<title>Ahnenglut " + fassung + " – das Handbuch</title>" + LF + "<style>" + LF + handbuchStil$() + "</style></head><body>" + LF
+    s = s + "<nav><b>Ahnenglut " + fassung + "</b>" + LF + handbuchVerzeichnis$(inhalt) + "</nav>" + LF + "<main>" + LF + text + LF + "</main>" + LF
+    IF kapitel <> "" THEN s = s + "<script>addEventListener('load',function(){if(!location.hash)location.hash='" + handbuchAnker$(kapitel) + "'})</script>" + LF
+    RETURN s + "</body></html>" + LF
+END FUNCTION
+
+FUNCTION handbuchStil$() AS STRING
+    DIM c AS ARRAY OF STRING
+    ARRAY_PUSH(c, ":root{color-scheme:light dark;--grund:#d5e0e2;--seite:#fffdf8;--tinte:#2b2824;--leise:#6a6155;--linie:#dfd6c5;--glut:#a8410f;--tipp:#f6eadd;--rahmen:#1d3a46;--rahmentext:#f4ede0}")
+    ARRAY_PUSH(c, "@media (prefers-color-scheme:dark){:root{--grund:#0f1a20;--seite:#1b272d;--tinte:#e2dccf;--leise:#9aa3a3;--linie:#2b3a41;--glut:#ff9a4d;--tipp:#2b2f2f;--rahmen:#14222a;--rahmentext:#e6dfd2}}")
+    ARRAY_PUSH(c, "*{box-sizing:border-box}html{scroll-behavior:smooth}")
+    ARRAY_PUSH(c, "body{margin:0;background:var(--grund);color:var(--tinte);font:16px/1.6 'Segoe UI',system-ui,sans-serif;display:grid;grid-template-columns:270px minmax(0,1fr)}")
+    ARRAY_PUSH(c, "nav{position:sticky;top:0;height:100vh;overflow:auto;padding:20px 0 24px;background:var(--rahmen);color:var(--rahmentext)}")
+    ARRAY_PUSH(c, "nav b{display:block;padding:0 20px 10px;font:600 20px Georgia,serif}nav a{display:block;padding:4px 20px;color:var(--rahmentext);text-decoration:none}")
+    ARRAY_PUSH(c, "nav a:hover,nav a:focus{background:rgba(255,255,255,.1)}nav .s2{margin-top:8px;font-weight:600}nav .s3{padding-left:34px;font-size:14px;opacity:.85}")
+    ARRAY_PUSH(c, "main{max-width:940px;width:calc(100% - 48px);margin:24px auto;padding:32px 44px 48px;background:var(--seite);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12)}")
+    ARRAY_PUSH(c, "h1,h2,h3{font-family:Georgia,serif;line-height:1.25;scroll-margin-top:16px}h1{font-size:34px;margin:0 0 12px}h2{font-size:26px;margin:52px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--glut)}h3{font-size:20px;margin:34px 0 8px}")
+    ARRAY_PUSH(c, "a{color:var(--glut)}li{margin:5px 0}code{padding:1px 6px;border:1px solid var(--linie);border-radius:4px;font:14px Consolas,monospace;white-space:nowrap}")
+    ARRAY_PUSH(c, "pre{padding:12px 16px;border:1px solid var(--linie);border-radius:6px;overflow:auto;font:14px/1.5 Consolas,monospace}")
+    ARRAY_PUSH(c, "figure{margin:20px 0}figure img{display:block;max-width:100%;border-radius:6px}figcaption{margin-top:6px;font-size:14px;color:var(--leise)}")
+    ARRAY_PUSH(c, "table{border-collapse:collapse;width:100%;margin:14px 0}th,td{text-align:left;vertical-align:top;padding:7px 14px 7px 0;border-bottom:1px solid var(--linie)}th{color:var(--leise);font-weight:600}")
+    ARRAY_PUSH(c, ".tipp{padding:12px 16px;border-left:4px solid var(--glut);border-radius:0 6px 6px 0;background:var(--tipp)}")
+    ARRAY_PUSH(c, "@media (max-width:860px){body{display:block}nav{position:static;height:auto}main{width:auto;margin:0;padding:20px;border-radius:0}}")
+    ARRAY_PUSH(c, "@media print{body{display:block;background:#fff}nav{display:none}main{width:auto;max-width:none;margin:0;padding:0;box-shadow:none}figure,table{break-inside:avoid}h2,h3{break-after:avoid}}")
+    RETURN JOIN$(c, LF) + LF
+END FUNCTION
