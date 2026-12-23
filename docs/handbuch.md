@@ -243,7 +243,8 @@ welche Scans es gibt.
 
 ![Alles, was in Gotha geschah](bilder/orte.png)
 
-Die Seite *Orte* (`F11`) sammelt alle Orte und was dort geschah.
+Die Seite *Orte* (`F11`) sammelt alle Orte und was dort geschah. Eine grüne
+Nadel heißt: Der Ort steht auf der Landkarte. Eine graue: Seine Lage fehlt noch.
 
 - *Überall ändern* benennt einen Ort an jeder Stelle um. Gibt es den neuen Namen
   schon, werden beide einer.
@@ -257,7 +258,8 @@ Die Seite *Orte* (`F11`) sammelt alle Orte und was dort geschah.
 ![Der Lebensweg von Thomas Brenner](bilder/karte.png)
 
 Die Landkarte (`F2`) zeigt jeden Ort mit Lage als Nadel: grün, wo vor allem
-geboren und getauft wurde, orange für Heiraten, blau für Tod und Begräbnis. Die
+geboren und getauft wurde, rot für Heiraten, violett für Tod und Begräbnis. Dieselben Farben haben
+die Ereignisse überall, auch bei den Orten und den Gedenktagen. Die
 Zahl sagt, wie viele Ereignisse es sind. Ein Klick auf eine Nadel zeigt sie
 rechts, ein Klick auf ein Ereignis den **Lebensweg** der Person als Linie von Ort
 zu Ort.
@@ -279,7 +281,8 @@ Das Kartenbild kommt von [OpenStreetMap](https://www.openstreetmap.org/copyright
 
 *Prüfen* (`F12`) zeigt, was nicht stimmen kann: ein Tod vor der Geburt, eine
 Mutter unter zwölf, ein Kind lange nach dem Tod des Vaters. Darunter steht, was
-nur auffällt, etwa jemand ohne Tod, der heute 120 wäre. Ein Klick zeigt die
+nur auffällt, etwa jemand ohne Tod, der heute 120 wäre. Rot ist ein Fehler,
+golden ein Hinweis. Ein Klick zeigt die
 Person. Ist doch alles richtig, nimmt *Stimmt so* den Eintrag für immer aus der
 Liste.
 
@@ -287,7 +290,8 @@ Liste.
 
 *Doppelte* (`Strg+D`) findet Menschen, die zweimal eingetragen sind. Verglichen
 wird nach dem Klang der Namen (Meier, Meyer, Maier), nach Daten, Eltern und
-Partnern. *Zusammenführen* macht eine Person daraus und verliert nichts:
+Partnern. Ein grüner Kasten heißt: sehr wahrscheinlich derselbe Mensch.
+*Zusammenführen* macht eine Person daraus und verliert nichts:
 Widersprüche stehen danach in der Notiz. *Verschiedene Menschen* nimmt das Paar
 aus der Liste.
 

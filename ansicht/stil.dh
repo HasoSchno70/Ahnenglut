@@ -152,19 +152,17 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     NEXT
     c = c + k + " .blatt { background-color: " + farbe$(t, "seite") + "; }" + nl
     ' die Hilfen: das Ergebnis des Rechners, die Eintraege des Lexikons
-    c = c + k + " .blatt label.ergebnis { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-size: 17px; margin-top: 4px; }" + nl
-    c = c + k + " .blatt .lexikon { border-left: 3px solid " + farbe$(t, "b_hilfen") + "; padding: 2px 0 2px 8px; margin-top: 4px; }" + nl
+    c = c + k + " .blatt .ergebnisfeld, " + k + " .blatt .lexikon { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + farbe$(t, "linie") + "; border-radius: 6px; padding: 8px 12px; margin-top: 4px; }" + nl
+    c = c + k + " .blatt label.ergebnis { color: " + farbe$(t, "b_quellen") + "; font-family: " + SERIF + "; font-size: 22px; font-weight: bold; }" + nl
+    c = c + k + " .blatt .lexikon { border-left-width: 4px; }" + nl
     c = c + k + " .blatt .lexikon label { color: " + farbe$(t, "tinte") + "; }" + nl
-    c = c + k + " .blatt .lexikon label.lexwort { color: " + farbe$(t, "b_hilfen") + "; font-weight: bold; }" + nl
+    c = c + k + " .blatt .lexikon label.lexwort { font-family: " + SERIF + "; font-size: 16px; font-weight: bold; }" + nl
     ' "Stimmt so" ist kein Loeschen: gruen auf der roten Seite
     c = c + k + " .blatt button.gut { background-color: transparent; border: 1px solid " + misch$(farbe$(t, "seite"), farbe$(t, "b_orte"), 0.4) + "; }" + nl
     c = c + k + " .blatt button.gut, " + k + " .blatt button.gut label { color: " + knopfSchrift$(t, "orte") + "; }" + nl
     c = c + k + " .blatt button.gut:hover { background-color: " + knopfGrund$(t, "orte") + "; border-color: " + farbe$(t, "b_orte") + "; }" + nl
     ' doppelte Personen: je Paar ein Kasten
-    c = c + k + " .blatt .dublette { border-left: 3px solid " + farbe$(t, "b_dubletten") + "; padding: 4px 0 6px 8px; }" + nl
-    c = c + k + " .blatt .dublette button.verwandter label { color: " + farbe$(t, "tinte") + "; }" + nl
-    c = c + k + " label.erledigt { color: " + farbe$(t, "leise") + "; text-decoration-line: line-through; }" + nl
-    c = c + k + " .blatt label.gedenkrund { color: " + farbe$(t, "b_gedenktage") + "; font-weight: bold; }" + nl
+    c = c + k + " .blatt label.gedenkrund { color: " + farbe$(t, "b_gedenktage") + "; font-size: 13px; font-weight: bold; }" + nl
     c = c + k + " .blatt .gedenkzeile.rund button.verwandter label { font-weight: bold; }" + nl
     ' die Dialoge
     c = c + k + ".frage { background-color: " + farbe$(t, "seite") + "; }" + nl
@@ -234,6 +232,31 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + sa + " .forschzeile.weiter { border-top: 1px solid " + misch$(abschnittGrund$(t, a), farbe$(t, "b_" + a), 0.18) + "; }" + nl
         c = c + sa + " button.flach:hover { background-color: " + knopfGrund$(t, a) + "; }" + nl
     NEXT
+    ' was eine Farbe traegt: Ereignisse, Kalenderblaetter, Marken, das Lexikon
+    c = c + st + " label.schautext { font-size: 13px; color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + st + " button.verwandter label { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + st + " button.verwandter label.schautext { color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + st + " button.verwandter label.zeichen { color: " + zeichenSchrift$(t) + "; }" + nl
+    c = c + st + " button.verwandter label.gedenkrund { color: " + farbe$(t, "b_gedenktage") + "; }" + nl
+    c = c + st + " button.verwandter label.leise { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + st + " button.verwandter.luftig { padding: 8px 10px; }" + nl
+    c = c + st + " label.gruende { font-size: 13px; font-weight: bold; margin: 4px 0; }" + nl
+    c = c + st + " .kalblatt { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + farbe$(t, "linie") + "; border-radius: 6px; padding-bottom: 2px; }" + nl
+    c = c + st + " .kalblatt .kalmonat { color: " + zeichenSchrift$(t) + "; font-size: 11px; font-weight: bold; border-radius: 5px 5px 0 0; padding: 1px 0; }" + nl
+    c = c + st + " .kalblatt .kaltag { color: " + farbe$(t, "tinte") + "; font-family: " + SERIF + "; font-size: 18px; font-weight: bold; }" + nl
+    c = c + st + " .kalblatt.gross { padding-bottom: 6px; }" + nl
+    c = c + st + " .kalblatt.gross .kalmonat { font-size: 13px; padding: 4px 0; }" + nl
+    c = c + st + " .kalblatt.gross .kaltag { font-size: 40px; }" + nl
+    FOR EACH a IN SPLIT$(ABSCHNITTE, " ")
+        c = c + k + " label.marke.m_" + a + " { background-color: " + knopfGrund$(t, a) + "; color: " + knopfSchrift$(t, a) + "; }" + nl
+        c = c + k + " .blatt button.verwandter.e_" + a + " { border-left-color: " + farbe$(t, "b_" + a) + "; }" + nl
+        c = c + k + " .blatt .lexikon.l_" + a + " { border-left-color: " + farbe$(t, "b_" + a) + "; }" + nl
+        c = c + st + " .kalblatt.k_" + a + " .kalmonat { background-color: " + siegelGrund$(t, a) + "; }" + nl
+        c = c + st + " .abschnitt.a_" + a + " label.gruende { color: " + farbe$(t, "b_" + a) + "; }" + nl
+        c = c + st + " .abschnitt.a_" + a + " button.flach.gewaehlt { background-color: " + knopfGrund$(t, a) + "; }" + nl
+    NEXT
+    c = c + k + " .navigator image.mitlage { color: " + farbe$(t, "b_orte") + "; }" + nl
+    c = c + k + " .navigator image.ohnelage { color: " + farbe$(t, "leise") + "; opacity: 0.5; }" + nl
     c = c + st + " .z_mann label.grosszahl { color: " + farbe$(t, "g_m") + "; }" + nl
     c = c + st + " .z_frau label.grosszahl { color: " + farbe$(t, "g_f") + "; }" + nl
     c = c + st + " .z_kind label.grosszahl { color: " + farbe$(t, "b_forschung") + "; }" + nl
@@ -259,7 +282,8 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .baumleiste button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; color: " + farbe$(t, "navtext") + "; }" + nl
     c = c + k + " .baumleiste button:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
     c = c + k + " .baumleiste button:checked { background-color: " + misch$(farbe$(t, "leiste"), farbe$(t, "b_baum"), 0.16) + "; color: " + farbe$(t, "akzent") + "; }" + nl
-    c = c + k + " .baumleiste spinbutton, " + k + " .baumleiste spinbutton entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+    ' Zaehlfelder (Jahr, Generationen, Exemplare): ohne das bliebe nachts dunkle Schrift
+    c = c + k + " .blatt spinbutton, " + k + " .blatt spinbutton entry, " + k + " .druckwahl spinbutton, " + k + " .druckwahl spinbutton entry, " + k + " .baumleiste spinbutton, " + k + " .baumleiste spinbutton entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .baumleiste spinbutton button { border-color: transparent; padding: 0 5px; min-width: 18px; }" + nl
     c = c + k + " .baumleiste separator { background-color: " + farbe$(t, "linie") + "; }" + nl
     RETURN c
@@ -354,8 +378,11 @@ FUNCTION stilCss$() AS STRING
     c = c + ".abschnitt { border-radius: 6px; padding: 8px 10px 10px 10px; margin-top: 8px; }" + CHR$(10)
     c = c + ".personfeld button image + label, .blatt button image + label { margin-left: 5px; }" + CHR$(10)
     c = c + ".blatt { padding: 14px 24px 24px 24px; }" + CHR$(10)
+    c = c + ".blatt.engblatt { padding: 4px 12px 16px 12px; }" + CHR$(10)
+    c = c + ".blatt.engblatt .schau .abschnitt { padding: 8px 10px 10px 10px; }" + CHR$(10)
+    c = c + "label.marke { border-radius: 9px; padding: 1px 8px; font-size: 11px; font-weight: bold; }" + CHR$(10)
     c = c + ".navigator .suche { margin: 8px; }" + CHR$(10)
-    c = c + ".druckwahl { padding: 6px 14px 14px 14px; }" + CHR$(10)
+    c = c + ".druckwahl { padding: 2px 10px 14px 10px; }" + CHR$(10)
     c = c + ".schiene button label { font-size: 11px; }" + CHR$(10)
     RETURN c
 END FUNCTION

@@ -150,29 +150,7 @@ DIM forschKarten AS ARRAY OF STRING      ' welche Karten dastehen (fuer die Prob
 FUNCTION forschKarte(titel AS STRING, art AS STRING, zahl AS INTEGER) AS GTKWIDGET
     DIM stil AS ARRAY OF STRING = forschStil(art)
     ARRAY_PUSH(forschKarten, titel + " " + stil[0] + " " + STR$(zahl))
-    DIM k AS GTKWIDGET = GTK_BOX(FALSE, 6)
-    GTK_ADD_CLASS(k, "kartenkopf")
-    GTK_ADD(k, GTK_ICON(stil[1]))
-    GTK_ADD(k, zwischentitel(titel), expand: TRUE)
-    IF zahl > 0 THEN GTK_ADD(k, forschLabel(STR$(zahl), "kopfzahl"))
-    RETURN feldAbschnitt(forschInnen, k, stil[0])
-END FUNCTION
-
-' Eine Zeile darin; ab der zweiten mit einer Linie darueber
-FUNCTION forschZeile(karte AS GTKWIDGET, weiter AS BOOLEAN) AS GTKWIDGET
-    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 9)
-    GTK_ADD_CLASS(z, "forschzeile")
-    IF weiter THEN GTK_ADD_CLASS(z, "weiter")
-    GTK_ADD(karte, z)
-    RETURN z
-END FUNCTION
-
-FUNCTION forschLabel(text AS STRING, klasse AS STRING) AS GTKWIDGET
-    DIM l AS GTKWIDGET = GTK_LABEL(text)
-    IF klasse <> "" THEN GTK_ADD_CLASS(l, klasse)
-    GTK_SET_PROPERTY(l, "xalign", 0.0)
-    GTK_SET_PROPERTY(l, "wrap", TRUE)
-    RETURN l
+    RETURN schauKarte(forschInnen, titel, stil[0], stil[1], zahl)
 END FUNCTION
 
 FUNCTION lueckeTitel$(gruppe AS STRING) AS STRING
@@ -234,19 +212,19 @@ SUB forschFuellen()
             weiter = FALSE
         END IF
         DIM p AS Person = personVon(b, a.person)
-        DIM z AS GTKWIDGET = forschZeile(k, weiter)
+        DIM z AS GTKWIDGET = schauZeile(k, weiter)
         weiter = TRUE
         DIM hk AS GTKWIDGET = auftragKnopf("", "object-select-symbolic", "aufgabeok:" + STR$(i), "Erledigt", "haken")
         GTK_SET_PROPERTY(hk, "valign", "center")
         GTK_ADD(z, hk)
         DIM sp AS GTKWIDGET = GTK_BOX(TRUE, 0)
-        DIM txt AS GTKWIDGET = forschLabel(a.text, "aufgabetext")
+        DIM txt AS GTKWIDGET = schauWort(a.text, "aufgabetext")
         GTK_SET_PROPERTY(txt, "margin-start", 5)
         GTK_ADD(sp, txt)
         GTK_ADD(sp, forschPersonKnopf(p))
         GTK_ADD(z, sp, expand: TRUE)
         GTK_ADD(z, personKreis(p, ordner))
-        IF a.notiert <> "" THEN GTK_ADD(z, forschLabel(datumAnzeige$(a.notiert), "leise"))
+        IF a.notiert <> "" THEN GTK_ADD(z, schauWort(datumAnzeige$(a.notiert), "leise"))
         GTK_ADD(z, auftragKnopf("", "user-trash-symbolic", "aufgabeweg:" + STR$(i), "Die Aufgabe löschen", "loesen"))
     NEXT
     weitereZeile(forschInnen, offen, KAESTEN_HOECHSTENS * 2, " – sie rücken nach, sobald oben etwas erledigt ist")
@@ -254,11 +232,11 @@ SUB forschFuellen()
     DIM aus AS Person = forschAusgang()
     IF aus <> NIL THEN
         forschLuecken = lueckenFinden(b, aus, LUECKEN_GENERATIONEN, jetztJahr())
-        GTK_ADD(forschInnen, forschLabel("Was bei den Vorfahren von " + vollerName$(aus) + " noch fehlt", "grosstitel"))
+        GTK_ADD(forschInnen, schauWort("Was bei den Vorfahren von " + vollerName$(aus) + " noch fehlt", "grosstitel"))
         DIM gezeigt AS INTEGER = MIN(LEN(forschLuecken), FORSCH_VORSCHLAEGE)
         DIM satz AS STRING = "Nichts – oder es ist schon alles notiert."
         IF gezeigt > 0 THEN satz = anzahlWort$(LEN(forschLuecken), "Vorschlag", "Vorschläge") + IIF(gezeigt < LEN(forschLuecken), ", hier die nächsten " + STR$(gezeigt), "") + ". „Notieren“ macht eine Aufgabe daraus."
-        GTK_ADD(forschInnen, forschLabel(satz, "leise"))
+        GTK_ADD(forschInnen, schauWort(satz, "leise"))
         DIM gruppe AS STRING
         FOR EACH gruppe IN ["eltern", "geburt", "heirat", "tod", "quelle"]
             DIM davon AS INTEGER = 0
@@ -271,7 +249,7 @@ SUB forschFuellen()
             FOR i = 0 TO gezeigt - 1
                 DIM l AS Luecke = forschLuecken[i]
                 IF lueckeGruppe$(l) <> gruppe THEN CONTINUE
-                DIM zl AS GTKWIDGET = forschZeile(k, weiter)
+                DIM zl AS GTKWIDGET = schauZeile(k, weiter)
                 weiter = TRUE
                 DIM unten AS STRING = IIF(l.art = "vater", "Nur der Vater fehlt: ", IIF(l.art = "mutter", "Nur die Mutter fehlt: ", "")) + l.warum
                 ' "bisher ist nichts belegt" steht schon als Titel darueber
@@ -292,8 +270,8 @@ SUB forschFuellen()
     IF fertig > 0 THEN k = forschKarte("Erledigt", "erledigt", fertig)
     FOR i = offen TO offen + MIN(fertig, KAESTEN_HOECHSTENS * 2) - 1
         a = forschAufgaben[i]
-        DIM ze AS GTKWIDGET = forschZeile(k, i > offen)
-        GTK_ADD(ze, forschLabel(a.text + " · " + vollerName$(personVon(b, a.person)), "erledigt"), expand: TRUE)
+        DIM ze AS GTKWIDGET = schauZeile(k, i > offen)
+        GTK_ADD(ze, schauWort(a.text + " · " + vollerName$(personVon(b, a.person)), "erledigt"), expand: TRUE)
         GTK_ADD(ze, auftragKnopf("", "edit-undo-symbolic", "aufgabeauf:" + STR$(i), "Wieder offen", "loesen"))
         GTK_ADD(ze, auftragKnopf("", "user-trash-symbolic", "aufgabeweg:" + STR$(i), "Die Aufgabe löschen", "loesen"))
     NEXT
@@ -330,7 +308,7 @@ SUB aufgabenKarte(p AS Person)
         DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
         GTK_ADD(z, auftragKnopf("", "object-select-symbolic", "kaufgabeok:" + STR$(LEN(karteAufgaben)), "Erledigt", "haken"))
         ARRAY_PUSH(karteAufgaben, a)
-        GTK_ADD(z, forschLabel(a.text + IIF(a.wo = "", "", " – " + a.wo), ""), expand: TRUE)
+        GTK_ADD(z, schauWort(a.text + IIF(a.wo = "", "", " – " + a.wo), ""), expand: TRUE)
         GTK_ADD(aufgabenInnen, z)
     NEXT
     GTK_SHOW(aufgabenInnen)

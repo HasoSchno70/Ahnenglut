@@ -37,6 +37,7 @@ GTK_SET_PROPERTY(pruefErklaerung, "xalign", 0.0)
 GTK_SET_PROPERTY(pruefErklaerung, "wrap", TRUE)
 GTK_ADD(pruefBlatt, pruefErklaerung)
 DIM pruefHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(pruefHalter, "schau")
 GTK_ADD(pruefBlatt, pruefHalter)
 DIM pruefInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
 GTK_ADD(pruefHalter, pruefInnen)
@@ -58,31 +59,37 @@ SUB pruefFuellen()
         GTK_SET_TEXT(pruefSumme, ersterGross$(anzahl$(fehler, "Fehler", "Fehler")) + " und " + anzahl$(hinweise, "Hinweis", "Hinweise"))
     END IF
     GTK_FREE(pruefInnen)
-    pruefInnen = GTK_BOX(TRUE, 2)
+    pruefInnen = GTK_BOX(TRUE, 0)
     GTK_ADD(pruefHalter, pruefInnen)
-    IF fehler > 0 THEN GTK_ADD(pruefInnen, zwischentitel("Das kann nicht sein"))
+    DIM k AS GTKWIDGET = NIL
+    IF LEN(befunde) = 0 AND LEN(b.personen) > 0 THEN
+        k = schauZeile(feldAbschnitt(pruefInnen, zwischentitel("Alles in Ordnung"), "orte"), FALSE)
+        GTK_ADD(k, siegelNeu("orte", "object-select-symbolic", TRUE))
+        DIM gut AS GTKWIDGET = schauWort("Verglichen: " + zahlText$() + ". Kein Datum widerspricht einem anderen.", "schautext")
+        GTK_SET_PROPERTY(gut, "valign", "center")
+        GTK_ADD(k, gut, expand: TRUE)
+    END IF
     DIM i AS INTEGER
     FOR i = 0 TO MIN(LEN(befunde), ZEILEN_HOECHSTENS) - 1
-        IF i = fehler THEN GTK_ADD(pruefInnen, zwischentitel("Möglich, aber besser nachsehen"))
-        DIM z AS GTKWIDGET = GTK_BOX(FALSE, 4)
-        DIM k AS GTKWIDGET = auftragKnopf(befunde[i].text, IIF(befunde[i].fehler, "dialog-error-symbolic", "dialog-information-symbolic"), "befund:" + STR$(i), "Die Person zeigen", "verwandter")
-        GTK_ADD_CLASS(k, IIF(befunde[i].fehler, "befundfehler", "befundhinweis"))
-        GTK_SET_PROPERTY(k, "xalign", 0.0)
-        GTK_ADD(z, k, expand: TRUE)
-        GTK_ADD(z, auftragKnopf("Stimmt so", "object-select-symbolic", "befundok:" + STR$(i), "Nicht mehr melden – wird in der Datei vermerkt", "gut"))
-        GTK_ADD(pruefInnen, z)
+        IF i = 0 AND fehler > 0 THEN k = schauKarte(pruefInnen, "Das kann nicht sein", "pruefen", "dialog-error-symbolic", fehler)
+        IF i = fehler THEN k = schauKarte(pruefInnen, "Möglich, aber besser nachsehen", "quellen", "dialog-information-symbolic", hinweise)
+        DIM z AS GTKWIDGET = schauZeile(k, i > 0 AND i <> fehler)
+        ' "Karl Kühn: kein Tod eingetragen" -- der Name steht oben, der Befund darunter
+        DIM p AS Person = personVon(b, befunde[i].person)
+        DIM wer AS STRING = IIF(p = NIL, "", vollerName$(p))
+        DIM text AS STRING = befunde[i].text
+        IF wer <> "" AND LEFT$(text, LEN(wer) + 2) = wer + ": " THEN text = ersterGross$(MID$(text, LEN(wer) + 2))
+        GTK_ADD(z, schauPerson(p, wer, text, "befund:" + STR$(i)), expand: TRUE)
+        DIM ok AS GTKWIDGET = auftragKnopf("Stimmt so", "object-select-symbolic", "befundok:" + STR$(i), "Nicht mehr melden – wird in der Datei vermerkt", "gut")
+        GTK_SET_PROPERTY(ok, "valign", "center")
+        GTK_ADD(z, ok)
     NEXT
     weitereZeile(pruefInnen, LEN(befunde), ZEILEN_HOECHSTENS, " – sie rücken nach, sobald oben etwas erledigt ist")
-    DIM ok AS INTEGER = bestaetigtZahl(b)
-    IF ok > 0 THEN
-        DIM zo AS GTKWIDGET = GTK_BOX(FALSE, 6)
-        GTK_SET_PROPERTY(zo, "margin-top", 14)
-        DIM lo AS GTKWIDGET = GTK_LABEL(IIF(ok = 1, "Eine Angabe ist als richtig bestätigt.", STR$(ok) + " Angaben sind als richtig bestätigt."))
-        GTK_ADD_CLASS(lo, "leise")
-        GTK_SET_PROPERTY(lo, "xalign", 0.0)
-        GTK_ADD(zo, lo, expand: TRUE)
-        GTK_ADD(zo, auftragKnopf("Wieder melden", "", "befundealle", "Auch die bestätigten wieder in die Liste", "loesen"))
-        GTK_ADD(pruefInnen, zo)
+    DIM fertig AS INTEGER = bestaetigtZahl(b)
+    IF fertig > 0 THEN
+        DIM zo AS GTKWIDGET = schauZeile(schauKarte(pruefInnen, "Bestätigt", "ohne", "object-select-symbolic", fertig), FALSE)
+        GTK_ADD(zo, schauWort(IIF(fertig = 1, "Eine Angabe ist als richtig bestätigt.", STR$(fertig) + " Angaben sind als richtig bestätigt."), "schautext"), expand: TRUE)
+        GTK_ADD(zo, auftragKnopf("Wieder melden", "edit-undo-symbolic", "befundealle", "Auch die bestätigten wieder in die Liste", "zweit"))
     END IF
     GTK_SHOW(pruefInnen)
 END SUB

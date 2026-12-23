@@ -34,87 +34,81 @@ GTK_ADD_CLASS(gedBlatt, "blatt")
 GTK_ADD(gedRoll, gedBlatt)
 GTK_ADD(gedSeite, gedRoll, expand: TRUE)
 
+' oben das Blatt von heute, daneben, was die Seite zeigt
+DIM gedOben AS GTKWIDGET = GTK_BOX(FALSE, 16)
+GTK_ADD_CLASS(gedOben, "schau")
+GTK_ADD(gedBlatt, gedOben)
+DIM gedTagHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(gedOben, gedTagHalter)
+DIM gedTag AS GTKWIDGET = kalenderBlatt(heuteTag(), "quellen", TRUE)
+GTK_ADD(gedTagHalter, gedTag)
+DIM gedNeben AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD(gedOben, gedNeben, expand: TRUE)
 DIM gedSumme AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(gedSumme, "personname")
 GTK_SET_PROPERTY(gedSumme, "xalign", 0.0)
-GTK_ADD(gedBlatt, gedSumme)
+GTK_SET_PROPERTY(gedSumme, "wrap", TRUE)
+GTK_ADD(gedNeben, gedSumme)
 DIM gedUnter AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(gedUnter, "leise")
 GTK_SET_PROPERTY(gedUnter, "xalign", 0.0)
 GTK_SET_PROPERTY(gedUnter, "wrap", TRUE)
-GTK_ADD(gedBlatt, gedUnter)
+GTK_ADD(gedNeben, gedUnter)
 DIM gedKnoepfe AS GTKWIDGET = GTK_BOX(FALSE, 6)
 GTK_SET_PROPERTY(gedKnoepfe, "margin-top", 4)
 DIM kGedIcs AS GTKWIDGET = auftragKnopf("Als Kalender sichern …", "x-office-calendar-symbolic", "gedics", "Eine Kalenderdatei (.ics) für Outlook, Thunderbird, Google- oder Apple-Kalender: jeder Gedenktag als Termin, der sich jedes Jahr wiederholt – Lebende so geschützt wie beim Weitergeben", "suggested-action")
 DIM kGedDruck AS GTKWIDGET = auftragKnopf("Drucken …", "document-print-symbolic", "geddruck", "Das gewählte Jahr als Kalender zum Drucken, Monat für Monat", "zweit")
 GTK_ADD(gedKnoepfe, kGedIcs)
 GTK_ADD(gedKnoepfe, kGedDruck)
-GTK_ADD(gedBlatt, gedKnoepfe)
+GTK_ADD(gedNeben, gedKnoepfe)
 DIM gedHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(gedHalter, "schau")
 GTK_ADD(gedBlatt, gedHalter)
 DIM gedInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
 GTK_ADD(gedHalter, gedInnen)
 
 ' der Monat eines Jahres
 DIM gedMonatZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
-GTK_SET_PROPERTY(gedMonatZeile, "margin-top", 10)
 DIM gedMonatTitel AS GTKWIDGET = zwischentitel("Im Monat")
-GTK_SET_PROPERTY(gedMonatTitel, "margin-bottom", 10)   ' so viel wie oben (stil.dh)
 GTK_SET_PROPERTY(gedMonatTitel, "valign", "center")
+GTK_ADD_CLASS(gedMonatZeile, "kartenkopf")
+GTK_ADD(gedMonatZeile, GTK_ICON("x-office-calendar-symbolic"))
 GTK_ADD(gedMonatZeile, gedMonatTitel)
 DIM dGedMonat AS GTKWIDGET = GTK_DROPDOWN(DE_MONATE)
 GTK_ADD(gedMonatZeile, dGedMonat)
 DIM sGedJahr AS GTKWIDGET = GTK_SPINBUTTON(1500, 2300, 1)
 GTK_SET_PROPERTY(sGedJahr, "tooltip-text", "Das Jahr: wie lange es dann her ist; auch für den Kalender zum Drucken")
 GTK_ADD(gedMonatZeile, sGedJahr)
-GTK_ADD(gedBlatt, gedMonatZeile)
+DIM gedMonatSchau AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(gedMonatSchau, "schau")
+GTK_ADD(gedBlatt, gedMonatSchau)
+DIM gedMonatKarte AS GTKWIDGET = feldAbschnitt(gedMonatSchau, gedMonatZeile, "personen")
 DIM gedMonatInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
 DIM gedMonatHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
 GTK_ADD(gedMonatHalter, gedMonatInnen)
-GTK_ADD(gedBlatt, gedMonatHalter)
+GTK_ADD(gedMonatKarte, gedMonatHalter)
 
 ' --- Bausteine ---
 
-' "4. Juni" -- und wie weit es weg ist
-FUNCTION gedWann$(g AS Gedenktag, heute AS INTEGER, mitMonat AS BOOLEAN) AS STRING
-    DIM d AS ARRAY OF INTEGER = ausTagGregor(g.tag)
-    DIM s AS STRING = LEFT$(WOCHENTAGE[wochentag(g.tag)], 2) + " " + STR$(d[0]) + "." + IIF(mitMonat, " " + DE_MONATE[d[1] - 1], "")
+' "Montag · in 19 Tagen"; der Tag selbst steht auf dem Kalenderblatt davor
+FUNCTION gedWann$(g AS Gedenktag, heute AS INTEGER) AS STRING
+    DIM s AS STRING = WOCHENTAGE[wochentag(g.tag)]
     DIM n AS INTEGER = g.tag - heute
-    IF mitMonat AND n = 1 THEN s = s + " · morgen"
-    IF mitMonat AND n > 1 THEN s = s + " · in " + STR$(n) + " Tagen"
+    IF n = 1 THEN s = s + " · morgen"
+    IF n > 1 THEN s = s + " · in " + STR$(n) + " Tagen"
     RETURN s
 END FUNCTION
 
-' Eine Zeile: wann, wer (ein Knopf), was
-FUNCTION gedZeile(g AS Gedenktag, wann AS STRING) AS GTKWIDGET
-    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 8)
-    GTK_ADD_CLASS(z, "gedenkzeile")
-    IF gedenkRund(g) THEN GTK_ADD_CLASS(z, "rund")
-    IF wann <> "" THEN
-        DIM l AS GTKWIDGET = GTK_LABEL(wann)
-        GTK_ADD_CLASS(l, "leise")
-        GTK_SET_PROPERTY(l, "xalign", 0.0)
-        GTK_SET_PROPERTY(l, "width-request", 150)
-        GTK_ADD(z, l)
-    END IF
-    DIM p AS Person = personVon(b, g.person)
-    DIM k AS GTKWIDGET = auftragKnopf(gedenkZeichen$(g) + " " + gedenkWer$(b, g), "", "gedperson:" + g.person, "Die Person zeigen", "verwandter")
-    IF p <> NIL THEN GTK_ADD_CLASS(k, "g_" + p.geschlecht)
-    GTK_SET_PROPERTY(k, "xalign", 0.0)
-    GTK_ADD(z, k)
-    DIM w AS GTKWIDGET = GTK_LABEL(gedenkWas$(b, g, ausTagGregor(zeitHeute())[2]))
-    GTK_ADD_CLASS(w, IIF(gedenkRund(g), "gedenkrund", "leise"))
-    GTK_SET_PROPERTY(w, "xalign", 0.0)
-    GTK_ADD(z, w)
+' Eine Zeile: das Kalenderblatt in der Farbe des Ereignisses, wer (ein Knopf)
+' und was, rechts der Wochentag und wie weit es weg ist
+FUNCTION gedZeile(karte AS GTKWIDGET, g AS Gedenktag, wann AS STRING, weiter AS BOOLEAN) AS GTKWIDGET
+    DIM z AS GTKWIDGET = schauZeile(karte, weiter)
+    GTK_ADD(z, kalenderBlatt(g.tag, ereignisStil(g.art)[0], FALSE))
+    DIM rund AS BOOLEAN = gedenkRund(g)
+    GTK_ADD(z, schauPerson(personVon(b, g.person), gedenkWer$(b, g), gedenkZeichen$(g) + " " + gedenkWas$(b, g, ausTagGregor(zeitHeute())[2]), "gedperson:" + g.person, IIF(rund, "gedenkrund", "schautext"), personVon(b, g.partner)), expand: TRUE)
+    IF rund THEN GTK_ADD(z, schauMarke("rund", "quellen"))
+    IF wann <> "" THEN GTK_ADD(z, schauWort(wann, "leise"))
     RETURN z
-END FUNCTION
-
-FUNCTION gedLabel(text AS STRING) AS GTKWIDGET
-    DIM l AS GTKWIDGET = GTK_LABEL(text)
-    GTK_ADD_CLASS(l, "leise")
-    GTK_SET_PROPERTY(l, "xalign", 0.0)
-    GTK_SET_PROPERTY(l, "wrap", TRUE)
-    RETURN l
 END FUNCTION
 
 ' --- Fuellen ---
@@ -132,6 +126,10 @@ SUB gedFuellen()
         setzend = vorher
     END IF
     GTK_SET_TEXT(gedSumme, "Heute ist " + WOCHENTAGE[wochentag(heute)] + ", der " + STR$(hd[0]) + ". " + DE_MONATE[hd[1] - 1] + " " + STR$(hd[2]))
+    GTK_FREE(gedTag)
+    gedTag = kalenderBlatt(heute, "quellen", TRUE)
+    GTK_ADD(gedTagHalter, gedTag)
+    GTK_SHOW(gedTagHalter)
     gedHeute = gedenktageZwischen(b, heute, heute)
     gedBald = gedenktageZwischen(b, heute + 1, heute + GEDENK_VORAUS)
     DIM imJahr AS INTEGER = LEN(gedenkQuellen(b))
@@ -139,40 +137,38 @@ SUB gedFuellen()
     GTK_SET_PROPERTY(kGedIcs, "sensitive", imJahr > 0)
 
     GTK_FREE(gedInnen)
-    gedInnen = GTK_BOX(TRUE, 2)
+    gedInnen = GTK_BOX(TRUE, 0)
     GTK_ADD(gedHalter, gedInnen)
-    GTK_ADD(gedInnen, zwischentitel("Heute"))
-    IF LEN(gedHeute) = 0 THEN GTK_ADD(gedInnen, gedLabel("Heute jährt sich nichts."))
-    DIM g AS Gedenktag
-    FOR EACH g IN gedHeute
-        GTK_ADD(gedInnen, gedZeile(g, ""))
+    DIM k AS GTKWIDGET = schauKarte(gedInnen, "Heute", "quellen", "starred-symbolic", LEN(gedHeute))
+    IF LEN(gedHeute) = 0 THEN GTK_ADD(k, schauWort("Heute jährt sich nichts.", "schautext"))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(gedHeute) - 1
+        gedZeile(k, gedHeute[i], "", i > 0)
     NEXT
-    GTK_ADD(gedInnen, zwischentitel("Die nächsten vier Wochen"))
+    k = schauKarte(gedInnen, "Die nächsten vier Wochen", "orte", "go-next-symbolic", LEN(gedBald))
     IF LEN(gedBald) = 0 THEN
         ' dann wenigstens, was als Naechstes kommt
         DIM naechster AS Gedenktag = gedenkNaechster(b, heute)
-        GTK_ADD(gedInnen, gedLabel("Nichts in den nächsten " + STR$(GEDENK_VORAUS) + " Tagen." + IIF(naechster = NIL, "", " Als Nächstes:")))
-        IF naechster <> NIL THEN GTK_ADD(gedInnen, gedZeile(naechster, gedWann$(naechster, heute, TRUE)))
+        GTK_ADD(k, schauWort("Nichts in den nächsten " + STR$(GEDENK_VORAUS) + " Tagen." + IIF(naechster = NIL, "", " Als Nächstes:"), "schautext"))
+        IF naechster <> NIL THEN gedZeile(k, naechster, gedWann$(naechster, heute), FALSE)
     END IF
-    DIM i AS INTEGER
     FOR i = 0 TO MIN(LEN(gedBald), ZEILEN_HOECHSTENS) - 1
-        GTK_ADD(gedInnen, gedZeile(gedBald[i], gedWann$(gedBald[i], heute, TRUE)))
+        gedZeile(k, gedBald[i], gedWann$(gedBald[i], heute), i > 0)
     NEXT
-    weitereZeile(gedInnen, LEN(gedBald), ZEILEN_HOECHSTENS, "")
+    weitereZeile(k, LEN(gedBald), ZEILEN_HOECHSTENS, "")
     GTK_SHOW(gedInnen)
     gedMonatFuellen()
 END SUB
 
 SUB gedMonatFuellen()
-    DIM heute AS INTEGER = zeitHeute()
     gedImMonat = gedenktageZwischen(b, tagGregor(1, gedenkMonat, gedenkJahr), tagGregor(tageImMonat(gedenkMonat, gedenkJahr), gedenkMonat, gedenkJahr))
     GTK_FREE(gedMonatInnen)
     gedMonatInnen = GTK_BOX(TRUE, 2)
     GTK_ADD(gedMonatHalter, gedMonatInnen)
-    IF LEN(gedImMonat) = 0 THEN GTK_ADD(gedMonatInnen, gedLabel("Im " + DE_MONATE[gedenkMonat - 1] + " jährt sich nichts."))
+    IF LEN(gedImMonat) = 0 THEN GTK_ADD(gedMonatInnen, schauWort("Im " + DE_MONATE[gedenkMonat - 1] + " jährt sich nichts.", "schautext"))
     DIM i AS INTEGER
     FOR i = 0 TO MIN(LEN(gedImMonat), ZEILEN_HOECHSTENS) - 1
-        GTK_ADD(gedMonatInnen, gedZeile(gedImMonat[i], gedWann$(gedImMonat[i], heute, FALSE)))
+        gedZeile(gedMonatInnen, gedImMonat[i], WOCHENTAGE[wochentag(gedImMonat[i].tag)], i > 0)
     NEXT
     weitereZeile(gedMonatInnen, LEN(gedImMonat), ZEILEN_HOECHSTENS, " – im Kalender zum Drucken stehen alle")
     GTK_SHOW(gedMonatInnen)

@@ -1005,6 +1005,13 @@ FUNCTION probeWeiter() AS BOOLEAN
             pz("suchen: " + STR$(GTK_GET_PROPERTY_BOOL(kOrteSuchen, "sensitive")) + ", " + GTK_GET_PROPERTY$(kOrteSuchen, "tooltip-text"))
             GTK_BUTTON_CLICK(kOrteSuchen)
         CASE 56
+            ' die Suche fragt nach und nach; auf einem beschaeftigten Rechner dauert es
+            IF suchLaeuft AND probeWarten < 20 THEN
+                probeWarten = probeWarten + 1
+                probeSchritt = probeSchritt - 1
+                RETURN TRUE
+            END IF
+            probeWarten = 0
             pz("gesucht: " + suchMeldung + " | " + lageText$(lageVon(b, "Friedrichroda")) + " | " + GTK_GET_TEXT$(landkarteZahl) + ", suchen " + STR$(GTK_GET_PROPERTY_BOOL(kOrteSuchen, "sensitive")))
             ' ein Ort mit Zusatz: erst der dritte Versuch (ohne Klammer und Kirchspiel) findet ihn;
             ' einen anderen kennt keiner
@@ -1121,7 +1128,7 @@ FUNCTION probeWeiter() AS BOOLEAN
             beiSignal("gedenktage", "activate")
             pz("gedenktage: " + mitte + ", Knopf " + STR$(GTK_GET_CHECKED(kGedenk)) + " | " + GTK_GET_TEXT$(gedSumme) + " | " + GTK_GET_TEXT$(gedUnter))
             pz("heute: " + probeGedenk$(gedHeute))
-            pz("bald: " + probeGedenk$(gedBald) + " | " + gedWann$(gedBald[0], zeitHeute(), TRUE))
+            pz("bald: " + probeGedenk$(gedBald) + " | " + gedWann$(gedBald[0], zeitHeute()))
             pz("im Monat " + DE_MONATE[GTK_GET_SELECTED(dGedMonat)] + " " + STR$(INT(GTK_GET_VALUE(sGedJahr))) + ": " + probeGedenk$(gedImMonat))
             ' Juli 2029: Walter waere 100 geworden
             GTK_SET_SELECTED(dGedMonat, 6)
@@ -1410,7 +1417,7 @@ FUNCTION probeWeiter() AS BOOLEAN
             GTK_SET_TEXT(eDatum[0], STR$(bt[0]) + "." + STR$(bt[1]) + "." + STR$(bt[2] - 50))
             beiSignal("gedenktage", "activate")
             DIM gn AS Gedenktag = gedenkNaechster(b, zeitHeute())
-            pz("nächster: " + STR$(LEN(gedBald)) + " bald, " + gedenkWer$(b, gn) + " " + STR$(gn.jahre) + " | " + gedWann$(gn, zeitHeute(), TRUE))
+            pz("nächster: " + STR$(LEN(gedBald)) + " bald, " + gedenkWer$(b, gn) + " " + STR$(gn.jahre) + " | " + gedWann$(gn, zeitHeute()))
             DIM hb AS FLOAT
             FOR EACH hb IN [900.0, 200.0]
                 DIM hm AS ARRAY OF FLOAT = landkarteHinweisMasse("Noch hat kein Ort eine Lage." + LF + "„Orte suchen“ findet sie im Netz – oder trag sie unter Orte (F11) selbst ein.", hb)

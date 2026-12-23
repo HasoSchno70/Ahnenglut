@@ -43,32 +43,38 @@ GTK_SET_PROPERTY(dubErklaerung, "xalign", 0.0)
 GTK_SET_PROPERTY(dubErklaerung, "wrap", TRUE)
 GTK_ADD(dubBlatt, dubErklaerung)
 DIM dubHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(dubHalter, "schau")
 GTK_ADD(dubBlatt, dubHalter)
 DIM dubInnen AS GTKWIDGET = GTK_BOX(TRUE, 2)
 GTK_ADD(dubHalter, dubInnen)
 
 ' --- Fuellen ---
 
-' "Johann Georg Brenner (1865–1930), Gotha · Eltern: Georg Adam und Maria Elisabeth"
-FUNCTION dubPersonText$(p AS Person) AS STRING
-    DIM t AS STRING = nameMitGeburt$(p)
-    DIM j AS STRING = lebensjahre$(p)
-    IF j <> "" THEN t = t + " " + j
+' Eine der beiden: ihr Bild und der Name, darunter, woran man sie erkennt --
+' Jahre und Ort, die Eltern, die Partner
+FUNCTION dubPerson(p AS Person) AS GTKWIDGET
+    DIM unten AS ARRAY OF STRING
+    DIM kopf AS STRING = lebensjahre$(p)
     DIM o AS STRING = ortOriginal$(p)
-    IF o <> "" THEN t = t + ", " + o
+    IF o <> "" THEN kopf = kopf + IIF(kopf = "", "", ", ") + o
+    IF kopf <> "" THEN ARRAY_PUSH(unten, kopf)
     DIM eltern AS ARRAY OF STRING
     DIM v AS Person = vaterVon(b, p)
     DIM m AS Person = mutterVon(b, p)
     IF v <> NIL THEN ARRAY_PUSH(eltern, vollerName$(v))
     IF m <> NIL THEN ARRAY_PUSH(eltern, vollerName$(m))
-    IF LEN(eltern) > 0 THEN t = t + LF + "Eltern: " + JOIN$(eltern, " und ")
+    IF LEN(eltern) > 0 THEN ARRAY_PUSH(unten, "Eltern: " + JOIN$(eltern, " und "))
     DIM partner AS ARRAY OF STRING
     DIM q AS Person
     FOR EACH q IN partnerVon(b, p)
         ARRAY_PUSH(partner, vollerName$(q))
     NEXT
-    IF LEN(partner) > 0 THEN t = t + LF + "Partner: " + JOIN$(partner, ", ")
-    RETURN t
+    IF LEN(partner) > 0 THEN ARRAY_PUSH(unten, "Partner: " + JOIN$(partner, ", "))
+    DIM auftrag AS STRING = "dubperson:" + p.id
+    DIM k AS GTKWIDGET = zeilenKnopfZwei(nameMitGeburt$(p), JOIN$(unten, LF), auftrag, "Die Person zeigen", "verwandter", personKreis(p, medienOrdner$(), auftrag), TRUE, "schautext")
+    GTK_ADD_CLASS(k, "g_" + p.geschlecht)
+    GTK_ADD_CLASS(k, "luftig")
+    RETURN k
 END FUNCTION
 
 SUB dubFuellen()
@@ -95,10 +101,11 @@ SUB dubFuellen()
     END IF
     GTK_SET_TEXT(dubErklaerung, IIF(zwischen, dazuWas + " Hier stehen nur Paare, bei denen die eine Person aus dem alten, die andere aus dem dazugeholten Stammbaum ist. ", "") + "Ahnenglut vergleicht Namen nach dem Klang (Meier, Meyer, Maier), Geburt und Tod, den Geburtsort, die Eltern und die Partner. Beim Zusammenführen geht nichts verloren: was sich widerspricht, steht danach in der Notiz.")
     GTK_FREE(dubInnen)
-    dubInnen = GTK_BOX(TRUE, 10)
+    dubInnen = GTK_BOX(TRUE, 0)
     GTK_ADD(dubHalter, dubInnen)
     IF zwischen THEN
         DIM zk AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        GTK_SET_PROPERTY(zk, "margin-top", 8)
         DIM sicher AS INTEGER = 0
         DIM ds AS Dublette
         FOR EACH ds IN dubletten
@@ -113,39 +120,26 @@ SUB dubFuellen()
         DIM d AS Dublette = dubletten[i]
         DIM p AS Person = personVon(b, d.erste)
         DIM q AS Person = personVon(b, d.zweite)
-        DIM kasten AS GTKWIDGET = GTK_BOX(TRUE, 4)
-        GTK_ADD_CLASS(kasten, "dublette")
-        DIM zwei AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        ' gruen, wo auch ein Datum passt; sonst lohnt der zweite Blick
+        DIM sicherIst AS BOOLEAN = dubletteSicher(d)
+        DIM kasten AS GTKWIDGET = schauKarte(dubInnen, IIF(sicherIst, "Sehr wahrscheinlich derselbe Mensch", "Vielleicht derselbe Mensch"), IIF(sicherIst, "orte", "dubletten"), "ahnen-eins-symbolic", 0)
+        DIM zwei AS GTKWIDGET = GTK_BOX(FALSE, 8)
         GTK_SET_PROPERTY(zwei, "homogeneous", TRUE)
-        DIM ka AS GTKWIDGET = auftragKnopf(dubPersonText$(p), "", "dubperson:" + p.id, "Die Person zeigen", "verwandter")
-        DIM kb AS GTKWIDGET = auftragKnopf(dubPersonText$(q), "", "dubperson:" + q.id, "Die Person zeigen", "verwandter")
-        GTK_SET_PROPERTY(ka, "xalign", 0.0)
-        GTK_SET_PROPERTY(kb, "xalign", 0.0)
-        GTK_ADD(zwei, ka, expand: TRUE)
-        GTK_ADD(zwei, kb, expand: TRUE)
+        GTK_ADD(zwei, dubPerson(p), expand: TRUE)
+        GTK_ADD(zwei, dubPerson(q), expand: TRUE)
         GTK_ADD(kasten, zwei)
-        DIM l AS GTKWIDGET = GTK_LABEL(JOIN$(d.gruende, " · "))
-        GTK_ADD_CLASS(l, "leise")
-        GTK_SET_PROPERTY(l, "xalign", 0.0)
-        GTK_SET_PROPERTY(l, "wrap", TRUE)
-        GTK_ADD(kasten, l)
+        GTK_ADD(kasten, schauWort("✓ " + JOIN$(d.gruende, "   ✓ "), "gruende"))
         DIM knoepfe AS GTKWIDGET = GTK_BOX(FALSE, 6)
         GTK_ADD(knoepfe, auftragKnopf("Zusammenführen", "ahnen-eins-symbolic", "dubzus:" + STR$(i), "Eine Person daraus machen – es bleibt die linke, alles von der rechten kommt dazu", "suggested-action"), expand: FALSE)
         GTK_ADD(knoepfe, auftragKnopf("Verschiedene Menschen", "", "dubnein:" + STR$(i), "Nicht mehr vorschlagen – wird in der Datei vermerkt", "zweit"), expand: FALSE)
         GTK_ADD(kasten, knoepfe)
-        GTK_ADD(dubInnen, kasten)
     NEXT
     weitereZeile(dubInnen, LEN(dubletten), KAESTEN_HOECHSTENS, " Paare – sie rücken nach, sobald oben etwas erledigt ist")
     DIM n AS INTEGER = verschiedenZahl(b)
     IF n > 0 THEN
-        DIM zo AS GTKWIDGET = GTK_BOX(FALSE, 6)
-        GTK_SET_PROPERTY(zo, "margin-top", 14)
-        DIM lo AS GTKWIDGET = GTK_LABEL(IIF(n = 1, "Ein Paar ist als verschieden vermerkt.", STR$(n) + " Paare sind als verschieden vermerkt."))
-        GTK_ADD_CLASS(lo, "leise")
-        GTK_SET_PROPERTY(lo, "xalign", 0.0)
-        GTK_ADD(zo, lo, expand: TRUE)
-        GTK_ADD(zo, auftragKnopf("Wieder vorschlagen", "", "dubealle", "Auch diese Paare wieder in die Liste", "loesen"))
-        GTK_ADD(dubInnen, zo)
+        DIM zo AS GTKWIDGET = schauZeile(schauKarte(dubInnen, "Verschiedene Menschen", "ohne", "system-users-symbolic", n), FALSE)
+        GTK_ADD(zo, schauWort(IIF(n = 1, "Ein Paar ist als verschieden vermerkt.", STR$(n) + " Paare sind als verschieden vermerkt."), "schautext"), expand: TRUE)
+        GTK_ADD(zo, auftragKnopf("Wieder vorschlagen", "edit-undo-symbolic", "dubealle", "Auch diese Paare wieder in die Liste", "zweit"))
     END IF
     GTK_SHOW(dubInnen)
 END SUB

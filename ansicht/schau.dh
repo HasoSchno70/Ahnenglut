@@ -1,0 +1,112 @@
+' Ahnenglut -- Bausteine der Seiten zum Ansehen (Prüfen, Doppelte, Gedenktage,
+' Orte, Landkarte, Forschung ...): Karten in ihrer Farbe, Zeilen darin, das
+' Siegel eines Ereignisses, ein Kalenderblatt. Der Stil steht in stil.dh unter
+' ".schau".
+
+' Farbe und Sinnbild eines Ereignisses, ueberall dieselben: gruen geboren,
+' tuerkis getauft, rot geheiratet, violett gestorben
+FUNCTION ereignisStil(art AS STRING) AS ARRAY OF STRING
+    SELECT CASE art
+        CASE "BIRT"
+            RETURN ["orte", "ahnen-kind-symbolic"]
+        CASE "CHR", "BAPM", "CONF", "FCOM"
+            RETURN ["karte", "ahnen-kirche-symbolic"]
+        CASE "MARR", "ENGA", "MARB", "MARL"
+            RETURN ["frau", "ahnen-ehe-symbolic"]
+        CASE "DIV"
+            RETURN ["ohne", "ahnen-scheidung-symbolic"]
+        CASE "DEAT", "BURI", "CREM"
+            RETURN ["hilfen", "ahnen-grab-symbolic"]
+    END SELECT
+    RETURN ["personen", "ahnen-ereignis-symbolic"]
+END FUNCTION
+
+' Eine Karte: Sinnbild und Titel, rechts die Anzahl (0 = keine)
+FUNCTION schauKarte(halter AS GTKWIDGET, titel AS STRING, farbe AS STRING, sinnbild AS STRING, zahl AS INTEGER) AS GTKWIDGET
+    RETURN feldAbschnitt(halter, schauKopf(zwischentitel(titel), sinnbild, zahl), farbe)
+END FUNCTION
+
+' Ihr Kopf allein, wenn der Titel spaeter wechselt
+FUNCTION schauKopf(titel AS GTKWIDGET, sinnbild AS STRING, zahl AS INTEGER) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    GTK_ADD_CLASS(k, "kartenkopf")
+    GTK_ADD(k, GTK_ICON(sinnbild))
+    GTK_ADD(k, titel, expand: TRUE)
+    IF zahl > 0 THEN GTK_ADD(k, schauWort(STR$(zahl), "kopfzahl"))
+    RETURN k
+END FUNCTION
+
+' Eine Zeile darin; ab der zweiten mit einer Linie darueber
+FUNCTION schauZeile(karte AS GTKWIDGET, weiter AS BOOLEAN) AS GTKWIDGET
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 9)
+    GTK_ADD_CLASS(z, "forschzeile")
+    IF weiter THEN GTK_ADD_CLASS(z, "weiter")
+    GTK_ADD(karte, z)
+    RETURN z
+END FUNCTION
+
+FUNCTION schauWort(text AS STRING, klasse AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    IF klasse <> "" THEN GTK_ADD_CLASS(l, klasse)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    RETURN l
+END FUNCTION
+
+' Ein kurzes Wort auf farbigem Grund
+FUNCTION schauMarke(text AS STRING, farbe AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(text)
+    GTK_ADD_CLASS(l, "marke")
+    GTK_ADD_CLASS(l, "m_" + farbe)
+    GTK_SET_PROPERTY(l, "valign", "center")
+    RETURN l
+END FUNCTION
+
+' Eine Person als flache Zeile: Bild, Name, darunter ein Satz, der ganz dasteht;
+' bei einer Hochzeit stehen beide Bilder davor (zweite)
+FUNCTION schauPerson(p AS Person, titel AS STRING, unten AS STRING, auftrag AS STRING, untenKlasse AS STRING = "schautext", zweite AS Person = NIL) AS GTKWIDGET
+    DIM kreis AS GTKWIDGET = NIL
+    IF p <> NIL THEN kreis = personKreis(p, medienOrdner$(), auftrag)
+    IF kreis <> NIL AND zweite <> NIL THEN
+        DIM beide AS GTKWIDGET = GTK_BOX(FALSE, 4)
+        GTK_ADD(beide, kreis)
+        GTK_ADD(beide, personKreis(zweite, medienOrdner$(), auftrag))
+        kreis = beide
+    END IF
+    DIM k AS GTKWIDGET = zeilenKnopfZwei(titel, unten, auftrag, "Die Person zeigen", "flach", kreis, TRUE, untenKlasse)
+    GTK_ADD_CLASS(k, "verwandter")
+    GTK_SET_PROPERTY(k, "relief", "none")
+    RETURN k
+END FUNCTION
+
+' Was an einem Ort geschah: das Siegel des Ereignisses, wer, darunter was und wann
+FUNCTION schauStelle(s AS OrtStelle, auftrag AS STRING, hinweis AS STRING) AS GTKWIDGET
+    DIM stil AS ARRAY OF STRING = ereignisStil(s.ereignis.art)
+    DIM j AS STRING = kurzJahr$(s.ereignis.datum)
+    DIM k AS GTKWIDGET = zeilenKnopfZwei(stelleWer$(b, s), ereignisName$(s.ereignis.art) + IIF(j = "", "", " · " + j), auftrag, hinweis, "verwandter", siegelNeu(stil[0], stil[1], FALSE), TRUE)
+    GTK_ADD_CLASS(k, "e_" + stil[0])
+    RETURN k
+END FUNCTION
+
+' Ein Blatt vom Kalender: oben der Monat auf Farbe, darunter der Tag
+FUNCTION kalenderBlatt(nr AS INTEGER, farbe AS STRING, gross AS BOOLEAN) AS GTKWIDGET
+    DIM d AS ARRAY OF INTEGER = ausTagGregor(nr)
+    DIM k AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD_CLASS(k, "kalblatt")
+    GTK_ADD_CLASS(k, "k_" + farbe)
+    IF gross THEN GTK_ADD_CLASS(k, "gross")
+    GTK_SET_PROPERTY(k, "width-request", IIF(gross, 96, 46))
+    GTK_SET_PROPERTY(k, "valign", IIF(gross, "start", "center"))
+    DIM o AS GTKWIDGET = GTK_LABEL(IIF(gross, DE_MONATE[d[1] - 1], MONATE_KURZ[d[1] - 1]))
+    GTK_ADD_CLASS(o, "kalmonat")
+    GTK_ADD(k, o)
+    DIM t AS GTKWIDGET = GTK_LABEL(STR$(d[0]))
+    GTK_ADD_CLASS(t, "kaltag")
+    GTK_ADD(k, t)
+    IF gross THEN
+        DIM w AS GTKWIDGET = GTK_LABEL(WOCHENTAGE[wochentag(nr)])
+        GTK_ADD_CLASS(w, "leise")
+        GTK_ADD(k, w)
+    END IF
+    RETURN k
+END FUNCTION

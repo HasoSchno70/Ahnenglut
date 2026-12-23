@@ -269,7 +269,7 @@ probe: Poster: Als Word zu sehen FALSE
 probe: Ahnenliste: Zeitgeschehen zu sehen FALSE
 probe: gedenktage: gedenktage, Knopf TRUE | Heute ist Donnerstag, der 4. Juni 2026 | 18 Gedenktage im Jahr – Geburt (sonst Taufe), Hochzeit und Tod, wo der Tag genau bekannt ist. Runde Jahrestage sind hervorgehoben.
 probe: heute: 4.6. * Lena Brenner wird 38
-probe: bald: 6.6. ⚭ Thomas Brenner und Sabine Kühn 42. Hochzeitstag | Sa 6. Juni · in 2 Tagen
+probe: bald: 6.6. ⚭ Thomas Brenner und Sabine Kühn 42. Hochzeitstag | Samstag · in 2 Tagen
 probe: im Monat Juni 2026: 4.6. * Lena Brenner wird 38 | 6.6. ⚭ Thomas Brenner und Sabine Kühn 42. Hochzeitstag
 probe: Juli 2029: 9.7. * Walter Brenner geboren 1929 · 100 Jahre (rund)
 probe: Person: Lena Brenner | gedenktage
@@ -335,7 +335,7 @@ probe: 31.2.: den 31. Februar gibt es nicht – bleibt als Text stehen | (31.2.2
 probe: 28.2.: []
 probe: suche kuhn: Personen (8 von 40)
 probe: nach Esc: [] Personen (40)
-probe: nächster: 0 bald, Rolf 50 | Do 25. März · in 100 Tagen
+probe: nächster: 0 bald, Rolf 50 | Donnerstag · in 100 Tagen
 probe: Hinweis auf der Karte, 900 breit: passt TRUE, 3 Zeilen
 probe: Hinweis auf der Karte, 200 breit: passt TRUE, 6 Zeilen
 probe: geschlecht: w -> F, gewählt 1

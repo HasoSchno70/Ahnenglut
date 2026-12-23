@@ -1,5 +1,24 @@
 ' Orte: zaehlen, finden, vorschlagen, umbenennen und zusammenfuehren.
 
+=== wen ein ereignis angeht
+' die Zeilen unter "Was dort geschah" nennen oben, wer -- bei einer Heirat beide
+IMPORT "ag.dh"
+DIM b AS Stammbaum = beispiel()
+DIM s AS OrtStelle
+FOR EACH s IN ortStellen(b, "Erfurt")
+    PRINT s.ereignis.art; ": "; stelleWer$(b, s)
+NEXT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+MARR: Thomas Brenner und Sabine Kühn
+BIRT: Jonas Brenner
+BIRT: Lena Brenner
+MARR: Felix Wagner und Lena Brenner
+BIRT: Emil Wagner
+BIRT: Mia Wagner
+
 === orte zaehlen und finden
 IMPORT "ag.dh"
 DIM b AS Stammbaum = beispiel()

@@ -84,6 +84,16 @@ FOR EACH t IN SPLIT$(THEMEN, " ")
         pruefe(t + " quellenart auf der seite " + n, farbe$(t, "b_" + n), farbe$(t, "seite"), 4.5)
         pruefe(t + " siegel " + n, zeichenSchrift$(t), siegelGrund$(t, n), 4.5)
     NEXT
+    ' Kalenderblatt, Siegel und Nadel eines Ereignisses; ein runder Jahrestag; wer
+    ' auf dem Bild gewaehlt ist
+    FOR EACH n IN ["orte", "karte", "frau", "ohne", "hilfen", "personen", "quellen"]
+        pruefe(t + " ereignis " + n, zeichenSchrift$(t), siegelGrund$(t, n), 4.5)
+    NEXT
+    FOR EACH n IN ["quellen", "orte", "personen"]
+        pruefe(t + " runder tag " + n, farbe$(t, "b_gedenktage"), abschnittGrund$(t, n), 4.5)
+    NEXT
+    pruefe(t + " auf dem bild gewaehlt", farbe$(t, "tinte"), knopfGrund$(t, "person"), 4.5)
+    pruefe(t + " auf dem bild gewaehlt, jahre", farbe$(t, "navtext"), knopfGrund$(t, "person"), 4.5)
     ' die Dialoge: der Knopf, der es tut, das Siegel, der Kasten darunter
     FOR EACH n IN SPLIT$(BEREICHE + " fehler", " ")
         pruefe(t + " dialogknopf " + n, vollSchrift$(t), farbe$(t, "b_" + n), 4.5)
@@ -298,6 +308,94 @@ quellen: personen statistik
 orte: orte karte dubletten personen
 dialog: quellen quellen
 ohne Stil: 0
+
+=== die seiten zum ansehen haben ihre farben
+' schauKarte, schauMarke, siegelNeu, kalenderBlatt: jede Farbe, die darin steht,
+' und jede aus ereignisStil hat ihren Stil in beiden Themen; und keine der Seiten
+' ist ohne Karten geblieben
+IMPORT "ag.dh"
+IMPORT "regex"
+DIM c AS STRING = stilCss$()
+DIM ohne AS INTEGER = 0
+DIM datei AS STRING
+DIM z AS STRING
+DIM fund AS STRING
+DIM q AS STRING = CHR$(34)
+FOR EACH datei IN ["pruefung", "dubletten", "gedenktage", "hilfen", "orte", "karte", "gesichter", "drucken", "forschung"]
+    DIM karten AS INTEGER = 0
+    FOR EACH z IN SPLIT$(READALL$(ARGPATH$(0) + "/" + datei + ".dh"), CHR$(10))
+        IF INSTR(z, "schauKarte(") >= 0 OR INSTR(z, "feldAbschnitt(") >= 0 THEN karten = karten + 1
+        IF INSTR(z, "schauKarte(") >= 0 THEN pruefeFarben(z, ".abschnitt.a_")
+        IF INSTR(z, "schauMarke(") >= 0 THEN pruefeFarben(z, "label.marke.m_")
+        IF INSTR(z, "siegelNeu(") >= 0 THEN pruefeFarben(z, ".siegel.s_")
+        IF INSTR(z, "kalenderBlatt(") >= 0 THEN pruefeFarben(z, ".kalblatt.k_")
+    NEXT
+    PRINT datei; " "; karten
+NEXT
+' die Farben der Ereignisse
+z = READALL$(ARGPATH$(0) + "/schau.dh")
+DIM stile AS INTEGER = 0
+FOR EACH fund IN REGEX_FIND_ALL(z, "RETURN .[a-z" + q + "]+, " + q + "ahnen-")
+    stile = stile + 1
+    fund = LEFT$(fund, LEN(fund) - 7)
+    pruefeFarben(fund, ".siegel.s_")
+    pruefeFarben(fund, ".kalblatt.k_")
+    pruefeFarben(fund, "button.verwandter.e_")
+NEXT
+PRINT "Ereignisse "; stile; ", ohne Stil: "; ohne
+
+SUB pruefeFarben(zeile AS STRING, waehler AS STRING)
+    DIM w AS STRING
+    DIM t AS STRING
+    FOR EACH w IN REGEX_FIND_ALL(zeile, q + "[a-z]+" + q)
+        w = REPLACE$(w, q, "")
+        IF INSTR(" flach zweit schautext verwandter loesen gut leise rund ", " " + w + " ") >= 0 THEN CONTINUE
+        FOR EACH t IN SPLIT$(THEMEN, " ")
+            IF REGEX_TEST(c, "\." + t + "[^{}]*" + REPLACE$(waehler, ".", "\.") + w + "[ :]") THEN CONTINUE
+            PRINT "ohne Stil: "; t; " "; waehler; w
+            ohne = ohne + 1
+        NEXT
+    NEXT
+END SUB
+--- datei ag.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- argumente
+{sammlung}/../../../ansicht
+--- erwartet
+pruefung 4
+dubletten 2
+gedenktage 3
+hilfen 3
+orte 4
+karte 6
+gesichter 1
+drucken 4
+forschung 2
+Ereignisse 6, ohne Stil: 0
+
+=== zaehlfelder sind auch nachts lesbar
+' ein Zaehlfeld nimmt nicht die Regel fuer "entry": jede Umgebung, in der eines
+' steht, braucht ihre eigene -- sonst dunkle Schrift auf dunklem Grund
+IMPORT "ag.dh"
+DIM c AS STRING = stilCss$()
+DIM t AS STRING
+DIM wo AS STRING
+FOR EACH t IN SPLIT$(THEMEN, " ")
+    FOR EACH wo IN ["blatt", "druckwahl", "baumleiste"]
+        DIM i AS INTEGER = INSTR(c, "." + t + " ." + wo + " spinbutton entry")
+        DIM regel AS STRING = IIF(i < 0, "", MID$(c, i, INSTR(c, "}", i) - i))
+        PRINT t; " "; wo; " "; INSTR(regel, "; color: " + farbe$(t, "tinte")) > 0
+    NEXT
+NEXT
+--- datei ag.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+papier blatt TRUE
+papier druckwahl TRUE
+papier baumleiste TRUE
+nacht blatt TRUE
+nacht druckwahl TRUE
+nacht baumleiste TRUE
 
 === jede frage und meldung hat das aussehen des programms
 ' GTK_MESSAGE$ zeigt ein graues Fenster mit "Ja" und "Nein" -- dafuer gibt es

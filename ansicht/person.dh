@@ -330,8 +330,9 @@ FUNCTION zeilenKnopfMit(text AS STRING, rechts AS STRING, auftrag AS STRING, hin
 END FUNCTION
 
 ' Zwei Zeilen: oben fett, worum es geht, darunter klein die Einzelheiten
-' ("Taufe" / "14.05.1865, Gotha"). Davor kann ein Kreis stehen (kreis)
-FUNCTION zeilenKnopfZwei(titel AS STRING, unten AS STRING, auftrag AS STRING, hinweis AS STRING, klasse AS STRING, kreis AS GTKWIDGET = NIL) AS GTKWIDGET
+' ("Taufe" / "14.05.1865, Gotha"). Davor kann ein Kreis stehen (kreis); mit
+' umbruch brechen sie um, statt mit "…" zu enden
+FUNCTION zeilenKnopfZwei(titel AS STRING, unten AS STRING, auftrag AS STRING, hinweis AS STRING, klasse AS STRING, kreis AS GTKWIDGET = NIL, umbruch AS BOOLEAN = FALSE, untenKlasse AS STRING = "leise") AS GTKWIDGET
     DIM ganz AS STRING = titel + IIF(unten = "", "", " · " + unten)
     DIM k AS GTKWIDGET = auftragKnopf("", "", auftrag, IIF(LEN(ganz) > ZEILE_KURZ, ganz + LF, "") + hinweis, klasse)
     GTK_ADD_CLASS(k, "zwei")
@@ -342,13 +343,13 @@ FUNCTION zeilenKnopfZwei(titel AS STRING, unten AS STRING, auftrag AS STRING, hi
     DIM o AS GTKWIDGET = GTK_LABEL(titel)
     GTK_ADD_CLASS(o, "zeilentitel")
     GTK_SET_PROPERTY(o, "xalign", 0.0)
-    GTK_SET_PROPERTY(o, "ellipsize", "end")
+    IF umbruch THEN GTK_SET_PROPERTY(o, "wrap", TRUE) ELSE GTK_SET_PROPERTY(o, "ellipsize", "end")
     GTK_ADD(t, o)
     IF unten <> "" THEN
         DIM u AS GTKWIDGET = GTK_LABEL(unten)
-        GTK_ADD_CLASS(u, "leise")
+        GTK_ADD_CLASS(u, untenKlasse)
         GTK_SET_PROPERTY(u, "xalign", 0.0)
-        GTK_SET_PROPERTY(u, "ellipsize", "end")
+        IF umbruch THEN GTK_SET_PROPERTY(u, "wrap", TRUE) ELSE GTK_SET_PROPERTY(u, "ellipsize", "end")
         GTK_ADD(t, u)
     END IF
     GTK_ADD(z, t, expand: TRUE)

@@ -11,7 +11,7 @@ CONST BEREICHE = "baum personen person quellen orte karte pruefen dubletten fors
 CONST THEMEN = "papier nacht"
 ' die Farben der Abschnitte beim Eintragen: je Abschnitt die des Bereichs, zu
 ' dem er gehoert (Quellen wie die Quellen, Forschung wie die Forschung ...)
-CONST ABSCHNITTE = "person baum orte hilfen statistik quellen forschung personen karte dubletten mann frau ohne"
+CONST ABSCHNITTE = "person baum orte hilfen statistik quellen forschung personen karte dubletten pruefen mann frau ohne"
 
 ' Die Farben fuer Tag und Nacht: "tag nacht"
 FUNCTION farbPaar$(name AS STRING) AS STRING
@@ -204,7 +204,7 @@ END FUNCTION
 
 ' Das Siegel einer Quelle: am Tag die Farbe ihrer Art, nachts gedaempft
 FUNCTION siegelGrund$(thema AS STRING, farbe AS STRING) AS STRING
-    IF thema = "nacht" THEN RETURN misch$(farbe$(thema, "b_" + farbe), farbe$(thema, "seite"), 0.6)
+    IF thema = "nacht" THEN RETURN misch$(farbe$(thema, "b_" + farbe), farbe$(thema, "seite"), 0.65)
     RETURN farbe$(thema, "b_" + farbe)
 END FUNCTION
 

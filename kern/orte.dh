@@ -99,20 +99,21 @@ END FUNCTION
 ' "Taufe von Anna Brenner, 1790" / "Heirat von Walter Brenner und Erika Schulz, 1954"
 FUNCTION stelleText$(b AS Stammbaum, s AS OrtStelle) AS STRING
     DIM was AS STRING = ereignisName$(s.ereignis.art)
-    DIM wer AS STRING
-    IF s.person <> "" THEN
-        wer = vollerName$(personVon(b, s.person))
-    ELSE
-        DIM f AS Familie = familieVon(b, s.familie)
-        DIM namen AS ARRAY OF STRING
-        IF f.mann <> "" THEN ARRAY_PUSH(namen, vollerName$(personVon(b, f.mann)))
-        IF f.frau <> "" THEN ARRAY_PUSH(namen, vollerName$(personVon(b, f.frau)))
-        wer = JOIN$(namen, " und ")
-    END IF
+    DIM wer AS STRING = stelleWer$(b, s)
     DIM t AS STRING = was + IIF(wer = "", "", " von " + wer)
     DIM j AS STRING = kurzJahr$(s.ereignis.datum)
     IF j <> "" THEN t = t + ", " + j
     RETURN t
+END FUNCTION
+
+' Wen es angeht; bei einer Heirat beide
+FUNCTION stelleWer$(b AS Stammbaum, s AS OrtStelle) AS STRING
+    IF s.person <> "" THEN RETURN vollerName$(personVon(b, s.person))
+    DIM f AS Familie = familieVon(b, s.familie)
+    DIM namen AS ARRAY OF STRING
+    IF f.mann <> "" THEN ARRAY_PUSH(namen, vollerName$(personVon(b, f.mann)))
+    IF f.frau <> "" THEN ARRAY_PUSH(namen, vollerName$(personVon(b, f.frau)))
+    RETURN JOIN$(namen, " und ")
 END FUNCTION
 
 ' Benennt den Ort ueberall um; steht der neue Name schon da, sind beide danach

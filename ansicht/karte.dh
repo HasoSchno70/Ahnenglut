@@ -90,9 +90,11 @@ GTK_SET_PROPERTY(kRechtsRoll, "width-request", 320)
 DIM kRechts AS GTKWIDGET = GTK_BOX(TRUE, 4)
 GTK_ADD_CLASS(kRechts, "innen")
 GTK_ADD_CLASS(kRechts, "blatt")
+GTK_ADD_CLASS(kRechts, "engblatt")
 GTK_ADD(kRechtsRoll, kRechts)
 GTK_ADD(landkarteInnen, kRechtsRoll)
 DIM kRechtsHalter AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(kRechtsHalter, "schau")
 GTK_ADD(kRechts, kRechtsHalter)
 DIM kRechtsInnen AS GTKWIDGET = GTK_BOX(TRUE, 4)
 GTK_ADD(kRechtsHalter, kRechtsInnen)
@@ -195,10 +197,10 @@ FUNCTION nadelFarbe$(t AS STRING, n AS Nadel) AS STRING
         h = h + o.heiraten
         d = d + o.tode
     NEXT
-    IF h > g AND h >= d THEN RETURN farbe$(t, "akzent")
-    IF d > g THEN RETURN farbe$(t, "linie1")
-    IF g > 0 THEN RETURN farbe$(t, "linie2")
-    RETURN farbe$(t, "ast")
+    IF h > g AND h >= d THEN RETURN siegelGrund$(t, "frau")
+    IF d > g THEN RETURN siegelGrund$(t, "hilfen")
+    IF g > 0 THEN RETURN siegelGrund$(t, "orte")
+    RETURN siegelGrund$(t, "personen")
 END FUNCTION
 
 ' Der Kasten mit dem Hinweis auf der leeren Karte: [x, Breite, Hoehe, Zeilen].
@@ -287,7 +289,7 @@ FUNCTION landkarteMalen(w AS GTKWIDGET) AS BOOLEAN
         GTK_DRAW_CIRCLE(n.x, kopfY, r + 1.5, IIF(t = "nacht", "#0b1114", "#ffffff"))
         GTK_DRAW_CIRCLE(n.x, kopfY, r, fn)
         IF LEN(n.orte) > 1 THEN GTK_DRAW_CIRCLE(n.x, kopfY, r - 3, IIF(t = "nacht", "#0b1114", "#ffffff"), 1.2)
-        GTK_DRAW_TEXT(STR$(n.anzahl), n.x - 15, kopfY - 7, "#ffffff", schrift, 30, "center")
+        GTK_DRAW_TEXT(STR$(n.anzahl), n.x - 15, kopfY - 7, zeichenSchrift$(t), schrift, 30, "center")
     NEXT
     ' unten rechts, wem das Kartenbild gehoert
     IF gezeigt > 0 THEN
@@ -328,24 +330,28 @@ END FUNCTION
 
 SUB landkarteRechtsFuellen()
     GTK_FREE(kRechtsInnen)
-    kRechtsInnen = GTK_BOX(TRUE, 4)
+    kRechtsInnen = GTK_BOX(TRUE, 0)
     GTK_ADD(kRechtsHalter, kRechtsInnen)
     kartenStellen = []
+    DIM karte AS GTKWIDGET
     ' der Lebensweg
     IF kartenWegVon <> "" THEN
         DIM wp AS Person = personVon(b, kartenWegVon)
-        GTK_ADD(kRechtsInnen, zwischentitel("Lebensweg"))
-        GTK_ADD(kRechtsInnen, auftragKnopf(vollerName$(wp), "", "kartenperson", "Die Person zeigen", "verwandter"))
+        karte = schauKarte(kRechtsInnen, "Lebensweg", "baum", "ahnen-landkarte-symbolic", 0)
+        GTK_ADD(karte, schauPerson(wp, vollerName$(wp), lebensjahre$(wp), "kartenperson"))
         IF LEN(kartenWeg) = 0 THEN
-            GTK_ADD(kRechtsInnen, kLabel("Keiner ihrer Orte hat eine Lage.", "leise"))
+            GTK_ADD(karte, kLabel("Keiner ihrer Orte hat eine Lage.", "leise"))
         ELSE
-            GTK_ADD(kRechtsInnen, kLabel(wegText$(kartenWeg), "leise"))
+            GTK_ADD(karte, kLabel(wegText$(kartenWeg), "leise"))
             DIM w AS Wegpunkt
             FOR EACH w IN kartenWeg
-                GTK_ADD(kRechtsInnen, auftragKnopf(w.was + " · " + w.ort, "", "kartenort:" + w.ort, "Diesen Ort wählen", "verwandter"))
+                DIM stil AS ARRAY OF STRING = ereignisStil(w.art)
+                DIM kw AS GTKWIDGET = zeilenKnopfZwei(w.ort, w.was, "kartenort:" + w.ort, "Diesen Ort wählen", "verwandter", siegelNeu(stil[0], stil[1], FALSE), TRUE)
+                GTK_ADD_CLASS(kw, "e_" + stil[0])
+                GTK_ADD(karte, kw)
             NEXT
         END IF
-        GTK_ADD(kRechtsInnen, auftragKnopf("Weg ausblenden", "window-close-symbolic", "kartenwegweg", "Wieder alle Orte zeigen", "zweit"))
+        GTK_ADD(karte, auftragKnopf("Weg ausblenden", "window-close-symbolic", "kartenwegweg", "Wieder alle Orte zeigen", "zweit"))
     END IF
     ' die gewaehlten Orte
     DIM name AS STRING
@@ -353,37 +359,48 @@ SUB landkarteRechtsFuellen()
     FOR EACH name IN kartenWahl
         DIM k AS Kartenort = kartenOrtVon(name)
         IF k = NIL THEN CONTINUE
-        DIM titel AS GTKWIDGET = kLabel(k.ort, "personname")
-        GTK_SET_PROPERTY(titel, "margin-top", 8)
-        GTK_ADD(kRechtsInnen, titel)
-        GTK_ADD(kRechtsInnen, kLabel(lageText$(k.lage) + " · " + IIF(LEN(k.stellen) = 1, "1 Ereignis", STR$(LEN(k.stellen)) + " Ereignisse"), "leise"))
+        karte = schauKarte(kRechtsInnen, k.ort, "orte", "mark-location-symbolic", 0)
+        GTK_SET_PROPERTY(karte, "tooltip-text", k.ort)
+        GTK_ADD(karte, kLabel(lageText$(k.lage) + " · " + IIF(LEN(k.stellen) = 1, "1 Ereignis", STR$(LEN(k.stellen)) + " Ereignisse"), "leise"))
         DIM s AS OrtStelle
         FOR EACH s IN ortStellenSortiert(k.stellen)
             IF LEN(kartenStellen) >= ZEILEN_HOECHSTENS THEN EXIT FOR
-            GTK_ADD(kRechtsInnen, auftragKnopf(stelleText$(b, s), "", "kartenstelle:" + STR$(LEN(kartenStellen)), "Den Lebensweg zeigen", "verwandter"))
+            GTK_ADD(karte, schauStelle(s, "kartenstelle:" + STR$(LEN(kartenStellen)), "Den Lebensweg zeigen"))
             ARRAY_PUSH(kartenStellen, s)
         NEXT
         stellenAlle = stellenAlle + LEN(k.stellen)
-        GTK_ADD(kRechtsInnen, auftragKnopf("Unter Orte bearbeiten", "document-edit-symbolic", "kartenorte:" + k.ort, "Umbenennen, Lage ändern (F11)", "zweit"))
+        GTK_ADD(karte, auftragKnopf("Unter Orte bearbeiten", "document-edit-symbolic", "kartenorte:" + k.ort, "Umbenennen, Lage ändern (F11)", "zweit"))
     NEXT
     weitereZeile(kRechtsInnen, stellenAlle, ZEILEN_HOECHSTENS, " – unter Orte")
     IF kartenWegVon = "" AND LEN(kartenWahl) = 0 THEN
-        GTK_ADD(kRechtsInnen, kLabel("Ein Klick auf eine Nadel zeigt, was dort geschah; ein Klick auf ein Ereignis den Lebensweg der Person." + LF + LF + "Ziehen schiebt die Karte, das Mausrad zoomt.", "leise"))
         ' Zeichenerklaerung
-        GTK_ADD(kRechtsInnen, zwischentitel("Farben"))
-        GTK_ADD(kRechtsInnen, kLabel("grün: meist Geburt und Taufe · orange: Heirat · blau: Tod und Begräbnis. Die Zahl sagt, wie viele Ereignisse; ein Ring: mehrere Orte nahebei.", "leise"))
+        karte = schauKarte(kRechtsInnen, "Die Nadeln", "karte", "mark-location-symbolic", 0)
+        DIM zeichen AS STRING
+        DIM i2 AS INTEGER = 0
+        FOR EACH zeichen IN ["BIRT", "MARR", "DEAT", "EVEN"]
+            DIM ez AS ARRAY OF STRING = ereignisStil(zeichen)
+            DIM zz AS GTKWIDGET = schauZeile(karte, FALSE)
+            GTK_ADD(zz, siegelNeu(ez[0], ez[1], FALSE))
+            DIM zt AS GTKWIDGET = kLabel(["meist Geburt und Taufe", "meist Heirat", "meist Tod und Begräbnis", "anderes"][i2], "schautext")
+            GTK_SET_PROPERTY(zt, "valign", "center")
+            GTK_ADD(zz, zt)
+            i2 = i2 + 1
+        NEXT
+        GTK_ADD(karte, kLabel("Die Zahl sagt, wie viele Ereignisse; ein Ring: mehrere Orte nahebei.", "leise"))
+        karte = schauKarte(kRechtsInnen, "So geht es", "personen", "dialog-information-symbolic", 0)
+        GTK_ADD(karte, kLabel("Ein Klick auf eine Nadel zeigt, was dort geschah; ein Klick auf ein Ereignis den Lebensweg der Person." + LF + LF + "Ziehen schiebt die Karte, das Mausrad zoomt.", "schautext"))
     END IF
     ' die Orte ohne Lage
     DIM ohne AS ARRAY OF STRING = kartenOhneLage(b, IIF(kartenWer = "alle", [], kartenPersonen()))
     IF LEN(ohne) > 0 THEN
-        GTK_ADD(kRechtsInnen, zwischentitel("Ohne Lage (" + STR$(LEN(ohne)) + ")"))
+        karte = schauKarte(kRechtsInnen, "Ohne Lage", "ohne", "dialog-question-symbolic", LEN(ohne))
         DIM i AS INTEGER
         FOR i = 0 TO MIN(LEN(ohne), 12) - 1
-            GTK_ADD(kRechtsInnen, zeilenKnopf(ohne[i], "kartenorte:" + ohne[i], "Unter Orte die Lage eintragen", "verwandter"))
+            GTK_ADD(karte, zeilenKnopf(ohne[i], "kartenorte:" + ohne[i], "Unter Orte die Lage eintragen", "verwandter"))
         NEXT
-        IF LEN(ohne) > 12 THEN GTK_ADD(kRechtsInnen, kLabel("und " + STR$(LEN(ohne) - 12) + " weitere", "leise"))
+        IF LEN(ohne) > 12 THEN GTK_ADD(karte, kLabel("und " + STR$(LEN(ohne) - 12) + " weitere", "leise"))
     END IF
-    IF LEN(suchNicht) > 0 AND NOT suchLaeuft THEN GTK_ADD(kRechtsInnen, kLabel("Nicht gefunden: " + JOIN$(suchNicht, ", ") + ". Alte Namen und Ortsteile kennt die Suche oft nicht – die Lage lässt sich unter Orte eintragen oder aus OpenStreetMap einfügen.", "leise"))
+    IF LEN(suchNicht) > 0 AND NOT suchLaeuft THEN GTK_ADD(schauKarte(kRechtsInnen, "Nicht gefunden", "dubletten", "edit-find-symbolic", LEN(suchNicht)), kLabel(JOIN$(suchNicht, ", ") + ". Alte Namen und Ortsteile kennt die Suche oft nicht – die Lage lässt sich unter Orte eintragen oder aus OpenStreetMap einfügen.", "schautext"))
     GTK_SHOW(kRechtsInnen)
 END SUB
 
