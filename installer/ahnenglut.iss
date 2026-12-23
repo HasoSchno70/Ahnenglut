@@ -1,5 +1,5 @@
 ﻿; Inno-Setup-Skript fuer Ahnenglut; installer\bauen.dh ruft es auf:
-;   ISCC.exe /DFassung=1.7 /DStufe=<fertiger Programmordner> ahnenglut.iss
+;   ISCC.exe /DFassung=1.8 /DStufe=<fertiger Programmordner> ahnenglut.iss
 ;
 ; Fuer den angemeldeten Nutzer oder fuer alle (der Installer fragt), samt
 ; Startmenue und der Beispielfamilie. GEDCOM-Dateien (.ged) nimmt Ahnenglut
