@@ -1,0 +1,167 @@
+# Zufaellige Stammbaeume gegen feste Regeln (_zufall.dh); darunter je Fund ein Fall
+
+=== saaten 1 bis 8
+IMPORT "ag.dh"
+saatenPruefen(1, 8)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_zufall.dh"
+--- erwartet
+Saaten 1 bis 8: viele Handgriffe TRUE, mit Fehler 0
+
+=== saaten 9 bis 16
+IMPORT "ag.dh"
+saatenPruefen(9, 16)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_zufall.dh"
+--- erwartet
+Saaten 9 bis 16: viele Handgriffe TRUE, mit Fehler 0
+
+=== saaten 2017 bis 2024
+IMPORT "ag.dh"
+saatenPruefen(2017, 2024)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_zufall.dh"
+--- erwartet
+Saaten 2017 bis 2024: viele Handgriffe TRUE, mit Fehler 0
+
+=== ein paar ohne heirat wird nicht eine person
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM p AS Person = personAnlegen(b, "Kim", "Voigt", "U")
+DIM q AS Person = personAnlegen(b, "Kim", "Voigt", "U")
+PRINT "vorher: '"; zusammenGeht$(b, p, q); "'"
+paarVerbinden(b, p, q)
+PRINT "als Paar: "; zusammenGeht$(b, p, q)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+vorher: ''
+als Paar: die beiden sind ein Paar
+
+=== vermerke gehen mit der person, die naechste erbt sie nicht
+IMPORT "ag.dh"
+SUB zeig(b AS Stammbaum, wann AS STRING)
+    DIM p AS Person
+    DIM k AS Knoten
+    DIM aus AS STRING = ""
+    FOR EACH p IN b.personen
+        FOR EACH k IN p.fremd
+            aus = aus + " " + p.id + "=" + k.wert
+        NEXT
+    NEXT
+    PRINT wann; ":"; aus
+END SUB
+DIM b AS Stammbaum = neuerStammbaum()
+DIM i AS INTEGER
+FOR i = 1 TO 12
+    personAnlegen(b, "Karl", "Voigt", "M")
+NEXT
+DIM d AS Dublette = NEW Dublette()
+d.erste = "I1"
+d.zweite = "I12"
+alsVerschiedenMerken(b, d)
+ARRAY_PUSH(personVon(b, "I1").fremd, NEW Knoten(1, GEPRUEFT_TAG, "dicht:I12:I1"))
+ARRAY_PUSH(personVon(b, "I2").fremd, NEW Knoten(1, GEPRUEFT_TAG, "dicht:I12:I2"))
+ARRAY_PUSH(personVon(b, "I3").fremd, NEW Knoten(1, GEPRUEFT_TAG, "gleichername:I1:I3"))
+zeig(b, "vermerkt")
+' I1 geht in I5 auf: "I12" bleibt "I12"
+personenZusammen(b, personVon(b, "I5"), personVon(b, "I1"))
+zeig(b, "zusammen")
+personLoeschen(b, personVon(b, "I12"))
+zeig(b, "I12 weg")
+PRINT "die naechste Nummer: "; personAnlegen(b, "Neu", "Voigt", "M").id; ", verschieden von I5: "; alsVerschieden(personVon(b, "I5"), personVon(b, "I12"))
+' ebenso die Familie
+DIM fam AS Familie = paarVerbinden(b, personVon(b, "I5"), personVon(b, "I6"))
+ARRAY_PUSH(personVon(b, "I6").fremd, NEW Knoten(1, GEPRUEFT_TAG, "heiratjung:I6:" + fam.id))
+partnerLoesen(b, personVon(b, "I5"), fam)
+zeig(b, "Familie weg")
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+vermerkt: I1=@I12@ I1=dicht:I12:I1 I2=dicht:I12:I2 I3=gleichername:I1:I3 I12=@I1@
+zusammen: I2=dicht:I12:I2 I3=gleichername:I5:I3 I5=@I12@ I5=dicht:I12:I5 I12=@I5@
+I12 weg: I3=gleichername:I5:I3
+die naechste Nummer: I12, verschieden von I5: FALSE
+Familie weg: I3=gleichername:I5:I3
+
+=== geschwister werden nicht zu eltern
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM p AS Person = personAnlegen(b, "Anna", "Voigt", "F")
+DIM mu AS Person = elternteilAnlegen(b, p, "F")
+DIM q AS Person = kindAnlegen(b, mu, herkunft(b, p))
+q.vornamen = "Emil"
+q.nachname = "Voigt"
+q.geschlecht = "M"
+PRINT "als Vater: "; verbindenGeht$(b, p, q, "vater", NIL)
+PRINT "als Kind: "; verbindenGeht$(b, q, p, "kind", NIL)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+als Vater: Emil Voigt ist ein Geschwister von Anna Voigt
+als Kind: Anna Voigt ist ein Geschwister von Emil Voigt
+
+=== dasselbe paar mit vertauschten plaetzen
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+DIM p AS Person = personAnlegen(b, "Kim", "Voigt", "U")
+DIM q AS Person = personAnlegen(b, "Toni", "Lang", "U")
+DIM r AS Person = personAnlegen(b, "Kim", "Voigt", "U")
+DIM f AS Familie = familieAnlegen(b)
+platzSetzen(b, f, TRUE, p.id)
+platzSetzen(b, f, FALSE, q.id)
+DIM g AS Familie = familieAnlegen(b)
+platzSetzen(b, g, TRUE, q.id)
+platzSetzen(b, g, FALSE, r.id)
+kindAnlegen(b, r, g)
+ARRAY_PUSH(q.fremd, NEW Knoten(1, GEPRUEFT_TAG, "heiratjung:I2:F2"))
+PRINT "vorher "; LEN(b.familien); ", das Paar andersherum: "; familieDesPaars(b, q.id, p.id) = f
+personenZusammen(b, p, r)
+PRINT "nachher "; LEN(b.familien); ", Kinder "; LEN(b.familien[0].kinder); ", Vermerk "; q.fremd[0].wert
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+vorher 2, das Paar andersherum: TRUE
+nachher 1, Kinder 1, Vermerk heiratjung:I2:F1
+
+=== wer nicht zusammen eltern sein kann
+IMPORT "ag.dh"
+DIM b AS Stammbaum = neuerStammbaum()
+' Fritz ist der Sohn von Ida; Ella hat Fritz zum Vater
+DIM fritz AS Person = personAnlegen(b, "Fritz", "Voigt", "M")
+DIM ida AS Person = elternteilAnlegen(b, fritz, "F")
+ida.vornamen = "Ida"
+DIM ella AS Person = kindAnlegen(b, fritz, NIL)
+ella.vornamen = "Ella"
+PRINT "Ida als Mutter von Ella: "; verbindenGeht$(b, ella, ida, "mutter", NIL)
+PRINT "Ella als Kind von Ida: "; verbindenGeht$(b, ida, ella, "kind", NIL)
+PRINT "Ella als Geschwister von Fritz: "; verbindenGeht$(b, fritz, ella, "geschwister", herkunft(b, fritz))
+' Kim steht als Vater da; das Geschlecht ist noch offen
+DIM kim AS Person = personAnlegen(b, "Kim", "Lang", "U")
+DIM nora AS Person = kindAnlegen(b, kim, NIL)
+nora.vornamen = "Nora"
+herkunft(b, nora).mann = ""
+herkunft(b, nora).frau = kim.id
+PRINT "Nora noch einmal: "; verbindenGeht$(b, kim, nora, "kind", NIL)
+' was geht, geht weiter
+DIM olga AS Person = personAnlegen(b, "Olga", "Kranz", "F")
+PRINT "Olga als Mutter von Ella: '"; verbindenGeht$(b, ella, olga, "mutter", NIL); "'"
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Ida als Mutter von Ella: Fritz Voigt stammt von Ida ab – zusammen können sie nicht die Eltern sein
+Ella als Kind von Ida: Fritz Voigt stammt von Ida ab – zusammen können sie nicht die Eltern sein
+Ella als Geschwister von Fritz: Fritz Voigt stammt von Ida ab – zusammen können sie nicht die Eltern sein
+Nora noch einmal: Kim Lang ist schon ein Elternteil
+Olga als Mutter von Ella: ''

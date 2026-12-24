@@ -182,7 +182,7 @@ END FUNCTION
 ' "" = die beiden duerfen eine werden; sonst warum nicht
 FUNCTION zusammenGeht$(b AS Stammbaum, p AS Person, q AS Person) AS STRING
     IF p = NIL OR q = NIL OR p = q THEN RETURN "dieselbe Person"
-    IF verheiratet(b, p, q) THEN RETURN "die beiden sind ein Paar"
+    IF ARRAY_INDEXOF(partnerVon(b, p), q) >= 0 THEN RETURN "die beiden sind ein Paar"
     IF ARRAY_INDEXOF(alleKinder(b, p), q) >= 0 OR ARRAY_INDEXOF(alleKinder(b, q), p) >= 0 THEN RETURN "Eltern und Kind"
     ' Grossvater und Enkel gleichen Namens: zusammengefuehrt waere er sein eigener Vorfahr
     IF stammtAb(b, p, q) OR stammtAb(b, q, p) THEN RETURN "der eine stammt vom anderen ab"
@@ -595,7 +595,43 @@ SUB ereignisVerweiseErsetzen(liste AS ARRAY OF Ereignis, alt AS STRING, neu AS S
     NEXT
 END SUB
 
+' Wovon ein Vermerk handelt: "dicht:I3:I5" -> I3 und I5 (kern/pruefung.dh)
+FUNCTION vermerkNennt(k AS Knoten, id AS STRING) AS BOOLEAN
+    IF k.tag = VERSCHIEDEN_TAG THEN RETURN TRIM$(k.wert) = "@" + id + "@"
+    RETURN k.tag = GEPRUEFT_TAG AND ARRAY_INDEXOF(SPLIT$(TRIM$(k.wert), ":"), id) >= 0
+END FUNCTION
+
+' Die Person oder Familie gibt es nicht mehr: was andere ueber sie
+' vermerkten, geht mit -- die naechste mit dieser Nummer erbte es sonst
+SUB vermerkeVergessen(b AS Stammbaum, id AS STRING)
+    DIM p AS Person
+    FOR EACH p IN b.personen
+        DIM i AS INTEGER
+        FOR i = LEN(p.fremd) - 1 TO 0 STEP -1
+            IF vermerkNennt(p.fremd[i], id) THEN ARRAY_REMOVE_AT(p.fremd, i)
+        NEXT
+    NEXT
+END SUB
+
+' Ein "stimmt so" gilt fuer die neue Nummer weiter
+SUB bestaetigtUmhaengen(b AS Stammbaum, alt AS STRING, neu AS STRING)
+    DIM p AS Person
+    DIM k AS Knoten
+    FOR EACH p IN b.personen
+        FOR EACH k IN p.fremd
+            IF k.tag <> GEPRUEFT_TAG OR NOT vermerkNennt(k, alt) THEN CONTINUE
+            DIM teile AS ARRAY OF STRING = SPLIT$(TRIM$(k.wert), ":")
+            DIM i AS INTEGER
+            FOR i = 0 TO LEN(teile) - 1
+                IF teile[i] = alt THEN teile[i] = neu
+            NEXT
+            k.wert = JOIN$(teile, ":")
+        NEXT
+    NEXT
+END SUB
+
 SUB verweiseUmhaengen(b AS Stammbaum, alt AS STRING, neu AS STRING)
+    bestaetigtUmhaengen(b, alt, neu)
     DIM p AS Person
     FOR EACH p IN b.personen
         xrefErsetzen(p.fremd, "@" + alt + "@", "@" + neu + "@")
@@ -639,6 +675,7 @@ FUNCTION familienZusammen(b AS Stammbaum, f AS Familie, g AS Familie) AS ARRAY O
         END IF
     NEXT
     xrefErsetzen(b.sonst, "@" + g.id + "@", "@" + f.id + "@")
+    bestaetigtUmhaengen(b, g.id, f.id)
     ARRAY_REMOVE_AT(b.familien, ARRAY_INDEXOF(b.familien, g))
     nummernNeu(b)
     kinderOrdnen(b, f)
@@ -657,7 +694,8 @@ FUNCTION doppelteFamilienZusammen(b AS Stammbaum) AS ARRAY OF STRING
         FOR i = 0 TO LEN(b.familien) - 1
             DIM f AS Familie = b.familien[i]
             IF f.mann = "" OR f.frau = "" THEN CONTINUE
-            DIM s AS STRING = f.mann + "|" + f.frau
+            ' (wessen Geschlecht keiner kennt, der steht mal auf dem einen, mal auf dem anderen Platz)
+            DIM s AS STRING = IIF(f.mann < f.frau, f.mann + "|" + f.frau, f.frau + "|" + f.mann)
             IF MAPHAS(paare, s) THEN
                 DIM satz AS STRING
                 FOR EACH satz IN familienZusammen(b, b.familien[paare[s]], f)
@@ -734,11 +772,7 @@ FUNCTION personenZusammen(b AS Stammbaum, bleibt AS Person, geht AS Person) AS A
     FOR EACH k IN geht.fremd
         ' was die beiden gegeneinander wussten, ist jetzt gegenstandslos
         IF k.tag = VERSCHIEDEN_TAG AND TRIM$(k.wert) = "@" + bleibt.id + "@" THEN CONTINUE
-        IF k.tag = GEPRUEFT_TAG THEN
-            ARRAY_PUSH(bleibt.fremd, NEW Knoten(k.ebene, k.tag, REPLACE$(k.wert, ":" + geht.id, ":" + bleibt.id)))
-        ELSE
-            ARRAY_PUSH(bleibt.fremd, k)
-        END IF
+        ARRAY_PUSH(bleibt.fremd, k)
     NEXT
 
     ' Familien: wo `geht` Kind oder Partner war, steht jetzt `bleibt`

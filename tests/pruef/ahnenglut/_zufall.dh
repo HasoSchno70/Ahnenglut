@@ -1,0 +1,355 @@
+' Zufaellige Stammbaeume, zufaellige Handgriffe, feste Regeln (zufall.dhtest)
+'
+' Jede Saat ist ein leerer Stammbaum, an dem hundert zufaellige Handgriffe
+' geschehen: anlegen, verbinden, loesen, loeschen, zusammenfuehren, Bilder,
+' Belege, Vermerke. Nach jedem gelten die Regeln (wer in einer Familie steht,
+' kennt sie; nichts zeigt ins Leere; geschrieben und gelesen ist dasselbe),
+' zwischendurch entstehen Berichte, Baeume, Website und die Kopie zum
+' Weitergeben. Mehr Saaten: saatenPruefen(1, 500).
+
+DIM lfd AS INTEGER = 0
+DIM letzte AS ARRAY OF STRING
+
+FUNCTION zw(a AS INTEGER, c AS INTEGER) AS INTEGER
+    RETURN a + INT(RND() * (c - a + 1))
+END FUNCTION
+FUNCTION eine(b AS Stammbaum) AS Person
+    IF LEN(b.personen) = 0 THEN RETURN NIL
+    RETURN b.personen[zw(0, LEN(b.personen) - 1)]
+END FUNCTION
+FUNCTION datumZ$(j AS INTEGER) AS STRING
+    DIM mo AS ARRAY OF STRING = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+    SELECT CASE zw(0, 9)
+        CASE 0
+            RETURN STR$(j)
+        CASE 1
+            RETURN "ABT " + STR$(j)
+        CASE 2
+            RETURN "BET " + STR$(j) + " AND " + STR$(j + zw(0, 5))
+        CASE 3
+            RETURN "BEF " + STR$(j)
+        CASE 4
+            RETURN mo[zw(0, 11)] + " " + STR$(j)
+        CASE 5
+            RETURN "(im Winter " + STR$(j) + ")"
+        CASE 6
+            RETURN "@#DJULIAN@ " + STR$(zw(1, 28)) + " " + mo[zw(0, 11)] + " " + STR$(j)
+        CASE ELSE
+            RETURN STR$(zw(1, 28)) + " " + mo[zw(0, 11)] + " " + STR$(j)
+    END SELECT
+END FUNCTION
+SUB fuellen(b AS Stammbaum, p AS Person)
+    lfd = lfd + 1
+    IF p.vornamen = "" OR zw(0, 9) = 0 THEN p.vornamen = "Vor" + STR$(lfd) + "x"
+    IF p.nachname = "" OR zw(0, 5) = 0 THEN p.nachname = ["Brenner", "Voigt", "von der Aue", "Müller-Lüdenscheid", "", "O'Neil", "Šimek"][zw(0, 6)]
+    IF zw(0, 3) = 0 THEN p.geboren = "Geb" + STR$(lfd) + "x"
+    DIM j AS INTEGER = zw(1600, 2024)
+    DIM ort AS STRING = ["Gotha", "Gotha, Thüringen", "Erfurt", "", "St. Louis / USA", "Zürich"][zw(0, 5)]
+    IF zw(0, 3) > 0 THEN ereignisSetzen(p.ereignisse, "BIRT", "datum", datumZ$(j))
+    IF zw(0, 2) > 0 THEN ereignisSetzen(p.ereignisse, "BIRT", "ort", ort)
+    IF zw(0, 2) = 0 THEN ereignisSetzen(p.ereignisse, "DEAT", "datum", datumZ$(j + zw(0, 95)))
+    IF zw(0, 4) = 0 THEN ereignisSetzen(p.ereignisse, "OCCU", "wert", "Beruf" + STR$(lfd) + "x")
+    IF zw(0, 4) = 0 THEN p.notiz = "Notiz" + STR$(lfd) + "x" + CHR$(10) + CHR$(10) + "  zweite @Zeile"
+END SUB
+FUNCTION inListe(l AS ARRAY OF STRING, s AS STRING) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM x AS STRING
+    FOR EACH x IN l
+        IF x = s THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+SUB muss(ok AS BOOLEAN, was AS STRING)
+    IF NOT ok THEN THROW "REGEL: " + was
+END SUB
+SUB regeln(b AS Stammbaum)
+    DIM ids AS MAP OF BOOLEAN
+    DIM p AS Person
+    DIM f AS Familie
+    DIM id AS STRING
+    FOR EACH p IN b.personen
+        muss(NOT MAPHAS(ids, p.id), "Nummer doppelt " + p.id)
+        ids[p.id] = TRUE
+        muss(personVon(b, p.id) = p, "personVon " + p.id)
+        FOR EACH id IN p.elternFam
+            f = familieVon(b, id)
+            muss(f <> NIL, p.id + " Eltern-Familie fehlt " + id)
+            muss(inListe(f.kinder, p.id) = 1, p.id + " nicht (einmal) Kind in " + id)
+            muss(inListe(p.elternFam, id) = 1, p.id + " elternFam doppelt " + id)
+        NEXT
+        FOR EACH id IN p.eigeneFam
+            f = familieVon(b, id)
+            muss(f <> NIL, p.id + " eigene Familie fehlt " + id)
+            muss(f.mann = p.id OR f.frau = p.id, p.id + " nicht Partner in " + id)
+            muss(inListe(p.eigeneFam, id) = 1, p.id + " eigeneFam doppelt " + id)
+        NEXT
+        ' niemand ist sein eigener Vorfahr
+        muss(NOT MAPHAS(vorfahrenAbstand(b, p), p.id) OR vorfahrenAbstand(b, p)[p.id] = 0, p.id + " eigener Vorfahr")
+        muss(p.portrait = "" OR verweisAuf(p.medien, p.portrait) <> NIL, p.id + " portrait nicht dabei")
+        DIM kn AS Knoten
+        FOR EACH kn IN p.fremd
+            IF kn.tag <> GEPRUEFT_TAG THEN CONTINUE
+            DIM tl AS STRING
+            FOR EACH tl IN SPLIT$(kn.wert, ":")
+                IF REGEX_TEST(tl, "^[IF][0-9]+$") THEN muss(personVon(b, tl) <> NIL OR familieVon(b, tl) <> NIL, p.id + " Vermerk ins Leere " + kn.wert)
+            NEXT
+        NEXT
+        DIM v AS Verweis
+        FOR EACH v IN p.medien
+            muss(mediumVon(b, v.medium) <> NIL, p.id + " Medium fehlt " + v.medium)
+        NEXT
+    NEXT
+    DIM paare AS MAP OF STRING
+    FOR EACH f IN b.familien
+        muss(NOT MAPHAS(ids, f.id), "Nummer doppelt " + f.id)
+        ids[f.id] = TRUE
+        muss(familieVon(b, f.id) = f, "familieVon " + f.id)
+        muss(f.mann = "" OR f.mann <> f.frau, f.id + " mit sich selbst")
+        DIM n AS INTEGER = LEN(f.kinder)
+        FOR EACH id IN [f.mann, f.frau]
+            IF id = "" THEN CONTINUE
+            n = n + 1
+            muss(personVon(b, id) <> NIL, f.id + " Partner fehlt " + id)
+            muss(inListe(personVon(b, id).eigeneFam, f.id) = 1, f.id + " Partner weiss nichts " + id)
+            muss(inListe(f.kinder, id) = 0, f.id + " Kind und Partner " + id)
+        NEXT
+        FOR EACH id IN f.kinder
+            muss(personVon(b, id) <> NIL, f.id + " Kind fehlt " + id)
+            muss(inListe(personVon(b, id).elternFam, f.id) = 1, f.id + " Kind weiss nichts " + id)
+        NEXT
+        muss(n >= 1, f.id + " leer")
+        IF f.mann <> "" AND f.frau <> "" THEN
+            DIM s AS STRING = IIF(f.mann < f.frau, f.mann + "+" + f.frau, f.frau + "+" + f.mann)
+            muss(NOT MAPHAS(paare, s), "Paar doppelt " + s)
+            paare[s] = f.id
+        END IF
+    NEXT
+    muss(LEN(b.personen) = 0 OR personVon(b, b.stammperson) <> NIL, "Stammperson fehlt '" + b.stammperson + "'")
+    ' nichts zeigt auf Geloeschte
+    IF b.einsender = "" THEN
+        DIM u AS Knoten = NEW Knoten(0, "SUBM", "")
+        u.xref = "@U1@"
+        ARRAY_PUSH(u.kinder, NEW Knoten(1, "NAME", "Unbekannt"))
+        ARRAY_PUSH(b.sonst, u)
+        b.einsender = "@U1@"
+    END IF
+    DIM t AS STRING = gedcomText$(b, "", "")
+    DIM m AS STRING
+    FOR EACH m IN REGEX_FIND_ALL(t, "@[IFSM][0-9]+@")
+        DIM q AS STRING = MID$(m, 1, LEN(m) - 2)
+        IF personVon(b, q) = NIL AND familieVon(b, q) = NIL AND quelleVon(b, q) = NIL AND mediumVon(b, q) = NIL THEN THROW "REGEL: Verweis ins Leere " + m
+    NEXT
+    ' geschrieben und gelesen ist dasselbe
+    DIM k AS Stammbaum = gedcomLesen(t)
+    DIM t2 AS STRING = gedcomText$(k, "", "")
+    IF t2 <> t THEN
+        DIM a1 AS ARRAY OF STRING = SPLIT$(t, CHR$(10))
+        DIM a2 AS ARRAY OF STRING = SPLIT$(t2, CHR$(10))
+        DIM i AS INTEGER
+        FOR i = 0 TO MIN(LEN(a1), LEN(a2)) - 1
+            IF a1[i] <> a2[i] THEN THROW "REGEL: Rundweg Zeile " + STR$(i) + ": '" + TRIM$(a1[i]) + "' -> '" + TRIM$(a2[i]) + "'"
+        NEXT
+        THROW "REGEL: Rundweg Laenge " + STR$(LEN(a1)) + " " + STR$(LEN(a2))
+    END IF
+END SUB
+FUNCTION handgriff$(b AS Stammbaum) AS STRING
+    DIM p AS Person = eine(b)
+    DIM q AS Person = eine(b)
+    DIM f AS Familie = NIL
+    DIM n AS Person
+    IF p = NIL THEN
+        n = personAnlegen(b, "Neu", "Anfang", "U")
+        fuellen(b, n)
+        RETURN "neu"
+    END IF
+    DIM was AS INTEGER = zw(0, 24)
+    DIM fs AS ARRAY OF Familie = eigeneFamilien(b, p)
+    IF LEN(fs) > 0 AND zw(0, 1) = 0 THEN f = fs[zw(0, LEN(fs) - 1)]
+    SELECT CASE was
+        CASE 0, 1
+            fuellen(b, personAnlegen(b, "", "", ["M", "F", "U"][zw(0, 2)]))
+            RETURN "personAnlegen"
+        CASE 2, 3, 4
+            DIM g AS STRING = ["M", "F"][zw(0, 1)]
+            IF g = "M" AND vaterVon(b, p) <> NIL THEN RETURN "-"
+            IF g = "F" AND mutterVon(b, p) <> NIL THEN RETURN "-"
+            n = elternteilAnlegen(b, p, g)
+            fuellen(b, n)
+            RETURN "elternteil " + p.id + " " + g
+        CASE 5, 6
+            fuellen(b, partnerAnlegen(b, p))
+            RETURN "partner " + p.id
+        CASE 7, 8, 9
+            fuellen(b, kindAnlegen(b, p, f))
+            RETURN "kind " + p.id
+        CASE 10, 11, 12, 13
+            DIM r AS STRING = ["vater", "mutter", "partner", "kind", "geschwister"][zw(0, 4)]
+            IF r = "geschwister" THEN f = herkunft(b, p)
+            IF r = "vater" OR r = "mutter" THEN f = NIL
+            IF verbindenGeht$(b, p, q, r, f) <> "" THEN RETURN "-"
+            DIM was2 AS STRING = "verbinden " + p.id + " " + q.id + " " + r + " " + IIF(f = NIL, "", "F")
+            verbinden(b, p, q, r, f)
+            RETURN was2
+        CASE 14
+            f = herkunft(b, p)
+            IF f = NIL THEN RETURN "-"
+            DIM lk AS STRING = "alsKindLoesen " + p.id + " " + f.id
+            alsKindLoesen(b, p, f)
+            RETURN lk
+        CASE 15
+            IF f = NIL THEN RETURN "-"
+            DIM pl AS STRING = "partnerLoesen " + p.id + " " + f.id
+            partnerLoesen(b, p, f)
+            RETURN pl
+        CASE 16
+            IF zw(0, 1) = 0 THEN RETURN "-"
+            personLoeschen(b, p)
+            RETURN "loeschen " + p.id
+        CASE 17
+            IF zusammenGeht$(b, p, q) <> "" THEN RETURN "-"
+            personenZusammen(b, p, q)
+            RETURN "zusammen " + p.id + " <- " + q.id
+        CASE 18
+            DIM gg AS STRING = ["M", "F", "U"][zw(0, 2)]
+            geschlechtAendern(b, p, gg)
+            RETURN "geschlecht " + p.id + " " + gg
+        CASE 19
+            DIM ds AS ARRAY OF Dublette = dublettenSuchen(b)
+            IF LEN(ds) = 0 THEN RETURN "-"
+            DIM d AS Dublette = ds[zw(0, LEN(ds) - 1)]
+            alsVerschiedenMerken(b, d)
+            RETURN "verschieden"
+        CASE 20
+            DIM m AS Medium = mediumAnlegen(b, "bilder/b" + STR$(zw(1, 9)) + ".jpg", "")
+            mediumDazu(b, p.id, m.id)
+            IF zw(0, 1) = 0 THEN p.portrait = m.id
+            RETURN "medium " + p.id + " " + m.id
+        CASE 21
+            IF LEN(p.medien) = 0 THEN RETURN "-"
+            DIM mid AS STRING = p.medien[zw(0, LEN(p.medien) - 1)].medium
+            mediumWeg(b, p.id, mid)
+            RETURN "mediumWeg " + p.id + " " + mid
+        CASE 22
+            IF LEN(p.ereignisse) = 0 THEN RETURN "-"
+            DIM e AS Ereignis = p.ereignisse[zw(0, LEN(p.ereignisse) - 1)]
+            beteiligtenDazu(e, IIF(zw(0, 2) = 0, "", q.id), "Frei" + STR$(lfd) + "x", "Pate")
+            RETURN "beteiligter " + p.id + " " + q.id
+        CASE 23
+            IF zw(0, 1) = 0 AND LEN(b.quellen) > 0 THEN
+                quelleLoeschen(b, b.quellen[zw(0, LEN(b.quellen) - 1)])
+                RETURN "quelleLoeschen"
+            END IF
+            DIM qu AS Quelle = quelleAnlegen(b, "Kirchenbuch " + STR$(zw(1, 5)))
+            DIM ziele AS ARRAY OF STRING = belegZiele(b, p)
+            belegDazu(b, p, ziele[zw(0, LEN(ziele) - 1)], qu.id, "S. " + STR$(zw(1, 9)))
+            RETURN "beleg " + p.id
+        CASE 24
+            DIM bs AS ARRAY OF Befund = angabenPruefen(b, heuteTag())
+            IF LEN(bs) = 0 THEN RETURN "-"
+            befundBestaetigen(b, bs[zw(0, LEN(bs) - 1)])
+            RETURN "bestaetigen"
+    END SELECT
+    RETURN "-"
+END FUNCTION
+SUB alles(b AS Stammbaum)
+    ' alles, was aus dem Stammbaum gemacht wird, laeuft durch
+    DIM p AS Person = eine(b)
+    IF p = NIL THEN RETURN
+    DIM art AS STRING
+    FOR EACH art IN ["ahnen", "nachfahren", "person", "chronik", "nachchronik", "forschung", "ortsfamilien", "gedenktage"]
+        letzte = [art + " " + p.id]
+        DIM w AS BerichtWahl = NEW BerichtWahl(art, p.id)
+        w.generationen = zw(1, 9)
+        DIM t AS STRING = berichtText$(berichtBauen(b, w))
+        muss(NOT REGEX_TEST(t, "[^ \n0-9.]  [^ ]|undefined|NIL| ,|\(\)|\.\.[^.…]"), art + " " + p.id + ": seltsamer Text " + JOIN$(REGEX_FIND_ALL(t, ".{0,40}([^ \n0-9.]  [^ ]|undefined|NIL| ,|\(\)|\.\.[^.…]).{0,30}"), " // "))
+    NEXT
+    letzte = ["statistik " + p.id]
+    DIM s AS STRING = statistikText$(b, statistikRechnen(b, p))
+    letzte = ["zeitleiste " + p.id]
+    zeitleisteAnordnen(b, p, zw(0, 5), zw(0, 4), TRUE, heuteTag())
+    FOR EACH art IN ["ahnen", "nachfahren", "beide"]
+        letzte = ["baum " + p.id + art]
+        DIM bild AS Baumbild = baumAnordnen(b, p, art, zw(0, 1) = 0, zw(1, 7), zw(1, 6))
+        muss(ueberlappungen(bild) = 0, "Baum ueberlappt " + p.id + " " + art)
+    NEXT
+    letzte = ["faecher"]
+    faecherAnordnen(b, p, zw(1, 8), 180)
+    letzte = ["web"]
+    webAuftrag(b, NEW Webwahl("Probe"))
+    letzte = ["kalender"]
+    s = gedenkKalender$(b, "x", heuteTag())
+    letzte = ["luecken"]
+    lueckenFinden(b, p, 5, 2026)
+    letzte = ["verwandt"]
+    DIM q AS Person = eine(b)
+    DIM v1 AS Verwandtschaft = verwandtschaft(b, p, q)
+    DIM v2 AS Verwandtschaft = verwandtschaft(b, q, p)
+    muss(v1.blut = v2.blut AND (v1.text = "nicht verwandt") = (v2.text = "nicht verwandt"), "Verwandtschaft einseitig " + p.id + " " + q.id + " '" + v1.text + "' '" + v2.text + "'")
+    ' beim Weitergeben bleibt von Geschuetzten nichts uebrig
+    letzte = ["weitergeben"]
+    DIM vorher AS STRING = gedcomText$(b, "", "")
+    DIM k AS Stammbaum = zumWeitergeben(b, 2026, "namen")
+    regeln(k)
+    DIM kt AS STRING = gedcomText$(k, "", "")
+    muss(gedcomText$(b, "", "") = vorher, "zumWeitergeben aenderte das Original")
+    DIM id AS STRING
+    FOR EACH id IN geschuetzteIds(b, 2026)
+        DIM g AS Person = personVon(b, id)
+        IF REGEX_TEST(g.vornamen, "^Vor[0-9]+x$") THEN muss(INSTR(kt, g.vornamen) < 0, "Name eines Lebenden: " + g.vornamen + " " + id + " // " + JOIN$(REGEX_FIND_ALL(kt, ".*" + g.vornamen + ".*"), "//"))
+        DIM nt AS STRING = REGEX_REPLACE(g.notiz, "x\n[\s\S]*", "x")
+        IF REGEX_TEST(nt, "^Notiz[0-9]+x$") THEN muss(INSTR(kt, nt) < 0, "Notiz eines Lebenden: " + nt)
+    NEXT
+    ' ein zweiter Stammbaum dazu
+    IF zw(0, 2) = 0 THEN
+        letzte = ["dazu"]
+        DIM zweiter AS Stammbaum = gedcomLesen(vorher)
+        DIM erst AS Stammbaum = gedcomLesen(vorher)
+        DIM dg AS Dazugeholt = baumDazu(erst, zweiter, "C:/a", "C:/b")
+        regeln(erst)
+        muss(LEN(erst.personen) = 2 * LEN(b.personen), "dazu: Zahl")
+        letzte = ["dazu sicher"]
+        sichereZusammen(erst, dg.neu)
+        regeln(erst)
+    END IF
+END SUB
+
+' Sagt je Art von Fehler einmal, bei welcher Saat und nach welchen Handgriffen
+SUB saatenPruefen(von AS INTEGER, bis AS INTEGER)
+    DIM saat AS INTEGER
+    DIM fehler AS INTEGER = 0
+    DIM gemacht AS INTEGER = 0
+    DIM gesehen AS MAP OF BOOLEAN
+    FOR saat = von TO bis
+        RANDOMIZE(saat)
+        lfd = 0
+        DIM b AS Stammbaum = neuerStammbaum()
+        DIM weg AS ARRAY OF STRING = []
+        DIM i AS INTEGER
+        TRY
+            FOR i = 1 TO 140
+                letzte = ["Handgriff"]
+                DIM h AS STRING = handgriff$(b)
+                IF h = "-" THEN CONTINUE
+                ARRAY_PUSH(weg, h)
+                gemacht = gemacht + 1
+                letzte = ["nach " + h]
+                regeln(b)
+                IF i MOD 35 = 0 THEN alles(b)
+            NEXT
+        CATCH e
+            fehler = fehler + 1
+            DIM kurz AS STRING = REGEX_REPLACE(e, "[0-9]+", "#")
+            IF NOT MAPHAS(gesehen, LEFT$(kurz, 40)) THEN
+                gesehen[LEFT$(kurz, 40)] = TRUE
+                PRINT "SAAT "; saat; " Schritt "; i; ": "; LEFT$(e, 500); " ["; JOIN$(letzte, ","); "]"
+                DIM j AS INTEGER
+                DIM ende AS STRING = ""
+                FOR j = MAX(0, LEN(weg) - 6) TO LEN(weg) - 1
+                    ende = ende + weg[j] + "; "
+                NEXT
+                PRINT "    zuletzt: "; ende
+            END IF
+        END TRY
+    NEXT
+    PRINT "Saaten "; von; " bis "; bis; ": viele Handgriffe "; gemacht > (bis - von + 1) * 50; ", mit Fehler "; fehler
+END SUB

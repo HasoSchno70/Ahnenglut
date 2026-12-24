@@ -816,6 +816,7 @@ SUB familieAufraeumen(b AS Stammbaum, f AS Familie)
     IF p <> NIL THEN ohne(p.eigeneFam, f.id)
     p = personVon(b, f.frau)
     IF p <> NIL THEN ohne(p.eigeneFam, f.id)
+    vermerkeVergessen(b, f.id)
     ARRAY_REMOVE_AT(b.familien, ARRAY_INDEXOF(b.familien, f))
     nummernNeu(b)
 END SUB
@@ -890,6 +891,7 @@ SUB personLoeschen(b AS Stammbaum, p AS Person)
             NEXT
         NEXT
     NEXT
+    vermerkeVergessen(b, p.id)
     ARRAY_REMOVE_AT(b.personen, ARRAY_INDEXOF(b.personen, p))
     nummernNeu(b)
     IF b.stammperson = p.id THEN

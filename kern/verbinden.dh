@@ -75,6 +75,17 @@ FUNCTION zielEltern(b AS Stammbaum, p AS Person, f AS Familie) AS ARRAY OF STRIN
     RETURN [p.id, ""]
 END FUNCTION
 
+' Koennen die beiden zusammen Eltern sein? "" = ja (oder einer ist noch unbekannt)
+FUNCTION alsElternpaar$(b AS Stammbaum, eins AS STRING, zwei AS STRING) AS STRING
+    IF eins = "" OR zwei = "" THEN RETURN ""
+    DIM x AS Person = personVon(b, eins)
+    DIM y AS Person = personVon(b, zwei)
+    IF x = y THEN RETURN vollerName$(x) + " ist schon ein Elternteil"
+    IF stammtAb(b, x, y) THEN RETURN vollerName$(x) + " stammt von " + vollerName$(y) + " ab – zusammen können sie nicht die Eltern sein"
+    IF stammtAb(b, y, x) THEN RETURN vollerName$(y) + " stammt von " + vollerName$(x) + " ab – zusammen können sie nicht die Eltern sein"
+    RETURN ""
+END FUNCTION
+
 ' Passen die Eltern, die q schon hat, zu [mann, frau]? "" = ja, sonst warum nicht
 FUNCTION elternPassen$(b AS Stammbaum, q AS Person, ziel AS ARRAY OF STRING) AS STRING
     DIM h AS Familie = herkunft(b, q)
@@ -82,7 +93,7 @@ FUNCTION elternPassen$(b AS Stammbaum, q AS Person, ziel AS ARRAY OF STRING) AS 
     IF h.mann <> "" AND ziel[0] <> "" AND h.mann <> ziel[0] THEN RETURN vollerName$(q) + " hat schon einen Vater: " + vollerName$(personVon(b, h.mann))
     IF h.frau <> "" AND ziel[1] <> "" AND h.frau <> ziel[1] THEN RETURN vollerName$(q) + " hat schon eine Mutter: " + vollerName$(personVon(b, h.frau))
     IF h.mann = ziel[0] AND h.frau = ziel[1] THEN RETURN vollerName$(q) + " ist schon ein Kind dieser Eltern"
-    RETURN ""
+    RETURN alsElternpaar$(b, IIF(ziel[0] <> "", ziel[0], h.mann), IIF(ziel[1] <> "", ziel[1], h.frau))
 END FUNCTION
 
 FUNCTION verbindenGeht$(b AS Stammbaum, p AS Person, q AS Person, rolle AS STRING, f AS Familie) AS STRING
@@ -100,6 +111,12 @@ FUNCTION verbindenGeht$(b AS Stammbaum, p AS Person, q AS Person, rolle AS STRIN
             END IF
             IF stammtAb(b, q, p) THEN RETURN vollerName$(q) + " stammt von " + vollerName$(p) + " ab"
             IF ARRAY_INDEXOF(partnerVon(b, p), q) >= 0 THEN RETURN vollerName$(q) + " ist Partner von " + vollerName$(p)
+            ' (dieselbe Familie haette ihn sonst als Kind und als Elternteil)
+            IF h <> NIL THEN
+                IF ARRAY_INDEXOF(h.kinder, q.id) >= 0 THEN RETURN vollerName$(q) + " ist ein Geschwister von " + vollerName$(p)
+                DIM paar AS STRING = alsElternpaar$(b, q.id, IIF(g = "M", h.frau, h.mann))
+                IF paar <> "" THEN RETURN paar
+            END IF
             RETURN spaeterGeboren$(q, p)
         CASE "partner"
             DIM r AS Person
@@ -122,6 +139,10 @@ FUNCTION verbindenGeht$(b AS Stammbaum, p AS Person, q AS Person, rolle AS STRIN
                 DIM el AS Person = personVon(b, e)
                 IF stammtAb(b, el, q) THEN RETURN vollerName$(q) + " ist ein Vorfahr von " + vollerName$(el)
                 IF ARRAY_INDEXOF(partnerVon(b, el), q) >= 0 THEN RETURN vollerName$(q) + " ist Partner von " + vollerName$(el)
+                h = herkunft(b, q)
+                IF h <> NIL THEN
+                    IF ARRAY_INDEXOF(h.kinder, el.id) >= 0 THEN RETURN vollerName$(q) + " ist ein Geschwister von " + vollerName$(el)
+                END IF
                 DIM spaet AS STRING = spaeterGeboren$(el, q)
                 IF spaet <> "" THEN RETURN spaet
             NEXT
@@ -148,6 +169,7 @@ FUNCTION familieDesPaars(b AS Stammbaum, mann AS STRING, frau AS STRING) AS Fami
     DIM f AS Familie
     FOR EACH f IN eigeneFamilien(b, p)
         IF f.mann = mann AND f.frau = frau THEN RETURN f
+        IF f.mann = frau AND f.frau = mann THEN RETURN f
     NEXT
     RETURN NIL
 END FUNCTION
