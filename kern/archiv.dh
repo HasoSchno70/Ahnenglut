@@ -97,7 +97,7 @@ FUNCTION packenNeu(b AS Stammbaum, ordner AS STRING, name AS STRING, ziel AS STR
     DIM schon AS MAP OF STRING
     DIM m AS Medium
     FOR EACH m IN a.baum.medien
-        IF m.datei = "" OR INSTR(ohneDateiVorsatz$(m.datei), "://") >= 0 THEN CONTINUE
+        IF m.datei = "" OR istNetz(m.datei) THEN CONTINUE
         DIM p AS STRING = pfadSauber$(medienPfad$(m, hier))
         IF NOT FILE_EXISTS(p) THEN
             ARRAY_PUSH(a.fehlt, mediumName$(m))

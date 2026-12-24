@@ -128,8 +128,9 @@ FUNCTION angabenBauen(mb AS MedienBereich, m AS Medium, p AS Person, bildId AS S
     GTK_SET_PROPERTY(d, "wrap", TRUE)
     GTK_SET_PROPERTY(d, "wrap-mode", "char")
     GTK_SET_PROPERTY(d, "selectable", TRUE)
-    GTK_ADD_CLASS(d, IIF(da, "leise", "warnung"))
-    IF NOT da THEN GTK_SET_TEXT(d, "Die Datei fehlt: " + IIF(m.datei = "", "(keine)", m.datei))
+    GTK_ADD_CLASS(d, IIF(da OR istNetz(m.datei), "leise", "warnung"))
+    DIM netz AS BOOLEAN = istNetz(m.datei)
+    IF NOT da THEN GTK_SET_TEXT(d, IIF(netz, "Im Netz: ", "Die Datei fehlt: ") + IIF(m.datei = "", "(keine)", m.datei))
     feldZeile(g, 1, "Datei", d)
     mb.lDatei = d
     ' wer es noch hat
@@ -163,6 +164,8 @@ FUNCTION angabenBauen(mb AS MedienBereich, m AS Medium, p AS Person, bildId AS S
     DIM vor AS STRING = "m:" + mb.art + ":"
     IF da THEN
         GTK_ADD(fuss, auftragKnopf("Öffnen", "document-open-symbolic", vor + "oeffnen:" + m.id, "Mit dem Programm öffnen, das das System dafür nimmt", "zweit"))
+    ELSEIF netz THEN
+        GTK_ADD(fuss, auftragKnopf("Öffnen", "document-open-symbolic", vor + "oeffnen:" + m.id, "Die Adresse im Browser öffnen", "zweit"))
     ELSE
         GTK_ADD(fuss, auftragKnopf("Datei suchen …", "edit-find-symbolic", vor + "suchen:" + m.id, "Wo liegt die Datei jetzt?", "suggested-action"))
     END IF
@@ -193,8 +196,10 @@ FUNCTION kachelMalen(w AS GTKWIDGET) AS BOOLEAN
     DIM pf AS STRING = medienPfad$(m, medienOrdner$())
     IF pf = "" OR NOT FILE_EXISTS(pf) THEN
         GTK_DRAW_RECT(0, 0, bw, bh, farbe$(th, "leerkarte"), 6)
-        strichelRahmen(1, 1, bw - 2, bh - 2, farbe$(th, "fehler"))
-        GTK_DRAW_TEXT("Datei fehlt", 0, bh / 2 - 8, farbe$(th, "fehler"), ZEICHEN_SANS + "Italic 11px", bw, "center")
+        ' (eine Adresse im Netz ist kein Fehler: das Bild liegt nur nicht hier)
+        DIM rot AS STRING = farbe$(th, IIF(istNetz(m.datei), "leise", "fehler"))
+        strichelRahmen(1, 1, bw - 2, bh - 2, rot)
+        GTK_DRAW_TEXT(IIF(istNetz(m.datei), "Im Netz", "Datei fehlt"), 0, bh / 2 - 8, rot, ZEICHEN_SANS + "Italic 11px", bw, "center")
         RETURN FALSE
     END IF
     IF istBild(m) THEN
@@ -324,6 +329,8 @@ SUB medienTun(auftrag AS STRING)
             DIM pf AS STRING = medienPfad$(m, medienOrdner$())
             IF probe THEN
                 melden("Öffnen: " + BASENAME(pf))
+            ELSEIF istNetz(pf) THEN
+                URL_OPEN(pf)
             ELSE
                 OPENDOC(pf)
             END IF

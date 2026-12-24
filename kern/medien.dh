@@ -38,15 +38,27 @@ FUNCTION istBild(m AS Medium) AS BOOLEAN
     RETURN ARRAY_INDEXOF(MEDIEN_BILDER, e) >= 0
 END FUNCTION
 
-' "C:\x", "C:/x", "/x", "\\server\x" -- nicht relativ
+' "https://example.org/anna.jpg": im Netz, keine Datei
+FUNCTION istNetz(d AS STRING) AS BOOLEAN
+    RETURN REGEX_TEST(LOWER$(TRIM$(d)), "^(https?|ftp)://")
+END FUNCTION
+
+' "C:\x", "C:/x", "/x", "\\server\x", eine Netzadresse -- nicht relativ
 FUNCTION istAbsolut(d AS STRING) AS BOOLEAN
-    IF LEFT$(d, 1) = "/" OR LEFT$(d, 1) = "\" THEN RETURN TRUE
+    IF LEFT$(d, 1) = "/" OR LEFT$(d, 1) = "\" OR istNetz(d) THEN RETURN TRUE
     RETURN LEN(d) >= 2 AND MID$(d, 1, 1) = ":"
 END FUNCTION
 
-' Was in FILE steht, ohne "file://" (so schreiben es manche Programme)
+' Was in FILE steht, ohne "file://" (so schreiben es manche Programme); nur mit
+' dem Vorsatz ist es eine Adresse, in der "%C3%BC" ein "ü" meint
 FUNCTION ohneDateiVorsatz$(d AS STRING) AS STRING
     DIM s AS STRING = TRIM$(d)
+    IF LOWER$(LEFT$(s, 7)) <> "file://" THEN RETURN d
+    TRY
+        s = URL_DECODE(s)
+    CATCH e
+        ' ("100%.jpg": doch nicht so gemeint)
+    END TRY
     IF LOWER$(LEFT$(s, 8)) = "file:///" THEN
         ' "file:///C:/x" -> "C:/x", "file:///home/x" -> "/home/x"
         s = MID$(s, 7)
@@ -55,15 +67,20 @@ FUNCTION ohneDateiVorsatz$(d AS STRING) AS STRING
         ' "file://server/x" -> "//server/x"
         s = "//" + MID$(s, 7)
     END IF
-    RETURN REPLACE$(s, "%20", " ")
+    RETURN s
 END FUNCTION
 
 ' Wo die Datei liegt; `ordner` ist der Ordner des Stammbaums
 FUNCTION medienPfad$(m AS Medium, ordner AS STRING) AS STRING
     IF m = NIL THEN RETURN ""
     DIM d AS STRING = ohneDateiVorsatz$(m.datei)
-    IF d = "" OR istAbsolut(d) OR ordner = "" THEN RETURN d
-    RETURN ordner + "/" + d
+    IF NOT (d = "" OR istAbsolut(d) OR ordner = "") THEN d = ordner + "/" + d
+    ' manche schreiben "Mein%20Bild.png" auch ohne "file://". Heisst die Datei
+    ' wirklich so (vieles aus dem Netz), gilt der Name, wie er dasteht
+    IF INSTR(d, "%20") >= 0 AND NOT istNetz(d) AND NOT FILE_EXISTS(d) THEN
+        IF FILE_EXISTS(REPLACE$(d, "%20", " ")) THEN RETURN REPLACE$(d, "%20", " ")
+    END IF
+    RETURN d
 END FUNCTION
 
 FUNCTION dateiDa(m AS Medium, ordner AS STRING) AS BOOLEAN
@@ -118,7 +135,7 @@ FUNCTION dateiTitel$(datei AS STRING) AS STRING
     IF schnitt >= 0 THEN name = MID$(name, schnitt + 1)
     DIM e AS STRING = endung$(name)
     IF e <> "" THEN name = LEFT$(name, LEN(name) - LEN(e) - 1)
-    RETURN name
+    RETURN REPLACE$(name, "%20", " ")
 END FUNCTION
 
 FUNCTION mediumName$(m AS Medium) AS STRING

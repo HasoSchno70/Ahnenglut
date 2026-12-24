@@ -91,7 +91,7 @@ neue Nummer: M11
 === pfade
 IMPORT "ag.dh"
 DIM d AS STRING
-FOR EACH d IN ["bilder/Anna.JPG", "C:\Fotos\a.b.png", "/home/x/brief", "file:///C:/Fotos/x.jpg", "file:///home/x/y.png", "file://server/z.tif", "Mein%20Bild.png"]
+FOR EACH d IN ["bilder/Anna.JPG", "C:\Fotos\a.b.png", "/home/x/brief", "file:///C:/Fotos/x.jpg", "file:///home/x/y.png", "file://server/z.tif", "Mein%20Bild.png", "file:///C:/M%C3%BCller/100%25.jpg", "file:///C:/100%.jpg", "https://example.org/a%20b.jpg"]
     PRINT d; " -> endung '"; endung$(d); "', absolut "; istAbsolut(ohneDateiVorsatz$(d)); ", '"; ohneDateiVorsatz$(d); "', titel '"; dateiTitel$(d); "'"
 NEXT
 PRINT relativZu$("C:\Stammbaum\bilder\a.jpg", "C:/Stammbaum")
@@ -109,6 +109,22 @@ medienUmziehen(b, "C:\Alt", "C:/Neu")
 PRINT "nach C:/Neu: "; m1.datei; " | "; m2.datei; " | "; m3.datei
 medienUmziehen(b, "C:/Neu", "C:/Alt")
 PRINT "zurueck: "; m1.datei; " | "; m2.datei; " | "; m3.datei
+' eine Adresse im Netz zieht nicht mit um
+DIM m4 AS Medium = NEW Medium("M9")
+m4.datei = "https://example.org/x/../a.jpg"
+mediumAufnehmen(b, m4)
+medienUmziehen(b, "C:/Alt", "D:/Anders")
+PRINT "im Netz: "; m4.datei; " | "; medienPfad$(m4, "D:/Anders"); " | "; pfadSauber$(m4.datei); " | "; m1.datei
+medienUmziehen(b, "D:/Anders", "C:/Alt")
+' "%20" im Namen: die Datei, die so heisst, sonst die mit dem Leerzeichen
+WRITEALL("scan%201.jpg", "so")
+WRITEALL("scan 1.jpg", "eine andere")
+WRITEALL("Mein Bild.png", "mit Leerzeichen")
+DIM wie AS STRING
+FOR EACH wie IN ["scan%201.jpg", "Mein%20Bild.png", "weg%20.png"]
+    m4.datei = wie
+    PRINT wie; ": "; BASENAME(medienPfad$(m4, REALPATH$("."))); " "; dateiDa(m4, REALPATH$("."))
+NEXT
 PRINT "Pfad: "; medienPfad$(m1, "C:/Alt"); " | "; medienPfad$(m3, "C:/Alt"); " | ohne Ordner "; medienPfad$(m1, "")
 --- datei ag.dh
 CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
@@ -120,7 +136,10 @@ C:\Fotos\a.b.png -> endung 'png', absolut TRUE, 'C:\Fotos\a.b.png', titel 'a.b'
 file:///C:/Fotos/x.jpg -> endung 'jpg', absolut TRUE, 'C:/Fotos/x.jpg', titel 'x'
 file:///home/x/y.png -> endung 'png', absolut TRUE, '/home/x/y.png', titel 'y'
 file://server/z.tif -> endung 'tif', absolut TRUE, '//server/z.tif', titel 'z'
-Mein%20Bild.png -> endung 'png', absolut FALSE, 'Mein Bild.png', titel 'Mein Bild'
+Mein%20Bild.png -> endung 'png', absolut FALSE, 'Mein%20Bild.png', titel 'Mein Bild'
+file:///C:/M%C3%BCller/100%25.jpg -> endung 'jpg', absolut TRUE, 'C:/Müller/100%.jpg', titel '100%'
+file:///C:/100%.jpg -> endung 'jpg', absolut TRUE, 'C:/100%.jpg', titel '100%'
+https://example.org/a%20b.jpg -> endung 'jpg', absolut TRUE, 'https://example.org/a%20b.jpg', titel 'a b'
 bilder/a.jpg
 a.jpg
 C:/Stammbaum2/a.jpg
@@ -129,6 +148,10 @@ bilder/a.jpg
 vorher: bilder/a.jpg | C:/Neu/b.jpg | D:/c.jpg
 nach C:/Neu: C:/Alt/bilder/a.jpg | b.jpg | D:/c.jpg
 zurueck: bilder/a.jpg | C:/Neu/b.jpg | D:/c.jpg
+im Netz: https://example.org/x/../a.jpg | https://example.org/x/../a.jpg | https://example.org/x/../a.jpg | C:/Alt/bilder/a.jpg
+scan%201.jpg: scan%201.jpg TRUE
+Mein%20Bild.png: Mein Bild.png TRUE
+weg%20.png: weg%20.png FALSE
 Pfad: C:/Alt/bilder/a.jpg | D:/c.jpg | ohne Ordner bilder/a.jpg
 
 === lesen in allen formen
