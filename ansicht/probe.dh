@@ -104,6 +104,12 @@ FUNCTION probeFrageDruecken(i AS INTEGER) AS BOOLEAN
     IF i = -2 THEN GTK_EVENT_SEND(GTK_DIALOG_RUNNING(), "key-press-event", keys: "Return") ELSE probeDialogKnopf(i)
     RETURN FALSE
 END FUNCTION
+' Die Komplettsicherung tut genau ein Stueck (sie steht, archivTakt = 0)
+FUNCTION probeEinStueck() AS BOOLEAN
+    packenSchritt(archivPacken)
+    pz("angefangen: Dateien " + STR$(LEN(DIR_LIST(PATH_DIR(archivPacken.ziel)))))
+    RETURN FALSE
+END FUNCTION
 FUNCTION probeGefragt$() AS STRING
     DIM t AS STRING = IIF(LEN(probeFragen) = 0, "nichts", JOIN$(probeFragen, " + "))
     probeFragen = []
@@ -1656,6 +1662,42 @@ FUNCTION probeWeiter() AS BOOLEAN
             NEXT
         CASE 121
             pz("anderer Bericht: " + STR$(LEN(druckBilder) > 10) + ", oben " + STR$(druckGemalt >= 0 AND druckGemalt < 3))
+        CASE 122
+            ' Komplettsicherung: packen, abbrechen, ein Ziel, das es nicht gibt
+            DIR_CREATE(datenOrdner + "/quelle/medien")
+            FILE_COPY(probeOrdner + "/familie-brenner.ged", datenOrdner + "/quelle/familie-brenner.ged")
+            DIM kopieren AS STRING
+            FOR EACH kopieren IN DIR_LIST(probeOrdner + "/medien")
+                FILE_COPY(probeOrdner + "/medien/" + kopieren, datenOrdner + "/quelle/medien/" + kopieren)
+            NEXT
+            ladenAus(datenOrdner + "/quelle/familie-brenner.ged")
+            probeGefragt$()
+            DIR_CREATE(datenOrdner + "/stick")
+            DIM stick AS STRING = datenOrdner + "/stick/Komplett.zip"
+            b.medien[0].datei = "medien/verschollen.png"
+            pz("Komplettsicherung: " + STR$(archivNach(stick)) + ", Eintraege " + STR$(LEN(ZIP_LIST(stick))) + " | " + probeGefragt$())
+            DIM alt AS STRING = SHA256_FILE$(stick)
+            archivTakt = 0
+            GTK_TIMEOUT(100, probeEinStueck)
+            GTK_TIMEOUT(250, FUNCTION() probeFrageDruecken(0))
+            DIM lief AS BOOLEAN = archivNach(stick)
+            archivTakt = 60
+            pz("abgebrochen: " + STR$(lief) + ", die alte bleibt " + STR$(SHA256_FILE$(stick) = alt) + ", Dateien " + STR$(LEN(DIR_LIST(datenOrdner + "/stick"))) + " | " + GTK_GET_TEXT$(statusLinks) + " | " + probeGefragt$())
+            pz("kein Ziel: " + STR$(archivNach(datenOrdner + "/gibtesnicht/x.zip")) + ", Zwischenname genannt " + STR$(INSTR(archivFehler, "-tmp") >= 0) + " | " + probeGefragt$())
+        CASE 123
+            ' und zurueck in einen neuen Ordner; der offene Stammbaum ist danach dieser
+            DIM ab AS STRING = datenOrdner + "/stick/Komplett.zip"
+            DIM hin AS STRING = datenOrdner + "/zurueck"
+            DIR_CREATE(hin)
+            pz("zurueckgeholt: " + STR$(zurueckholenAus(ab, hin)) + ", " + BASENAME(PATH_DIR(pfad)) + "/" + BASENAME(pfad) + ", " + zahlText$() + " | " + probeGefragt$())
+            DIM da AS INTEGER = 0
+            DIM med AS Medium
+            FOR EACH med IN b.medien
+                IF dateiDa(med, medienOrdner$()) AND LEFT$(pfadSauber$(medienPfad$(med, medienOrdner$())), LEN(pfadSauber$(hin))) = pfadSauber$(hin) THEN da = da + 1
+            NEXT
+            pz("Bilder da: " + STR$(da) + " von " + STR$(LEN(b.medien)))
+            ZIP_WRITE(datenOrdner + "/stick/fremd.zip", ["brief.txt"], ["Hallo"])
+            pz("kein Stammbaum darin: " + STR$(zurueckholenAus(datenOrdner + "/stick/fremd.zip", hin)) + ", Ordner " + STR$(LEN(DIR_LIST(hin))) + " | " + probeGefragt$())
         CASE ELSE
             pz("karte: " + IIF(probeZuBreit = 0, "immer gleich breit", STR$(probeZuBreit) + "-mal zu breit"))
             pz("ende")

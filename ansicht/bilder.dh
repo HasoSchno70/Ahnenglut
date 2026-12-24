@@ -10,8 +10,8 @@
 DIM bilderSchritt AS INTEGER = 0
 
 ' Ein Dialog wartet; fotografiert wird er darum von einer Uhr
-FUNCTION bilderDialog() AS BOOLEAN
-    GTK_SNAPSHOT(GTK_DIALOG_RUNNING(), PATHJOIN(bilderOrdner, "quelle-angeben.png"))
+FUNCTION bilderDialog(name AS STRING) AS BOOLEAN
+    GTK_SNAPSHOT(GTK_DIALOG_RUNNING(), PATHJOIN(bilderOrdner, name + ".png"))
     GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), -1)
     RETURN FALSE
 END FUNCTION
@@ -39,6 +39,10 @@ FUNCTION bilderWeiter() AS BOOLEAN
             GTK_SET_CHECKED(kMenue, FALSE)
             bilderNummern("fenster", "uebersicht", [255, 46, 88, 905, 290, 90, 805, 90, 450, 690, 1340, 90, 1270, 46, 720, 988])
             FILE_DELETE(PATHJOIN(bilderOrdner, "fenster.png"))
+            DIM packen AS STRING = PATHJOIN(bilderOrdner, "Stammbaum Brenner.zip")
+            GTK_TIMEOUT(1500, FUNCTION() bilderDialog("komplettsicherung"))
+            archivNach(packen)
+            FILE_DELETE(packen)
             listeZeigen(FALSE)
             personFeldZeigen(FALSE)
             baumNeu("einpassen")
@@ -102,7 +106,7 @@ FUNCTION bilderWeiter() AS BOOLEAN
             quelleZeigen("S2")
         CASE 17
             bilderFoto("quellen")
-            GTK_TIMEOUT(500, bilderDialog)
+            GTK_TIMEOUT(500, FUNCTION() bilderDialog("quelle-angeben"))
             karteTun("beleg")
             mitteZeigen("orte")
             ortWaehlen("Gotha")

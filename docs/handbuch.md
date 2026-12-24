@@ -454,6 +454,8 @@ PDF …*.
   wenn du etwas anderes öffnest: *Menü → Den Entwurf zurückholen*.
 - **Sicherungen:** Bevor Ahnenglut eine Datei zum ersten Mal überschreibt, hebt
   es die alte Fassung auf, die letzten zwanzig je Datei.
+- **Komplettsicherung:** alles in einer Datei, für einen Stick oder den nächsten
+  Rechner. Mehr dazu gleich.
 - **Zweimal offen?** Hat ein anderes Programm dieselbe Datei geändert, fragt
   Ahnenglut, welche Fassung gilt. Die andere kommt zu den Sicherungen.
 - **Bei jeder Frage** steht auf den Knöpfen, was geschieht. `Esc` lässt alles, wie
@@ -464,13 +466,34 @@ Der Stammbaum ist eine gewöhnliche Datei im Format GEDCOM, keine Datenbank. Jed
 andere Programm der Ahnenforschung kann sie lesen.
 
 > Die Datei ist nicht verschlüsselt: Wer an deinen Rechner kommt, kann sie lesen.
-> Und eine Sicherung auf demselben Rechner hilft nicht, wenn die Festplatte
-> ausfällt. Kopiere den Ordner mit Stammbaum und Bildern ab und zu auf einen
-> Stick.
 
 Entwurf, Sicherungen und Einstellungen liegen im Datenordner. *Menü → Über
 Ahnenglut* zeigt und öffnet ihn; unter Windows ist es meist
 `%APPDATA%\Ahnenglut`.
+
+### Die Komplettsicherung
+
+Eine Sicherung auf demselben Rechner hilft nicht, wenn die Festplatte ausfällt.
+Dafür gibt es *Menü → Komplettsicherung: Stammbaum und Bilder …*. Ahnenglut packt
+den Stammbaum mit allen Bildern und Dokumenten in eine Datei, egal in welchen
+Ordnern sie liegen. Speichere sie am besten gleich auf einen Stick.
+
+![Die Komplettsicherung ist fertig](bilder/komplettsicherung.png)
+
+- Am Ende liest Ahnenglut alles noch einmal und sagt, ob es stimmt. Fehlt ein
+  Bild, weil es verschoben oder gelöscht wurde, steht sein Name dabei.
+- Viele Scans dauern ein wenig. *Abbrechen* geht jederzeit, eine ältere
+  Sicherung bleibt dann, wie sie war.
+
+**Zurückholen**, auch auf einem neuen Rechner: *Menü → Aus einer Komplettsicherung
+zurückholen …*, die Datei wählen und sagen, wohin. Dort entsteht ein neuer Ordner
+mit Stammbaum und Bildern, und Ahnenglut öffnet ihn gleich. Was schon da ist,
+wird nicht überschrieben.
+
+Es ist eine gewöhnliche ZIP-Datei. Sie lässt sich auch ohne Ahnenglut auspacken.
+
+> Auch die Angaben zu Lebenden stehen darin, unverschlüsselt. Für andere gibt es
+> *Menü → Für andere speichern*.
 
 ## Alle Tasten
 

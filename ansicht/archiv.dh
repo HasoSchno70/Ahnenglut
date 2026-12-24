@@ -1,0 +1,177 @@
+' Ahnenglut -- Komplettsicherung (Menue): alles in eine Datei und wieder zurueck
+'
+' Gepackt und ausgepackt wird in kleinen Schritten (kern/archiv.dh), waehrend
+' ein Dialog mit Balken offen steht: das Fenster lebt weiter, "Abbrechen" und
+' Esc hoeren auf und raeumen weg, was angefangen war.
+
+CONST FILTER_ARCHIV = "Komplettsicherungen|*.zip;*.ZIP"
+DIM archivTakt AS INTEGER = 60      ' so lange (ms) am Stueck, dann ist das Fenster dran
+
+DIM archivBalken AS GTKWIDGET = NIL ' NIL: es laeuft nichts
+DIM archivPacken AS Packen = NIL    ' eins von beiden
+DIM archivHolen AS Auspacken = NIL
+DIM archivFehler AS STRING = ""
+DIM archivFertig AS BOOLEAN = FALSE
+
+' Ein Name aus dem der Stammperson: "Stammbaum Vogt"
+FUNCTION stammbaumVorschlag$() AS STRING
+    DIM st AS Person = personVon(b, b.stammperson)
+    RETURN dateiTauglich$("Stammbaum" + IIF(st = NIL, "", " " + st.nachname))
+END FUNCTION
+
+' ... oder der, den die Datei schon hat
+FUNCTION stammbaumName$() AS STRING
+    RETURN IIF(pfad = "", stammbaumVorschlag$(), dateiTitel$(pfad))
+END FUNCTION
+
+' Der Ordner vom letzten Mal, sonst die Dokumente
+FUNCTION archivOrdner$() AS STRING
+    DIM o AS STRING = einstText$("sicherung.ordner", "")
+    IF o <> "" AND DIR_EXISTS(o) THEN RETURN o
+    RETURN DIR_KNOWN$("documents")
+END FUNCTION
+
+SUB archivOrdnerMerken(o AS STRING)
+    einstSetzen("sicherung.ordner", o)
+    einstSpeichern()
+END SUB
+
+' Hoechstens fuenf Namen: "„Schule“, „Hochzeit“ und 3 weitere"
+FUNCTION archivNamen$(namen AS ARRAY OF STRING) AS STRING
+    DIM vorn AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO MIN(LEN(namen), 5) - 1
+        ARRAY_PUSH(vorn, "„" + namen[i] + "“")
+    NEXT
+    IF LEN(namen) > 5 THEN ARRAY_PUSH(vorn, STR$(LEN(namen) - 5) + " weitere")
+    RETURN aufzaehlung$(vorn)
+END FUNCTION
+
+' --- Der Dialog mit dem Balken ---
+
+' Ein paar Schritte, dann wieder das Fenster
+FUNCTION archivWeiter() AS BOOLEAN
+    IF archivBalken = NIL OR archivFertig THEN RETURN FALSE
+    DIM bis AS INTEGER = MILLIS() + archivTakt
+    TRY
+        WHILE NOT archivFertig AND MILLIS() < bis
+            IF archivPacken <> NIL THEN archivFertig = packenSchritt(archivPacken) ELSE archivFertig = auspackenSchritt(archivHolen)
+        WEND
+    CATCH e
+        ' (der Zwischenname sagt niemandem etwas)
+        archivFehler = REPLACE$(e, ".ahnenglut-tmp", "")
+    END TRY
+    IF archivFertig OR archivFehler <> "" THEN
+        GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), -1)
+        RETURN FALSE
+    END IF
+    GTK_SET_VALUE(archivBalken, IIF(archivPacken <> NIL, packenAnteil(archivPacken), auspackenAnteil(archivHolen)))
+    GTK_TIMEOUT(1, archivWeiter)
+    RETURN FALSE
+END FUNCTION
+
+' TRUE: fertig. Sonst ist alles wieder weg, und in archivFehler steht, warum
+' ("" = abgebrochen)
+FUNCTION archivLaufen(titel AS STRING, satz AS STRING, text AS STRING) AS BOOLEAN
+    archivFehler = ""
+    archivFertig = FALSE
+    DIM d AS GTKWIDGET = dialogSatzNeu(titel, satz, text, "", ["Abbrechen"], "personen", "document-save-symbolic")
+    archivBalken = GTK_PROGRESS()
+    GTK_SET_PROPERTY(archivBalken, "margin-top", 8)
+    GTK_ADD(dialogInnen, archivBalken)
+    GTK_TIMEOUT(1, archivWeiter)
+    GTK_DIALOG_RUN(d)
+    archivBalken = NIL
+    GTK_FREE(d)
+    IF NOT archivFertig THEN
+        IF archivPacken <> NIL THEN packenAbbrechen(archivPacken) ELSE auspackenAbbrechen(archivHolen)
+    END IF
+    RETURN archivFertig
+END FUNCTION
+
+' --- Sichern ---
+
+FUNCTION archivNach(ziel AS STRING) AS BOOLEAN
+    archivHolen = NIL
+    archivPacken = packenNeu(b, medienOrdner$(), stammbaumName$(), ziel)
+    DIM a AS Packen = archivPacken
+    DIM frei AS INTEGER = packenPlatz(a)
+    TRY
+        frei = DISK_FREE(PATH_DIR(ziel))
+    CATCH e
+        ' (sagt das Laufwerk nicht)
+    END TRY
+    IF frei < packenPlatz(a) THEN
+        IF NOT frage("Komplettsicherung", "Der Platz wird knapp", "Dort sind noch " + groesseText$(frei) + " frei, die Sicherung braucht bis zu " + groesseText$(packenPlatz(a)) + ".", "Abbrechen", "Trotzdem versuchen", "personen", "document-save-symbolic") THEN RETURN FALSE
+    END IF
+    IF NOT archivLaufen("Komplettsicherung", "Dein Stammbaum wird gesichert", anzahlWort$(LEN(b.personen), "Person", "Personen") + " und " + anzahlWort$(LEN(a.teile), "Bild oder Dokument", "Bilder und Dokumente") + ". Am Ende liest Ahnenglut alles noch einmal und prüft es.") THEN
+        IF archivFehler = "" THEN
+            melden("Komplettsicherung abgebrochen")
+        ELSE
+            melden("Nicht gesichert: " + archivFehler)
+            meldeFehler("Die Komplettsicherung ging nicht", "Dein Stammbaum ist unverändert.", archivFehler)
+        END IF
+        RETURN FALSE
+    END IF
+    archivOrdnerMerken(PATH_DIR(ziel))
+    melden("Komplettsicherung: " + BASENAME(ziel) + " · " + groesseText$(FILE_SIZE(ziel)) + ", geprüft")
+    DIM t AS STRING = "„" + BASENAME(ziel) + "“ enthält " + anzahlWort$(LEN(b.personen), "Person", "Personen") + " und " + anzahlWort$(packenBilder(a), "Bild oder Dokument", "Bilder und Dokumente") + " (" + groesseText$(FILE_SIZE(ziel)) + ")."
+    IF LEN(a.fehlt) > 0 THEN t = t + LF + LF + "Nicht dabei, weil die Datei nicht mehr da ist: " + archivNamen$(a.fehlt) + "."
+    DIM k AS ARRAY OF STRING = packenKaputte(a)
+    DIM ohne AS INTEGER = LEN(a.fehlt) + LEN(k)
+    DIM satz AS STRING = IIF(ohne = 0, "Alles gesichert und geprüft", "Gesichert, aber " + anzahlWort$(ohne, "Datei fehlt", "Dateien fehlen"))
+    IF LEN(k) > 0 THEN t = t + LF + LF + "Nicht dabei, weil sich die Datei nicht lesen ließ: " + archivNamen$(k) + "."
+    ' auf derselben Platte hilft sie nicht, wenn die ausfaellt
+    IF LOWER$(LEFT$(PATH_DIR(ziel), 2)) = LOWER$(LEFT$(medienOrdner$(), 2)) THEN t = t + LF + LF + "Sie liegt auf demselben Laufwerk wie dein Stammbaum. Kopiere sie auf einen Stick, dann ist sie auch da, wenn die Festplatte ausfällt."
+    t = t + LF + LF + "Sie ist für dich: Auch die Angaben zu Lebenden stehen darin, unverschlüsselt."
+    ' (zugemacht ist etwas anderes als der Knopf "Ordner öffnen")
+    IF dialogAntwort(dialogSatzNeu("Komplettsicherung", satz, t, "", ["Ordner öffnen", "Schließen"], "personen", "document-save-symbolic"), 1) = 0 THEN OPENDOC(PATH_DIR(ziel))
+    RETURN TRUE
+END FUNCTION
+
+SUB archivFragen()
+    IF LEN(b.personen) = 0 THEN
+        melden("Noch steht niemand im Stammbaum")
+        RETURN
+    END IF
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Komplettsicherung: Stammbaum und Bilder in eine Datei, am besten auf einen Stick", stammbaumName$() + " " + DATE$() + ".zip", FILTER_ARCHIV, archivOrdner$())
+    IF ziel = "" THEN RETURN
+    IF LOWER$(RIGHT$(ziel, 4)) <> ".zip" THEN ziel = ziel + ".zip"
+    archivNach(ziel)
+END SUB
+
+' --- Zurueckholen ---
+
+FUNCTION zurueckholenAus(quelle AS STRING, wohin AS STRING) AS BOOLEAN
+    archivPacken = NIL
+    TRY
+        archivHolen = auspackenNeu(quelle)
+        archivHolen.ordner = auspackenOrdner$(archivHolen, wohin)
+    CATCH e
+        melden("Nicht zurückgeholt: " + e)
+        meldeFehler("„" + BASENAME(quelle) + "“ ist keine Komplettsicherung", "Dein Stammbaum ist unverändert.", e)
+        RETURN FALSE
+    END TRY
+    DIM a AS Auspacken = archivHolen
+    IF NOT archivLaufen("Komplettsicherung zurückholen", "Der Stammbaum kommt zurück", "Er kommt in einen neuen Ordner „" + BASENAME(a.ordner) + "“. Nichts, was schon da ist, wird überschrieben.") THEN
+        IF archivFehler = "" THEN
+            melden("Zurückholen abgebrochen")
+        ELSE
+            melden("Nicht zurückgeholt: " + archivFehler)
+            meldeFehler("„" + BASENAME(quelle) + "“ ließ sich nicht zurückholen", "Dein Stammbaum ist unverändert.", archivFehler)
+        END IF
+        RETURN FALSE
+    END IF
+    IF NOT ladenAus(auspackenGed$(a)) THEN RETURN FALSE
+    melden("Zurückgeholt: " + zahlText$() + " · " + a.ordner)
+    meldeHinweis("Komplettsicherung zurückholen", "Dein Stammbaum ist wieder da", anzahlWort$(LEN(b.personen), "Person", "Personen") + " und " + anzahlWort$(LEN(a.geschrieben) - 1, "Bild oder Dokument", "Bilder und Dokumente") + ". Ab jetzt arbeitest du in diesem Ordner:" + LF + a.ordner, "personen", "document-open-symbolic")
+    RETURN TRUE
+END FUNCTION
+
+SUB zurueckholenFragen()
+    DIM quelle AS STRING = GTK_FILE_OPEN$(fenster, "Aus einer Komplettsicherung zurückholen", FILTER_ARCHIV, archivOrdner$())
+    IF quelle = "" THEN RETURN
+    DIM wohin AS STRING = GTK_FOLDER_OPEN$(fenster, "Wohin? Dort entsteht ein neuer Ordner für den Stammbaum", DIR_KNOWN$("documents"))
+    IF wohin = "" THEN RETURN
+    zurueckholenAus(quelle, wohin)
+END SUB

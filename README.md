@@ -55,9 +55,10 @@ Die Familie Brenner auf den Bildern ist erfunden und liegt als
   Druck oder PDF, die Berichte auch als Word-Datei, der ganze Stammbaum als
   Website. Wer vermutlich noch lebt, steht dort nur mit Namen.
 
-Gesichert wird von selbst, `Strg+Z` nimmt bis zu 100 Schritte zurück. Ins Netz
-geht Ahnenglut für die Karte erst, wenn man es erlaubt, und dann nie mit Namen
-von Personen.
+Gesichert wird von selbst, `Strg+Z` nimmt bis zu 100 Schritte zurück. Die
+Komplettsicherung packt Stammbaum, Bilder und Dokumente in eine Datei für den
+Stick und holt sie auf jedem Rechner zurück. Ins Netz geht Ahnenglut für die
+Karte erst, wenn man es erlaubt, und dann nie mit Namen von Personen.
 
 Wie alles geht, zeigt das **[Handbuch mit Bildern](docs/handbuch.md)**. Im
 Programm öffnet `F1` es beim Kapitel der Seite, die gerade zu sehen ist.

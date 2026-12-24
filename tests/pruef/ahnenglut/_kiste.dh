@@ -1,0 +1,28 @@
+' Ein kleiner Stammbaum mit Bildern an allen moeglichen Orten: neben ihm, im
+' Ordner darueber, mit ganzem Pfad, zweimal dieselbe Datei, verschollen, im Netz.
+' Zwei verschiedene heissen gleich.
+SUB kisteBauen()
+    DIR_CREATE("ahnen/scans")
+    DIR_CREATE("ahnen/bilder")
+    DIR_CREATE("fotos")
+    DIM r AS BUFFER = BUFFER_NEW(200000)
+    DIM i AS INTEGER
+    DIM x AS INTEGER = 7
+    FOR i = 0 TO 199999
+        x = (x * 1103515245 + 12345) MOD 2147483648
+        BUFFER_SET(r, i, (x \ 65536) MOD 256)
+    NEXT
+    FILE_WRITE_BYTES("ahnen/scans/Übersicht 1.bin", r)
+    FILE_WRITE_BYTES("ahnen/bilder/anna.jpg", BUFFER_FROM_HEX("ffd80d0a0a001aff"))
+    FILE_WRITE_BYTES("fotos/anna.jpg", BUFFER_FROM_HEX("ffd8010203"))
+    WRITEALL("fotos/leer.txt", "")
+    DIM z AS ARRAY OF STRING = ["0 HEAD", "1 CHAR UTF-8", "0 @I1@ INDI", "1 NAME Anna /Vogt/", "1 OBJE @M1@", "1 OBJE @M2@"]
+    DIM datei AS ARRAY OF STRING = ["scans/Übersicht 1.bin", "bilder/anna.jpg", "../fotos/anna.jpg", REALPATH$("fotos/anna.jpg"), REALPATH$("fotos/leer.txt"), "bilder/weg.jpg", "https://example.org/foto.jpg"]
+    FOR i = 0 TO LEN(datei) - 1
+        ARRAY_PUSH(z, "0 @M" + STR$(i + 1) + "@ OBJE")
+        ARRAY_PUSH(z, "1 FILE " + datei[i])
+        IF i = 5 THEN ARRAY_PUSH(z, "2 TITL Verschollen")
+    NEXT
+    ARRAY_PUSH(z, "0 TRLR")
+    WRITEALL("ahnen/vogt.ged", JOIN$(z, LF))
+END SUB

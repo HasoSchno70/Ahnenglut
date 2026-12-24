@@ -1,0 +1,429 @@
+' Ahnenglut -- die Komplettsicherung: Stammbaum, Bilder und Dokumente in einer Datei
+'
+' Eine gewoehnliche ZIP-Datei, die jeder Rechner auch ohne Ahnenglut oeffnet:
+'
+'   LIESMICH.txt               was das ist und wie man es zurueckholt
+'   bilder/anna-1925.jpg       was im Ordner des Stammbaums liegt, behaelt seinen Platz
+'   bilder/scan_2.jpg          alles andere kommt nach "bilder"
+'   Stammbaum Vogt.ged         der ganze Stammbaum, seine Bilder zeigen ins Archiv
+'
+' Geschrieben wird Datei fuer Datei, damit auch viele Gigabyte Scans nicht
+' zugleich im Speicher stehen und das Fenster weiterlebt: `packenSchritt` tut
+' ein Stueck und sagt, wann alles fertig ist. ZIP_WRITE packt dafuer jede Datei
+' in ein Archiv fuer sich, dessen Eintrag dann in das grosse kommt. Zuletzt wird
+' alles noch einmal gelesen (ZIP_READ rechnet die Pruefsummen nach); erst dann
+' bekommt die Datei ihren Namen. Bis dahin bleibt eine aeltere Sicherung
+' desselben Namens, wie sie ist.
+'
+' Zurueck geht es ebenso in Schritten, immer in einen neuen Ordner: nichts, was
+' schon da ist, wird ueberschrieben.
+'
+' Ohne Oberflaeche; braucht text, stammbaum, medien, gedcom, lebende, zusammen.
+
+CONST ARCHIV_LIES = "LIESMICH.txt"
+CONST ARCHIV_BILDER = "bilder"
+CONST ZIP_GRENZE = 4294967295       ' ab hier reichen die 32 Bit im ZIP nicht mehr
+
+CLASS Packstueck
+    DIM quelle AS STRING            ' die Datei auf der Platte
+    DIM name AS STRING              ' ihr Name im Archiv
+    DIM groesse AS INTEGER
+END CLASS
+
+CLASS Packen
+    DIM ziel AS STRING
+    DIM zwischen AS STRING          ' dorthin wird geschrieben, bis alles stimmt
+    DIM klein AS STRING             ' das Archiv fuer eine einzelne Datei
+    DIM baum AS Stammbaum           ' die Kopie, deren Pfade umziehen
+    DIM gedName AS STRING
+    DIM teile AS ARRAY OF Packstueck
+    DIM nameVon AS MAP OF STRING    ' Medium -> Name im Archiv
+    DIM fehlt AS ARRAY OF STRING    ' Bilder, deren Datei es nicht mehr gibt
+    DIM kaputt AS MAP OF BOOLEAN    ' Namen im Archiv, die sich nicht lesen liessen
+    DIM offen AS BOOLEAN
+    DIM f AS FILE
+    DIM stelle AS INTEGER           ' so viel steht schon in der Datei
+    DIM eintraege AS ARRAY OF BUFFER
+    DIM namen AS ARRAY OF STRING
+    DIM grenze AS INTEGER
+    DIM stufe AS STRING             ' "packen", "pruefen", "fertig"
+    DIM naechstes AS INTEGER
+    DIM getan AS INTEGER            ' Bytes, fuer den Balken
+    DIM gesamt AS INTEGER
+END CLASS
+
+' "Stammbaum: Vogt/Lenz" -> "Stammbaum- Vogt-Lenz": taugt ueberall als Dateiname
+FUNCTION dateiTauglich$(t AS STRING) AS STRING
+    DIM s AS STRING = einfach$(REGEX_REPLACE(t, "[\\/:*?<>|" + CHR$(34) + "\x00-\x1f]", "-"))
+    s = REGEX_REPLACE(LEFT$(s, 80), "[. ]+$", "")
+    RETURN IIF(s = "", "Stammbaum", s)
+END FUNCTION
+
+' "3,4 GB", "12 MB", "1 MB" (weniger nennt niemand)
+FUNCTION groesseText$(bytes AS INTEGER) AS STRING
+    IF bytes >= 1000000000 THEN RETURN REPLACE$(FORMAT$(bytes / 1000000000, "%.1f"), ".", ",") + " GB"
+    RETURN STR$(MAX(1, INT(bytes / 1000000 + 0.5))) + " MB"
+END FUNCTION
+
+' Ein Name im Archiv, den es dort noch nicht gibt (Windows kennt kein Gross/klein)
+FUNCTION archivName$(wunsch AS STRING, belegt AS MAP OF BOOLEAN) AS STRING
+    DIM e AS STRING = endung$(wunsch)
+    IF e <> "" THEN e = RIGHT$(wunsch, LEN(e) + 1)
+    DIM stamm AS STRING = LEFT$(wunsch, LEN(wunsch) - LEN(e))
+    DIM name AS STRING = wunsch
+    DIM i AS INTEGER = 1
+    WHILE MAPHAS(belegt, LOWER$(name))
+        i = i + 1
+        name = stamm + "_" + STR$(i) + e
+    WEND
+    belegt[LOWER$(name)] = TRUE
+    RETURN name
+END FUNCTION
+
+' Was gesichert wird; `ordner` ist der des Stammbaums, `name` der ohne ".ged".
+' (`grenze` nur fuer die Pruefung: ab da schreibt es die grossen Zahlen)
+FUNCTION packenNeu(b AS Stammbaum, ordner AS STRING, name AS STRING, ziel AS STRING, grenze AS INTEGER = ZIP_GRENZE) AS Packen
+    DIM a AS Packen = NEW Packen()
+    a.ziel = ziel
+    a.zwischen = ziel + ".ahnenglut-tmp"
+    a.baum = zumWeitergeben(b, 0, "aus")
+    a.gedName = dateiTauglich$(name) + ".ged"
+    a.grenze = grenze
+    a.stufe = "packen"
+    DIM belegt AS MAP OF BOOLEAN
+    belegt[LOWER$(a.gedName)] = TRUE
+    belegt[LOWER$(ARCHIV_LIES)] = TRUE
+    DIM hier AS STRING = pfadSauber$(IIF(istAbsolut(ordner), ordner, REALPATH$("./" + ordner)))
+    DIM schon AS MAP OF STRING
+    DIM m AS Medium
+    FOR EACH m IN a.baum.medien
+        IF m.datei = "" OR INSTR(ohneDateiVorsatz$(m.datei), "://") >= 0 THEN CONTINUE
+        DIM p AS STRING = pfadSauber$(medienPfad$(m, hier))
+        IF NOT FILE_EXISTS(p) THEN
+            ARRAY_PUSH(a.fehlt, mediumName$(m))
+            CONTINUE
+        END IF
+        DIM schluessel AS STRING = pfadVergleich$(p)
+        IF NOT MAPHAS(schon, schluessel) THEN
+            DIM s AS Packstueck = NEW Packstueck()
+            s.quelle = p
+            s.groesse = FILE_SIZE(p)
+            DIM r AS STRING = relativZu$(p, hier)
+            IF istAbsolut(r) THEN r = ARCHIV_BILDER + "/" + BASENAME(p)
+            s.name = archivName$(r, belegt)
+            ARRAY_PUSH(a.teile, s)
+            schon[schluessel] = s.name
+            a.gesamt = a.gesamt + s.groesse
+        END IF
+        a.nameVon[m.id] = schon[schluessel]
+    NEXT
+    RETURN a
+END FUNCTION
+
+' Wie viel Platz es hoechstens braucht (ein Rest fuer Text und Verzeichnis)
+FUNCTION packenPlatz(a AS Packen) AS INTEGER
+    RETURN a.gesamt + 2000000
+END FUNCTION
+
+FUNCTION packenAnteil(a AS Packen) AS FLOAT
+    IF a.stufe = "fertig" THEN RETURN 1.0
+    RETURN CLAMP(a.getan / MAX(1, 2 * a.gesamt), 0.0, 1.0)
+END FUNCTION
+
+' Wie viele Bilder und Dokumente darin sind
+FUNCTION packenBilder(a AS Packen) AS INTEGER
+    RETURN LEN(a.teile) - LEN(MAPKEYS(a.kaputt))
+END FUNCTION
+
+' Die Bilder, deren Datei sich nicht lesen liess
+FUNCTION packenKaputte(a AS Packen) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM s AS Packstueck
+    FOR EACH s IN a.teile
+        IF MAPHAS(a.kaputt, s.name) THEN ARRAY_PUSH(aus, BASENAME(s.quelle))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Zeit und Datum, wie ZIP sie schreibt: [Zeit, Datum]
+FUNCTION zipZeit(zeit AS INTEGER) AS ARRAY OF INTEGER
+    DIM jahr AS INTEGER = TIME_PART(zeit, "jahr")
+    IF jahr < 1980 OR jahr > 2107 THEN RETURN [0, 33]
+    DIM uhr AS INTEGER = TIME_PART(zeit, "stunde") * 2048 + TIME_PART(zeit, "minute") * 32 + TIME_PART(zeit, "sekunde") \ 2
+    RETURN [uhr, (jahr - 1980) * 512 + TIME_PART(zeit, "monat") * 32 + TIME_PART(zeit, "tag")]
+END FUNCTION
+
+' Ein Eintrag kommt ins Archiv
+SUB packenDazu(a AS Packen, name AS STRING, daten AS BUFFER, zeit AS INTEGER)
+    DIM einer AS ARRAY OF BUFFER
+    ARRAY_PUSH(einer, daten)
+    ZIP_WRITE(a.klein, [name], einer)
+    DIM z AS BUFFER = FILE_READ_BYTES(a.klein)
+    DIM n AS INTEGER = BUFFER_LEN(z)
+    ' hinten: 22 Byte Ende, davor das Verzeichnis mit seinem einen Eintrag
+    DIM vz AS INTEGER = BUFFER_GET_U32(z, n - 6)
+    IF BUFFER_GET_U32(z, n - 22) <> 101010256 OR BUFFER_GET_U32(z, vz) <> 33639248 THEN THROW "„" + name + "“ lässt sich nicht packen"
+    DIM t AS ARRAY OF INTEGER = zipZeit(zeit)
+    BUFFER_SET_U16(z, 10, t[0])
+    BUFFER_SET_U16(z, 12, t[1])
+    DIM e AS BUFFER = BUFFER_SLICE(z, vz, n - 22)
+    BUFFER_SET_U16(e, 12, t[0])
+    BUFFER_SET_U16(e, 14, t[1])
+    IF a.stelle >= a.grenze THEN
+        ' die Stelle steht als 64-Bit-Zahl in einem Zusatz hinter dem Namen
+        DIM zusatz AS BUFFER = BUFFER_NEW(12)
+        BUFFER_SET_U16(zusatz, 0, 1)
+        BUFFER_SET_U16(zusatz, 2, 8)
+        BUFFER_SET_I64(zusatz, 4, a.stelle)
+        BUFFER_SET_U16(e, 6, 45)
+        BUFFER_SET_U16(e, 30, 12)
+        BUFFER_SET_U32(e, 42, ZIP_GRENZE)
+        e = BUFFER_CONCAT(e, zusatz)
+    ELSE
+        BUFFER_SET_U32(e, 42, a.stelle)
+    END IF
+    FILE_WRITE_BLOCK(a.f, BUFFER_SLICE(z, 0, vz))
+    a.stelle = a.stelle + vz
+    ARRAY_PUSH(a.eintraege, e)
+    ARRAY_PUSH(a.namen, name)
+END SUB
+
+' Das Verzeichnis hinten an der Datei
+SUB packenVerzeichnis(a AS Packen)
+    DIM anfang AS INTEGER = a.stelle
+    DIM e AS BUFFER
+    FOR EACH e IN a.eintraege
+        FILE_WRITE_BLOCK(a.f, e)
+        a.stelle = a.stelle + BUFFER_LEN(e)
+    NEXT
+    DIM zahl AS INTEGER = LEN(a.eintraege)
+    DIM laenge AS INTEGER = a.stelle - anfang
+    DIM gross AS BOOLEAN = anfang >= a.grenze OR zahl >= 65535
+    IF gross THEN
+        DIM g AS BUFFER = BUFFER_NEW(76)
+        BUFFER_SET_U32(g, 0, 101075792)
+        BUFFER_SET_I64(g, 4, 44)
+        BUFFER_SET_U16(g, 12, 45)
+        BUFFER_SET_U16(g, 14, 45)
+        BUFFER_SET_I64(g, 24, zahl)
+        BUFFER_SET_I64(g, 32, zahl)
+        BUFFER_SET_I64(g, 40, laenge)
+        BUFFER_SET_I64(g, 48, anfang)
+        ' und wo das steht
+        BUFFER_SET_U32(g, 56, 117853008)
+        BUFFER_SET_I64(g, 64, a.stelle)
+        BUFFER_SET_U32(g, 72, 1)
+        FILE_WRITE_BLOCK(a.f, g)
+    END IF
+    DIM ende AS BUFFER = BUFFER_NEW(22)
+    BUFFER_SET_U32(ende, 0, 101010256)
+    BUFFER_SET_U16(ende, 8, IIF(gross, 65535, zahl))
+    BUFFER_SET_U16(ende, 10, IIF(gross, 65535, zahl))
+    BUFFER_SET_U32(ende, 12, laenge)
+    BUFFER_SET_U32(ende, 16, IIF(gross, ZIP_GRENZE, anfang))
+    FILE_WRITE_BLOCK(a.f, ende)
+END SUB
+
+FUNCTION archivLies$(a AS Packen) AS STRING
+    DIM z AS ARRAY OF STRING
+    ARRAY_PUSH(z, "Komplettsicherung aus Ahnenglut vom " + datumAnzeige$(gedHeute$()))
+    ARRAY_PUSH(z, "")
+    ARRAY_PUSH(z, "Hier stecken ein Stammbaum und seine Bilder und Dokumente:")
+    ARRAY_PUSH(z, "  " + a.gedName)
+    ARRAY_PUSH(z, "  " + anzahlWort$(LEN(a.baum.personen), "Person", "Personen") + ", " + anzahlWort$(packenBilder(a), "Bild oder Dokument", "Bilder und Dokumente"))
+    ARRAY_PUSH(z, "")
+    ARRAY_PUSH(z, "Zurückholen mit Ahnenglut:")
+    ARRAY_PUSH(z, "  Menü, Aus einer Komplettsicherung zurückholen, diese Datei wählen.")
+    ARRAY_PUSH(z, "  Ahnenglut gibt es kostenlos: https://github.com/HasoSchno70/Ahnenglut")
+    ARRAY_PUSH(z, "")
+    ARRAY_PUSH(z, "Ohne Ahnenglut:")
+    ARRAY_PUSH(z, "  Die ZIP-Datei auspacken. Die Datei mit der Endung .ged (GEDCOM) öffnet jedes")
+    ARRAY_PUSH(z, "  Programm für Ahnenforschung, die Bilder liegen daneben.")
+    ARRAY_PUSH(z, "")
+    ARRAY_PUSH(z, "Darin stehen auch die Angaben zu lebenden Personen, und nichts ist verschlüsselt.")
+    ARRAY_PUSH(z, "Zum Weitergeben gibt es in Ahnenglut den Punkt: Für andere speichern.")
+    ARRAY_PUSH(z, "")
+    RETURN JOIN$(z, CR + LF)
+END FUNCTION
+
+' Ein Stueck weiter; TRUE = fertig. Ein Fehler (der Stick ist voll) kommt als
+' Fehler heraus, danach `packenAbbrechen`
+FUNCTION packenSchritt(a AS Packen) AS BOOLEAN
+    IF a.stufe = "fertig" THEN RETURN TRUE
+    IF a.stufe = "packen" THEN
+        IF NOT a.offen THEN
+            a.klein = FILE_TEMP$("ahnenglut", ".zip")
+            a.f = FILE_OPEN(a.zwischen, "w")
+            a.offen = TRUE
+        END IF
+        IF a.naechstes < LEN(a.teile) THEN
+            DIM s AS Packstueck = a.teile[a.naechstes]
+            a.naechstes = a.naechstes + 1
+            DIM daten AS BUFFER
+            DIM zeit AS INTEGER = 0
+            TRY
+                daten = FILE_READ_BYTES(s.quelle)
+                zeit = FILE_TIME(s.quelle)
+            CATCH e
+                ' (gesperrt, inzwischen weg) die anderen kommen trotzdem mit
+                a.kaputt[s.name] = TRUE
+            END TRY
+            IF NOT MAPHAS(a.kaputt, s.name) THEN packenDazu(a, s.name, daten, zeit)
+            a.getan = a.getan + s.groesse
+            RETURN FALSE
+        END IF
+        ' zuletzt der Stammbaum: jetzt steht fest, welche Bilder dabei sind
+        DIM m AS Medium
+        FOR EACH m IN a.baum.medien
+            IF NOT MAPHAS(a.nameVon, m.id) THEN CONTINUE
+            IF NOT MAPHAS(a.kaputt, a.nameVon[m.id]) THEN m.datei = a.nameVon[m.id]
+        NEXT
+        packenDazu(a, ARCHIV_LIES, BUFFER_FROM_STRING(archivLies$(a)), TIME_NOW())
+        packenDazu(a, a.gedName, BUFFER_FROM_STRING(gedcomText$(a.baum, gedHeute$(), "")), TIME_NOW())
+        packenVerzeichnis(a)
+        FILE_CLOSE(a.f)
+        a.offen = FALSE
+        a.stufe = "pruefen"
+        a.naechstes = 0
+        RETURN FALSE
+    END IF
+    ' alles noch einmal lesen: jeder Eintrag bringt seine Pruefsumme mit
+    IF a.naechstes < LEN(a.namen) THEN
+        DIM name AS STRING = a.namen[a.naechstes]
+        a.naechstes = a.naechstes + 1
+        DIM zurueck AS BUFFER
+        TRY
+            zurueck = ZIP_READ(a.zwischen, name)
+        CATCH e
+            THROW "„" + name + "“ kam beschädigt an. Vielleicht ist der Datenträger defekt."
+        END TRY
+        a.getan = a.getan + BUFFER_LEN(zurueck)
+        RETURN FALSE
+    END IF
+    FILE_RENAME(a.zwischen, a.ziel)
+    packenAufraeumen(a)
+    a.stufe = "fertig"
+    RETURN TRUE
+END FUNCTION
+
+SUB packenAufraeumen(a AS Packen)
+    IF a.offen THEN FILE_CLOSE(a.f)
+    a.offen = FALSE
+    IF a.klein <> "" AND FILE_EXISTS(a.klein) THEN FILE_DELETE(a.klein)
+END SUB
+
+' Doch nicht: was angefangen ist, verschwindet
+SUB packenAbbrechen(a AS Packen)
+    TRY
+        packenAufraeumen(a)
+        IF a.stufe <> "fertig" AND FILE_EXISTS(a.zwischen) THEN FILE_DELETE(a.zwischen)
+    CATCH e
+        ' (der Stick ist abgezogen)
+    END TRY
+END SUB
+
+' --- Zurueckholen ----------------------------------------------------------------------
+
+CLASS Auspacken
+    DIM quelle AS STRING
+    DIM namen AS ARRAY OF STRING    ' was ausgepackt wird
+    DIM ged AS STRING               ' der Stammbaum darunter
+    DIM ausgelassen AS INTEGER      ' Eintraege, deren Name aus dem Ordner hinausfuehrt
+    DIM ordner AS STRING            ' der neue Ordner
+    DIM naechstes AS INTEGER
+    DIM geschrieben AS ARRAY OF STRING
+    DIM ordnerNeu AS ARRAY OF STRING
+END CLASS
+
+' Bleibt der Name im Ordner? ("../x", "C:/x", "/x" nicht)
+FUNCTION archivNameGut(name AS STRING) AS BOOLEAN
+    IF REGEX_TEST(name, "[:*?<>|" + CHR$(34) + "\x00-\x1f]") THEN RETURN FALSE
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(REPLACE$(name, "\", "/"), "/")
+        IF t = "" OR t = "." OR t = ".." THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' Was in der Datei steckt; auch die ZIP-Dateien anderer Programme haben oft ein
+' GEDCOM darin. Ohne eines ist es ein Fehler
+FUNCTION auspackenNeu(quelle AS STRING) AS Auspacken
+    DIM a AS Auspacken = NEW Auspacken()
+    a.quelle = quelle
+    DIM tief AS INTEGER = 0
+    DIM n AS STRING
+    FOR EACH n IN ZIP_LIST(quelle)
+        ' (Ordner; was ein Mac dazulegt; unser Beipackzettel)
+        IF RIGHT$(n, 1) = "/" OR LEFT$(n, 9) = "__MACOSX/" OR n = ARCHIV_LIES THEN CONTINUE
+        IF NOT archivNameGut(n) THEN
+            a.ausgelassen = a.ausgelassen + 1
+            CONTINUE
+        END IF
+        ARRAY_PUSH(a.namen, n)
+        IF endung$(n) = "ged" THEN
+            DIM hier AS INTEGER = LEN(SPLIT$(REPLACE$(n, "\", "/"), "/"))
+            IF a.ged = "" OR hier < tief THEN
+                a.ged = n
+                tief = hier
+            END IF
+        END IF
+    NEXT
+    IF a.ged = "" THEN THROW "In „" + BASENAME(quelle) + "“ steckt kein Stammbaum."
+    RETURN a
+END FUNCTION
+
+' "Stammbaum Vogt", daneben "Stammbaum Vogt 2" … -- immer ein Ordner, den es noch nicht gibt
+FUNCTION auspackenOrdner$(a AS Auspacken, wohin AS STRING) AS STRING
+    DIM name AS STRING = wohin + "/" + dateiTauglich$(dateiTitel$(a.ged))
+    DIM ziel AS STRING = name
+    DIM i AS INTEGER = 1
+    WHILE DIR_EXISTS(ziel) OR FILE_EXISTS(ziel)
+        i = i + 1
+        ziel = name + " " + STR$(i)
+    WEND
+    RETURN ziel
+END FUNCTION
+
+SUB auspackenOrdnerAnlegen(a AS Auspacken, ordner AS STRING)
+    IF DIR_EXISTS(ordner) THEN RETURN
+    IF ordner <> a.ordner THEN auspackenOrdnerAnlegen(a, PATH_DIR(ordner))
+    DIR_CREATE(ordner)
+    ARRAY_PUSH(a.ordnerNeu, ordner)
+END SUB
+
+' Ein Stueck weiter; TRUE = fertig
+FUNCTION auspackenSchritt(a AS Auspacken) AS BOOLEAN
+    auspackenOrdnerAnlegen(a, a.ordner)
+    IF a.naechstes >= LEN(a.namen) THEN RETURN TRUE
+    DIM name AS STRING = a.namen[a.naechstes]
+    a.naechstes = a.naechstes + 1
+    DIM ziel AS STRING = a.ordner + "/" + REPLACE$(name, "\", "/")
+    DIM daten AS BUFFER = ZIP_READ(a.quelle, name)
+    auspackenOrdnerAnlegen(a, PATH_DIR(ziel))
+    ARRAY_PUSH(a.geschrieben, ziel)
+    FILE_WRITE_BYTES(ziel, daten)
+    RETURN a.naechstes >= LEN(a.namen)
+END FUNCTION
+
+FUNCTION auspackenAnteil(a AS Auspacken) AS FLOAT
+    RETURN a.naechstes / MAX(1, LEN(a.namen))
+END FUNCTION
+
+FUNCTION auspackenGed$(a AS Auspacken) AS STRING
+    RETURN a.ordner + "/" + REPLACE$(a.ged, "\", "/")
+END FUNCTION
+
+' Doch nicht: nur weg, was wir selbst geschrieben haben
+SUB auspackenAbbrechen(a AS Auspacken)
+    TRY
+        DIM d AS STRING
+        FOR EACH d IN a.geschrieben
+            IF FILE_EXISTS(d) THEN FILE_DELETE(d)
+        NEXT
+        WHILE LEN(a.ordnerNeu) > 0
+            DIR_DELETE(ARRAY_POP(a.ordnerNeu))
+        WEND
+    CATCH e
+        ' (der Stick ist abgezogen)
+    END TRY
+END SUB

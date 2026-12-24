@@ -1,0 +1,242 @@
+' Die Komplettsicherung: packen, pruefen, zurueckholen (kern/archiv.dh).
+
+=== hin und zurueck: alles ist wieder da
+' Ein Stammbaum mit Bildern an allen moeglichen Orten kommt in eine Datei und
+' von dort in einen neuen Ordner; dort zeigen alle Pfade auf dieselben Bytes
+IMPORT "ag.dh"
+kisteBauen()
+DIM b AS Stammbaum = gedcomLaden("ahnen/vogt.ged")
+DIM vorher AS STRING = gedcomText$(b, "", "")
+' (einmal geschrieben und gelesen steht der Einsender dort, wo er hingehoert)
+DIM einmal AS STRING = gedcomText$(gedcomLesen(vorher), "", "")
+DIM a AS Packen = packenNeu(b, REALPATH$("ahnen"), "Stammbaum Vogt/Lenz", "stick.zip")
+PRINT "fehlt: "; JOIN$(a.fehlt, ", "); " | Platz "; packenPlatz(a) >= 200000
+DIM s AS Packstueck
+FOR EACH s IN a.teile
+    PRINT "  "; s.name
+NEXT
+DIM schritte1 AS INTEGER = 0
+WHILE NOT packenSchritt(a)
+    schritte1 = schritte1 + 1
+WEND
+PRINT "Schritte "; schritte1; ", Anteil "; packenAnteil(a); ", Bilder "; packenBilder(a)
+PRINT "im Archiv: "; JOIN$(ZIP_LIST("stick.zip"), " | ")
+PRINT "aufgeraeumt "; NOT FILE_EXISTS(a.klein); " "; NOT FILE_EXISTS(a.zwischen); ", der offene Stammbaum unveraendert "; gedcomText$(b, "", "") = vorher
+
+DIM z AS Auspacken = auspackenNeu("stick.zip")
+DIR_CREATE("neu/Stammbaum Vogt-Lenz")
+z.ordner = auspackenOrdner$(z, "neu")
+WHILE NOT auspackenSchritt(z)
+WEND
+PRINT "Ordner "; BASENAME(z.ordner); ", "; LEN(z.geschrieben); " Dateien, Stammbaum "; BASENAME(auspackenGed$(z)); ", Zettel dabei "; FILE_EXISTS(z.ordner + "/LIESMICH.txt")
+DIM c AS Stammbaum = gedcomLaden(auspackenGed$(z))
+DIM i AS INTEGER
+FOR i = 0 TO LEN(c.medien) - 1
+    DIM alt AS STRING = medienPfad$(b.medien[i], REALPATH$("ahnen"))
+    DIM neu AS STRING = medienPfad$(c.medien[i], z.ordner)
+    DIM gleich AS STRING = "fehlt"
+    IF FILE_EXISTS(neu) THEN gleich = IIF(SHA256_FILE$(alt) = SHA256_FILE$(neu), "gleich", "ANDERS")
+    PRINT c.medien[i].id; " "; c.medien[i].datei; ": "; gleich
+NEXT
+' bis auf die Pfade ist es derselbe Stammbaum
+FOR i = 0 TO LEN(c.medien) - 1
+    c.medien[i].datei = b.medien[i].datei
+NEXT
+PRINT "sonst derselbe: "; gedcomText$(c, "", "") = einmal
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_kiste.dh"
+--- erwartet
+fehlt: Verschollen | Platz TRUE
+  scans/Übersicht 1.bin
+  bilder/anna.jpg
+  bilder/anna_2.jpg
+  bilder/leer.txt
+Schritte 11, Anteil 1.0, Bilder 4
+im Archiv: scans/Übersicht 1.bin | bilder/anna.jpg | bilder/anna_2.jpg | bilder/leer.txt | LIESMICH.txt | Stammbaum Vogt-Lenz.ged
+aufgeraeumt TRUE TRUE, der offene Stammbaum unveraendert TRUE
+Ordner Stammbaum Vogt-Lenz 2, 5 Dateien, Stammbaum Stammbaum Vogt-Lenz.ged, Zettel dabei FALSE
+M1 scans/Übersicht 1.bin: gleich
+M2 bilder/anna.jpg: gleich
+M3 bilder/anna_2.jpg: gleich
+M4 bilder/anna_2.jpg: gleich
+M5 bilder/leer.txt: gleich
+M6 bilder/weg.jpg: fehlt
+M7 https://example.org/foto.jpg: fehlt
+sonst derselbe: TRUE
+
+=== ueber vier gigabyte: die grossen zahlen
+' ab der Grenze stehen Stelle und Verzeichnis als 64-Bit-Zahlen da (die Pruefung
+' setzt sie tief, statt vier Gigabyte zu schreiben)
+IMPORT "ag.dh"
+kisteBauen()
+DIM b AS Stammbaum = gedcomLaden("ahnen/vogt.ged")
+DIM a AS Packen = packenNeu(b, REALPATH$("ahnen"), "vogt", "gross.zip", 1000)
+WHILE NOT packenSchritt(a)
+WEND
+DIM d AS BUFFER = FILE_READ_BYTES("gross.zip")
+DIM n AS INTEGER = BUFFER_LEN(d)
+PRINT "Ende: "; BUFFER_GET_U32(d, n - 6) = ZIP_GRENZE; " "; BUFFER_GET_U16(d, n - 12); ", davor "; BUFFER_GET_U32(d, n - 42) = 117853008
+DIM ab AS INTEGER = BUFFER_GET_I64(d, n - 34)
+PRINT "Verzeichnis: "; BUFFER_GET_U32(d, ab) = 101075792; ", Eintraege "; BUFFER_GET_I64(d, ab + 32); ", "; BUFFER_GET_U32(d, BUFFER_GET_I64(d, ab + 48)) = 33639248
+' was hinter der Grenze liegt, traegt seine Stelle im Zusatz hinter dem Namen
+DIM e AS INTEGER = BUFFER_GET_I64(d, ab + 48)
+DIM stellen AS ARRAY OF STRING
+WHILE BUFFER_GET_U32(d, e) = 33639248
+    DIM nl AS INTEGER = BUFFER_GET_U16(d, e + 28)
+    DIM xl AS INTEGER = BUFFER_GET_U16(d, e + 30)
+    DIM wo AS INTEGER = BUFFER_GET_U32(d, e + 42)
+    IF wo = ZIP_GRENZE THEN wo = BUFFER_GET_I64(d, e + 46 + nl + 4)
+    ARRAY_PUSH(stellen, STR$(xl) + IIF(BUFFER_GET_U32(d, wo) = 67324752, " gut", " FALSCH"))
+    e = e + 46 + nl + xl
+WEND
+PRINT "Zusatz und Stelle: "; JOIN$(stellen, ", ")
+PRINT JOIN$(ZIP_LIST("gross.zip"), " | ")
+PRINT "Bytes gleich: "; BUFFER_TO_HEX$(ZIP_READ("gross.zip", "bilder/anna_2.jpg")) = BUFFER_TO_HEX$(FILE_READ_BYTES("fotos/anna.jpg"))
+' ein Ordner ohne ganzen Pfad: dieselben Namen wie eben
+DIR_CHANGE("ahnen")
+DIM s AS Packstueck
+FOR EACH s IN packenNeu(b, "", "vogt", "hier.zip").teile
+    PRINT s.name; " ";
+NEXT
+PRINT
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_kiste.dh"
+--- erwartet
+Ende: TRUE 65535, davor TRUE
+Verzeichnis: TRUE, Eintraege 6, TRUE
+Zusatz und Stelle: 0 gut, 12 gut, 12 gut, 12 gut, 12 gut, 12 gut
+scans/Übersicht 1.bin | bilder/anna.jpg | bilder/anna_2.jpg | bilder/leer.txt | LIESMICH.txt | vogt.ged
+Bytes gleich: TRUE
+scans/Übersicht 1.bin bilder/anna.jpg bilder/anna_2.jpg bilder/leer.txt 
+
+=== doch nicht, und was schiefgeht
+IMPORT "ag.dh"
+kisteBauen()
+DIM b AS Stammbaum = gedcomLaden("ahnen/vogt.ged")
+' eine aeltere Sicherung bleibt, bis die neue fertig ist
+WRITEALL("stick.zip", "die alte")
+DIM a AS Packen = packenNeu(b, REALPATH$("ahnen"), "vogt", "stick.zip")
+packenSchritt(a)
+packenSchritt(a)
+PRINT "angefangen: "; FILE_EXISTS(a.zwischen); ", die alte "; READALL$("stick.zip")
+packenAbbrechen(a)
+PRINT "abgebrochen: "; FILE_EXISTS(a.zwischen); " "; FILE_EXISTS(a.klein); ", die alte "; READALL$("stick.zip")
+' eine Datei verschwindet, waehrend gepackt wird: der Rest kommt mit, ihr Pfad bleibt
+a = packenNeu(b, REALPATH$("ahnen"), "vogt", "stick.zip")
+FILE_DELETE("fotos/anna.jpg")
+WHILE NOT packenSchritt(a)
+WEND
+PRINT "nicht lesbar: "; JOIN$(packenKaputte(a), ", "); ", gepackt "; packenBilder(a); ", anna_2 dabei "; ARRAY_INDEXOF(ZIP_LIST("stick.zip"), "bilder/anna_2.jpg") >= 0
+DIM g AS Stammbaum = gedcomLesen(ZIP_READ$("stick.zip", "vogt.ged"))
+PRINT "ihr Pfad: "; g.medien[2].datei; " | die anderen: "; g.medien[1].datei
+' beschaedigt angekommen: es faellt auf, die Datei bekommt ihren Namen nicht
+DIM k AS Packen = packenNeu(b, REALPATH$("ahnen"), "vogt", "kaputt.zip")
+WHILE k.stufe = "packen"
+    packenSchritt(k)
+WEND
+DIM roh AS BUFFER = FILE_READ_BYTES(k.zwischen)
+BUFFER_SET(roh, 5000, 255 - BUFFER_GET(roh, 5000))
+FILE_WRITE_BYTES(k.zwischen, roh)
+TRY
+    WHILE NOT packenSchritt(k)
+    WEND
+    PRINT "nichts gemerkt"
+CATCH e
+    PRINT e
+END TRY
+packenAbbrechen(k)
+PRINT "kaputt.zip da: "; FILE_EXISTS("kaputt.zip"); " "; FILE_EXISTS(k.zwischen)
+' ein Ziel, das es nicht gibt
+DIM w AS Packen = packenNeu(b, REALPATH$("ahnen"), "vogt", "gibtesnicht/x.zip")
+TRY
+    packenSchritt(w)
+CATCH e
+    PRINT "kein Ziel: "; INSTR(e, "gibtesnicht") >= 0
+END TRY
+packenAbbrechen(w)
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+IMPORT "{sammlung}/_kiste.dh"
+--- erwartet
+angefangen: TRUE, die alte die alte
+abgebrochen: FALSE FALSE, die alte die alte
+nicht lesbar: anna.jpg, gepackt 3, anna_2 dabei FALSE
+ihr Pfad: ../fotos/anna.jpg | die anderen: bilder/anna.jpg
+„scans/Übersicht 1.bin“ kam beschädigt an. Vielleicht ist der Datenträger defekt.
+kaputt.zip da: FALSE FALSE
+kein Ziel: TRUE
+
+=== fremde und boese archive
+IMPORT "ag.dh"
+DIM ged AS STRING = "0 HEAD" + LF + "0 @I1@ INDI" + LF + "1 NAME Otto /Kern/" + LF + "0 TRLR"
+ZIP_WRITE("fremd.zip", ["alt/noch.ged", "Kern.GED", "../raus.txt", "C:/raus.txt", "/raus.txt", "a/../../raus.txt", "__MACOSX/._Kern.GED", "fotos/otto.jpg", "a\..\..\raus.txt"], [ged, ged, "x", "x", "x", "x", "x", "bild", "x"])
+DIM a AS Auspacken = auspackenNeu("fremd.zip")
+PRINT "Stammbaum "; a.ged; ", dabei "; JOIN$(a.namen, " | "); ", ausgelassen "; a.ausgelassen
+DIR_CREATE("tief/ziel")
+a.ordner = auspackenOrdner$(a, "tief/ziel")
+WHILE NOT auspackenSchritt(a)
+WEND
+PRINT gedcomLaden(auspackenGed$(a)).personen[0].nachname; ", draussen etwas: "; FILE_EXISTS("raus.txt"); " "; FILE_EXISTS("tief/raus.txt"); " "; FILE_EXISTS("tief/ziel/raus.txt")
+PRINT "Dateien: "; LEN(DIR_LIST(a.ordner, "", TRUE, "files"))
+' mittendrin aufhoeren: der neue Ordner ist weg, sonst nichts
+DIM z AS Auspacken = auspackenNeu("fremd.zip")
+z.ordner = auspackenOrdner$(z, "tief/ziel")
+auspackenSchritt(z)
+auspackenSchritt(z)
+PRINT BASENAME(z.ordner); " da "; DIR_EXISTS(z.ordner)
+auspackenAbbrechen(z)
+PRINT "danach "; DIR_EXISTS(z.ordner); ", der erste noch "; FILE_EXISTS(a.ordner + "/Kern.GED")
+' keines darin, und gar kein ZIP
+ZIP_WRITE("ohne.zip", ["brief.txt"], ["Hallo"])
+TRY
+    auspackenNeu("ohne.zip")
+CATCH e
+    PRINT e
+END TRY
+WRITEALL("falsch.zip", "kein Archiv")
+TRY
+    auspackenNeu("falsch.zip")
+CATCH e
+    PRINT "kein ZIP: "; INSTR(e, "falsch.zip") >= 0
+END TRY
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+Stammbaum Kern.GED, dabei alt/noch.ged | Kern.GED | fotos/otto.jpg, ausgelassen 5
+Kern, draussen etwas: FALSE FALSE FALSE
+Dateien: 3
+Kern 2 da TRUE
+danach FALSE, der erste noch TRUE
+In „ohne.zip“ steckt kein Stammbaum.
+kein ZIP: TRUE
+
+=== namen, groessen, zeiten
+IMPORT "ag.dh"
+DIM t AS STRING
+FOR EACH t IN ["Stammbaum Vogt", "Vogt/Lenz: ""alt""?", "  Zwei   Wörter. ", "", "...", REPEAT$("x", 200)]
+    PRINT "["; dateiTauglich$(t); "]"
+NEXT
+PRINT groesseText$(0); " "; groesseText$(12400000); " "; groesseText$(3440000000)
+DIM belegt AS MAP OF BOOLEAN
+PRINT archivName$("bilder/A.jpg", belegt); " "; archivName$("bilder/a.JPG", belegt); " "; archivName$("bilder/a.jpg", belegt); " "; archivName$("ohne", belegt); " "; archivName$("OHNE", belegt)
+DIM z AS ARRAY OF INTEGER = zipZeit(TIME_PARSE("2026-12-24 18:30:44"))
+PRINT z[0]; " "; z[1]; " | "; zipZeit(TIME_PARSE("1970-01-02 00:00:00"))[1]
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- erwartet
+[Stammbaum Vogt]
+[Vogt-Lenz- -alt--]
+[Zwei Wörter]
+[Stammbaum]
+[Stammbaum]
+[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]
+1 MB 12 MB 3,4 GB
+bilder/A.jpg bilder/a_2.JPG bilder/a_3.jpg ohne OHNE_2
+37846 23960 | 33

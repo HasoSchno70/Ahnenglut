@@ -371,6 +371,13 @@ probe: kleines Fenster: 15 Seiten, 1000 breit
 probe: viele Seiten: TRUE, gleich fertig 2
 probe: ans Ende gerollt: letzte fertig TRUE, die mittlere nicht TRUE
 probe: anderer Bericht: TRUE, oben TRUE
+probe: Komplettsicherung: TRUE, Eintraege 9 | Gesichert, aber 1 Datei fehlt [Schließen]
+probe: angefangen: Dateien 2
+probe: abgebrochen: FALSE, die alte bleibt TRUE, Dateien 1 | Komplettsicherung abgebrochen | nichts
+probe: kein Ziel: FALSE, Zwischenname genannt FALSE | Die Komplettsicherung ging nicht [Schließen]
+probe: zurueckgeholt: TRUE, familie-brenner/familie-brenner.ged, 29 Personen · 13 Familien | Dein Stammbaum ist wieder da [Schließen]
+probe: Bilder da: 7 von 8
+probe: kein Stammbaum darin: FALSE, Ordner 1 | „fremd.zip“ ist keine Komplettsicherung [Schließen]
 probe: karte: immer gleich breit
 probe: ende
 

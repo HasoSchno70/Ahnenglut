@@ -4,6 +4,7 @@ IMPORT "pdf"
 IMPORT "imgfx"
 IMPORT "html"
 IMPORT "json"
+IMPORT "zeit"
 IMPORT "../../../kern/text.dh"
 IMPORT "../../../kern/schritte.dh"
 IMPORT "../../../kern/datum.dh"
@@ -39,6 +40,7 @@ IMPORT "../../../kern/ortsfamilien.dh"
 IMPORT "../../../kern/zusammen.dh"
 IMPORT "../../../kern/website.dh"
 IMPORT "../../../kern/sicherung.dh"
+IMPORT "../../../kern/archiv.dh"
 
 ' Die Beispielfamilie, wie sie neben dem Programm liegt (BEISPIEL_GED setzt
 ' die Datei ag.dh jedes Falls, sie kennt den Ort der Sammlung)

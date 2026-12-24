@@ -28,6 +28,7 @@ IMPORT "pdf"
 IMPORT "imgfx"
 IMPORT "html"
 IMPORT "json"
+IMPORT "zeit"
 IMPORT "kern/text.dh"
 IMPORT "kern/schritte.dh"
 IMPORT "kern/einstellungen.dh"
@@ -65,6 +66,7 @@ IMPORT "kern/zusammen.dh"
 IMPORT "kern/website.dh"
 IMPORT "kern/handbuch.dh"
 IMPORT "kern/sicherung.dh"
+IMPORT "kern/archiv.dh"
 IMPORT "ansicht/stil.dh"
 IMPORT "ansicht/vorspann.dh"
 
@@ -206,6 +208,7 @@ IMPORT "ansicht/baum.dh"
 IMPORT "ansicht/faecher.dh"
 IMPORT "ansicht/zeitleiste.dh"
 IMPORT "ansicht/website.dh"
+IMPORT "ansicht/archiv.dh"
 IMPORT "ansicht/handbuch.dh"
 IMPORT "ansicht/ueber.dh"
 IMPORT "ansicht/liste.dh"
@@ -578,12 +581,7 @@ END SUB
 
 ' Speichern unter: aus dem Entwurf (oder einer anderen Datei) wird eine eigene
 FUNCTION speichernUnter() AS BOOLEAN
-    DIM vorschlag AS STRING = dateiName$()
-    IF pfad = "" THEN
-        DIM st AS Person = personVon(b, b.stammperson)
-        vorschlag = "Stammbaum" + IIF(st = NIL, "", " " + st.nachname) + ".ged"
-    END IF
-    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Stammbaum speichern", vorschlag, FILTER_GED, IIF(pfad = "", "", PATH_DIR(pfad)))
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Stammbaum speichern", stammbaumName$() + ".ged", FILTER_GED, IIF(pfad = "", "", PATH_DIR(pfad)))
     IF ziel = "" THEN RETURN FALSE
     IF LOWER$(RIGHT$(ziel, 4)) <> ".ged" THEN ziel = ziel + ".ged"
     nachDateiSichern(ziel)
@@ -671,8 +669,7 @@ FUNCTION weitergebenNach(ziel AS STRING) AS BOOLEAN
 END FUNCTION
 
 SUB weitergebenFragen()
-    DIM st AS Person = personVon(b, b.stammperson)
-    DIM vorschlag AS STRING = "Stammbaum" + IIF(st = NIL, "", " " + st.nachname) + " (für andere).ged"
+    DIM vorschlag AS STRING = stammbaumVorschlag$() + " (für andere).ged"
     DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Für andere speichern – " + schutzText$(), vorschlag, FILTER_GED, IIF(pfad = "", "", PATH_DIR(pfad)))
     IF ziel = "" THEN RETURN
     IF LOWER$(RIGHT$(ziel, 4)) <> ".ged" THEN ziel = ziel + ".ged"
@@ -868,6 +865,10 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             weitergebenFragen()
         CASE "website"
             websiteFragen()
+        CASE "archiv"
+            archivFragen()
+        CASE "zurueckholen"
+            zurueckholenFragen()
         CASE "dazuholen"
             dazuholenFragen()
         CASE "beispiel"

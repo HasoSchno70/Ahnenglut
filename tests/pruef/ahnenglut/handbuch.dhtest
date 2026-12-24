@@ -154,3 +154,22 @@ IMPORT "{sammlung}/_kern.dh"
 {sammlung}/../../..
 --- erwartet
 TRUE
+
+=== jeder menuepunkt aus dem handbuch steht im menue
+IMPORT "ag.dh"
+DIM md AS STRING = REPLACE$(nurLF$(READALL$(ARGPATH$(0) + "/docs/handbuch.md")), LF, " ")
+DIM fe AS STRING = REPLACE$(READALL$(ARGPATH$(0) + "/ansicht/fenster.dh"), "_", "")
+DIM teile AS ARRAY OF STRING = SPLIT$(md, "*Menü → ")
+DIM i AS INTEGER
+FOR i = 1 TO LEN(teile) - 1
+    DIM p AS STRING = LEFT$(teile[i], INSTR(teile[i], "*"))
+    IF INSTR(fe, "menuePunkt(" + ANF + p) < 0 THEN PRINT "gibt es nicht: "; p
+NEXT
+PRINT LEN(teile) > 6
+--- datei ag.dh
+CONST BEISPIEL_GED = "{sammlung}/../../../beispiel/familie-brenner.ged"
+IMPORT "{sammlung}/_kern.dh"
+--- argumente
+{sammlung}/../../..
+--- erwartet
+TRUE

@@ -187,6 +187,8 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + ".frage .frageperson { background-color: " + farbe$(t, "nav") + "; border: 1px solid " + farbe$(t, "linie") + "; border-radius: 5px; padding: 6px 10px; }" + nl
     c = c + k + ".frage label.fragename { font-family: " + SERIF + "; font-size: 15px; font-weight: bold; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + ".frage label.fragejahre { font-size: 12px; color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + ".frage progressbar trough { min-height: 8px; border: none; border-radius: 4px; background-image: none; background-color: " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + ".frage progressbar progress { min-height: 8px; border: none; border-radius: 4px; background-image: none; background-color: " + farbe$(t, "b_personen") + "; }" + nl
     c = c + k + ".frage label.fragetext { font-size: 14px; color: " + farbe$(t, "tinte") + "; }" + nl
     ' die Quellen: Siegel und Titel in der Farbe ihrer Art
     c = c + k + " .siegel { border-radius: 16px; }" + nl

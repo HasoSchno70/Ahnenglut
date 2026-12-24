@@ -440,7 +440,7 @@ IMPORT "regex"
 --- argumente
 {sammlung}/../../..
 --- erwartet
-grau 0, ohne Farbe 0, Dialoge gesehen 7
+grau 0, ohne Farbe 0, Dialoge gesehen 11
 
 === das programmsymbol ist da
 ' fehlt das Bild, bleibt die Stelle im Fenster "Über Ahnenglut" ohne ein Wort leer
