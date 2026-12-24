@@ -123,7 +123,7 @@ belegt["I2"] = TRUE
 belegt["I4"] = TRUE
 DIM zaehler AS MAP OF INTEGER
 PRINT naechsteId$(belegt, zaehler, "I"); " "; naechsteId$(belegt, zaehler, "I"); " "; naechsteId$(belegt, zaehler, "I"); " "; naechsteId$(belegt, zaehler, "F")
-FOR EACH z IN ["a/b/../c/./d.png", "../x/y.png", "C:/Ahnen/von-uwe/../medien/x.png", "/home/a/../../x.png", "a\b\..\c.png", "a//b.png"]
+FOR EACH z IN ["a/b/../c/./d.png", "../x/y.png", "C:/Ahnen/von-uwe/../medien/x.png", "/home/a/../../x.png", "a\b\..\c.png", "a//b.png", "\\nas\fotos\..\x.png"]
     PRINT z; "  ->  "; pfadSauber$(z)
 NEXT
 --- datei ag.dh
@@ -152,6 +152,7 @@ C:/Ahnen/von-uwe/../medien/x.png  ->  C:/Ahnen/medien/x.png
 /home/a/../../x.png  ->  /x.png
 a\b\..\c.png  ->  a/c.png
 a//b.png  ->  a/b.png
+\\nas\fotos\..\x.png  ->  //nas/x.png
 
 === bilder und quellen aus einem anderen ordner
 IMPORT "ag.dh"

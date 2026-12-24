@@ -35,7 +35,7 @@ FUNCTION quellSchluessel$(q AS Quelle) AS STRING
 END FUNCTION
 
 ' "a/b/../c/./d.png" -> "a/c/d.png"; ein ".." am Anfang eines relativen
-' Pfades bleibt stehen
+' Pfades bleibt stehen, auch das "//" vor einem Rechner im Netz
 FUNCTION pfadSauber$(pfad AS STRING) AS STRING
     DIM teile AS ARRAY OF STRING = SPLIT$(REPLACE$(pfad, "\", "/"), "/")
     DIM aus AS ARRAY OF STRING
@@ -52,7 +52,7 @@ FUNCTION pfadSauber$(pfad AS STRING) AS STRING
         END IF
         ARRAY_PUSH(aus, t)
     NEXT
-    RETURN JOIN$(aus, "/")
+    RETURN IIF(LEFT$(REPLACE$(pfad, "\", "/"), 2) = "//", "/", "") + JOIN$(aus, "/")
 END FUNCTION
 
 ' "I12" -> "I", "F3" -> "F", "SOUR7" -> "SOUR"
